@@ -15,11 +15,9 @@ const WORKER_NAME = 'filter-out';
 const FILTERED_OUT_MESSAGE_SET = new Set<string>([
   'syd',
   'а',
-  'невідомий предмет! !базар',
   'розвіка',
   'невідомий рецепт!',
   'спочатку повернись на берег! 🚣',
-  'немає активної історії',
 ]);
 const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'банк працює тільки на березі!',
@@ -40,6 +38,12 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'ще не дозріло!',
   'ти зараз збираєш',
   'у тебе немає',
+  // TODO this need to be tested
+  'немає активної історії',
+  'невідомий предмет!',
+  'інвентар повний',
+  'всі грядки зайняті!',
+  'потрібен рівень ',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
