@@ -30,36 +30,22 @@ export function createValidateMessageTypeWorkerHandler({
   return async (job: { data: MessageJobData }) => {
     const rawMessageType = job.data.event.transformedEvent.messageType;
     const author = job.data.event.originalEvent.author;
-    const warnings = [...job.data.event.serviceFields.parseWarnings];
-    let normalizedMessageType = rawMessageType;
-
-    if (!rawMessageType) {
-      normalizedMessageType = BotsMessageType.MISSING_TYPE;
-      warnings.push('missing-message-type');
-    } else if (!KNOWN_MESSAGE_TYPES.has(rawMessageType)) {
-      normalizedMessageType = BotsMessageType.UNKNOWN_TYPE;
-      warnings.push('unknown-message-type');
-    }
 
     const event: MessageEventEnvelope = {
       ...job.data.event,
-      transformedEvent: {
-        ...job.data.event.transformedEvent,
-        messageType: normalizedMessageType,
-      },
+      transformedEvent: { ...job.data.event.transformedEvent },
       serviceFields: {
         ...job.data.event.serviceFields,
-        parseWarnings: warnings,
         processedAt: new Date().toISOString(),
         worker: WORKER_NAME,
       },
     };
 
-    const condition0 = author === HOMKAS_FISHING_BOT_AUTHOR;
-    const condition1 = normalizedMessageType === BotsMessageType.MISSING_TYPE;
-    const condition2 = normalizedMessageType === BotsMessageType.UNKNOWN_TYPE;
+    const missingMessageType = !rawMessageType;
+    const unknownMessageType =
+      !!rawMessageType && !KNOWN_MESSAGE_TYPES.has(rawMessageType);
 
-    if (condition0 && (condition1 || condition2)) {
+    if (author === HOMKAS_FISHING_BOT_AUTHOR && (missingMessageType || unknownMessageType)) {
       await writeUnknownTypeLog(event);
     }
 
