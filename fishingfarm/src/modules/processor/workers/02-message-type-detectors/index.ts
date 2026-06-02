@@ -4,6 +4,7 @@ import { detectByOriginalTypeDetector } from './detect-by-original-type.detector
 import { detectDailyQuestConfirmedDetector } from './detect-daily-quest-confirmed.detector.js';
 import { detectDailyQuestOptionsDetector } from './detect-daily-quest-options.detector.js';
 import { detectProfileResponseDetector } from './detect-profile-response.detector.js';
+import { detectIntelligenceNotReadyDetector } from './detect-intelligence-not-ready.detector.js';
 import { detectRodNotReadyDetector } from './detect-rod-not-ready.detector.js';
 import { detectUnknownOriginalTypeDetector } from './detect-unknown-original-type.detector.js';
 import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js';
@@ -21,5 +22,6 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectDailyQuestStatusDetector,
   detectAdhocQuestStatusDetector,
   detectSeedPlantedDetector,
+  detectIntelligenceNotReadyDetector,
   detectUnknownOriginalTypeDetector,
 ];
