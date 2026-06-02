@@ -53,6 +53,7 @@ export enum BotsMessageType {
   DAILY_QUEST_STATUS = 'daily-quest-status',
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
   ADHOC_QUEST = 'adhoc-quest',
+  ADHOC_QUEST_STATUS = 'adhoc-quest-status',
 
   // INTERACTIONS
   STEAL = 'steal',

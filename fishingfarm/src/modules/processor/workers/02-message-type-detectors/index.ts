@@ -1,3 +1,4 @@
+import { detectAdhocQuestStatusDetector } from './detect-adhoc-quest-status.detector.js';
 import { detectByMessagePrefixDetector } from './detect-by-message-prefix.detector.js';
 import { detectByOriginalTypeDetector } from './detect-by-original-type.detector.js';
 import { detectDailyQuestConfirmedDetector } from './detect-daily-quest-confirmed.detector.js';
@@ -18,6 +19,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectDailyQuestOptionsDetector,
   detectDailyQuestConfirmedDetector,
   detectDailyQuestStatusDetector,
+  detectAdhocQuestStatusDetector,
   detectSeedPlantedDetector,
   detectUnknownOriginalTypeDetector,
 ];
