@@ -48,23 +48,23 @@ const migrateLegacyRawChatMessages = (db: Database) => {
     INSERT OR IGNORE INTO chat_messages (
       id,
       message_id,
-      author,
-      message,
-      addressee,
-      message_type,
-      node_html,
       occured_at,
+      message_type,
+      author,
+      addressee,
+      message,
+      node_html,
       inserted_at
     )
     SELECT
       id,
       NULL,
-      COALESCE(author, ''),
-      COALESCE(message, ''),
-      addressee,
-      message_type,
-      node_html,
       occured_at,
+      message_type,
+      COALESCE(author, ''),
+      addressee,
+      COALESCE(message, ''),
+      node_html,
       inserted_at
     FROM raw_chat_messages
   `);
@@ -75,23 +75,23 @@ export async function ensureSchema(db: Database) {
     CREATE TABLE IF NOT EXISTS chat_messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       message_id TEXT,
-      author TEXT NOT NULL DEFAULT '',
-      message TEXT NOT NULL DEFAULT '',
-      addressee TEXT,
-      message_type TEXT,
-      node_html TEXT,
       occured_at TEXT NOT NULL,
+      message_type TEXT,
+      author TEXT NOT NULL DEFAULT '',
+      addressee TEXT,
+      message TEXT NOT NULL DEFAULT '',
+      node_html TEXT,
       inserted_at TEXT NOT NULL
     )
   `);
 
   ensureColumn(db, 'chat_messages', 'message_id', 'TEXT');
-  ensureColumn(db, 'chat_messages', 'author', `TEXT NOT NULL DEFAULT ''`);
-  ensureColumn(db, 'chat_messages', 'message', `TEXT NOT NULL DEFAULT ''`);
-  ensureColumn(db, 'chat_messages', 'addressee', 'TEXT');
-  ensureColumn(db, 'chat_messages', 'message_type', 'TEXT');
-  ensureColumn(db, 'chat_messages', 'node_html', 'TEXT');
   ensureColumn(db, 'chat_messages', 'occured_at', `TEXT NOT NULL DEFAULT ''`);
+  ensureColumn(db, 'chat_messages', 'message_type', 'TEXT');
+  ensureColumn(db, 'chat_messages', 'author', `TEXT NOT NULL DEFAULT ''`);
+  ensureColumn(db, 'chat_messages', 'addressee', 'TEXT');
+  ensureColumn(db, 'chat_messages', 'message', `TEXT NOT NULL DEFAULT ''`);
+  ensureColumn(db, 'chat_messages', 'node_html', 'TEXT');
   ensureColumn(db, 'chat_messages', 'inserted_at', `TEXT NOT NULL DEFAULT ''`);
 
   migrateLegacyRawChatMessages(db);

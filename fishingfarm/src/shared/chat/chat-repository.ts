@@ -11,46 +11,38 @@ export class ChatRepository {
         never,
         {
           messageId: string;
-          author: string;
-          message: string;
-          addressee: string | null;
-          messageType: string | null;
-          nodeHtml: string | null;
           occuredAt: string;
-          insertedAt: string;
+          messageType: string | null;
+          author: string;
+          addressee: string | null;
+          message: string;
         }
       >(`
         INSERT INTO chat_messages (
           message_id,
-          author,
-          message,
-          addressee,
-          message_type,
-          node_html,
           occured_at,
-          inserted_at
+          message_type,
+          author,
+          addressee,
+          message
         )
         VALUES (
           $messageId,
-          $author,
-          $message,
-          $addressee,
-          $messageType,
-          $nodeHtml,
           $occuredAt,
-          $insertedAt
+          $messageType,
+          $author,
+          $addressee,
+          $message
         )
         ON CONFLICT DO NOTHING
       `)
       .run({
         messageId: row.message_id,
-        author: row.author,
-        message: row.message,
-        addressee: row.addressee,
-        messageType: row.message_type,
-        nodeHtml: row.node_html ?? null,
         occuredAt: row.occured_at,
-        insertedAt: row.inserted_at,
+        messageType: row.message_type,
+        author: row.author,
+        addressee: row.addressee,
+        message: row.message,
       });
   }
 
@@ -60,12 +52,12 @@ export class ChatRepository {
         SELECT
           id,
           message_id,
-          author,
-          message,
-          addressee,
-          message_type,
-          node_html,
           occured_at,
+          message_type,
+          author,
+          addressee,
+          message,
+          node_html,
           inserted_at
         FROM chat_messages
         WHERE id > $id

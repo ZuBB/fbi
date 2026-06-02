@@ -26,13 +26,11 @@ export function createPersistMessageWorkerHandler({
 
     await chatRepository.insertChatMessage({
       message_id: event.messageId,
-      author: event.originalEvent.author,
-      message: event.originalEvent.message,
-      addressee: event.originalEvent.addressee,
-      message_type: event.transformedEvent.messageType ?? null,
-      node_html: event.originalEvent.nodeHTML,
       occured_at: event.originalEvent.occuredAt,
-      inserted_at: event.serviceFields.receivedAt,
+      message_type: event.transformedEvent.messageType ?? null,
+      author: event.originalEvent.author,
+      addressee: event.originalEvent.addressee,
+      message: event.originalEvent.message,
     });
 
     logger.info('Persisted chat message', {
