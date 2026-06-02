@@ -59,4 +59,5 @@ export enum BotsMessageType {
   // OTHERS
   ANNOUNCEMENT = 'announcement',
   INTELLIGENCE_RESULT = 'intelligence-result',
+  ACHIEVEMENT = 'achievement',
 }
