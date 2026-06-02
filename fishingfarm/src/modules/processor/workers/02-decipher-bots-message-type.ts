@@ -20,6 +20,8 @@ const MESSAGE_TYPE_MAPPER = {
   '🏪': BotsMessageType.MARKET_GOODS_AVAILABILITY,
   '🌍': BotsMessageType.WEEKLY_QUEST_INFO,
   '🌤️': BotsMessageType.WEATHER,
+  '🚔🐟': BotsMessageType.FISHING_POLICE,
+  '🎣💀': BotsMessageType.TEMPORARY_BAN,
 };
 
 const MESSAGE_TYPE_MARKERS = Object.keys(MESSAGE_TYPE_MAPPER);
