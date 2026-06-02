@@ -34,10 +34,10 @@ export function createDeciderService({ db }: DeciderServiceOptions) {
 
           lastSeenId = rows[rows.length - 1]?.id ?? lastSeenId;
 
-          logger.info('Decider scanned persisted chat messages', {
-            count: rows.length,
-            lastSeenId,
-          });
+          // logger.info('Decider scanned persisted chat messages', {
+          //   count: rows.length,
+          //   lastSeenId,
+          // });
         } finally {
           polling = false;
         }

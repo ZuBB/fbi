@@ -15,7 +15,7 @@ export const runtimeConfig = {
   },
   decider: {
     name: 'decider',
-    pollIntervalMs: Number(process.env.DECIDER_POLL_INTERVAL_MS ?? 1000),
+    pollIntervalMs: Number(process.env.DECIDER_POLL_INTERVAL_MS ?? 2000),
   },
   main: {
     name: 'main',
