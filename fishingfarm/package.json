@@ -1,0 +1,26 @@
+{
+  "name": "fishingfarm",
+  "version": "1.0.50",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "bun run --watch src/main.ts",
+    "dev:main": "bun run --watch src/main.ts",
+    "dev:message-processor": "bun run --watch src/message-processor.ts",
+    "start:main": "bun run dist/main.js",
+    "start:message-processor": "bun run dist/message-processor.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "better-sqlite3": "latest",
+    "bullmq": "latest",
+    "elysia": "latest",
+    "ioredis": "latest",
+    "kysely": "latest"
+  },
+  "devDependencies": {
+    "bun-types": "latest",
+    "typescript": "latest"
+  }
+}
