@@ -13,4 +13,5 @@ export enum BotsMessageType {
   REPOSITION = 'reposition',
   MINING = 'mining',
   GATHERING = 'gathering',
+  HARVESTING = 'harvesting',
 }

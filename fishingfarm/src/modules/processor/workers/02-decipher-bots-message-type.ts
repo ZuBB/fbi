@@ -30,6 +30,7 @@ const MESSAGE_TYPE_MAPPER = {
   '⚓':  BotsMessageType.REPOSITION,
   '⛏️':  BotsMessageType.MINING,
   '🌿':  BotsMessageType.GATHERING,
+  '🌾✅':  BotsMessageType.HARVESTING,
 };
 
 const MESSAGE_TYPE_MARKERS = Object.keys(MESSAGE_TYPE_MAPPER);
