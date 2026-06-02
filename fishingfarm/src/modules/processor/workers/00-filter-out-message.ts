@@ -19,6 +19,7 @@ const FILTERED_OUT_MESSAGE_SET = new Set<string>([
   'розвіка',
   'невідомий рецепт!',
   'спочатку повернись на берег! 🚣',
+  'немає активної історії',
 ]);
 const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'банк працює тільки на березі!',
