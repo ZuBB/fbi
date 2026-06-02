@@ -2,7 +2,7 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageTypeDetector } from './_detector.interface.js';
 
 const DAILY_QUEST_OPTIONS_PREFIX = '📋 Дейлі квести';
-const DAILY_QUEST_OPTIONS_SUFFIX = '!дейлі <number>';
+const DAILY_QUEST_OPTIONS_SUFFIX = '!дейлі <номер>';
 
 export const detectDailyQuestOptionsDetector: MessageTypeDetector = {
   check: (message: string, _messageType: string | null) => {
