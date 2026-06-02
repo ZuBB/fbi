@@ -1,11 +1,6 @@
 import type { Queue } from 'bullmq';
-
-import { FILTERED_OUT_MESSAGES } from '../../../shared/config/chat.js';
 import { createLogger } from '../../../shared/logging/logger.js';
-import type {
-  MessageEventEnvelope,
-  MessageJobData,
-} from '../../../shared/protocol/chat.js';
+import type { MessageEventEnvelope, MessageJobData } from '../../../shared/protocol/chat.js';
 
 type Logger = ReturnType<typeof createLogger>;
 
@@ -17,7 +12,13 @@ type CreateFilterOutMessageWorkerHandlerOptions = {
 };
 
 const WORKER_NAME = 'filter-out';
-const FILTERED_OUT_MESSAGE_SET = new Set(FILTERED_OUT_MESSAGES);
+const FILTERED_OUT_MESSAGE_SET = new Set<string>([
+  'syd',
+  'а'
+]);
+const FILTERED_OUT_MESSAGE_PARTS = new Set([
+  'банк працює тільки на березі!'
+]);
 
 export function createFilterOutMessageWorkerHandler({
   logger,
@@ -33,6 +34,13 @@ export function createFilterOutMessageWorkerHandler({
     if (FILTERED_OUT_MESSAGE_SET.has(rawMessage)) {
       onDiscarded?.();
       return;
+    }
+
+    for (const part of FILTERED_OUT_MESSAGE_PARTS) {
+      if (rawMessage.includes(part)) {
+        onDiscarded?.();
+        return;
+      }
     }
 
     const event: MessageEventEnvelope = {
