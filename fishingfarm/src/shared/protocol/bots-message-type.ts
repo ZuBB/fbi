@@ -13,6 +13,7 @@ export enum BotsMessageType {
   SUMMARY_OF_CATCH = 'summary-of-catch',
   FISH_ESCAPED = 'fish-escaped',
   PROBABLE_FISH1 = 'probable-fish1',
+  PROBABLE_FISH2 = 'probable-fish2',
   END_FISHING = 'end-fishing',
   CAUGHT_FISH = 'caught-fish',
   FISH = 'fish',

@@ -8,6 +8,7 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🎣🔥': BotsMessageType.EPIC_CAUGHT,
   '🐟💥': BotsMessageType.FISH_ESCAPED,
   '🎣 🌙': BotsMessageType.PROBABLE_FISH1,
+  '🎣 ☀️': BotsMessageType.PROBABLE_FISH2,
   '🎣':  BotsMessageType.FISH,
 
   '🏪':  BotsMessageType.GOODS_AVAILABILITY,
