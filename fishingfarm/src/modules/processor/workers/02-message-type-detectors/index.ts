@@ -3,6 +3,7 @@ import { detectByOriginalTypeDetector } from './detect-by-original-type.detector
 import { detectProfileResponseDetector } from './detect-profile-response.detector.js';
 import { detectRodNotReadyDetector } from './detect-rod-not-ready.detector.js';
 import { detectUnknownOriginalTypeDetector } from './detect-unknown-original-type.detector.js';
+import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -10,4 +11,5 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectByMessagePrefixDetector,
   detectProfileResponseDetector,
   detectRodNotReadyDetector,
+  detectEndOfFishingDetector,
 ];
