@@ -52,6 +52,7 @@ export enum BotsMessageType {
   DAILY_QUEST_OPTIONS = 'daily-quest-options',
   DAILY_QUEST_CONFIRMED = 'daily-quest-confirmed',
   DAILY_QUEST_STATUS = 'daily-quest-status',
+  DAILY_QUEST_COMPLETED = 'daily-quest-completed',
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
   ADHOC_QUEST = 'adhoc-quest',
   ADHOC_QUEST_STATUS = 'adhoc-quest-status',
