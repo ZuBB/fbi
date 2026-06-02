@@ -18,7 +18,6 @@ export enum BotsMessageType {
   FISH = 'fish',
   REPOSITION = 'reposition',
   WEATHER = 'weather',
-  INTELLIGENCE_RESULT = 'intelligence-result',
 
   // WORK
   MINING = 'mining',
@@ -47,6 +46,8 @@ export enum BotsMessageType {
   BANK_DEPOSIT = 'bank-deposit',
 
   // QUESTS
+  DAILY_QUEST_OPTIONS = 'daily-quest-options',
+  DAILY_QUEST_CONFIRMED = 'daily-quest-confirmed',
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
   ADHOC_QUEST = 'adhoc-quest',
 
@@ -55,4 +56,5 @@ export enum BotsMessageType {
 
   // OTHERS
   ANNOUNCEMENT = 'announcement',
+  INTELLIGENCE_RESULT = 'intelligence-result',
 }
