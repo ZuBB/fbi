@@ -1,0 +1,44 @@
+import { createLogger } from '../../../shared/logging/logger.js';
+import type { ChatPersistedJobData } from '../../../shared/protocol/chat.js';
+import { ChatRepository } from '../chat-repository.js';
+
+type Logger = ReturnType<typeof createLogger>;
+
+type CreatePersistChatWorkerHandlerOptions = {
+  chatRepository: ChatRepository;
+  logger: Logger;
+};
+
+const WORKER_NAME = 'persist';
+
+export function createPersistChatWorkerHandler({
+  chatRepository,
+  logger,
+}: CreatePersistChatWorkerHandlerOptions) {
+  return async (job: { data: ChatPersistedJobData }) => {
+    const event = {
+      ...job.data.event,
+      serviceFields: {
+        ...job.data.event.serviceFields,
+        worker: WORKER_NAME,
+      },
+    };
+
+    await chatRepository.insertChatMessage({
+      message_id: event.messageId,
+      author: event.originalEvent.author,
+      message: event.originalEvent.message,
+      addressee: event.originalEvent.addressee,
+      message_type: event.originalEvent.messageType,
+      node_html: event.originalEvent.nodeHTML,
+      occured_at: event.originalEvent.occuredAt,
+      inserted_at: event.serviceFields.receivedAt,
+    });
+
+    logger.info('Persisted chat message', {
+      worker: WORKER_NAME,
+      messageId: event.messageId,
+      occuredAt: event.originalEvent.occuredAt,
+    });
+  };
+}

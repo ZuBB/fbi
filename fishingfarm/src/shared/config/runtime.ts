@@ -34,6 +34,8 @@ export const runtimeConfig = {
   },
   queue: {
     chatValidate: 'chat.validate',
+    chatDecipherMessageType: 'chat.decipher-message-type',
+    chatValidateAddressee: 'chat.validate.addressee',
     chatPersisted: 'chat.persisted',
   },
 } as const;

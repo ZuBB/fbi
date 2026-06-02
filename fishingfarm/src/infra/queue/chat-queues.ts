@@ -2,7 +2,9 @@ import { Queue, Worker, type ConnectionOptions, type JobsOptions } from 'bullmq'
 
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import type {
+  ChatDecipherMessageTypeJobData,
   ChatPersistedJobData,
+  ChatValidateAddresseeJobData,
   ChatValidateJobData,
 } from '../../shared/protocol/chat.js';
 
@@ -33,6 +35,50 @@ export function createChatValidateWorker(
 ) {
   return new Worker<ChatValidateJobData, unknown, string>(
     runtimeConfig.queue.chatValidate,
+    processor,
+    { connection },
+  );
+}
+
+export function createChatDecipherMessageTypeQueue() {
+  return new Queue<ChatDecipherMessageTypeJobData, unknown, string>(
+    runtimeConfig.queue.chatDecipherMessageType,
+    {
+      connection,
+      defaultJobOptions,
+    },
+  );
+}
+
+export function createChatDecipherMessageTypeWorker(
+  processor: ConstructorParameters<
+    typeof Worker<ChatDecipherMessageTypeJobData, unknown, string>
+  >[1],
+) {
+  return new Worker<ChatDecipherMessageTypeJobData, unknown, string>(
+    runtimeConfig.queue.chatDecipherMessageType,
+    processor,
+    { connection },
+  );
+}
+
+export function createChatValidateAddresseeQueue() {
+  return new Queue<ChatValidateAddresseeJobData, unknown, string>(
+    runtimeConfig.queue.chatValidateAddressee,
+    {
+      connection,
+      defaultJobOptions,
+    },
+  );
+}
+
+export function createChatValidateAddresseeWorker(
+  processor: ConstructorParameters<
+    typeof Worker<ChatValidateAddresseeJobData, unknown, string>
+  >[1],
+) {
+  return new Worker<ChatValidateAddresseeJobData, unknown, string>(
+    runtimeConfig.queue.chatValidateAddressee,
     processor,
     { connection },
   );
