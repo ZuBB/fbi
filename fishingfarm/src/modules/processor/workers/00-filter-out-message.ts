@@ -30,7 +30,8 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'не вистачає',
   'немає знайдених позицій',
   'ще один баф і ліміт',
-  'максимальний рівень'
+  'максимальний рівень',
+  'вкажи слот',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
