@@ -3,100 +3,101 @@ import type { ChatEvent } from '@/src/shared/protocol/chat';
 
 type ObserveChatOptions = {
   chatLogContainerSelector: string;
+  chatMessageSelector: string;
   onMessage: (event: ChatEvent) => void;
 };
 
-const MAX_RECENT_NODE_SIGNATURES = 100;
+const DUPLICATE_SUPPRESSION_MS = 5000;
 
-const normalizeNodeSignature = (element: Element) =>
-  element.innerHTML.replace(/\s+/g, ' ').trim();
+const getChatMessageElement = (
+  element: Element,
+  chatMessageSelector: string,
+): Element | null => {
+  if (element.matches(chatMessageSelector)) {
+    return element;
+  }
+
+  return element.querySelector(chatMessageSelector);
+};
+
+const getMessageSignature = (messageElement: Element) =>
+  [
+    messageElement.getAttribute('data-a-user') ?? '',
+    messageElement.getAttribute('aria-label') ?? '',
+    messageElement.innerHTML.replace(/\s+/g, ' ').trim(),
+  ].join('|');
 
 export function observeChat({
   chatLogContainerSelector,
+  chatMessageSelector,
   onMessage,
 }: ObserveChatOptions) {
   const seenElements = new WeakSet<Element>();
-  const recentNodeSignatures = new Set<string>();
-  const recentNodeSignatureQueue: string[] = [];
+  const recentSignatures = new Map<string, number>();
   let rootObserver: MutationObserver | null = null;
 
-  const rememberNodeSignature = (signature: string) => {
-    recentNodeSignatures.add(signature);
-    recentNodeSignatureQueue.push(signature);
-
-    if (recentNodeSignatureQueue.length > MAX_RECENT_NODE_SIGNATURES) {
-      const oldestSignature = recentNodeSignatureQueue.shift();
-
-      if (oldestSignature) {
-        recentNodeSignatures.delete(oldestSignature);
-      }
-    }
-  };
-
-  const shouldProcessElement = (
-    element: Element,
-    chatLogContainer: Element | null,
-  ): boolean => {
-    if (seenElements.has(element)) {
-      return false;
-    }
-
-    if (!chatLogContainer || element === chatLogContainer) {
-      return false;
-    }
-
-    if (!chatLogContainer.contains(element)) {
-      return false;
-    }
-
-    if (!element.isConnected) {
-      return false;
-    }
-
-    const signature = normalizeNodeSignature(element);
+  const isDuplicateMessage = (messageElement: Element, observedAtMs: number) => {
+    const signature = getMessageSignature(messageElement);
 
     if (!signature) {
-      return false;
+      return true;
     }
 
-    if (recentNodeSignatures.has(signature)) {
-      return false;
+    for (const [knownSignature, seenAt] of recentSignatures) {
+      if (observedAtMs - seenAt > DUPLICATE_SUPPRESSION_MS) {
+        recentSignatures.delete(knownSignature);
+      }
     }
 
-    rememberNodeSignature(signature);
-    return true;
+    const previousSeenAt = recentSignatures.get(signature);
+
+    if (
+      previousSeenAt &&
+      observedAtMs - previousSeenAt <= DUPLICATE_SUPPRESSION_MS
+    ) {
+      return true;
+    }
+
+    recentSignatures.set(signature, observedAtMs);
+    return false;
   };
 
-  const handleElement = (element: Element, chatLogContainer: Element | null) => {
-    if (!shouldProcessElement(element, chatLogContainer)) {
+  const handleAddedElement = (element: Element) => {
+    const messageElement = getChatMessageElement(element, chatMessageSelector);
+
+    if (!messageElement || seenElements.has(messageElement)) {
       return;
     }
 
-    seenElements.add(element);
+    if (!messageElement.isConnected) {
+      return;
+    }
 
     // MutationObserver does not expose a node-created timestamp, so we stamp
     // the message at the moment this node is observed entering the chat log.
     const observedAtMs = Date.now();
-    const event = parseChatMessage(element, { observedAtMs });
+
+    if (isDuplicateMessage(messageElement, observedAtMs)) {
+      return;
+    }
+
+    seenElements.add(messageElement);
+
+    const event = parseChatMessage(messageElement, { observedAtMs });
 
     if (event) {
       onMessage(event);
     }
   };
 
-  const processMutations = (mutations: MutationRecord[]) => {
+  const processChatLogMutations = (mutations: MutationRecord[]) => {
     mutations.forEach((mutation) => {
-      const chatLogContainer =
-        mutation.target instanceof Element
-          ? mutation.target.closest(chatLogContainerSelector)
-          : null;
-
       mutation.addedNodes.forEach((node) => {
         if (!(node instanceof Element)) {
           return;
         }
 
-        handleElement(node, chatLogContainer);
+        handleAddedElement(node);
       });
     });
   };
@@ -105,10 +106,10 @@ export function observeChat({
     rootObserver?.disconnect();
 
     // Once the chat log exists, observe only that subtree for new message nodes.
-    rootObserver = new MutationObserver(processMutations);
+    rootObserver = new MutationObserver(processChatLogMutations);
     rootObserver.observe(target, {
       childList: true,
-      subtree: true,
+      subtree: false,
     });
   };
 
@@ -125,12 +126,10 @@ export function observeChat({
 
   if (!bindToChatLogContainer() && document.body) {
     // Bootstrap on the full page until Twitch mounts the chat log container.
-    rootObserver = new MutationObserver((mutations) => {
+    rootObserver = new MutationObserver(() => {
       if (bindToChatLogContainer()) {
         return;
       }
-
-      processMutations(mutations);
     });
 
     rootObserver.observe(document.body, {

@@ -5,10 +5,10 @@ type ParseChatMessageOptions = {
 };
 
 export function parseChatMessage(
-  element: Element,
+  messageElement: Element,
   { observedAtMs }: ParseChatMessageOptions,
 ): ChatEvent | null {
-  const nodeHTML = element.innerHTML.trim();
+  const nodeHTML = messageElement.innerHTML.trim();
 
   if (!nodeHTML) {
     return null;
