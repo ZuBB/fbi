@@ -19,6 +19,14 @@ type CreateDecipherMessageTypeWorkerHandlerOptions = {
 const WORKER_NAME = 'message-type';
 const MARKET_MESSAGE_PREFIX = '🏪';
 
+const decipherBotsMessageType = (message: string): BotsMessageType | undefined => {
+  if (message.startsWith(MARKET_MESSAGE_PREFIX)) {
+    return BotsMessageType.MARKET;
+  }
+
+  return undefined;
+};
+
 export function createDecipherMessageTypeWorkerHandler({
   logger,
   validateAddresseeQueue,
@@ -27,11 +35,12 @@ export function createDecipherMessageTypeWorkerHandler({
     const { originalEvent } = job.data.event;
     const transformedEvent = { ...job.data.event.transformedEvent };
 
-    if (
-      originalEvent.author === HOMKAS_FISHING_BOT_AUTHOR &&
-      originalEvent.message.startsWith(MARKET_MESSAGE_PREFIX)
-    ) {
-      transformedEvent.messageType = BotsMessageType.MARKET;
+    if (originalEvent.author === HOMKAS_FISHING_BOT_AUTHOR) {
+      const messageType = decipherBotsMessageType(originalEvent.message);
+
+      if (messageType) {
+        transformedEvent.messageType = messageType;
+      }
     }
 
     const event: ChatEventEnvelope = {
@@ -45,11 +54,5 @@ export function createDecipherMessageTypeWorkerHandler({
     };
 
     await validateAddresseeQueue.add('validate-message-addressee', { event });
-
-    logger.info('Deciphered chat message type', {
-      worker: WORKER_NAME,
-      messageId: event.messageId,
-      messageType: event.transformedEvent.messageType ?? null,
-    });
   };
 }

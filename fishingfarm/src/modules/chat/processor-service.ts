@@ -16,7 +16,7 @@ import { ChatRepository } from './chat-repository.js';
 import { createDecipherMessageTypeWorkerHandler } from './workers/02-decipher-bots-message-type.js';
 import { createValidateMessageAuthorWorkerHandler } from './workers/01-validate-message-author.js';
 import { createValidateMessageAddresseeWorkerHandler } from './workers/03-validate-message-addressee.js';
-import { createPersistChatWorkerHandler } from './workers/99-persist-chat.js';
+import { createPersistMessageWorkerHandler } from './workers/99-persist-message.js';
 
 type ProcessorServiceOptions = {
   db: Database;
@@ -53,7 +53,7 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
   );
 
   const persistedWorker = createChatPersistedWorker(
-    createPersistChatWorkerHandler({
+    createPersistMessageWorkerHandler({
       chatRepository,
       logger,
     }),

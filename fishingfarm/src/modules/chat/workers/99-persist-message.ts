@@ -4,17 +4,17 @@ import { ChatRepository } from '../chat-repository.js';
 
 type Logger = ReturnType<typeof createLogger>;
 
-type CreatePersistChatWorkerHandlerOptions = {
+type CreatePersistMessageWorkerHandlerOptions = {
   chatRepository: ChatRepository;
   logger: Logger;
 };
 
 const WORKER_NAME = 'persist';
 
-export function createPersistChatWorkerHandler({
+export function createPersistMessageWorkerHandler({
   chatRepository,
   logger,
-}: CreatePersistChatWorkerHandlerOptions) {
+}: CreatePersistMessageWorkerHandlerOptions) {
   return async (job: { data: ChatPersistedJobData }) => {
     const event = {
       ...job.data.event,
