@@ -4,6 +4,8 @@ import type { Worker } from 'bullmq';
 import {
   createChatDecipherMessageTypeQueue,
   createChatDecipherMessageTypeWorker,
+  createChatNormalizeMessageQueue,
+  createChatNormalizeMessageWorker,
   createChatPersistMessageQueue,
   createChatPersistMessageWorker,
   createChatPersistedQueue,
@@ -17,11 +19,12 @@ import {
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import { createLogger } from '../../shared/logging/logger.js';
 import { ChatRepository } from '../../shared/chat/chat-repository.js';
-import { createDetectBotMessageTypeWorkerHandler } from './workers/02-detect-bot-message-type.js';
 import { createFilterOutMessageWorkerHandler } from './workers/00-filter-out-message.js';
-import { createValidateMessageAuthorWorkerHandler } from './workers/01-validate-message-author.js';
-import { createValidateMessageAddresseeWorkerHandler } from './workers/03-validate-message-addressee.js';
-import { createValidateMessageTypeWorkerHandler } from './workers/04-validate-message-type.js';
+import { createNormalizeMessageWorkerHandler } from './workers/01-normalize-message.js';
+import { createValidateMessageAuthorWorkerHandler } from './workers/02-validate-message-author.js';
+import { createDetectBotMessageTypeWorkerHandler } from './workers/03-detect-bot-message-type.js';
+import { createValidateMessageAddresseeWorkerHandler } from './workers/04-validate-message-addressee.js';
+import { createValidateMessageTypeWorkerHandler } from './workers/05-validate-message-type.js';
 import { createPersistMessageWorkerHandler } from './workers/99-persist-message.js';
 
 type ProcessorServiceOptions = {
@@ -43,6 +46,7 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
     discarded: 0,
   };
   let statsTimer: ReturnType<typeof setInterval> | null = null;
+  const normalizeMessageQueue = createChatNormalizeMessageQueue();
   const validateAuthorQueue = createChatValidateAuthorQueue();
   const decipherMessageTypeQueue = createChatDecipherMessageTypeQueue();
   const validateAddresseeQueue = createChatValidateAddresseeQueue();
@@ -57,7 +61,7 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
   const filterOutWorker = createChatValidateWorker(
     createFilterOutMessageWorkerHandler({
       logger,
-      validateAuthorQueue,
+      normalizeMessageQueue,
       onReceived: () => {
         stats.received += 1;
       },
@@ -66,10 +70,16 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
       },
     }),
   );
+  const normalizeMessageWorker = createChatNormalizeMessageWorker(
+    createNormalizeMessageWorkerHandler({
+      logger,
+      validateAuthorQueue,
+    }),
+  );
   const validateAuthorWorker = createChatValidateAuthorWorker(
     createValidateMessageAuthorWorkerHandler({
       logger,
-      decipherMessageTypeQueue,
+      detectBotMessageTypeQueue: decipherMessageTypeQueue,
       onDiscarded: () => {
         stats.discarded += 1;
       },
@@ -110,6 +120,7 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
 
       logger.info('Processor service started', {
         filterOutQueue: runtimeConfig.queue.chatValidate,
+        normalizeMessageQueue: runtimeConfig.queue.chatNormalizeMessage,
         validateAuthorQueue: runtimeConfig.queue.chatValidateAuthor,
         decipherMessageTypeQueue: runtimeConfig.queue.chatDecipherMessageType,
         validateAddresseeQueue: runtimeConfig.queue.chatValidateAddressee,
@@ -125,11 +136,13 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
 
       await Promise.all([
         closeWorker(filterOutWorker),
+        closeWorker(normalizeMessageWorker),
         closeWorker(validateAuthorWorker),
         closeWorker(decipherMessageTypeWorker),
         closeWorker(validateAddresseeWorker),
         closeWorker(validateMessageTypeWorker),
         closeWorker(persistedWorker),
+        normalizeMessageQueue.close(),
         validateAuthorQueue.close(),
         decipherMessageTypeQueue.close(),
         validateAddresseeQueue.close(),

@@ -5,5 +5,5 @@ export const detectRodNotReadyDetector: MessageTypeDetector = {
   check: (message: string, _messageType: string | null) => {
     return message.endsWith('🎣');
   },
-  type: BotsMessageType.ROD_ISNT_READY,
+  type: BotsMessageType.ROD_NOT_READY,
 };

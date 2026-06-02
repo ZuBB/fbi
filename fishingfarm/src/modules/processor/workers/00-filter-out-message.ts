@@ -6,7 +6,7 @@ type Logger = ReturnType<typeof createLogger>;
 
 type CreateFilterOutMessageWorkerHandlerOptions = {
   logger: Logger;
-  validateAuthorQueue: Queue<MessageJobData, unknown, string>;
+  normalizeMessageQueue: Queue<MessageJobData, unknown, string>;
   onReceived?: () => void;
   onDiscarded?: () => void;
 };
@@ -22,7 +22,7 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
 
 export function createFilterOutMessageWorkerHandler({
   logger,
-  validateAuthorQueue,
+  normalizeMessageQueue,
   onReceived,
   onDiscarded,
 }: CreateFilterOutMessageWorkerHandlerOptions) {
@@ -53,6 +53,6 @@ export function createFilterOutMessageWorkerHandler({
       },
     };
 
-    await validateAuthorQueue.add('validate-message-author', { event });
+    await normalizeMessageQueue.add('normalize-message', { event });
   };
 }

@@ -8,7 +8,7 @@ type Logger = ReturnType<typeof createLogger>;
 
 type CreateValidateMessageAuthorWorkerHandlerOptions = {
   logger: Logger;
-  decipherMessageTypeQueue: Queue<MessageJobData, unknown, string>;
+  detectBotMessageTypeQueue: Queue<MessageJobData, unknown, string>;
   onDiscarded?: () => void;
 };
 
@@ -47,7 +47,7 @@ const getParseWarnings = (event: MessageEventEnvelope) => {
 
 export function createValidateMessageAuthorWorkerHandler({
   logger,
-  decipherMessageTypeQueue,
+  detectBotMessageTypeQueue,
   onDiscarded,
 }: CreateValidateMessageAuthorWorkerHandlerOptions) {
   return async (job: { data: MessageJobData }) => {
@@ -79,6 +79,6 @@ export function createValidateMessageAuthorWorkerHandler({
       return;
     }
 
-    await decipherMessageTypeQueue.add('decipher-message-type', { event });
+    await detectBotMessageTypeQueue.add('detect-bot-message-type', { event });
   };
 }

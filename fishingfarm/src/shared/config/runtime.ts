@@ -34,6 +34,7 @@ export const runtimeConfig = {
   },
   queue: {
     chatValidate: 'chat.validate',
+    chatNormalizeMessage: 'chat.normalize.message',
     chatValidateAuthor: 'chat.validate.author',
     chatDecipherMessageType: 'chat.decipher-message-type',
     chatValidateAddressee: 'chat.validate.addressee',
