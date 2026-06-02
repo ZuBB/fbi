@@ -5,18 +5,15 @@ import { createShadowRootUi, type ContentScriptContext } from '#imports';
 import OverlayApp from '@/src/content/overlay/OverlayApp';
 import type { SessionStore } from '@/src/content/state/session-store';
 import { runtimeConfig } from '@/src/shared/config/runtime';
-import type { ControlSocket } from '@/src/ws/control-socket';
 
 type MountOverlayOptions = {
   ctx: ContentScriptContext;
   store: SessionStore;
-  controlSocket: ControlSocket;
 };
 
 export async function mountOverlay({
   ctx,
   store,
-  controlSocket,
 }: MountOverlayOptions) {
   const ui = await createShadowRootUi(ctx, {
     name: runtimeConfig.dashboard.overlayName,
@@ -28,7 +25,7 @@ export async function mountOverlay({
       container.append(rootElement);
 
       const root = createRoot(rootElement);
-      root.render(<OverlayApp store={store} controlSocket={controlSocket} />);
+      root.render(<OverlayApp store={store} />);
 
       return root;
     },

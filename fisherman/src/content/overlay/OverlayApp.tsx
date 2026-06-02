@@ -1,11 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
 import type { SessionStore } from '@/src/content/state/session-store';
-import type { ControlSocket } from '@/src/ws/control-socket';
 
 type OverlayAppProps = {
   store: SessionStore;
-  controlSocket: ControlSocket;
 };
 
 const formatTimestamp = (timestamp: number | null) => {
@@ -16,13 +14,8 @@ const formatTimestamp = (timestamp: number | null) => {
   return new Date(timestamp).toLocaleTimeString();
 };
 
-export function OverlayApp({ store, controlSocket }: OverlayAppProps) {
+export function OverlayApp({ store }: OverlayAppProps) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
-
-  const sendCommand = (type: 'bot.start' | 'bot.stop' | 'bot.pause' | 'bot.resume') => {
-    controlSocket.sendCommand({ type });
-    store.pushLog('info', `Sent ${type} command`);
-  };
 
   return (
     <div
@@ -63,16 +56,16 @@ export function OverlayApp({ store, controlSocket }: OverlayAppProps) {
           </div>
 
           <div className="fisherman-section fisherman-actions">
-            <button type="button" onClick={() => sendCommand('bot.start')}>
+            <button type="button" disabled>
               Start
             </button>
-            <button type="button" onClick={() => sendCommand('bot.pause')}>
+            <button type="button" disabled>
               Pause
             </button>
-            <button type="button" onClick={() => sendCommand('bot.resume')}>
+            <button type="button" disabled>
               Resume
             </button>
-            <button type="button" onClick={() => sendCommand('bot.stop')}>
+            <button type="button" disabled>
               Stop
             </button>
           </div>
