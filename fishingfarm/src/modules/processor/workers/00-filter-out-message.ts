@@ -37,6 +37,7 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'ти вже на воді!',
   'недостатньо хутра!',
   'не можна купувати на воді!',
+  'ще не дозріло!',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
