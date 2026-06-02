@@ -17,7 +17,7 @@ type CreateValidateMessageAuthorWorkerHandlerOptions = {
 const WORKER_NAME = 'author';
 
 const writeDiscardLog = async (event: ChatEventEnvelope) => {
-  await writeWorkerLog({ workerName: WORKER_NAME, event });
+  await writeWorkerLog(WORKER_NAME, event);
 };
 
 const getParseWarnings = (event: ChatEventEnvelope) => {

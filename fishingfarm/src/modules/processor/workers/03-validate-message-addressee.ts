@@ -23,12 +23,7 @@ const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
 ]);
 
 const writeSuspiciousLog = async (event: ChatEventEnvelope) => {
-  await writeWorkerLog({
-    workerName: WORKER_NAME,
-    event,
-    separator: '----------------------------------------------------------------',
-    blankLineAfterSeparator: true,
-  });
+  await writeWorkerLog(WORKER_NAME, event);
 };
 
 export function createValidateMessageAddresseeWorkerHandler({
