@@ -21,6 +21,7 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'банк працює тільки на березі!',
   'дозрілих культур! !врожай (зігниють через',
   'невідома культура!',
+  'немає насіння!',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
