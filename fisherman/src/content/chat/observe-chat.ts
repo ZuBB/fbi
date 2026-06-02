@@ -93,7 +93,11 @@ export function observeChat({
     const event = parseChatMessage(messageElement);
 
     if (event) {
-      onMessage({ ...event, occuredAt: new Date(observedAtMs) });
+      onMessage({
+        ...event,
+        messageId: crypto.randomUUID(),
+        occuredAt: new Date(observedAtMs),
+      });
     }
   };
 

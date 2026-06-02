@@ -7,6 +7,7 @@ export interface MessageDetails {
 };
 
 export interface ChatEvent extends MessageDetails {
+  messageId: string;
   occuredAt: Date;
 };
 
