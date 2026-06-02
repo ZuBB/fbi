@@ -1,14 +1,8 @@
 import type { Database } from 'bun:sqlite';
 
-type TableInfoRow = {
-  name: string;
-};
+import { HOMKAS_FISHING_BOT_AUTHOR } from '../../shared/config/chat.js';
 
-const getTableColumns = (db: Database, tableName: string) =>
-  db
-    .query<TableInfoRow, []>(`PRAGMA table_info(${tableName})`)
-    .all()
-    .map((column) => column.name);
+const BOT_MESSAGE_TYPE_CHECK = `author != '${HOMKAS_FISHING_BOT_AUTHOR}' OR message_type IS NOT NULL`;
 
 const hasIndex = (db: Database, indexName: string) =>
   db
@@ -17,84 +11,19 @@ const hasIndex = (db: Database, indexName: string) =>
     )
     .get(indexName) !== null;
 
-const hasTable = (db: Database, tableName: string) =>
-  db
-    .query<{ name: string }, [string]>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?1",
-    )
-    .get(tableName) !== null;
-
-const ensureColumn = (
-  db: Database,
-  tableName: string,
-  columnName: string,
-  columnDefinition: string,
-) => {
-  const columns = new Set(getTableColumns(db, tableName));
-
-  if (columns.has(columnName)) {
-    return;
-  }
-
-  db.run(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDefinition}`);
-};
-
-const migrateLegacyRawChatMessages = (db: Database) => {
-  if (!hasTable(db, 'raw_chat_messages')) {
-    return;
-  }
-
-  db.run(`
-    INSERT OR IGNORE INTO chat_messages (
-      id,
-      message_id,
-      occured_at,
-      message_type,
-      author,
-      addressee,
-      message,
-      node_html,
-      inserted_at
-    )
-    SELECT
-      id,
-      NULL,
-      occured_at,
-      message_type,
-      COALESCE(author, ''),
-      addressee,
-      COALESCE(message, ''),
-      node_html,
-      inserted_at
-    FROM raw_chat_messages
-  `);
-};
-
 export async function ensureSchema(db: Database) {
   db.run(`
     CREATE TABLE IF NOT EXISTS chat_messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       message_id TEXT,
-      occured_at TEXT NOT NULL,
+      occured_at TEXT NOT NULL DEFAULT '',
       message_type TEXT,
       author TEXT NOT NULL DEFAULT '',
       addressee TEXT,
       message TEXT NOT NULL DEFAULT '',
-      node_html TEXT,
-      inserted_at TEXT NOT NULL
+      CHECK (${BOT_MESSAGE_TYPE_CHECK})
     )
   `);
-
-  ensureColumn(db, 'chat_messages', 'message_id', 'TEXT');
-  ensureColumn(db, 'chat_messages', 'occured_at', `TEXT NOT NULL DEFAULT ''`);
-  ensureColumn(db, 'chat_messages', 'message_type', 'TEXT');
-  ensureColumn(db, 'chat_messages', 'author', `TEXT NOT NULL DEFAULT ''`);
-  ensureColumn(db, 'chat_messages', 'addressee', 'TEXT');
-  ensureColumn(db, 'chat_messages', 'message', `TEXT NOT NULL DEFAULT ''`);
-  ensureColumn(db, 'chat_messages', 'node_html', 'TEXT');
-  ensureColumn(db, 'chat_messages', 'inserted_at', `TEXT NOT NULL DEFAULT ''`);
-
-  migrateLegacyRawChatMessages(db);
 
   if (!hasIndex(db, 'chat_messages_message_id_unique')) {
     db.run(`

@@ -56,9 +56,7 @@ export class ChatRepository {
           message_type,
           author,
           addressee,
-          message,
-          node_html,
-          inserted_at
+          message
         FROM chat_messages
         WHERE id > $id
         ORDER BY id ASC

@@ -6,16 +6,9 @@ export interface ChatMessagesTable {
   author: string;
   addressee: string | null;
   message: string;
-  node_html: string | null;
-  inserted_at: string;
 }
 
 export type ChatMessageRow = ChatMessagesTable;
-export type NewChatMessageRow = Omit<
-  ChatMessagesTable,
-  'id' | 'message_id' | 'node_html' | 'inserted_at'
-> & {
+export type NewChatMessageRow = Omit<ChatMessagesTable, 'id' | 'message_id'> & {
   message_id: string;
-  node_html?: string | null;
-  inserted_at?: string;
 };
