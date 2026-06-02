@@ -9,6 +9,7 @@ import type {
 } from '../../shared/protocol/chat.js';
 
 const CHAT_PIPELINE_VERSION = 1;
+const STATS_LOG_INTERVAL_MS = 5 * 60 * 1000;
 
 type ListenerService = ReturnType<typeof createListenerService>;
 
@@ -40,9 +41,26 @@ const createEnvelope = (
 
 export function createListenerService() {
   const validateQueue = createChatIngressQueue();
+  const stats = {
+    received: 0,
+    queued: 0,
+    discarded: 0,
+  };
+  let statsTimer: ReturnType<typeof setInterval> | null = null;
+
+  const logAndResetStats = () => {
+    logger.info('5 mins stats', stats);
+    stats.received = 0;
+    stats.queued = 0;
+    stats.discarded = 0;
+  };
 
   const app = new Elysia()
     .onError(({ code, error, path }) => {
+      if (path === runtimeConfig.listener.websocketPath) {
+        stats.discarded += 1;
+      }
+
       logger.error('Listener request failed', {
         code,
         path,
@@ -73,16 +91,12 @@ export function createListenerService() {
         logger.info('Chat listener client connected');
       },
       async message(_ws, message: ChatIngressPayload) {
+        stats.received += 1;
         const receivedAt = new Date().toISOString();
         const event = createEnvelope(message, receivedAt);
 
         await validateQueue.add('validate-chat-message', { event });
-
-        logger.info('Queued chat message for validation', {
-          messageId: event.messageId,
-          source: event.source,
-          occuredAt: event.originalEvent.occuredAt,
-        });
+        stats.queued += 1;
       },
       close(_ws, code, reason) {
         logger.info('Chat listener client disconnected', { code, reason });
@@ -96,6 +110,8 @@ export function createListenerService() {
         port: runtimeConfig.listener.port,
       });
 
+      statsTimer = setInterval(logAndResetStats, STATS_LOG_INTERVAL_MS);
+
       logger.info('Listener service listening', {
         host: runtimeConfig.host,
         port: runtimeConfig.listener.port,
@@ -104,6 +120,11 @@ export function createListenerService() {
       return server;
     },
     async stop() {
+      if (statsTimer) {
+        clearInterval(statsTimer);
+        statsTimer = null;
+      }
+
       await validateQueue.close();
     },
   };
