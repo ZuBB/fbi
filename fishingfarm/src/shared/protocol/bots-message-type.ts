@@ -68,6 +68,7 @@ export enum BotsMessageType {
   STEAL = 'steal',
 
   // OTHERS
+  WELCOME = 'welcome',
   ANNOUNCEMENT = 'announcement',
   INTELLIGENCE_RESULT = 'intelligence-result',
   INTELLIGENCE_NOT_READY = 'intelligence-not-ready',

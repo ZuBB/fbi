@@ -13,6 +13,7 @@ import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js'
 import { detectDailyQuestStatusDetector } from './detect-daily-quest-status.detector.js';
 import { detectSeedPlantedDetector } from './detect-seed-planted.detector.js';
 import { detectGuideDetector } from './detect-guide.detector.js';
+import { detectWelcomeDetector } from './detect-welcome.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -29,5 +30,6 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectStillGatheringDetector,
   detectStillMiningDetector,
   detectGuideDetector,
+  detectWelcomeDetector,
   detectUnknownOriginalTypeDetector,
 ];
