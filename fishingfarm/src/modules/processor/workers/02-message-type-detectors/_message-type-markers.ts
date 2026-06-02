@@ -26,7 +26,7 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🌾✅':  BotsMessageType.HARVEST_GATHERED,
   '🌾':  BotsMessageType.HARVEST_NOTE,
   '📢':  BotsMessageType.ANNOUNCEMENT,
-  '🍾':  BotsMessageType.ADHOC_QUEST,
+  '🍾':  BotsMessageType.BOTTLE_QUEST,
   '🍳':  BotsMessageType.COOK_MEAL,
   '🧪':  BotsMessageType.COOK_POTION,
   '💎':  BotsMessageType.BANK_DEPOSIT,

@@ -11,5 +11,5 @@ export const detectAdhocQuestStatusDetector: MessageTypeDetector = {
       message.endsWith(ADHOC_QUEST_STATUS_SUFFIX)
     );
   },
-  type: BotsMessageType.ADHOC_QUEST_STATUS,
+  type: BotsMessageType.BOTTLE_QUEST_STATUS,
 };
