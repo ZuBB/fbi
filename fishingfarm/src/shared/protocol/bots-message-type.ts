@@ -10,6 +10,7 @@ export enum BotsMessageType {
   FISHING_SAFETY = 'fishing-safety',
   FISHING_SADNESS = 'fishing-sadness',
   EPIC_CAUGHT = 'epic-caught',
+  LEGENDARY_CAUGHT = 'legendary-caught',
   ROD_NOT_READY = 'rod-not-ready',
   SUMMARY_OF_CATCH = 'summary-of-catch',
   FISH_ESCAPED = 'fish-escaped',
@@ -21,6 +22,8 @@ export enum BotsMessageType {
   REPOSITION = 'reposition',
   RETURN_FROM_FISHING = 'return-from-fishing',
   WEATHER = 'weather',
+  GULL_STEAL_FISH = 'gull-steal-fish',
+  PUSHED_TO_SHORE = 'pushed-to-shore',
 
   // WORK
   START_MINING = 'start-mining',
@@ -32,10 +35,12 @@ export enum BotsMessageType {
 
   // FARMING
   GARDEN = 'garden',
+  GARDEN_IMPROVED = 'garden-improved',
   SEED_PLANTED = 'seed-planted',
   HARVEST_NOTE = 'harvest-note',
   HARVEST_GATHERED = 'harvest-gathered',
   HARVEST_ROTTED = 'harvest-rotted',
+  NO_HARVEST_YET = 'no-harvest-yet',
 
   // RESOURCES
   INVENTORY = 'inventory',
@@ -78,9 +83,13 @@ export enum BotsMessageType {
   // OTHERS
   WELCOME = 'welcome',
   ANNOUNCEMENT = 'announcement',
+  EVENT_TWO_DAY_TOURNAMENT = 'event_two_day-tournament',
+  TOP_FUR_EARNERS = 'top_fur_earners',
   INTELLIGENCE_RESULT = 'intelligence-result',
   INTELLIGENCE_NOT_READY = 'intelligence-not-ready',
   ACHIEVEMENT = 'achievement',
   AQUARIUM = 'aquarium',
   GUIDE = 'guide',
+  TITULUS = 'titulus',
+  THIS_TITULUS_ALREADY_GONE = 'this-titulus-already-gone',
 };

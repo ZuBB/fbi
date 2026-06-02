@@ -17,6 +17,14 @@ import { detectWelcomeDetector } from './detect-welcome.detector.js';
 import { detectRequrryingQuestInDetector } from './detect-requrring-quest-in.detector.js';
 // import { detectDailyQuestCompletedDetector } from './detect-daily-quest-completed.detector.js';
 import { detectGatheringNotReadyDetector } from './detect-gathering-not-ready.detector.js';
+import { detectGullStealFishDetector } from './detect-gull-steal-fish.detector.js';
+import { detectPushedToShoreDetector } from './detect-pushed-to-shore.detector.js';
+import { detectMealCookedDetector } from './detect-meal-cooked.detector.js';
+import { detectGardenImprovedDetector } from './detect-garden-improved.detector.js';
+import { detectNoHarvestYetDetector } from './detect-no-harvest-yet.detector.js';
+import { detectThisTitulusAlreadyGoneDetector } from './detect-this-titulus-alreadygone.detector.js';
+import { detectEventTwoDayTournamentDetector } from './detect-event-two-day-tournament.detector.js';
+import { detectTopFurEarnersDetector } from './detect-top-fur-earners.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -36,6 +44,15 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectGuideDetector,
   detectWelcomeDetector,
   detectGatheringNotReadyDetector,
+  detectGullStealFishDetector,
+  detectPushedToShoreDetector,
+  detectMealCookedDetector,
+  detectGardenImprovedDetector,
+  detectNoHarvestYetDetector,
+  detectThisTitulusAlreadyGoneDetector,
+  detectEventTwoDayTournamentDetector,
+  detectTopFurEarnersDetector,
+  // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,
 ];

@@ -35,7 +35,6 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'ти вже на воді!',
   'недостатньо хутра!',
   'не можна купувати на воді!',
-  'ще не дозріло!',
   'ти зараз збираєш',
   'у тебе немає',
   // TODO this need to be tested

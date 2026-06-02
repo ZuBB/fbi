@@ -24,6 +24,8 @@ const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
   BotsMessageType.PROBABLE_FISH1,
   BotsMessageType.PROBABLE_FISH2,
   BotsMessageType.DAILY_QUEST_OPTIONS,
+  BotsMessageType.EVENT_TWO_DAY_TOURNAMENT,
+  BotsMessageType.TOP_FUR_EARNERS,
 ]);
 
 const writeSuspiciousLog = async (event: MessageEventEnvelope) => {

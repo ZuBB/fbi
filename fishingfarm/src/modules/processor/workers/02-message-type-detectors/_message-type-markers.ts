@@ -7,6 +7,7 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🎣💀': BotsMessageType.FISHING_SADNESS,
   '🎣👖': BotsMessageType.FISHING_SAFETY,
   '🎣🔥': BotsMessageType.EPIC_CAUGHT,
+  '🎣✨': BotsMessageType.LEGENDARY_CAUGHT,
   '🐟💥': BotsMessageType.FISH_ESCAPED,
   '🎣 🌙': BotsMessageType.PROBABLE_FISH1,
   '🎣 ☀️': BotsMessageType.PROBABLE_FISH2,
@@ -29,11 +30,13 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🍳':  BotsMessageType.COOK_MEAL,
   '🧪':  BotsMessageType.COOK_POTION,
   '💎':  BotsMessageType.BANK_DEPOSIT,
-  '🏆':  BotsMessageType.ACHIEVEMENT,
+  // TODO: This trophy marker is too broad; add specific trophy-message detectors before generic marker detectors.
+  // '🏆':  BotsMessageType.ACHIEVEMENT,
   '🐠':  BotsMessageType.AQUARIUM,
   '🏘️': BotsMessageType.HOME,
   '🎁': BotsMessageType.DAILY_BONUS,
-  '🍲': BotsMessageType.MEAL_COOKED,
+  // TODO test this
+  '🍲': BotsMessageType.COOK_MEAL,
   '🌱': BotsMessageType.GARDEN,
   '🥀': BotsMessageType.HARVEST_ROTTED,
   '🚣': BotsMessageType.RETURN_FROM_FISHING,
@@ -42,4 +45,5 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '📜✅': BotsMessageType.BOTTLE_QUEST_COMPLETED,
   '🏦': BotsMessageType.BANK,
   '📋✅': BotsMessageType.DAILY_QUEST_COMPLETED,
+  '👑': BotsMessageType.TITULUS,
 };
