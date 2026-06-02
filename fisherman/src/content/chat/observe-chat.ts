@@ -1,14 +1,16 @@
+import type { ChatSelectors } from '@/src/shared/config/chat.config';
 import { parseChatMessage } from '@/src/content/chat/parse-chat-message';
 import type { ChatEvent } from '@/src/shared/protocol/chat';
 
 type ObserveChatOptions = {
   chatLogContainerSelector: string;
   chatMessageSelector: string;
+  chatMessageRootSelector: string;
+  chatSelectors: ChatSelectors;
   onMessage: (event: ChatEvent) => void;
 };
 
 const DUPLICATE_SUPPRESSION_MS = 5000;
-const CHAT_MESSAGE_ROOT_SELECTOR = '[data-a-target="chat-line-message"]';
 
 const getChatMessageElement = (
   element: Element,
@@ -22,9 +24,9 @@ const getChatMessageElement = (
 };
 
 const getMessageSignature = (messageElement: Element) =>
-  {
+  (chatMessageRootSelector: string) => {
     const messageRoot =
-      messageElement.closest(CHAT_MESSAGE_ROOT_SELECTOR) ?? messageElement;
+      messageElement.closest(chatMessageRootSelector) ?? messageElement;
 
     return [
       messageRoot.getAttribute('data-a-user') ?? '',
@@ -36,6 +38,8 @@ const getMessageSignature = (messageElement: Element) =>
 export function observeChat({
   chatLogContainerSelector,
   chatMessageSelector,
+  chatMessageRootSelector,
+  chatSelectors,
   onMessage,
 }: ObserveChatOptions) {
   const seenElements = new WeakSet<Element>();
@@ -43,7 +47,7 @@ export function observeChat({
   let rootObserver: MutationObserver | null = null;
 
   const isDuplicateMessage = (messageElement: Element, observedAtMs: number) => {
-    const signature = getMessageSignature(messageElement);
+    const signature = getMessageSignature(messageElement)(chatMessageRootSelector);
 
     if (!signature) {
       return true;
@@ -89,7 +93,10 @@ export function observeChat({
 
     seenElements.add(messageElement);
 
-    const event = parseChatMessage(messageElement, { observedAtMs });
+    const event = parseChatMessage(messageElement, {
+      observedAtMs,
+      selectors: chatSelectors,
+    });
 
     if (event) {
       onMessage(event);

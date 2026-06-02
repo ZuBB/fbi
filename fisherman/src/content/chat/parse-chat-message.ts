@@ -1,26 +1,32 @@
+import type { ChatSelectors } from '@/src/shared/config/chat.config';
 import type { ChatEvent } from '@/src/shared/protocol/chat';
 
 type ParseChatMessageOptions = {
   observedAtMs: number;
+  selectors: ChatSelectors;
 };
-
-const CHAT_MESSAGE_ROOT_SELECTOR = '[data-a-target="chat-line-message"]';
 
 const readText = (element: Element, selector: string) =>
   element.querySelector<HTMLElement>(selector)?.innerText.trim() ?? '';
 
 export function parseChatMessage(
   messageElement: Element,
-  { observedAtMs }: ParseChatMessageOptions,
+  { observedAtMs, selectors }: ParseChatMessageOptions,
 ): ChatEvent | null {
+  const { messageRootContainer } = selectors;
+  const { textBlockContainer } = messageRootContainer;
   const messageRoot =
-    messageElement.closest(CHAT_MESSAGE_ROOT_SELECTOR) ?? messageElement;
-  const author = readText(messageRoot, '.chat-author__display-name');
-  const addressee = readText(messageRoot, '.mention-fragment') || undefined;
+    messageElement.closest(messageRootContainer.self) ?? messageElement;
+  const textBlock =
+    (messageElement.matches(textBlockContainer.self)
+      ? messageElement
+      : messageRoot.querySelector(textBlockContainer.self)) ?? messageElement;
+  const author = readText(messageRoot, messageRootContainer.author);
+  const messageType = readText(textBlock, textBlockContainer.messageType) || undefined;
+  const addressee = readText(textBlock, textBlockContainer.addressee) || undefined;
   const message =
-    readText(messageRoot, '[data-a-target="chat-message-text"]') ||
-    readText(messageElement, '[data-a-target="chat-message-text"]') ||
-    messageElement.textContent?.replace(/\s+/g, ' ').trim() ||
+    readText(textBlock, textBlockContainer.messageText) ||
+    textBlock.textContent?.replace(/\s+/g, ' ').trim() ||
     '';
 
   if (!author || !message) {
@@ -30,6 +36,7 @@ export function parseChatMessage(
   return {
     occuredAt: new Date(observedAtMs),
     author,
+    messageType,
     addressee,
     message,
   };

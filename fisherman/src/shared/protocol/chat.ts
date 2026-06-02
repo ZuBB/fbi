@@ -2,6 +2,7 @@ export type ChatEvent = {
   occuredAt: Date;
   // nodeHTML: string;
   author: string;
+  messageType?: string;
   addressee?: string;
   message: string;
 };
