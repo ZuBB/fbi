@@ -11,7 +11,7 @@ type CreateNormalizeMessageWorkerHandlerOptions = {
 };
 
 const WORKER_NAME = 'normalize-message';
-const MESSAGE_PREFIX_TO_TRIM = ', ';
+const PREFIXES_TO_TRIM = [', ', ' !'];
 
 export function createNormalizeMessageWorkerHandler({
   logger,
@@ -20,9 +20,13 @@ export function createNormalizeMessageWorkerHandler({
   return async (job: { data: MessageJobData }) => {
     const { event: sourceEvent } = job.data;
     const { originalEvent } = sourceEvent;
-    const message = originalEvent.message.startsWith(MESSAGE_PREFIX_TO_TRIM)
-      ? originalEvent.message.slice(MESSAGE_PREFIX_TO_TRIM.length)
-      : originalEvent.message;
+    let message = originalEvent.message
+
+    for (const prefix of PREFIXES_TO_TRIM) {
+      if (message.startsWith(prefix)) {
+        message = message.slice(prefix.length);
+      }
+    }
 
     const event: MessageEventEnvelope = {
       ...sourceEvent,
