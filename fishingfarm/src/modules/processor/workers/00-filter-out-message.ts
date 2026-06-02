@@ -28,6 +28,7 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'напої тепер готуються вдома',
   'не вистачає',
   'немає знайдених позицій',
+  'ще один баф і ліміт',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
