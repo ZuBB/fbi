@@ -2,7 +2,7 @@ import type { Database } from 'bun:sqlite';
 
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import { createLogger } from '../../shared/logging/logger.js';
-import { ChatRepository } from './chat-repository.js';
+import { ChatRepository } from '../../shared/chat/chat-repository.js';
 
 type DeciderServiceOptions = {
   db: Database;

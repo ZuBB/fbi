@@ -12,7 +12,7 @@ import {
 } from '../../infra/queue/chat-queues.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import { createLogger } from '../../shared/logging/logger.js';
-import { ChatRepository } from './chat-repository.js';
+import { ChatRepository } from '../../shared/chat/chat-repository.js';
 import { createDecipherMessageTypeWorkerHandler } from './workers/02-decipher-bots-message-type.js';
 import { createValidateMessageAuthorWorkerHandler } from './workers/01-validate-message-author.js';
 import { createValidateMessageAddresseeWorkerHandler } from './workers/03-validate-message-addressee.js';

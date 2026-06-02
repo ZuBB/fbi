@@ -1,17 +1,17 @@
-import { createDatabase } from './infra/db/client.js';
-import { ensureSchema } from './infra/db/ensure-schema.js';
-import { ensureDirectory } from './shared/fs/ensure-data-dir.js';
-import { runtimeConfig } from './shared/config/runtime.js';
-import { createProcessorService } from './modules/chat/processor-service.js';
+import { createDatabase } from '../../infra/db/client.js';
+import { ensureSchema } from '../../infra/db/ensure-schema.js';
+import { ensureDirectory } from '../../shared/fs/ensure-data-dir.js';
+import { runtimeConfig } from '../../shared/config/runtime.js';
+import { createDeciderService } from './decider-service.js';
 
 async function bootstrap() {
-  console.info('[processor] using sqlite db', runtimeConfig.sqlite.filePath);
+  console.info('[decider] using sqlite db', runtimeConfig.sqlite.filePath);
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
 
   const db = createDatabase();
   await ensureSchema(db);
 
-  const service = createProcessorService({ db });
+  const service = createDeciderService({ db });
 
   await service.start();
 
@@ -26,7 +26,7 @@ async function bootstrap() {
 }
 
 bootstrap().catch((error) => {
-  console.error('[processor] bootstrap failed', {
+  console.error('[decider] bootstrap failed', {
     filePath: runtimeConfig.sqlite.filePath,
     dataDir: runtimeConfig.sqlite.dataDir,
     error,

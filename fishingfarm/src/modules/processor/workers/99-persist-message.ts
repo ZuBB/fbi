@@ -1,6 +1,6 @@
 import { createLogger } from '../../../shared/logging/logger.js';
 import type { ChatPersistedJobData } from '../../../shared/protocol/chat.js';
-import { ChatRepository } from '../chat-repository.js';
+import { ChatRepository } from '../../../shared/chat/chat-repository.js';
 
 type Logger = ReturnType<typeof createLogger>;
 

@@ -1,5 +1,5 @@
-import { runtimeConfig } from './shared/config/runtime.js';
-import { createListenerService } from './modules/chat/listener-service.js';
+import { runtimeConfig } from '../../shared/config/runtime.js';
+import { createListenerService } from './listener-service.js';
 
 async function bootstrap() {
   const service = createListenerService();
