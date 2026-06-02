@@ -49,7 +49,11 @@ export function createListenerService() {
   let statsTimer: ReturnType<typeof setInterval> | null = null;
 
   const logAndResetStats = () => {
-    logger.info('5 mins stats', stats);
+    const { received, queued, discarded } = stats;
+    const types = [`received: ${received}`, `queued: ${queued}`, `discarded: ${discarded}`];
+
+    logger.info('5 mins stats: ', types.join(', '));
+
     stats.received = 0;
     stats.queued = 0;
     stats.discarded = 0;
@@ -105,17 +109,13 @@ export function createListenerService() {
 
   return {
     async start() {
-      const server = app.listen({
-        hostname: runtimeConfig.host,
-        port: runtimeConfig.listener.port,
-      });
+      const hostname = runtimeConfig.host;
+      const port = runtimeConfig.listener.port;
+      const server = app.listen({ hostname, port });
 
       statsTimer = setInterval(logAndResetStats, STATS_LOG_INTERVAL_MS);
 
-      logger.info('Listener service listening', {
-        host: runtimeConfig.host,
-        port: runtimeConfig.listener.port,
-      });
+      logger.info(`Listener service listening at ${hostname}:${port}`);
 
       return server;
     },

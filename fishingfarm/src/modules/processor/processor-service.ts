@@ -53,7 +53,11 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
   const persistedQueue = createChatPersistedQueue();
   const persistMessageQueue = createChatPersistMessageQueue();
   const logAndResetStats = () => {
-    logger.info('5 mins stats', stats);
+    const { received, persisted, discarded } = stats;
+    const types = [`received: ${received}`, `persisted: ${persisted}`, `discarded: ${discarded}`];
+
+    logger.info('5 mins stats:', types.join(', '));
+
     stats.received = 0;
     stats.persisted = 0;
     stats.discarded = 0;
@@ -117,16 +121,9 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
   return {
     async start() {
       statsTimer = setInterval(logAndResetStats, STATS_LOG_INTERVAL_MS);
+      const qAmount = Object.keys(runtimeConfig.queue).length;
 
-      logger.info('Processor service started', {
-        filterOutQueue: runtimeConfig.queue.chatValidate,
-        normalizeMessageQueue: runtimeConfig.queue.chatNormalizeMessage,
-        validateAuthorQueue: runtimeConfig.queue.chatValidateAuthor,
-        decipherMessageTypeQueue: runtimeConfig.queue.chatDecipherMessageType,
-        validateAddresseeQueue: runtimeConfig.queue.chatValidateAddressee,
-        validateMessageTypeQueue: runtimeConfig.queue.chatPersisted,
-        persistMessageQueue: runtimeConfig.queue.chatPersistMessage,
-      });
+      logger.info('Processor service started; queues initialized:', qAmount);
     },
     async stop() {
       if (statsTimer) {
