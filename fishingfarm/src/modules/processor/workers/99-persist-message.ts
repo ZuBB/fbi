@@ -35,11 +35,5 @@ export function createPersistMessageWorkerHandler({
       message: event.originalEvent.message,
     });
     onPersisted?.();
-
-    logger.info('Persisted chat message', {
-      worker: WORKER_NAME,
-      messageId: event.messageId,
-      occuredAt: event.originalEvent.occuredAt,
-    });
   };
 }
