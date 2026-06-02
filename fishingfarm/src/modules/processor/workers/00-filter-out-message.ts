@@ -17,7 +17,8 @@ const FILTERED_OUT_MESSAGE_SET = new Set<string>([
   'а'
 ]);
 const FILTERED_OUT_MESSAGE_PARTS = new Set([
-  'банк працює тільки на березі!'
+  'банк працює тільки на березі!',
+  'дозрілих культур! !врожай (зігниють через',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
