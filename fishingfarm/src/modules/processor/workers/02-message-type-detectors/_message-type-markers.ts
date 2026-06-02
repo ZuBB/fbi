@@ -2,6 +2,7 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 
 export const MESSAGE_TYPE_BY_MARKER = {
   '🚔🐟': BotsMessageType.FISHING_POLICE,
+  '✅':  BotsMessageType.POLICE_CHECK_PASSED,
   // TODO subcases
   '🎣💀': BotsMessageType.FISHING_SADNESS,
   '🎣👖': BotsMessageType.FISHING_SAFETY,
