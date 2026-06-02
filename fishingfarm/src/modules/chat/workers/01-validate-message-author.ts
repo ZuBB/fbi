@@ -1,5 +1,3 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import type { Queue } from 'bullmq';
 
 import { createLogger } from '../../../shared/logging/logger.js';
@@ -8,6 +6,7 @@ import type {
   ChatEventEnvelope,
   ChatValidateJobData,
 } from '../../../shared/protocol/chat.js';
+import { writeWorkerLog } from './write-worker-log.js';
 
 type Logger = ReturnType<typeof createLogger>;
 
@@ -17,29 +16,9 @@ type CreateValidateMessageAuthorWorkerHandlerOptions = {
 };
 
 const WORKER_NAME = 'author';
-const WORKER_LOG_DIR = path.resolve(process.cwd(), 'logs', WORKER_NAME);
-
-const toDiscardLogFilename = (occuredAt: string) =>
-  `${occuredAt.replace(/[:/\\]/g, '-')}.log`;
 
 const writeDiscardLog = async (event: ChatEventEnvelope) => {
-  await mkdir(WORKER_LOG_DIR, { recursive: true });
-
-  const { nodeHTML, ...originalEventWithoutNodeHtml } = event.originalEvent;
-  const logPayload = {
-    ...event,
-    originalEvent: originalEventWithoutNodeHtml,
-  };
-  const filePath = path.join(
-    WORKER_LOG_DIR,
-    toDiscardLogFilename(event.originalEvent.occuredAt),
-  );
-
-  await writeFile(
-    filePath,
-    `${JSON.stringify(logPayload, null, 2)}\n\n----\n${nodeHTML}\n`,
-    'utf8',
-  );
+  await writeWorkerLog({ workerName: WORKER_NAME, event });
 };
 
 const getParseWarnings = (event: ChatEventEnvelope) => {

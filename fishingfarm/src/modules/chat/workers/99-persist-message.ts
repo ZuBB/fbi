@@ -29,7 +29,8 @@ export function createPersistMessageWorkerHandler({
       author: event.originalEvent.author,
       message: event.originalEvent.message,
       addressee: event.originalEvent.addressee,
-      message_type: event.originalEvent.messageType,
+      message_type:
+        event.transformedEvent.messageType ?? event.originalEvent.messageType,
       node_html: event.originalEvent.nodeHTML,
       occured_at: event.originalEvent.occuredAt,
       inserted_at: event.serviceFields.receivedAt,
