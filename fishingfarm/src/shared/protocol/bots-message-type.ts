@@ -53,6 +53,7 @@ export enum BotsMessageType {
   BUFFS_DETAILS = 'buffs-details',
 
   // BUILDINGS
+  BANK = 'bank',
   BANK_DEPOSIT = 'bank-deposit',
   HOME = 'home',
 
