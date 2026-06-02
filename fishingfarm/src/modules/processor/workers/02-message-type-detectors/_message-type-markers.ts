@@ -1,0 +1,27 @@
+import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+
+export const MESSAGE_TYPE_BY_MARKER = {
+  '🚔🐟': BotsMessageType.FISHING_POLICE,
+  // TODO subcases
+  '🎣💀': BotsMessageType.FISHING_SADNESS,
+  '🎣👖': BotsMessageType.FISHING_SAFETY,
+  '🎣🔥': BotsMessageType.EPIC_CAUGHT,
+  '🐟💥': BotsMessageType.FISH_ESCAPED,
+  '🎣 🌙': BotsMessageType.PROBABLE_FISH1,
+  '🎣':  BotsMessageType.FISH,
+
+  '🏪':  BotsMessageType.GOODS_AVAILABILITY,
+  '🌍':  BotsMessageType.WEEKLY_QUEST_INFO,
+  '🌤️':  BotsMessageType.WEATHER,
+  '🗺️':  BotsMessageType.INTELLIGENCE_RESULT,
+  '💰':  BotsMessageType.SOLD_GOODS,
+  '✨':  BotsMessageType.BUFFS_SUMMARY,
+  '🎒':  BotsMessageType.INVENTORY,
+  '⚓':  BotsMessageType.REPOSITION,
+  '⛏️':  BotsMessageType.MINING,
+  '🌿':  BotsMessageType.GATHERING,
+  '🌾✅':  BotsMessageType.HARVEST_GATHERED,
+  '🌾':  BotsMessageType.HARVEST_NOTE,
+  '📢':  BotsMessageType.ANNOUNCEMENT,
+  '🍾':  BotsMessageType.ADHOC_QUEST,
+};

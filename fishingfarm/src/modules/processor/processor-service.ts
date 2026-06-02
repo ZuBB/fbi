@@ -17,8 +17,8 @@ import {
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import { createLogger } from '../../shared/logging/logger.js';
 import { ChatRepository } from '../../shared/chat/chat-repository.js';
+import { createDetectBotMessageTypeWorkerHandler } from './workers/02-detect-bot-message-type.js';
 import { createFilterOutMessageWorkerHandler } from './workers/00-filter-out-message.js';
-import { createDecipherMessageTypeWorkerHandler } from './workers/02-decipher-bots-message-type.js';
 import { createValidateMessageAuthorWorkerHandler } from './workers/01-validate-message-author.js';
 import { createValidateMessageAddresseeWorkerHandler } from './workers/03-validate-message-addressee.js';
 import { createValidateMessageTypeWorkerHandler } from './workers/04-validate-message-type.js';
@@ -76,7 +76,7 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
     }),
   );
   const decipherMessageTypeWorker = createChatDecipherMessageTypeWorker(
-    createDecipherMessageTypeWorkerHandler({
+    createDetectBotMessageTypeWorkerHandler({
       logger,
       validateAddresseeQueue,
     }),

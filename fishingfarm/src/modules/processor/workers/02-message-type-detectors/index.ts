@@ -1,0 +1,13 @@
+import { detectByMessagePrefixDetector } from './detect-by-message-prefix.detector.js';
+import { detectByOriginalTypeDetector } from './detect-by-original-type.detector.js';
+import { detectProfileResponseDetector } from './detect-profile-response.detector.js';
+import { detectRodNotReadyDetector } from './detect-rod-not-ready.detector.js';
+import { detectUnknownOriginalTypeDetector } from './detect-unknown-original-type.detector.js';
+
+export const MESSAGE_TYPE_DETECTORS = [
+  detectByOriginalTypeDetector,
+  detectUnknownOriginalTypeDetector,
+  detectByMessagePrefixDetector,
+  detectProfileResponseDetector,
+  detectRodNotReadyDetector,
+];
