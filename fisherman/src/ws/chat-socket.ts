@@ -10,7 +10,7 @@ export class ChatSocket extends BaseWebSocket<
   ChatSocketIncoming,
   ChatSocketOutgoing
 > {
-  constructor(url = runtimeConfig.chat.socketUrl) {
+  constructor(url = runtimeConfig.chat.socket.url) {
     super({
       name: 'chat',
       url,

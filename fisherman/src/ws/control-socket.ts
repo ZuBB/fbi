@@ -6,7 +6,7 @@ import type {
 import { BaseWebSocket } from '@/src/ws/base-websocket';
 
 export class ControlSocket extends BaseWebSocket<ControlEvent, ControlCommand> {
-  constructor(url = runtimeConfig.dashboard.socketUrl) {
+  constructor(url = runtimeConfig.dashboard.socket.url) {
     super({
       name: 'control',
       url,

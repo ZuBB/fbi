@@ -64,8 +64,8 @@ export async function startAddon(ctx: ContentScriptContext) {
   await mountOverlay({ ctx, store, controlSocket });
 
   observeChat({
-    chatLogContainerSelector: runtimeConfig.chat.logContainerSelector,
-    chatMessageSelector: runtimeConfig.chat.messageSelector,
+    chatLogContainerSelector: runtimeConfig.chat.selectors.log,
+    chatMessageSelector: runtimeConfig.chat.selectors.message,
     onMessage: (event) => {
       store.patch({
         lastChatEventAt: event.occuredAt.getTime(),
