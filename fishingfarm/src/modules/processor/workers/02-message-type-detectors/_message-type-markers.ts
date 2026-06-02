@@ -31,4 +31,5 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🧪':  BotsMessageType.COOK_POTION,
   '💎':  BotsMessageType.BANK_DEPOSIT,
   '🏆':  BotsMessageType.ACHIEVEMENT,
+  '🐠':  BotsMessageType.AQUARIUM,
 };

@@ -64,4 +64,5 @@ export enum BotsMessageType {
   INTELLIGENCE_RESULT = 'intelligence-result',
   INTELLIGENCE_NOT_READY = 'intelligence-not-ready',
   ACHIEVEMENT = 'achievement',
+  AQUARIUM = 'aquarium',
 }
