@@ -22,8 +22,10 @@ export enum BotsMessageType {
   WEATHER = 'weather',
 
   // WORK
-  MINING = 'mining',
-  GATHERING = 'gathering',
+  START_MINING = 'start-mining',
+  STILL_MINING = 'still-mining',
+  START_GATHERING = 'start-gathering',
+  STILL_GATHERING = 'still-gathering',
 
   // FARMING
   SEED_PLANTED = 'seed-planted',
