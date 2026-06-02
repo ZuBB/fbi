@@ -8,6 +8,7 @@ type ObserveChatOptions = {
 };
 
 const DUPLICATE_SUPPRESSION_MS = 5000;
+const CHAT_MESSAGE_ROOT_SELECTOR = '[data-a-target="chat-line-message"]';
 
 const getChatMessageElement = (
   element: Element,
@@ -21,11 +22,16 @@ const getChatMessageElement = (
 };
 
 const getMessageSignature = (messageElement: Element) =>
-  [
-    messageElement.getAttribute('data-a-user') ?? '',
-    messageElement.getAttribute('aria-label') ?? '',
-    messageElement.innerHTML.replace(/\s+/g, ' ').trim(),
-  ].join('|');
+  {
+    const messageRoot =
+      messageElement.closest(CHAT_MESSAGE_ROOT_SELECTOR) ?? messageElement;
+
+    return [
+      messageRoot.getAttribute('data-a-user') ?? '',
+      messageRoot.getAttribute('aria-label') ?? '',
+      messageRoot.innerHTML.replace(/\s+/g, ' ').trim(),
+    ].join('|');
+  };
 
 export function observeChat({
   chatLogContainerSelector,
@@ -102,8 +108,21 @@ export function observeChat({
     });
   };
 
+  const markExistingMessagesAsSeen = (chatLogContainer: Element) => {
+    const observedAtMs = Date.now();
+
+    chatLogContainer.querySelectorAll(chatMessageSelector).forEach((messageNode) => {
+      seenElements.add(messageNode);
+      isDuplicateMessage(messageNode, observedAtMs);
+    });
+  };
+
   const observeTarget = (target: Element) => {
     rootObserver?.disconnect();
+
+    // Treat the current chat log snapshot as backlog so only later additions
+    // are forwarded to the backend.
+    markExistingMessagesAsSeen(target);
 
     // Once the chat log exists, observe only that subtree for new message nodes.
     rootObserver = new MutationObserver(processChatLogMutations);
