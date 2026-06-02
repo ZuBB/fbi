@@ -4,6 +4,7 @@ import type { Queue } from 'bullmq';
 
 import { HOMKAS_FISHING_BOT_AUTHOR } from '../../../shared/config/chat.js';
 import { createLogger } from '../../../shared/logging/logger.js';
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type {
   ChatEventEnvelope,
   ChatPersistedJobData,
@@ -49,8 +50,11 @@ export function createValidateMessageAddresseeWorkerHandler({
 }: CreateValidateMessageAddresseeWorkerHandlerOptions) {
   return async (job: { data: ChatValidateAddresseeJobData }) => {
     const addresseeMissing = !job.data.event.originalEvent.addressee?.trim();
+    const marketMessage =
+      job.data.event.transformedEvent.messageType === BotsMessageType.MARKET;
     const addresseeRequired =
-      job.data.event.originalEvent.author === HOMKAS_FISHING_BOT_AUTHOR;
+      job.data.event.originalEvent.author === HOMKAS_FISHING_BOT_AUTHOR &&
+      !marketMessage;
     const warnings = [...job.data.event.serviceFields.parseWarnings];
 
     if (addresseeRequired && addresseeMissing) {
