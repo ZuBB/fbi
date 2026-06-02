@@ -1,19 +1,5 @@
 import { socketOptions } from './socket.config';
 
-export type ChatSelectors = {
-  log: string;
-  messageRootContainer: {
-    self: string;
-    author: string;
-    textBlockContainer: {
-      self: string;
-      messageType: string;
-      addressee: string;
-      messageText: string;
-    };
-  };
-};
-
 export const chatConfig = {
   socket: {
     url: 'ws://127.0.0.1:8081/chat',

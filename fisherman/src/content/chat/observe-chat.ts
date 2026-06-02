@@ -1,4 +1,3 @@
-import type { ChatSelectors } from '@/src/shared/config/chat.config';
 import { parseChatMessage } from '@/src/content/chat/parse-chat-message';
 import type { ChatEvent } from '@/src/shared/protocol/chat';
 
@@ -6,7 +5,6 @@ type ObserveChatOptions = {
   chatLogContainerSelector: string;
   chatMessageSelector: string;
   chatMessageRootSelector: string;
-  chatSelectors: ChatSelectors;
   onMessage: (event: ChatEvent) => void;
 };
 
@@ -39,7 +37,6 @@ export function observeChat({
   chatLogContainerSelector,
   chatMessageSelector,
   chatMessageRootSelector,
-  chatSelectors,
   onMessage,
 }: ObserveChatOptions) {
   const seenElements = new WeakSet<Element>();
@@ -93,13 +90,10 @@ export function observeChat({
 
     seenElements.add(messageElement);
 
-    const event = parseChatMessage(messageElement, {
-      observedAtMs,
-      selectors: chatSelectors,
-    });
+    const event = parseChatMessage(messageElement);
 
     if (event) {
-      onMessage(event);
+      onMessage({ ...event, occuredAt: new Date(observedAtMs) });
     }
   };
 

@@ -1,10 +1,12 @@
-export type ChatEvent = {
-  occuredAt: Date;
-  // nodeHTML: string;
+export interface MessageDetails {
   author: string;
-  messageType?: string;
-  addressee?: string;
   message: string;
+  messageType: string | null;
+  addressee: string | null;
+};
+
+export interface ChatEvent extends MessageDetails {
+  occuredAt: Date;
 };
 
 export type ChatSocketIncoming =

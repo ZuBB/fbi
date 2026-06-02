@@ -67,7 +67,6 @@ export async function startAddon(ctx: ContentScriptContext) {
     chatLogContainerSelector: runtimeConfig.chat.selectors.log,
     chatMessageSelector: runtimeConfig.chat.selectors.messageRootContainer.textBlockContainer.self,
     chatMessageRootSelector: runtimeConfig.chat.selectors.messageRootContainer.self,
-    chatSelectors: runtimeConfig.chat.selectors,
     onMessage: (event) => {
       store.patch({
         lastChatEventAt: event.occuredAt.getTime(),
