@@ -5,8 +5,7 @@ import { createLogger } from '../../../shared/logging/logger.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type {
   ChatEventEnvelope,
-  ChatPersistedJobData,
-  ChatValidateAddresseeJobData,
+  ChatJobData,
 } from '../../../shared/protocol/chat.js';
 import { writeWorkerLog } from '../utils/write-worker-log.js';
 
@@ -14,7 +13,7 @@ type Logger = ReturnType<typeof createLogger>;
 
 type CreateValidateMessageAddresseeWorkerHandlerOptions = {
   logger: Logger;
-  persistedQueue: Queue<ChatPersistedJobData, unknown, string>;
+  persistedQueue: Queue<ChatJobData, unknown, string>;
 };
 
 const WORKER_NAME = 'addressee';
@@ -36,7 +35,7 @@ export function createValidateMessageAddresseeWorkerHandler({
   logger,
   persistedQueue,
 }: CreateValidateMessageAddresseeWorkerHandlerOptions) {
-  return async (job: { data: ChatValidateAddresseeJobData }) => {
+  return async (job: { data: ChatJobData }) => {
     const addresseeMissing = !job.data.event.originalEvent.addressee?.trim();
     const addresseeOptionalMessageType = job.data.event.transformedEvent.messageType;
     const addresseeRequired =

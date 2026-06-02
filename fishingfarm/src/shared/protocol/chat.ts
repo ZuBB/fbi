@@ -32,18 +32,6 @@ export type ChatEventEnvelope = {
   };
 };
 
-export type ChatValidateJobData = {
-  event: ChatEventEnvelope;
-};
-
-export type ChatDecipherMessageTypeJobData = {
-  event: ChatEventEnvelope;
-};
-
-export type ChatValidateAddresseeJobData = {
-  event: ChatEventEnvelope;
-};
-
-export type ChatPersistedJobData = {
+export type ChatJobData = {
   event: ChatEventEnvelope;
 };

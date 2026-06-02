@@ -2,9 +2,8 @@ import type { Queue } from 'bullmq';
 
 import { createLogger } from '../../../shared/logging/logger.js';
 import type {
-  ChatDecipherMessageTypeJobData,
   ChatEventEnvelope,
-  ChatValidateJobData,
+  ChatJobData,
 } from '../../../shared/protocol/chat.js';
 import { writeWorkerLog } from '../utils/write-worker-log.js';
 
@@ -12,7 +11,7 @@ type Logger = ReturnType<typeof createLogger>;
 
 type CreateValidateMessageAuthorWorkerHandlerOptions = {
   logger: Logger;
-  decipherMessageTypeQueue: Queue<ChatDecipherMessageTypeJobData, unknown, string>;
+  decipherMessageTypeQueue: Queue<ChatJobData, unknown, string>;
 };
 
 const WORKER_NAME = 'author';
@@ -52,7 +51,7 @@ export function createValidateMessageAuthorWorkerHandler({
   logger,
   decipherMessageTypeQueue,
 }: CreateValidateMessageAuthorWorkerHandlerOptions) {
-  return async (job: { data: ChatValidateJobData }) => {
+  return async (job: { data: ChatJobData }) => {
     const warnings = [
       ...job.data.event.serviceFields.parseWarnings,
       ...getParseWarnings(job.data.event),
