@@ -18,6 +18,10 @@ type CreateValidateMessageAddresseeWorkerHandlerOptions = {
 };
 
 const WORKER_NAME = 'addressee';
+const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
+  BotsMessageType.MARKET_GOODS_AVAILABILITY,
+  BotsMessageType.WEEKLY_QUEST_INFO,
+]);
 
 const writeSuspiciousLog = async (event: ChatEventEnvelope) => {
   await writeWorkerLog({
@@ -34,11 +38,13 @@ export function createValidateMessageAddresseeWorkerHandler({
 }: CreateValidateMessageAddresseeWorkerHandlerOptions) {
   return async (job: { data: ChatValidateAddresseeJobData }) => {
     const addresseeMissing = !job.data.event.originalEvent.addressee?.trim();
-    const marketMessage =
-      job.data.event.transformedEvent.messageType === BotsMessageType.MARKET;
+    const addresseeOptionalMessageType = job.data.event.transformedEvent.messageType;
     const addresseeRequired =
       job.data.event.originalEvent.author === HOMKAS_FISHING_BOT_AUTHOR &&
-      !marketMessage;
+      !(
+        addresseeOptionalMessageType &&
+        MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE.has(addresseeOptionalMessageType as BotsMessageType)
+      );
     const warnings = [...job.data.event.serviceFields.parseWarnings];
 
     if (addresseeRequired && addresseeMissing) {

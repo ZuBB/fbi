@@ -17,14 +17,23 @@ type CreateDecipherMessageTypeWorkerHandlerOptions = {
 };
 
 const WORKER_NAME = 'message-type';
-const MARKET_MESSAGE_PREFIX = '🏪';
+const MESSAGE_TYPE_MAPPER = {
+  '🏪': BotsMessageType.MARKET_GOODS_AVAILABILITY,
+  '🌍': BotsMessageType.WEEKLY_QUEST_INFO,
+};
 
-const decipherBotsMessageType = (message: string): BotsMessageType | undefined => {
-  if (message.startsWith(MARKET_MESSAGE_PREFIX)) {
-    return BotsMessageType.MARKET;
-  }
+const decipherBotsMessageType = ({
+  message,
+  originalMessageType,
+}: {
+  message: string;
+  originalMessageType: string | null;
+}): BotsMessageType | string | undefined => {
+  const messageTypeMarker = originalMessageType?.trim() || message[0];
+  const messageType =
+    MESSAGE_TYPE_MAPPER[messageTypeMarker as keyof typeof MESSAGE_TYPE_MAPPER];
 
-  return undefined;
+  return messageType || originalMessageType || undefined;
 };
 
 export function createDecipherMessageTypeWorkerHandler({
@@ -36,7 +45,10 @@ export function createDecipherMessageTypeWorkerHandler({
     const transformedEvent = { ...job.data.event.transformedEvent };
 
     if (originalEvent.author === HOMKAS_FISHING_BOT_AUTHOR) {
-      const messageType = decipherBotsMessageType(originalEvent.message);
+      const messageType = decipherBotsMessageType({
+        message: originalEvent.message,
+        originalMessageType: originalEvent.messageType,
+      });
 
       if (messageType) {
         transformedEvent.messageType = messageType;

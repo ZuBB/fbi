@@ -15,7 +15,7 @@ export type ChatSource = 'addon' | (string & {});
 export type OriginalChatEvent = Omit<ChatIngressPayload, 'messageId'>;
 
 export type ChatTransformedEvent = {
-  messageType?: BotsMessageType;
+  messageType?: BotsMessageType | string;
 } & Record<string, unknown>;
 
 export type ChatEventEnvelope = {
