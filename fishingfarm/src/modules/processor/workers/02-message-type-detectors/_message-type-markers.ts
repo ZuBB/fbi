@@ -37,4 +37,5 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🎁': BotsMessageType.DAILY_BONUS,
   '🍲': BotsMessageType.MEAL_COOKED,
   '🌱': BotsMessageType.GARDEN,
+  '🚣': BotsMessageType.RETURN_FROM_FISHING,
 };

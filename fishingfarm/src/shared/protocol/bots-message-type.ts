@@ -19,6 +19,7 @@ export enum BotsMessageType {
   CAUGHT_FISH = 'caught-fish',
   FISH = 'fish',
   REPOSITION = 'reposition',
+  RETURN_FROM_FISHING = 'return-from-fishing',
   WEATHER = 'weather',
 
   // WORK
