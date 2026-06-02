@@ -21,18 +21,27 @@ const MESSAGE_TYPE_MAPPER = {
   '🌍': BotsMessageType.WEEKLY_QUEST_INFO,
 };
 
-const decipherBotsMessageType = ({
-  message,
-  originalMessageType,
-}: {
-  message: string;
-  originalMessageType: string | null;
-}): BotsMessageType | string | undefined => {
-  const messageTypeMarker = originalMessageType?.trim() || message[0];
-  const messageType =
-    MESSAGE_TYPE_MAPPER[messageTypeMarker as keyof typeof MESSAGE_TYPE_MAPPER];
+const MESSAGE_TYPE_MARKERS = Object.keys(MESSAGE_TYPE_MAPPER);
 
-  return messageType || originalMessageType || undefined;
+const decipherBotsMessageType = (
+  message: string,
+  originalMessageType: string | null,
+): BotsMessageType | string | undefined => {
+  if (originalMessageType) {
+    const key = originalMessageType as keyof typeof MESSAGE_TYPE_MAPPER;
+
+    if (MESSAGE_TYPE_MAPPER[key]) {
+      return MESSAGE_TYPE_MAPPER[key];
+    }
+  }
+
+  for (const marker of MESSAGE_TYPE_MARKERS) {
+    if (message.startsWith(marker)) {
+      return MESSAGE_TYPE_MAPPER[marker as keyof typeof MESSAGE_TYPE_MAPPER];
+    }
+  }
+
+  return undefined;
 };
 
 export function createDecipherMessageTypeWorkerHandler({
@@ -44,13 +53,11 @@ export function createDecipherMessageTypeWorkerHandler({
     const transformedEvent = { ...job.data.event.transformedEvent };
 
     if (originalEvent.author === HOMKAS_FISHING_BOT_AUTHOR) {
-      const messageType = decipherBotsMessageType({
-        message: originalEvent.message,
-        originalMessageType: originalEvent.messageType,
-      });
+      const { message, messageType } = originalEvent;
+      const newMessageType = decipherBotsMessageType(message, messageType);
 
-      if (messageType) {
-        transformedEvent.messageType = messageType;
+      if (newMessageType) {
+        transformedEvent.messageType = newMessageType;
       }
     }
 
