@@ -17,11 +17,19 @@ type CreateDecipherMessageTypeWorkerHandlerOptions = {
 
 const WORKER_NAME = 'message-type';
 const MESSAGE_TYPE_MAPPER = {
-  '🏪': BotsMessageType.MARKET_GOODS_AVAILABILITY,
-  '🌍': BotsMessageType.WEEKLY_QUEST_INFO,
-  '🌤️': BotsMessageType.WEATHER,
+  '🏪':  BotsMessageType.GOODS_AVAILABILITY,
+  '🌍':  BotsMessageType.WEEKLY_QUEST_INFO,
+  '🌤️':  BotsMessageType.WEATHER,
   '🚔🐟': BotsMessageType.FISHING_POLICE,
   '🎣💀': BotsMessageType.TEMPORARY_BAN,
+  '🎣':  BotsMessageType.CAUGHT_FISH,
+  '🗺️':  BotsMessageType.INTELLIGENCE_RESULT,
+  '💰':  BotsMessageType.SOLD_GOODS,
+  '✨':  BotsMessageType.BUFFS_SUMMARY,
+  '🎒':  BotsMessageType.INVENTORY,
+  '⚓':  BotsMessageType.REPOSITION,
+  '⛏️':  BotsMessageType.MINING,
+  '🌿':  BotsMessageType.GATHERING,
 };
 
 const MESSAGE_TYPE_MARKERS = Object.keys(MESSAGE_TYPE_MAPPER);

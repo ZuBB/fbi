@@ -1,7 +1,16 @@
 export enum BotsMessageType {
-  MARKET_GOODS_AVAILABILITY = 'market-goods-availability',
+  GOODS_AVAILABILITY = 'goods-availability',
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
   WEATHER = 'weather',
   FISHING_POLICE = 'fishing-police',
   TEMPORARY_BAN = 'temporary-ban',
+  CAUGHT_FISH = 'caught-fish',
+  SOLD_GOODS = 'sold-goods',
+  INTELLIGENCE_RESULT = 'intelligence-result',
+  BUFFS_SUMMARY = 'buffs-summary',
+  BUFFS_DETAILS = 'buffs-details',
+  INVENTORY = 'inventory',
+  REPOSITION = 'reposition',
+  MINING = 'mining',
+  GATHERING = 'gathering',
 }
