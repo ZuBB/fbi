@@ -59,12 +59,6 @@ export function createValidateMessageAddresseeWorkerHandler({
 
     if (addresseeRequired && addresseeMissing) {
       await writeSuspiciousLog(event);
-
-      logger.warn('Detected missing addressee', {
-        worker: WORKER_NAME,
-        messageId: event.messageId,
-        occuredAt: event.originalEvent.occuredAt,
-      });
     }
 
     await validateMessageTypeQueue.add('validate-message-type', { event });
