@@ -28,6 +28,7 @@ export enum BotsMessageType {
   STILL_GATHERING = 'still-gathering',
 
   // FARMING
+  GARDEN = 'garden',
   SEED_PLANTED = 'seed-planted',
   HARVEST_NOTE = 'harvest-note',
   HARVEST_GATHERED = 'harvest-gathered',
