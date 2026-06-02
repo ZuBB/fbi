@@ -10,12 +10,10 @@
     "dev:listener": "bun run --watch src/listener.ts",
     "dev:processor": "bun run --watch src/processor.ts",
     "dev:decider": "bun run --watch src/decider.ts",
-    "dev:message-processor": "bun run --watch src/message-processor.ts",
     "start:main": "bun run dist/main.js",
     "start:listener": "bun run dist/listener.js",
     "start:processor": "bun run dist/processor.js",
     "start:decider": "bun run dist/decider.js",
-    "start:message-processor": "bun run dist/message-processor.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
