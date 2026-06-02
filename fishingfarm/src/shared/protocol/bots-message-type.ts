@@ -1,41 +1,58 @@
+// https://bot.neohomka.com/guide
+
 export enum BotsMessageType {
   MISSING_TYPE = 'missing-type',
   UNKNOWN_TYPE = 'unknown-type',
 
-  // fishing
+  // FISHING
   FISHING_POLICE = 'fishing-police',
   FISHING_SAFETY = 'fishing-safety',
   FISHING_SADNESS = 'fishing-sadness',
   EPIC_CAUGHT = 'epic-caught',
-  ROD_ISNT_READY = 'rod-isnt-ready',
+  ROD_NOT_READY = 'rod-not-ready',
   SUMMARY_OF_CATCH = 'summary-of-catch',
   FISH_ESCAPED = 'fish-escaped',
   PROBABLE_FISH1 = 'probable-fish1',
   END_FISHING = 'end-fishing',
-  FISH = 'fish',
-
-
   CAUGHT_FISH = 'caught-fish',
-  GOODS_AVAILABILITY = 'goods-availability',
-  WEEKLY_QUEST_INFO = 'weekly-quest-info',
-  WEATHER = 'weather',
-  ADHOC_QUEST = 'adhoc-quest',
-
-  GOODS_SOLD = 'sold-goods',
-  GOODS_BOUGHT = 'goods-bought',
-  INTELLIGENCE_RESULT = 'intelligence-result',
-  BUFFS_SUMMARY = 'buffs-summary',
-  BUFFS_DETAILS = 'buffs-details',
-  INVENTORY = 'inventory',
+  FISH = 'fish',
   REPOSITION = 'reposition',
+  WEATHER = 'weather',
+  INTELLIGENCE_RESULT = 'intelligence-result',
+
+  // WORK
   MINING = 'mining',
   GATHERING = 'gathering',
+
+  // FARMING
   HARVEST_NOTE = 'harvest-note',
   HARVEST_GATHERED = 'harvest-gathered',
-  ANNOUNCEMENT = 'announcement',
-  PROFILE = 'profile',
 
+  // RESOURCES
+  INVENTORY = 'inventory',
+  GOODS_AVAILABILITY = 'goods-availability',
+  GOODS_SOLD = 'sold-goods',
+  GOODS_BOUGHT = 'goods-bought',
+
+  // CRAFTING
   COOK_DISH = 'cook-dish',
   COOK_POTION = 'cook-potion',
+
+  // PROFILE
+  PROFILE = 'profile',
+  BUFFS_SUMMARY = 'buffs-summary',
+  BUFFS_DETAILS = 'buffs-details',
+
+  // BUILDINGS
   BANK_DEPOSIT = 'bank-deposit',
+
+  // QUESTS
+  WEEKLY_QUEST_INFO = 'weekly-quest-info',
+  ADHOC_QUEST = 'adhoc-quest',
+
+  // INTERACTIONS
+  STEAL = 'steal',
+
+  // OTHERS
+  ANNOUNCEMENT = 'announcement',
 }
