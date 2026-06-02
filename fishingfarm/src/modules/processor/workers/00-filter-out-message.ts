@@ -14,7 +14,8 @@ type CreateFilterOutMessageWorkerHandlerOptions = {
 const WORKER_NAME = 'filter-out';
 const FILTERED_OUT_MESSAGE_SET = new Set<string>([
   'syd',
-  'а'
+  'а',
+  'невідомий предмет! !базар',
 ]);
 const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'банк працює тільки на березі!',
