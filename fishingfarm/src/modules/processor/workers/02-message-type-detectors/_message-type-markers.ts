@@ -26,7 +26,6 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🌾✅':  BotsMessageType.HARVEST_GATHERED,
   '🌾':  BotsMessageType.HARVEST_NOTE,
   '📢':  BotsMessageType.ANNOUNCEMENT,
-  '🍾':  BotsMessageType.BOTTLE_QUEST,
   '🍳':  BotsMessageType.COOK_MEAL,
   '🧪':  BotsMessageType.COOK_POTION,
   '💎':  BotsMessageType.BANK_DEPOSIT,
@@ -36,6 +35,9 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🎁': BotsMessageType.DAILY_BONUS,
   '🍲': BotsMessageType.MEAL_COOKED,
   '🌱': BotsMessageType.GARDEN,
+  '🥀': BotsMessageType.HARVEST_ROTTED,
   '🚣': BotsMessageType.RETURN_FROM_FISHING,
+  '🍾':  BotsMessageType.BOTTLE_QUEST,
+  '📜':  BotsMessageType.BOTTLE_QUEST_NEXT_PHASE,
   '📜✅': BotsMessageType.BOTTLE_QUEST_COMPLETED,
 };

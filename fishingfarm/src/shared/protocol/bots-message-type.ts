@@ -33,6 +33,7 @@ export enum BotsMessageType {
   SEED_PLANTED = 'seed-planted',
   HARVEST_NOTE = 'harvest-note',
   HARVEST_GATHERED = 'harvest-gathered',
+  HARVEST_ROTTED = 'harvest-rotted',
 
   // RESOURCES
   INVENTORY = 'inventory',
@@ -64,6 +65,7 @@ export enum BotsMessageType {
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
   BOTTLE_QUEST = 'bottle-quest',
   BOTTLE_QUEST_STATUS = 'bottle-quest-status',
+  BOTTLE_QUEST_NEXT_PHASE = 'bottle-quest-next-phase',
   BOTTLE_QUEST_COMPLETED = 'bottle-quest-completed',
   REQURRYING_QUEST_IN = 'requrrying-quest-in',
 
