@@ -34,4 +34,5 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🐠':  BotsMessageType.AQUARIUM,
   '📋✅':  BotsMessageType.DAILY_QUEST_COMPLETED,
   '🏚️': BotsMessageType.HOME,
+  '🎁': BotsMessageType.DAILY_BONUS,
 };

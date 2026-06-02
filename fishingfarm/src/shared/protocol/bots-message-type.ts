@@ -52,6 +52,7 @@ export enum BotsMessageType {
   HOME = 'home',
 
   // QUESTS
+  DAILY_BONUS = 'daily-bonus',
   DAILY_QUEST_OPTIONS = 'daily-quest-options',
   DAILY_QUEST_CONFIRMED = 'daily-quest-confirmed',
   DAILY_QUEST_STATUS = 'daily-quest-status',
