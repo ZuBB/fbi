@@ -6,7 +6,7 @@ import type {
   ChatEventEnvelope,
   ChatValidateJobData,
 } from '../../../shared/protocol/chat.js';
-import { writeWorkerLog } from './write-worker-log.js';
+import { writeWorkerLog } from '../utils/write-worker-log.js';
 
 type Logger = ReturnType<typeof createLogger>;
 

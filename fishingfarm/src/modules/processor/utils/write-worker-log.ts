@@ -2,7 +2,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ChatEventEnvelope } from '../../../shared/protocol/chat.js';
-import { formatWorkerHtml } from './format-worker-html.js';
+import { formatWorkerHtml } from './format-worker-html.js'
+
+const separator = '----------------------------------------------------------------';
 
 type WriteWorkerLogOptions = {
   workerName: string;
@@ -16,7 +18,6 @@ const toLogFilename = (occuredAt: string) => `${occuredAt.replace(/[:/\\]/g, '-'
 export async function writeWorkerLog({
   workerName,
   event,
-  separator = '----',
   blankLineAfterSeparator = false,
 }: WriteWorkerLogOptions) {
   const workerLogDir = path.resolve(process.cwd(), 'logs', workerName);
