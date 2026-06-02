@@ -12,6 +12,8 @@ type Logger = ReturnType<typeof createLogger>;
 type CreateFilterOutMessageWorkerHandlerOptions = {
   logger: Logger;
   validateAuthorQueue: Queue<MessageJobData, unknown, string>;
+  onReceived?: () => void;
+  onDiscarded?: () => void;
 };
 
 const WORKER_NAME = 'filter-out';
@@ -20,11 +22,16 @@ const FILTERED_OUT_MESSAGE_SET = new Set(FILTERED_OUT_MESSAGES);
 export function createFilterOutMessageWorkerHandler({
   logger,
   validateAuthorQueue,
+  onReceived,
+  onDiscarded,
 }: CreateFilterOutMessageWorkerHandlerOptions) {
   return async (job: { data: MessageJobData }) => {
+    onReceived?.();
+
     const rawMessage = job.data.event.originalEvent.message.trim();
 
     if (FILTERED_OUT_MESSAGE_SET.has(rawMessage)) {
+      onDiscarded?.();
       return;
     }
 

@@ -9,6 +9,7 @@ type Logger = ReturnType<typeof createLogger>;
 type CreateValidateMessageAuthorWorkerHandlerOptions = {
   logger: Logger;
   decipherMessageTypeQueue: Queue<MessageJobData, unknown, string>;
+  onDiscarded?: () => void;
 };
 
 const WORKER_NAME = 'author';
@@ -47,6 +48,7 @@ const getParseWarnings = (event: MessageEventEnvelope) => {
 export function createValidateMessageAuthorWorkerHandler({
   logger,
   decipherMessageTypeQueue,
+  onDiscarded,
 }: CreateValidateMessageAuthorWorkerHandlerOptions) {
   return async (job: { data: MessageJobData }) => {
     const warnings = [
@@ -65,6 +67,7 @@ export function createValidateMessageAuthorWorkerHandler({
     };
 
     if (!event.originalEvent.author?.trim()) {
+      onDiscarded?.();
       await writeDiscardLog(event);
 
       logger.warn('Discarded chat message with missing author', {

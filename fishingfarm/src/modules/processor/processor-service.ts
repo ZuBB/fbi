@@ -26,6 +26,7 @@ type ProcessorServiceOptions = {
 };
 
 const logger = createLogger(runtimeConfig.processor.name);
+const STATS_LOG_INTERVAL_MS = 5 * 60 * 1000;
 
 const closeWorker = async (worker: Worker) => {
   await worker.close();
@@ -33,20 +34,41 @@ const closeWorker = async (worker: Worker) => {
 
 export function createProcessorService({ db }: ProcessorServiceOptions) {
   const chatRepository = new ChatRepository(db);
+  const stats = {
+    received: 0,
+    persisted: 0,
+    discarded: 0,
+  };
+  let statsTimer: ReturnType<typeof setInterval> | null = null;
   const validateAuthorQueue = createChatValidateAuthorQueue();
   const decipherMessageTypeQueue = createChatDecipherMessageTypeQueue();
   const validateAddresseeQueue = createChatValidateAddresseeQueue();
   const persistedQueue = createChatPersistedQueue();
+  const logAndResetStats = () => {
+    logger.info('5 mins stats', stats);
+    stats.received = 0;
+    stats.persisted = 0;
+    stats.discarded = 0;
+  };
   const filterOutWorker = createChatValidateWorker(
     createFilterOutMessageWorkerHandler({
       logger,
       validateAuthorQueue,
+      onReceived: () => {
+        stats.received += 1;
+      },
+      onDiscarded: () => {
+        stats.discarded += 1;
+      },
     }),
   );
   const validateAuthorWorker = createChatValidateAuthorWorker(
     createValidateMessageAuthorWorkerHandler({
       logger,
       decipherMessageTypeQueue,
+      onDiscarded: () => {
+        stats.discarded += 1;
+      },
     }),
   );
   const decipherMessageTypeWorker = createChatDecipherMessageTypeWorker(
@@ -66,11 +88,16 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
     createPersistMessageWorkerHandler({
       chatRepository,
       logger,
+      onPersisted: () => {
+        stats.persisted += 1;
+      },
     }),
   );
 
   return {
     async start() {
+      statsTimer = setInterval(logAndResetStats, STATS_LOG_INTERVAL_MS);
+
       logger.info('Processor service started', {
         filterOutQueue: runtimeConfig.queue.chatValidate,
         validateAuthorQueue: runtimeConfig.queue.chatValidateAuthor,
@@ -80,6 +107,11 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
       });
     },
     async stop() {
+      if (statsTimer) {
+        clearInterval(statsTimer);
+        statsTimer = null;
+      }
+
       await Promise.all([
         closeWorker(filterOutWorker),
         closeWorker(validateAuthorWorker),

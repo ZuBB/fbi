@@ -68,11 +68,5 @@ export function createValidateMessageAddresseeWorkerHandler({
     }
 
     await persistedQueue.add('persist-chat-message', { event });
-
-    logger.info('Validated chat addressee', {
-      worker: WORKER_NAME,
-      messageId: event.messageId,
-      parseWarnings: event.serviceFields.parseWarnings,
-    });
   };
 }

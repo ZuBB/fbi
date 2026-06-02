@@ -7,6 +7,7 @@ type Logger = ReturnType<typeof createLogger>;
 type CreatePersistMessageWorkerHandlerOptions = {
   chatRepository: ChatRepository;
   logger: Logger;
+  onPersisted?: () => void;
 };
 
 const WORKER_NAME = 'persist';
@@ -14,6 +15,7 @@ const WORKER_NAME = 'persist';
 export function createPersistMessageWorkerHandler({
   chatRepository,
   logger,
+  onPersisted,
 }: CreatePersistMessageWorkerHandlerOptions) {
   return async (job: { data: MessageJobData }) => {
     const event = {
@@ -32,6 +34,7 @@ export function createPersistMessageWorkerHandler({
       addressee: event.originalEvent.addressee,
       message: event.originalEvent.message,
     });
+    onPersisted?.();
 
     logger.info('Persisted chat message', {
       worker: WORKER_NAME,
