@@ -32,6 +32,7 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'ще один баф і ліміт',
   'максимальний рівень',
   'вкажи слот',
+  'ти вже на воді!',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
