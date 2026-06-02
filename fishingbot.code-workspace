@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "./fisherman"
+		},
+		{
+			"path": "./fishingfarm"
+		}
+	],
+    "settings": {
+        "git.openRepositoryInParentFolders": "prompt",
+    }
+}
