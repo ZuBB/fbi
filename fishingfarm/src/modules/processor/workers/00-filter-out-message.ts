@@ -20,6 +20,7 @@ const FILTERED_OUT_MESSAGE_SET = new Set<string>([
 const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'банк працює тільки на березі!',
   'дозрілих культур! !врожай (зігниють через',
+  'невідома культура!',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
