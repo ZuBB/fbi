@@ -1,23 +1,23 @@
 import type { Queue } from 'bullmq';
 
 import { createLogger } from '../../../shared/logging/logger.js';
-import type { ChatEventEnvelope, ChatJobData } from '../../../shared/protocol/chat.js';
+import type { MessageEventEnvelope, MessageJobData } from '../../../shared/protocol/chat.js';
 import { writeWorkerLog } from '../utils/write-worker-log.js';
 
 type Logger = ReturnType<typeof createLogger>;
 
 type CreateValidateMessageAuthorWorkerHandlerOptions = {
   logger: Logger;
-  decipherMessageTypeQueue: Queue<ChatJobData, unknown, string>;
+  decipherMessageTypeQueue: Queue<MessageJobData, unknown, string>;
 };
 
 const WORKER_NAME = 'author';
 
-const writeDiscardLog = async (event: ChatEventEnvelope) => {
+const writeDiscardLog = async (event: MessageEventEnvelope) => {
   await writeWorkerLog(WORKER_NAME, event);
 };
 
-const getParseWarnings = (event: ChatEventEnvelope) => {
+const getParseWarnings = (event: MessageEventEnvelope) => {
   const warnings: string[] = [];
   const { originalEvent } = event;
 
@@ -48,12 +48,12 @@ export function createValidateMessageAuthorWorkerHandler({
   logger,
   decipherMessageTypeQueue,
 }: CreateValidateMessageAuthorWorkerHandlerOptions) {
-  return async (job: { data: ChatJobData }) => {
+  return async (job: { data: MessageJobData }) => {
     const warnings = [
       ...job.data.event.serviceFields.parseWarnings,
       ...getParseWarnings(job.data.event),
     ];
-    const event: ChatEventEnvelope = {
+    const event: MessageEventEnvelope = {
       ...job.data.event,
       transformedEvent: { ...job.data.event.transformedEvent },
       serviceFields: {

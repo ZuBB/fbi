@@ -1,6 +1,6 @@
 import type { BotsMessageType } from './bots-message-type.js';
 
-export type ChatIngressPayload = {
+export type MessageIngressPayload = {
   messageId: string;
   occuredAt: string;
   author: string;
@@ -10,19 +10,19 @@ export type ChatIngressPayload = {
   nodeHTML: string;
 };
 
-export type ChatSource = 'addon' | (string & {});
+export type MessageSource = 'addon' | (string & {});
 
-export type OriginalChatEvent = Omit<ChatIngressPayload, 'messageId'>;
+export type OriginalMessageEvent = Omit<MessageIngressPayload, 'messageId'>;
 
-export type ChatTransformedEvent = {
+export type MessageTransformedEvent = {
   messageType?: BotsMessageType | string;
 } & Record<string, unknown>;
 
-export type ChatEventEnvelope = {
+export type MessageEventEnvelope = {
   messageId: string;
-  source: ChatSource;
-  originalEvent: OriginalChatEvent;
-  transformedEvent: ChatTransformedEvent;
+  source: MessageSource;
+  originalEvent: OriginalMessageEvent;
+  transformedEvent: MessageTransformedEvent;
   serviceFields: {
     pipelineVersion: number;
     parseWarnings: string[];
@@ -32,6 +32,6 @@ export type ChatEventEnvelope = {
   };
 };
 
-export type ChatJobData = {
-  event: ChatEventEnvelope;
+export type MessageJobData = {
+  event: MessageEventEnvelope;
 };

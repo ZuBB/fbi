@@ -1,5 +1,5 @@
 import { createLogger } from '../../../shared/logging/logger.js';
-import type { ChatJobData } from '../../../shared/protocol/chat.js';
+import type { MessageJobData } from '../../../shared/protocol/chat.js';
 import { ChatRepository } from '../../../shared/chat/chat-repository.js';
 
 type Logger = ReturnType<typeof createLogger>;
@@ -15,7 +15,7 @@ export function createPersistMessageWorkerHandler({
   chatRepository,
   logger,
 }: CreatePersistMessageWorkerHandlerOptions) {
-  return async (job: { data: ChatJobData }) => {
+  return async (job: { data: MessageJobData }) => {
     const event = {
       ...job.data.event,
       serviceFields: {

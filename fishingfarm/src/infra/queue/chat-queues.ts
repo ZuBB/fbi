@@ -1,7 +1,7 @@
 import { Queue, Worker, type ConnectionOptions, type JobsOptions } from 'bullmq';
 
 import { runtimeConfig } from '../../shared/config/runtime.js';
-import type { ChatJobData } from '../../shared/protocol/chat.js';
+import type { MessageJobData } from '../../shared/protocol/chat.js';
 
 const defaultJobOptions: JobsOptions = {
   attempts: 3,
@@ -16,7 +16,7 @@ const connection: ConnectionOptions = {
 };
 
 export function createChatIngressQueue() {
-  return new Queue<ChatJobData, unknown, string>(
+  return new Queue<MessageJobData, unknown, string>(
     runtimeConfig.queue.chatValidate,
     {
       connection,
@@ -26,9 +26,9 @@ export function createChatIngressQueue() {
 }
 
 export function createChatValidateWorker(
-  processor: ConstructorParameters<typeof Worker<ChatJobData, unknown, string>>[1],
+  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
 ) {
-  return new Worker<ChatJobData, unknown, string>(
+  return new Worker<MessageJobData, unknown, string>(
     runtimeConfig.queue.chatValidate,
     processor,
     { connection },
@@ -36,7 +36,7 @@ export function createChatValidateWorker(
 }
 
 export function createChatDecipherMessageTypeQueue() {
-  return new Queue<ChatJobData, unknown, string>(
+  return new Queue<MessageJobData, unknown, string>(
     runtimeConfig.queue.chatDecipherMessageType,
     {
       connection,
@@ -46,9 +46,9 @@ export function createChatDecipherMessageTypeQueue() {
 }
 
 export function createChatDecipherMessageTypeWorker(
-  processor: ConstructorParameters<typeof Worker<ChatJobData, unknown, string>>[1],
+  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
 ) {
-  return new Worker<ChatJobData, unknown, string>(
+  return new Worker<MessageJobData, unknown, string>(
     runtimeConfig.queue.chatDecipherMessageType,
     processor,
     { connection },
@@ -56,7 +56,7 @@ export function createChatDecipherMessageTypeWorker(
 }
 
 export function createChatValidateAddresseeQueue() {
-  return new Queue<ChatJobData, unknown, string>(
+  return new Queue<MessageJobData, unknown, string>(
     runtimeConfig.queue.chatValidateAddressee,
     {
       connection,
@@ -66,9 +66,9 @@ export function createChatValidateAddresseeQueue() {
 }
 
 export function createChatValidateAddresseeWorker(
-  processor: ConstructorParameters<typeof Worker<ChatJobData, unknown, string>>[1],
+  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
 ) {
-  return new Worker<ChatJobData, unknown, string>(
+  return new Worker<MessageJobData, unknown, string>(
     runtimeConfig.queue.chatValidateAddressee,
     processor,
     { connection },
@@ -76,7 +76,7 @@ export function createChatValidateAddresseeWorker(
 }
 
 export function createChatPersistedQueue() {
-  return new Queue<ChatJobData, unknown, string>(
+  return new Queue<MessageJobData, unknown, string>(
     runtimeConfig.queue.chatPersisted,
     {
       connection,
@@ -86,9 +86,9 @@ export function createChatPersistedQueue() {
 }
 
 export function createChatPersistedWorker(
-  processor: ConstructorParameters<typeof Worker<ChatJobData, unknown, string>>[1],
+  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
 ) {
-  return new Worker<ChatJobData, unknown, string>(
+  return new Worker<MessageJobData, unknown, string>(
     runtimeConfig.queue.chatPersisted,
     processor,
     { connection },

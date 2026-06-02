@@ -4,15 +4,15 @@ import { HOMKAS_FISHING_BOT_AUTHOR } from '../../../shared/config/chat.js';
 import { createLogger } from '../../../shared/logging/logger.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type {
-  ChatEventEnvelope,
-  ChatJobData,
+  MessageEventEnvelope,
+  MessageJobData,
 } from '../../../shared/protocol/chat.js';
 
 type Logger = ReturnType<typeof createLogger>;
 
 type CreateDecipherMessageTypeWorkerHandlerOptions = {
   logger: Logger;
-  validateAddresseeQueue: Queue<ChatJobData, unknown, string>;
+  validateAddresseeQueue: Queue<MessageJobData, unknown, string>;
 };
 
 const WORKER_NAME = 'message-type';
@@ -51,7 +51,7 @@ export function createDecipherMessageTypeWorkerHandler({
   logger,
   validateAddresseeQueue,
 }: CreateDecipherMessageTypeWorkerHandlerOptions) {
-  return async (job: { data: ChatJobData }) => {
+  return async (job: { data: MessageJobData }) => {
     const { originalEvent } = job.data.event;
     const transformedEvent = { ...job.data.event.transformedEvent };
 
@@ -64,7 +64,7 @@ export function createDecipherMessageTypeWorkerHandler({
       }
     }
 
-    const event: ChatEventEnvelope = {
+    const event: MessageEventEnvelope = {
       ...job.data.event,
       transformedEvent,
       serviceFields: {

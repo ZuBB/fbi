@@ -4,8 +4,8 @@ import { HOMKAS_FISHING_BOT_AUTHOR } from '../../../shared/config/chat.js';
 import { createLogger } from '../../../shared/logging/logger.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type {
-  ChatEventEnvelope,
-  ChatJobData,
+  MessageEventEnvelope,
+  MessageJobData,
 } from '../../../shared/protocol/chat.js';
 import { writeWorkerLog } from '../utils/write-worker-log.js';
 
@@ -13,7 +13,7 @@ type Logger = ReturnType<typeof createLogger>;
 
 type CreateValidateMessageAddresseeWorkerHandlerOptions = {
   logger: Logger;
-  persistedQueue: Queue<ChatJobData, unknown, string>;
+  persistedQueue: Queue<MessageJobData, unknown, string>;
 };
 
 const WORKER_NAME = 'addressee';
@@ -23,7 +23,7 @@ const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
   BotsMessageType.WEATHER,
 ]);
 
-const writeSuspiciousLog = async (event: ChatEventEnvelope) => {
+const writeSuspiciousLog = async (event: MessageEventEnvelope) => {
   await writeWorkerLog(WORKER_NAME, event);
 };
 
@@ -31,7 +31,7 @@ export function createValidateMessageAddresseeWorkerHandler({
   logger,
   persistedQueue,
 }: CreateValidateMessageAddresseeWorkerHandlerOptions) {
-  return async (job: { data: ChatJobData }) => {
+  return async (job: { data: MessageJobData }) => {
     const addresseeMissing = !job.data.event.originalEvent.addressee?.trim();
     const addresseeOptionalMessageType = job.data.event.transformedEvent.messageType;
     const addresseeRequired =
@@ -46,7 +46,7 @@ export function createValidateMessageAddresseeWorkerHandler({
       warnings.push('missing-addressee');
     }
 
-    const event: ChatEventEnvelope = {
+    const event: MessageEventEnvelope = {
       ...job.data.event,
       transformedEvent: { ...job.data.event.transformedEvent },
       serviceFields: {

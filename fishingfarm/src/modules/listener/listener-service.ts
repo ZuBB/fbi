@@ -4,8 +4,8 @@ import { createChatIngressQueue } from '../../infra/queue/chat-queues.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import { createLogger } from '../../shared/logging/logger.js';
 import type {
-  ChatEventEnvelope,
-  ChatIngressPayload,
+  MessageEventEnvelope,
+  MessageIngressPayload,
 } from '../../shared/protocol/chat.js';
 
 const CHAT_PIPELINE_VERSION = 1;
@@ -18,9 +18,9 @@ const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 const createEnvelope = (
-  payload: ChatIngressPayload,
+  payload: MessageIngressPayload,
   receivedAt: string,
-): ChatEventEnvelope => ({
+): MessageEventEnvelope => ({
   messageId: payload.messageId,
   source: 'addon',
   originalEvent: {
@@ -90,7 +90,7 @@ export function createListenerService() {
       open() {
         logger.info('Chat listener client connected');
       },
-      async message(_ws, message: ChatIngressPayload) {
+      async message(_ws, message: MessageIngressPayload) {
         stats.received += 1;
         const receivedAt = new Date().toISOString();
         const event = createEnvelope(message, receivedAt);
