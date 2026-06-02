@@ -77,11 +77,5 @@ export function createValidateMessageAuthorWorkerHandler({
     }
 
     await decipherMessageTypeQueue.add('decipher-message-type', { event });
-
-    logger.info('Validated chat message', {
-      worker: WORKER_NAME,
-      messageId: event.messageId,
-      parseWarnings: event.serviceFields.parseWarnings,
-    });
   };
 }
