@@ -23,6 +23,7 @@ const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
   BotsMessageType.WEATHER,
   BotsMessageType.PROBABLE_FISH1,
   BotsMessageType.PROBABLE_FISH2,
+  BotsMessageType.DAILY_QUEST_OPTIONS,
 ]);
 
 const writeSuspiciousLog = async (event: MessageEventEnvelope) => {
@@ -34,32 +35,24 @@ export function createValidateMessageAddresseeWorkerHandler({
   validateMessageTypeQueue,
 }: CreateValidateMessageAddresseeWorkerHandlerOptions) {
   return async (job: { data: MessageJobData }) => {
-    const addresseeMissing = !job.data.event.originalEvent.addressee?.trim();
-    const addresseeOptionalMessageType = job.data.event.transformedEvent.messageType;
-    const addresseeRequired =
-      job.data.event.originalEvent.author === HOMKAS_FISHING_BOT_AUTHOR &&
-      !(
-        addresseeOptionalMessageType &&
-        MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE.has(addresseeOptionalMessageType as BotsMessageType)
-      );
-    const warnings = [...job.data.event.serviceFields.parseWarnings];
+    const addressee = job.data.event.originalEvent.addressee?.trim();
+    const messageType = job.data.event.transformedEvent.messageType as BotsMessageType;
+    const author = job.data.event.originalEvent.author;
 
-    if (addresseeRequired && addresseeMissing) {
-      warnings.push('missing-addressee');
-    }
+    const isAuthorBot = author === HOMKAS_FISHING_BOT_AUTHOR;
+    const addresseeRequired = !MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE.has(messageType);
 
     const event: MessageEventEnvelope = {
       ...job.data.event,
       transformedEvent: { ...job.data.event.transformedEvent },
       serviceFields: {
         ...job.data.event.serviceFields,
-        parseWarnings: warnings,
         processedAt: new Date().toISOString(),
         worker: WORKER_NAME,
       },
     };
 
-    if (addresseeRequired && addresseeMissing) {
+    if (isAuthorBot && addresseeRequired && !addressee) {
       await writeSuspiciousLog(event);
     }
 
