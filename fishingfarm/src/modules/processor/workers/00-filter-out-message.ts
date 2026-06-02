@@ -17,6 +17,7 @@ const FILTERED_OUT_MESSAGE_SET = new Set<string>([
   'а',
   'невідомий предмет! !базар',
   'розвіка',
+  'невідомий рецепт!',
 ]);
 const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'банк працює тільки на березі!',
