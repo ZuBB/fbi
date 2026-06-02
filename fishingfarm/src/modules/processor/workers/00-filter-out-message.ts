@@ -22,6 +22,8 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'дозрілих культур! !врожай (зігниють через',
   'невідома культура!',
   'немає насіння!',
+  'Не вистачає ресурсів',
+  'напої тепер готуються вдома',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
