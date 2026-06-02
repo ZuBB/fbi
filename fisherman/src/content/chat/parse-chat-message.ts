@@ -37,5 +37,6 @@ export function parseChatMessage(messageElement: Element): MessageDetails | null
     messageType,
     addressee,
     message,
+    nodeHTML: messageRoot instanceof HTMLElement ? messageRoot.outerHTML : '',
   };
 }

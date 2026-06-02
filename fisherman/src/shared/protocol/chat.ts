@@ -3,6 +3,7 @@ export interface MessageDetails {
   message: string;
   messageType: string | null;
   addressee: string | null;
+  nodeHTML: string;
 };
 
 export interface ChatEvent extends MessageDetails {
