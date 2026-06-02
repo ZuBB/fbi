@@ -35,6 +35,26 @@ export function createChatValidateWorker(
   );
 }
 
+export function createChatValidateAuthorQueue() {
+  return new Queue<MessageJobData, unknown, string>(
+    runtimeConfig.queue.chatValidateAuthor,
+    {
+      connection,
+      defaultJobOptions,
+    },
+  );
+}
+
+export function createChatValidateAuthorWorker(
+  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
+) {
+  return new Worker<MessageJobData, unknown, string>(
+    runtimeConfig.queue.chatValidateAuthor,
+    processor,
+    { connection },
+  );
+}
+
 export function createChatDecipherMessageTypeQueue() {
   return new Queue<MessageJobData, unknown, string>(
     runtimeConfig.queue.chatDecipherMessageType,

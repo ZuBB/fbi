@@ -6,6 +6,8 @@ import {
   createChatDecipherMessageTypeWorker,
   createChatPersistedQueue,
   createChatPersistedWorker,
+  createChatValidateAuthorQueue,
+  createChatValidateAuthorWorker,
   createChatValidateAddresseeQueue,
   createChatValidateAddresseeWorker,
   createChatValidateWorker,
@@ -13,6 +15,7 @@ import {
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import { createLogger } from '../../shared/logging/logger.js';
 import { ChatRepository } from '../../shared/chat/chat-repository.js';
+import { createFilterOutMessageWorkerHandler } from './workers/00-filter-out-message.js';
 import { createDecipherMessageTypeWorkerHandler } from './workers/02-decipher-bots-message-type.js';
 import { createValidateMessageAuthorWorkerHandler } from './workers/01-validate-message-author.js';
 import { createValidateMessageAddresseeWorkerHandler } from './workers/03-validate-message-addressee.js';
@@ -30,10 +33,17 @@ const closeWorker = async (worker: Worker) => {
 
 export function createProcessorService({ db }: ProcessorServiceOptions) {
   const chatRepository = new ChatRepository(db);
+  const validateAuthorQueue = createChatValidateAuthorQueue();
   const decipherMessageTypeQueue = createChatDecipherMessageTypeQueue();
   const validateAddresseeQueue = createChatValidateAddresseeQueue();
   const persistedQueue = createChatPersistedQueue();
-  const validateWorker = createChatValidateWorker(
+  const filterOutWorker = createChatValidateWorker(
+    createFilterOutMessageWorkerHandler({
+      logger,
+      validateAuthorQueue,
+    }),
+  );
+  const validateAuthorWorker = createChatValidateAuthorWorker(
     createValidateMessageAuthorWorkerHandler({
       logger,
       decipherMessageTypeQueue,
@@ -62,7 +72,8 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
   return {
     async start() {
       logger.info('Processor service started', {
-        validateQueue: runtimeConfig.queue.chatValidate,
+        filterOutQueue: runtimeConfig.queue.chatValidate,
+        validateAuthorQueue: runtimeConfig.queue.chatValidateAuthor,
         decipherMessageTypeQueue: runtimeConfig.queue.chatDecipherMessageType,
         validateAddresseeQueue: runtimeConfig.queue.chatValidateAddressee,
         persistedQueue: runtimeConfig.queue.chatPersisted,
@@ -70,10 +81,12 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
     },
     async stop() {
       await Promise.all([
-        closeWorker(validateWorker),
+        closeWorker(filterOutWorker),
+        closeWorker(validateAuthorWorker),
         closeWorker(decipherMessageTypeWorker),
         closeWorker(validateAddresseeWorker),
         closeWorker(persistedWorker),
+        validateAuthorQueue.close(),
         decipherMessageTypeQueue.close(),
         validateAddresseeQueue.close(),
         persistedQueue.close(),

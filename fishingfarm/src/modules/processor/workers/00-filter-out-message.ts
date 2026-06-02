@@ -1,0 +1,43 @@
+import type { Queue } from 'bullmq';
+
+import { FILTERED_OUT_MESSAGES } from '../../../shared/config/chat.js';
+import { createLogger } from '../../../shared/logging/logger.js';
+import type {
+  MessageEventEnvelope,
+  MessageJobData,
+} from '../../../shared/protocol/chat.js';
+
+type Logger = ReturnType<typeof createLogger>;
+
+type CreateFilterOutMessageWorkerHandlerOptions = {
+  logger: Logger;
+  validateAuthorQueue: Queue<MessageJobData, unknown, string>;
+};
+
+const WORKER_NAME = 'filter-out';
+const FILTERED_OUT_MESSAGE_SET = new Set(FILTERED_OUT_MESSAGES);
+
+export function createFilterOutMessageWorkerHandler({
+  logger,
+  validateAuthorQueue,
+}: CreateFilterOutMessageWorkerHandlerOptions) {
+  return async (job: { data: MessageJobData }) => {
+    const rawMessage = job.data.event.originalEvent.message.trim();
+
+    if (FILTERED_OUT_MESSAGE_SET.has(rawMessage)) {
+      return;
+    }
+
+    const event: MessageEventEnvelope = {
+      ...job.data.event,
+      transformedEvent: { ...job.data.event.transformedEvent },
+      serviceFields: {
+        ...job.data.event.serviceFields,
+        processedAt: new Date().toISOString(),
+        worker: WORKER_NAME,
+      },
+    };
+
+    await validateAuthorQueue.add('validate-message-author', { event });
+  };
+}
