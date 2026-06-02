@@ -1,10 +1,7 @@
 import type { Queue } from 'bullmq';
 
 import { createLogger } from '../../../shared/logging/logger.js';
-import type {
-  ChatEventEnvelope,
-  ChatJobData,
-} from '../../../shared/protocol/chat.js';
+import type { ChatEventEnvelope, ChatJobData } from '../../../shared/protocol/chat.js';
 import { writeWorkerLog } from '../utils/write-worker-log.js';
 
 type Logger = ReturnType<typeof createLogger>;
