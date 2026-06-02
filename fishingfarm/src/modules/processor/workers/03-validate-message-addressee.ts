@@ -20,6 +20,7 @@ const WORKER_NAME = 'addressee';
 const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
   BotsMessageType.MARKET_GOODS_AVAILABILITY,
   BotsMessageType.WEEKLY_QUEST_INFO,
+  BotsMessageType.WEATHER,
 ]);
 
 const writeSuspiciousLog = async (event: ChatEventEnvelope) => {
