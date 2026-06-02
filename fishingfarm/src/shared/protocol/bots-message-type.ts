@@ -25,8 +25,10 @@ export enum BotsMessageType {
   // WORK
   START_MINING = 'start-mining',
   STILL_MINING = 'still-mining',
+  MINING_NOT_READY = 'mining-not-ready',
   START_GATHERING = 'start-gathering',
   STILL_GATHERING = 'still-gathering',
+  GATHERING_NOT_READY = 'gathering-not-ready',
 
   // FARMING
   GARDEN = 'garden',
