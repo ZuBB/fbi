@@ -6,14 +6,16 @@ import { detectProfileResponseDetector } from './detect-profile-response.detecto
 import { detectRodNotReadyDetector } from './detect-rod-not-ready.detector.js';
 import { detectUnknownOriginalTypeDetector } from './detect-unknown-original-type.detector.js';
 import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js';
+import { detectDailyQuestStatusDetector } from './detect-daily-quest-status.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
-  detectUnknownOriginalTypeDetector,
   detectByMessagePrefixDetector,
   detectProfileResponseDetector,
   detectRodNotReadyDetector,
   detectEndOfFishingDetector,
   detectDailyQuestOptionsDetector,
   detectDailyQuestConfirmedDetector,
+  detectDailyQuestStatusDetector,
+  detectUnknownOriginalTypeDetector,
 ];
