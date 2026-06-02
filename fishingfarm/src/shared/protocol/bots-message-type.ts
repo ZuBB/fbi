@@ -39,8 +39,10 @@ export enum BotsMessageType {
   GOODS_BOUGHT = 'goods-bought',
 
   // CRAFTING
-  COOK_DISH = 'cook-dish',
+  COOK_MEAL = 'cook-meal',
   COOK_POTION = 'cook-potion',
+  MEAL_COOKED = 'meal-cooked',
+  POTION_COOKED = 'potion-cooked',
 
   // PROFILE
   PROFILE = 'profile',

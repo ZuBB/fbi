@@ -27,7 +27,7 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🌾':  BotsMessageType.HARVEST_NOTE,
   '📢':  BotsMessageType.ANNOUNCEMENT,
   '🍾':  BotsMessageType.ADHOC_QUEST,
-  '🍳':  BotsMessageType.COOK_DISH,
+  '🍳':  BotsMessageType.COOK_MEAL,
   '🧪':  BotsMessageType.COOK_POTION,
   '💎':  BotsMessageType.BANK_DEPOSIT,
   '🏆':  BotsMessageType.ACHIEVEMENT,
@@ -35,4 +35,5 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '📋✅':  BotsMessageType.DAILY_QUEST_COMPLETED,
   '🏚️': BotsMessageType.HOME,
   '🎁': BotsMessageType.DAILY_BONUS,
+  '🍲': BotsMessageType.MEAL_COOKED,
 };
