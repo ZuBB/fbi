@@ -25,6 +25,7 @@ export enum BotsMessageType {
   GATHERING = 'gathering',
 
   // FARMING
+  SEED_PLANTED = 'seed-planted',
   HARVEST_NOTE = 'harvest-note',
   HARVEST_GATHERED = 'harvest-gathered',
 
