@@ -26,6 +26,8 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'немає насіння!',
   'Не вистачає ресурсів',
   'напої тепер готуються вдома',
+  'не вистачає',
+  'немає знайдених позицій',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
