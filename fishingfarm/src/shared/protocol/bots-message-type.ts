@@ -49,6 +49,7 @@ export enum BotsMessageType {
 
   // BUILDINGS
   BANK_DEPOSIT = 'bank-deposit',
+  HOME = 'home',
 
   // QUESTS
   DAILY_QUEST_OPTIONS = 'daily-quest-options',
