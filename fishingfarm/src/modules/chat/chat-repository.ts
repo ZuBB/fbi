@@ -1,41 +1,80 @@
-import type { Kysely } from 'kysely';
+import type { Database } from 'bun:sqlite';
 
-import type {
-  ChatMessageRow,
-  ChatMessageRowUpdate,
-  DatabaseSchema,
-  NewChatMessageRow,
-} from '../../infra/db/schema.js';
+import type { NewChatMessageRow } from '../../infra/db/schema.js';
 
 export class ChatRepository {
-  constructor(private readonly db: Kysely<DatabaseSchema>) {}
+  constructor(private readonly db: Database) {}
 
   async insertChatMessage(row: NewChatMessageRow) {
-    const result = await this.db
-      .insertInto('chat_messages')
-      .values(row)
-      .returning('id')
-      .executeTakeFirstOrThrow();
-
-    return Number(result.id);
+    this.db
+      .query<
+        never,
+        {
+          messageId: string;
+          author: string;
+          message: string;
+          addressee: string | null;
+          messageType: string | null;
+          nodeHtml: string | null;
+          occuredAt: string;
+          insertedAt: string;
+        }
+      >(`
+        INSERT INTO chat_messages (
+          message_id,
+          author,
+          message,
+          addressee,
+          message_type,
+          node_html,
+          occured_at,
+          inserted_at
+        )
+        VALUES (
+          $messageId,
+          $author,
+          $message,
+          $addressee,
+          $messageType,
+          $nodeHtml,
+          $occuredAt,
+          $insertedAt
+        )
+        ON CONFLICT DO NOTHING
+      `)
+      .run({
+        messageId: row.message_id,
+        author: row.author,
+        message: row.message,
+        addressee: row.addressee,
+        messageType: row.message_type,
+        nodeHtml: row.node_html ?? null,
+        occuredAt: row.occured_at,
+        insertedAt: row.inserted_at,
+      });
   }
 
-  async findChatMessageById(id: number): Promise<ChatMessageRow | undefined> {
+  async findChatMessagesAfterId(id: number, limit = 100) {
     return this.db
-      .selectFrom('chat_messages')
-      .selectAll()
-      .where('id', '=', id)
-      .executeTakeFirst();
-  }
-
-  async updateChatMessage(id: number, patch: ChatMessageRowUpdate) {
-    await this.db
-      .updateTable('chat_messages')
-      .set({
-        ...patch,
-        updated_at: new Date().toISOString(),
-      })
-      .where('id', '=', id)
-      .executeTakeFirst();
+      .query<NewChatMessageRow & { id: number }, { id: number; limit: number }>(`
+        SELECT
+          id,
+          message_id,
+          author,
+          message,
+          addressee,
+          message_type,
+          node_html,
+          occured_at,
+          inserted_at
+        FROM chat_messages
+        WHERE id > $id
+        ORDER BY id ASC
+        LIMIT $limit
+      `)
+      .all({
+        id,
+        limit,
+      });
   }
 }

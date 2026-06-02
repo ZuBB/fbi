@@ -1,23 +1,16 @@
-import type { Generated, Insertable, Selectable, Updateable } from 'kysely';
-
 export interface ChatMessagesTable {
-  id: Generated<number>;
+  id: number;
+  message_id: string | null;
+  author: string;
+  message: string;
+  addressee: string | null;
+  message_type: string | null;
+  node_html: string | null;
   occured_at: string;
-  node_html: string;
-  received_at: string;
-  parse_status: 'pending' | 'processed';
-  parsed_author: string | null;
-  parsed_text: string | null;
-  analysis_summary: string | null;
-  analysis_payload: string | null;
-  created_at: string;
-  updated_at: string;
+  inserted_at: string;
 }
 
-export interface DatabaseSchema {
-  chat_messages: ChatMessagesTable;
-}
-
-export type ChatMessageRow = Selectable<ChatMessagesTable>;
-export type NewChatMessageRow = Insertable<ChatMessagesTable>;
-export type ChatMessageRowUpdate = Updateable<ChatMessagesTable>;
+export type ChatMessageRow = ChatMessagesTable;
+export type NewChatMessageRow = Omit<ChatMessagesTable, 'id' | 'message_id'> & {
+  message_id: string;
+};

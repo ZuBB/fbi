@@ -1,17 +1,10 @@
-import type { Redis } from 'ioredis';
-import { Queue, Worker, type JobsOptions } from 'bullmq';
+import { Queue, Worker, type ConnectionOptions, type JobsOptions } from 'bullmq';
 
 import { runtimeConfig } from '../../shared/config/runtime.js';
-import type { ChatIngressPayload } from '../../shared/protocol/chat.js';
-
-export type PersistChatJobData = {
-  payload: ChatIngressPayload;
-  receivedAt: string;
-};
-
-export type AnalyzeChatJobData = {
-  chatMessageId: number;
-};
+import type {
+  ChatPersistedJobData,
+  ChatValidateJobData,
+} from '../../shared/protocol/chat.js';
 
 const defaultJobOptions: JobsOptions = {
   attempts: 3,
@@ -19,37 +12,47 @@ const defaultJobOptions: JobsOptions = {
   removeOnFail: 100,
 };
 
-export function createChatIngressQueue(connection: Redis) {
-  return new Queue<PersistChatJobData>(runtimeConfig.queue.chatIngress, {
-    connection,
-    defaultJobOptions,
-  });
+const connection: ConnectionOptions = {
+  host: runtimeConfig.redis.host,
+  port: runtimeConfig.redis.port,
+  maxRetriesPerRequest: runtimeConfig.redis.maxRetriesPerRequest,
+};
+
+export function createChatIngressQueue() {
+  return new Queue<ChatValidateJobData, unknown, string>(
+    runtimeConfig.queue.chatValidate,
+    {
+      connection,
+      defaultJobOptions,
+    },
+  );
 }
 
-export function createChatAnalysisQueue(connection: Redis) {
-  return new Queue<AnalyzeChatJobData>(runtimeConfig.queue.chatAnalysis, {
-    connection,
-    defaultJobOptions,
-  });
-}
-
-export function createChatIngressWorker(
-  connection: Redis,
-  processor: ConstructorParameters<typeof Worker<PersistChatJobData>>[1],
+export function createChatValidateWorker(
+  processor: ConstructorParameters<typeof Worker<ChatValidateJobData, unknown, string>>[1],
 ) {
-  return new Worker<PersistChatJobData>(
-    runtimeConfig.queue.chatIngress,
+  return new Worker<ChatValidateJobData, unknown, string>(
+    runtimeConfig.queue.chatValidate,
     processor,
     { connection },
   );
 }
 
-export function createChatAnalysisWorker(
-  connection: Redis,
-  processor: ConstructorParameters<typeof Worker<AnalyzeChatJobData>>[1],
+export function createChatPersistedQueue() {
+  return new Queue<ChatPersistedJobData, unknown, string>(
+    runtimeConfig.queue.chatPersisted,
+    {
+      connection,
+      defaultJobOptions,
+    },
+  );
+}
+
+export function createChatPersistedWorker(
+  processor: ConstructorParameters<typeof Worker<ChatPersistedJobData, unknown, string>>[1],
 ) {
-  return new Worker<AnalyzeChatJobData>(
-    runtimeConfig.queue.chatAnalysis,
+  return new Worker<ChatPersistedJobData, unknown, string>(
+    runtimeConfig.queue.chatPersisted,
     processor,
     { connection },
   );

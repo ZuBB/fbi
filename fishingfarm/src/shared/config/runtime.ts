@@ -5,10 +5,17 @@ const dataDir = path.resolve(cwd, 'data');
 
 export const runtimeConfig = {
   host: process.env.APP_HOST ?? '127.0.0.1',
-  messageProcessor: {
-    name: 'message-processor',
+  listener: {
+    name: 'listener',
     port: Number(process.env.CHAT_WS_PORT ?? 8081),
     websocketPath: '/chat',
+  },
+  processor: {
+    name: 'processor',
+  },
+  decider: {
+    name: 'decider',
+    pollIntervalMs: Number(process.env.DECIDER_POLL_INTERVAL_MS ?? 1000),
   },
   main: {
     name: 'main',
@@ -26,8 +33,7 @@ export const runtimeConfig = {
     filePath: process.env.SQLITE_FILE_PATH ?? path.join(dataDir, 'fishingfarm.sqlite'),
   },
   queue: {
-    chatIngress: 'chat-ingress',
-    chatPersistence: 'chat-persistence',
-    chatAnalysis: 'chat-analysis',
+    chatValidate: 'chat.validate',
+    chatPersisted: 'chat.persisted',
   },
 } as const;
