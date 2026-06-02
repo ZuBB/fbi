@@ -31,6 +31,7 @@ const MESSAGE_TYPE_MAPPER = {
   '⛏️':  BotsMessageType.MINING,
   '🌿':  BotsMessageType.GATHERING,
   '🌾✅':  BotsMessageType.HARVESTING,
+  '📢':  BotsMessageType.ANNOUNCEMENT,
 };
 
 const MESSAGE_TYPE_MARKERS = Object.keys(MESSAGE_TYPE_MAPPER);
@@ -53,7 +54,11 @@ const decipherBotsMessageType = (
     }
   }
 
-  return undefined;
+  if (originalMessageType) {
+    return BotsMessageType.UNKNOWN_TYPE;
+  }
+
+  return BotsMessageType.MISSING_TYPE;
 };
 
 export function createDecipherMessageTypeWorkerHandler({

@@ -1,4 +1,7 @@
 export enum BotsMessageType {
+  MISSING_TYPE = 'missing-type',
+  UNKNOWN_TYPE = 'unknown-type',
+
   GOODS_AVAILABILITY = 'goods-availability',
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
   WEATHER = 'weather',
@@ -14,4 +17,5 @@ export enum BotsMessageType {
   MINING = 'mining',
   GATHERING = 'gathering',
   HARVESTING = 'harvesting',
+  ANNOUNCEMENT = 'announcement',
 }

@@ -13,7 +13,7 @@ type Logger = ReturnType<typeof createLogger>;
 
 type CreateValidateMessageAddresseeWorkerHandlerOptions = {
   logger: Logger;
-  persistedQueue: Queue<MessageJobData, unknown, string>;
+  validateMessageTypeQueue: Queue<MessageJobData, unknown, string>;
 };
 
 const WORKER_NAME = 'addressee';
@@ -29,7 +29,7 @@ const writeSuspiciousLog = async (event: MessageEventEnvelope) => {
 
 export function createValidateMessageAddresseeWorkerHandler({
   logger,
-  persistedQueue,
+  validateMessageTypeQueue,
 }: CreateValidateMessageAddresseeWorkerHandlerOptions) {
   return async (job: { data: MessageJobData }) => {
     const addresseeMissing = !job.data.event.originalEvent.addressee?.trim();
@@ -67,6 +67,6 @@ export function createValidateMessageAddresseeWorkerHandler({
       });
     }
 
-    await persistedQueue.add('persist-chat-message', { event });
+    await validateMessageTypeQueue.add('validate-message-type', { event });
   };
 }

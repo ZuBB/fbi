@@ -4,6 +4,8 @@ import type { Worker } from 'bullmq';
 import {
   createChatDecipherMessageTypeQueue,
   createChatDecipherMessageTypeWorker,
+  createChatPersistMessageQueue,
+  createChatPersistMessageWorker,
   createChatPersistedQueue,
   createChatPersistedWorker,
   createChatValidateAuthorQueue,
@@ -19,6 +21,7 @@ import { createFilterOutMessageWorkerHandler } from './workers/00-filter-out-mes
 import { createDecipherMessageTypeWorkerHandler } from './workers/02-decipher-bots-message-type.js';
 import { createValidateMessageAuthorWorkerHandler } from './workers/01-validate-message-author.js';
 import { createValidateMessageAddresseeWorkerHandler } from './workers/03-validate-message-addressee.js';
+import { createValidateMessageTypeWorkerHandler } from './workers/04-validate-message-type.js';
 import { createPersistMessageWorkerHandler } from './workers/99-persist-message.js';
 
 type ProcessorServiceOptions = {
@@ -44,6 +47,7 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
   const decipherMessageTypeQueue = createChatDecipherMessageTypeQueue();
   const validateAddresseeQueue = createChatValidateAddresseeQueue();
   const persistedQueue = createChatPersistedQueue();
+  const persistMessageQueue = createChatPersistMessageQueue();
   const logAndResetStats = () => {
     logger.info('5 mins stats', stats);
     stats.received = 0;
@@ -80,11 +84,17 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
   const validateAddresseeWorker = createChatValidateAddresseeWorker(
     createValidateMessageAddresseeWorkerHandler({
       logger,
-      persistedQueue,
+      validateMessageTypeQueue: persistedQueue,
+    }),
+  );
+  const validateMessageTypeWorker = createChatPersistedWorker(
+    createValidateMessageTypeWorkerHandler({
+      logger,
+      persistMessageQueue,
     }),
   );
 
-  const persistedWorker = createChatPersistedWorker(
+  const persistedWorker = createChatPersistMessageWorker(
     createPersistMessageWorkerHandler({
       chatRepository,
       logger,
@@ -103,7 +113,8 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
         validateAuthorQueue: runtimeConfig.queue.chatValidateAuthor,
         decipherMessageTypeQueue: runtimeConfig.queue.chatDecipherMessageType,
         validateAddresseeQueue: runtimeConfig.queue.chatValidateAddressee,
-        persistedQueue: runtimeConfig.queue.chatPersisted,
+        validateMessageTypeQueue: runtimeConfig.queue.chatPersisted,
+        persistMessageQueue: runtimeConfig.queue.chatPersistMessage,
       });
     },
     async stop() {
@@ -117,11 +128,13 @@ export function createProcessorService({ db }: ProcessorServiceOptions) {
         closeWorker(validateAuthorWorker),
         closeWorker(decipherMessageTypeWorker),
         closeWorker(validateAddresseeWorker),
+        closeWorker(validateMessageTypeWorker),
         closeWorker(persistedWorker),
         validateAuthorQueue.close(),
         decipherMessageTypeQueue.close(),
         validateAddresseeQueue.close(),
         persistedQueue.close(),
+        persistMessageQueue.close(),
       ]);
     },
   };

@@ -38,5 +38,6 @@ export const runtimeConfig = {
     chatDecipherMessageType: 'chat.decipher-message-type',
     chatValidateAddressee: 'chat.validate.addressee',
     chatPersisted: 'chat.persisted',
+    chatPersistMessage: 'chat.persist.message',
   },
 } as const;

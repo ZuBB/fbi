@@ -114,3 +114,23 @@ export function createChatPersistedWorker(
     { connection },
   );
 }
+
+export function createChatPersistMessageQueue() {
+  return new Queue<MessageJobData, unknown, string>(
+    runtimeConfig.queue.chatPersistMessage,
+    {
+      connection,
+      defaultJobOptions,
+    },
+  );
+}
+
+export function createChatPersistMessageWorker(
+  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
+) {
+  return new Worker<MessageJobData, unknown, string>(
+    runtimeConfig.queue.chatPersistMessage,
+    processor,
+    { connection },
+  );
+}
