@@ -14,22 +14,33 @@ export function createDeciderService({ db }: DeciderServiceOptions) {
   const chatRepository = new ChatRepository(db);
   let lastSeenId = 0;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let polling = false;
 
   return {
     async start() {
       pollTimer = setInterval(async () => {
-        const rows = await chatRepository.findChatMessagesAfterId(lastSeenId);
-
-        if (rows.length === 0) {
+        if (polling) {
           return;
         }
 
-        lastSeenId = rows[rows.length - 1]?.id ?? lastSeenId;
+        polling = true;
 
-        logger.info('Decider scanned persisted chat messages', {
-          count: rows.length,
-          lastSeenId,
-        });
+        try {
+          const rows = await chatRepository.findChatMessagesAfterId(lastSeenId);
+
+          if (rows.length === 0) {
+            return;
+          }
+
+          lastSeenId = rows[rows.length - 1]?.id ?? lastSeenId;
+
+          logger.info('Decider scanned persisted chat messages', {
+            count: rows.length,
+            lastSeenId,
+          });
+        } finally {
+          polling = false;
+        }
       }, runtimeConfig.decider.pollIntervalMs);
 
       logger.info('Decider service started', {
