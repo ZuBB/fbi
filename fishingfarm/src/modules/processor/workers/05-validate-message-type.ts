@@ -17,7 +17,6 @@ type CreateValidateMessageTypeWorkerHandlerOptions = {
 };
 
 const WORKER_NAME = 'message-type';
-const KNOWN_MESSAGE_TYPES = new Set<string>(Object.values(BotsMessageType));
 
 const writeUnknownTypeLog = async (event: MessageEventEnvelope) => {
   await writeWorkerLog(WORKER_NAME, event);
@@ -28,7 +27,7 @@ export function createValidateMessageTypeWorkerHandler({
   persistMessageQueue,
 }: CreateValidateMessageTypeWorkerHandlerOptions) {
   return async (job: { data: MessageJobData }) => {
-    const rawMessageType = job.data.event.transformedEvent.messageType;
+    const messageType = job.data.event.transformedEvent.messageType;
     const author = job.data.event.originalEvent.author;
 
     const event: MessageEventEnvelope = {
@@ -41,11 +40,10 @@ export function createValidateMessageTypeWorkerHandler({
       },
     };
 
-    const missingMessageType = !rawMessageType;
-    const unknownMessageType =
-      !!rawMessageType && !KNOWN_MESSAGE_TYPES.has(rawMessageType);
+    const case1 = messageType === BotsMessageType.UNKNOWN_TYPE;
+    const case2 = messageType === BotsMessageType.MISSING_TYPE;
 
-    if (author === HOMKAS_FISHING_BOT_AUTHOR && (missingMessageType || unknownMessageType)) {
+    if (author === HOMKAS_FISHING_BOT_AUTHOR && (case1 || case2)) {
       await writeUnknownTypeLog(event);
     }
 
