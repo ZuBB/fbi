@@ -14,7 +14,8 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🌍':  BotsMessageType.WEEKLY_QUEST_INFO,
   '🌤️':  BotsMessageType.WEATHER,
   '🗺️':  BotsMessageType.INTELLIGENCE_RESULT,
-  '💰':  BotsMessageType.SOLD_GOODS,
+  '💰':  BotsMessageType.GOODS_SOLD,
+  '🛒':  BotsMessageType.GOODS_BOUGHT,
   '✨':  BotsMessageType.BUFFS_SUMMARY,
   '🎒':  BotsMessageType.INVENTORY,
   '⚓':  BotsMessageType.REPOSITION,
@@ -24,4 +25,7 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🌾':  BotsMessageType.HARVEST_NOTE,
   '📢':  BotsMessageType.ANNOUNCEMENT,
   '🍾':  BotsMessageType.ADHOC_QUEST,
+  '🍳':  BotsMessageType.COOK_DISH,
+  '🧪':  BotsMessageType.COOK_POTION,
+  '💎':  BotsMessageType.BANK_DEPOSIT,
 };
