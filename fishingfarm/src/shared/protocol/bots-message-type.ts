@@ -64,6 +64,7 @@ export enum BotsMessageType {
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
   BOTTLE_QUEST = 'bottle-quest',
   BOTTLE_QUEST_STATUS = 'bottle-quest-status',
+  BOTTLE_QUEST_COMPLETED = 'bottle-quest-completed',
   REQURRYING_QUEST_IN = 'requrrying-quest-in',
 
   // INTERACTIONS
@@ -77,4 +78,4 @@ export enum BotsMessageType {
   ACHIEVEMENT = 'achievement',
   AQUARIUM = 'aquarium',
   GUIDE = 'guide',
-}
+};

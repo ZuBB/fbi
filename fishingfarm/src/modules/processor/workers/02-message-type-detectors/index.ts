@@ -15,6 +15,7 @@ import { detectSeedPlantedDetector } from './detect-seed-planted.detector.js';
 import { detectGuideDetector } from './detect-guide.detector.js';
 import { detectWelcomeDetector } from './detect-welcome.detector.js';
 import { detectRequrryingQuestInDetector } from './detect-requrring-quest-in.detector.js';
+import { detectDailyQuestCompletedDetector } from './detect-daily-quest-completed.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -25,6 +26,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectDailyQuestOptionsDetector,
   detectDailyQuestConfirmedDetector,
   detectDailyQuestStatusDetector,
+  detectDailyQuestCompletedDetector,
   detectAdhocQuestStatusDetector,
   detectSeedPlantedDetector,
   detectIntelligenceNotReadyDetector,
