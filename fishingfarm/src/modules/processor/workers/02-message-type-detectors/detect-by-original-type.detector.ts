@@ -1,6 +1,6 @@
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageTypeDetector } from './_detector.interface.js';
-import { MESSAGE_TYPE_BY_MARKER } from './_message-type-markers.js';
+import { MESSAGE_TYPE_BY_MARKER } from '../_message-type-markers.js';
 
 export const detectByOriginalTypeDetector: MessageTypeDetector = {
   check: (_message: string, originalMessageType: string | null) => {

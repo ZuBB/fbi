@@ -1,4 +1,4 @@
-import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 
 export const MESSAGE_TYPE_BY_MARKER = {
   '🚔🐟': BotsMessageType.FISHING_POLICE,
@@ -32,8 +32,12 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '💎':  BotsMessageType.BANK_DEPOSIT,
   // TODO: This trophy marker is too broad; add specific trophy-message detectors before generic marker detectors.
   // '🏆':  BotsMessageType.ACHIEVEMENT,
-  '🐠':  BotsMessageType.AQUARIUM,
+  '🐠':  BotsMessageType.NEW_SPECIES_CAUGHT,
+  '🏛️':  BotsMessageType.AQUARIUM,
+  // Each level of improving a house has its own icon/message type.
+  '🏚️': BotsMessageType.HOME,
   '🏘️': BotsMessageType.HOME,
+  '🏰': BotsMessageType.HOME,
   '🎁': BotsMessageType.DAILY_BONUS,
   // TODO test this
   '🍲': BotsMessageType.COOK_MEAL,
@@ -43,7 +47,11 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🍾':  BotsMessageType.BOTTLE_QUEST,
   '📜':  BotsMessageType.BOTTLE_QUEST_NEXT_PHASE,
   '📜✅': BotsMessageType.BOTTLE_QUEST_COMPLETED,
+  '🔍': BotsMessageType.CLUE_FOUND,
   '🏦': BotsMessageType.BANK,
   '📋✅': BotsMessageType.DAILY_QUEST_COMPLETED,
+  '🦝': BotsMessageType.ROBBERY,
+  '🚫': BotsMessageType.SPAM,
+  '🎓': BotsMessageType.LEARNING,
   '👑': BotsMessageType.TITULUS,
 };

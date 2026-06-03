@@ -18,20 +18,27 @@ export enum BotsMessageType {
   PROBABLE_FISH2 = 'probable-fish2',
   END_FISHING = 'end-fishing',
   CAUGHT_FISH = 'caught-fish',
+  ACTION_REQUIRES_SAILING = 'action-requires-sailing',
   FISH = 'fish',
   REPOSITION = 'reposition',
   RETURN_FROM_FISHING = 'return-from-fishing',
+  BOAT_DETAILS = 'boat-details',
+  BOAT_IMPROVED = 'boat-improved',
+  BOAT_LEFT_MARINA = 'boat-left-marina',
   WEATHER = 'weather',
   GULL_STEAL_FISH = 'gull-steal-fish',
   PUSHED_TO_SHORE = 'pushed-to-shore',
 
   // WORK
+  NON_ACTIONABLE_WHILE_IN_MINE = 'non-actionable-while-in-mine',
   START_MINING = 'start-mining',
   STILL_MINING = 'still-mining',
   MINING_NOT_READY = 'mining-not-ready',
   START_GATHERING = 'start-gathering',
   STILL_GATHERING = 'still-gathering',
   GATHERING_NOT_READY = 'gathering-not-ready',
+  SHOVEL_IMPROVED = 'shovel-improved',
+  SICKLE_IMPROVED = 'sickle-improved',
 
   // FARMING
   GARDEN = 'garden',
@@ -58,6 +65,7 @@ export enum BotsMessageType {
   PROFILE = 'profile',
   BUFFS_SUMMARY = 'buffs-summary',
   BUFFS_DETAILS = 'buffs-details',
+  PLAYER_LEVELED_UP = 'player-leveled-up',
 
   // BUILDINGS
   BANK = 'bank',
@@ -75,21 +83,31 @@ export enum BotsMessageType {
   BOTTLE_QUEST_STATUS = 'bottle-quest-status',
   BOTTLE_QUEST_NEXT_PHASE = 'bottle-quest-next-phase',
   BOTTLE_QUEST_COMPLETED = 'bottle-quest-completed',
+  CLUE_FOUND = 'clue-found',
   REQURRYING_QUEST_IN = 'requrrying-quest-in',
 
   // INTERACTIONS
   STEAL = 'steal',
+  ROBBERY = 'robbery',
+  ROBBERY_NOT_READY = 'robbery-not-ready',
 
   // OTHERS
   WELCOME = 'welcome',
   ANNOUNCEMENT = 'announcement',
+  DAILY_TOURNAMENT_STATUS = 'daily-tournament-status',
+  DAILY_TOURNAMENT_RESULTS = 'daily-tournament-results',
   EVENT_TWO_DAY_TOURNAMENT = 'event_two_day-tournament',
   TOP_FUR_EARNERS = 'top_fur_earners',
+  TOP_XP_EARNERS = 'top_xp_earners',
   INTELLIGENCE_RESULT = 'intelligence-result',
   INTELLIGENCE_NOT_READY = 'intelligence-not-ready',
   ACHIEVEMENT = 'achievement',
+  NEW_SPECIES_CAUGHT = 'new-species-caught',
   AQUARIUM = 'aquarium',
   GUIDE = 'guide',
+  HINT_FROM_STRANGER = 'hint-from-stranger',
+  LEARNING = 'learning',
   TITULUS = 'titulus',
   THIS_TITULUS_ALREADY_GONE = 'this-titulus-already-gone',
+  SPAM = 'spam',
 };

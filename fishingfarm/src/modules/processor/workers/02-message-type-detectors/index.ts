@@ -25,6 +25,19 @@ import { detectNoHarvestYetDetector } from './detect-no-harvest-yet.detector.js'
 import { detectThisTitulusAlreadyGoneDetector } from './detect-this-titulus-alreadygone.detector.js';
 import { detectEventTwoDayTournamentDetector } from './detect-event-two-day-tournament.detector.js';
 import { detectTopFurEarnersDetector } from './detect-top-fur-earners.detector.js';
+import { detectBoatImprovedDetector } from './detect-boat-improved.detector.js';
+import { detectRobberyNotReadyDetector } from './detect-robbery-not-ready.detector.js';
+import { detectPlayerLeveledUpDetector } from './detect-player-leveled-up.detector.js';
+import { detectTopXpEarnersDetector } from './detect-top-xp-earners.detector.js';
+import { detectBoatLeftMarinaDetector } from './detect-boat-left-marina.detector.js';
+import { detectDailyTournamentStatusDetector } from './detect-daily-tournament-status.detector.js';
+import { detectActionRequiresSailingDetector } from './detect-action-requires-sailing.detector.js';
+import { detectBoatDetailsDetector } from './detect-boat-details.detector.js';
+import { detectDailyTournamentResultsDetector } from './detect-daily-tournament-results.detector.js';
+import { detectHintFromStrangerDetector } from './detect-hint-from-stranger.detector.js';
+import { detectNonActionableWhileInMineDetector } from './detect-non-actionable-while-in-mine.detector.js';
+import { detectShovelImprovedDetector } from './detect-shovel-improved.detector.js';
+import { detectSickleImprovedDetector } from './detect-sickle-improved.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -52,6 +65,19 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectThisTitulusAlreadyGoneDetector,
   detectEventTwoDayTournamentDetector,
   detectTopFurEarnersDetector,
+  detectBoatImprovedDetector,
+  detectRobberyNotReadyDetector,
+  detectPlayerLeveledUpDetector,
+  detectTopXpEarnersDetector,
+  detectDailyTournamentStatusDetector,
+  detectBoatLeftMarinaDetector,
+  detectActionRequiresSailingDetector,
+  detectBoatDetailsDetector,
+  detectDailyTournamentResultsDetector,
+  detectHintFromStrangerDetector,
+  detectNonActionableWhileInMineDetector,
+  detectShovelImprovedDetector,
+  detectSickleImprovedDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,

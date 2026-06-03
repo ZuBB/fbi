@@ -1,5 +1,5 @@
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
-import { MESSAGE_TYPE_BY_MARKER } from './_message-type-markers.js';
+import { MESSAGE_TYPE_BY_MARKER } from '../_message-type-markers.js';
 import type { MessageTypeDetector } from './_detector.interface.js';
 
 export const MESSAGE_TYPE_MARKERS = Object.keys(MESSAGE_TYPE_BY_MARKER);
