@@ -30,14 +30,17 @@ import { detectRobberyNotReadyDetector } from './detect-robbery-not-ready.detect
 import { detectPlayerLeveledUpDetector } from './detect-player-leveled-up.detector.js';
 import { detectTopXpEarnersDetector } from './detect-top-xp-earners.detector.js';
 import { detectBoatLeftMarinaDetector } from './detect-boat-left-marina.detector.js';
-import { detectDailyTournamentStatusDetector } from './detect-daily-tournament-status.detector.js';
+import { detectDailyCupStatusDetector } from './detect-daily-cup-status.detector.js';
 import { detectActionRequiresSailingDetector } from './detect-action-requires-sailing.detector.js';
 import { detectBoatDetailsDetector } from './detect-boat-details.detector.js';
-import { detectDailyTournamentResultsDetector } from './detect-daily-tournament-results.detector.js';
+import { detectDailyCupResultsDetector } from './detect-daily-cup-results.detector.js';
 import { detectHintFromStrangerDetector } from './detect-hint-from-stranger.detector.js';
 import { detectNonActionableWhileInMineDetector } from './detect-non-actionable-while-in-mine.detector.js';
 import { detectShovelImprovedDetector } from './detect-shovel-improved.detector.js';
 import { detectSickleImprovedDetector } from './detect-sickle-improved.detector.js';
+import { detectWeeklyCupStatusDetector } from './detect-weekly-cup-status.detector.js';
+import { detectPrestigeBumpDetector } from './detect-prestige-bump.detector.js';
+import { detectMiningNotReadyDetector } from './detect-mining-not-ready.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -69,15 +72,18 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectRobberyNotReadyDetector,
   detectPlayerLeveledUpDetector,
   detectTopXpEarnersDetector,
-  detectDailyTournamentStatusDetector,
+  detectDailyCupStatusDetector,
   detectBoatLeftMarinaDetector,
   detectActionRequiresSailingDetector,
   detectBoatDetailsDetector,
-  detectDailyTournamentResultsDetector,
+  detectDailyCupResultsDetector,
   detectHintFromStrangerDetector,
   detectNonActionableWhileInMineDetector,
   detectShovelImprovedDetector,
   detectSickleImprovedDetector,
+  detectWeeklyCupStatusDetector,
+  detectPrestigeBumpDetector,
+  detectMiningNotReadyDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,

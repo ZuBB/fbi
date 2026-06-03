@@ -66,6 +66,7 @@ export enum BotsMessageType {
   BUFFS_SUMMARY = 'buffs-summary',
   BUFFS_DETAILS = 'buffs-details',
   PLAYER_LEVELED_UP = 'player-leveled-up',
+  PRESTIGE_BUMP = 'prestige-bump',
 
   // BUILDINGS
   BANK = 'bank',
@@ -94,8 +95,10 @@ export enum BotsMessageType {
   // OTHERS
   WELCOME = 'welcome',
   ANNOUNCEMENT = 'announcement',
-  DAILY_TOURNAMENT_STATUS = 'daily-tournament-status',
-  DAILY_TOURNAMENT_RESULTS = 'daily-tournament-results',
+  DAILY_CUP_STATUS = 'daily-cup-status',
+  DAILY_CUP_RESULTS = 'daily-cup-results',
+  WEEKLY_CUP_STATUS = 'weekly-cup-status',
+  WEEKLY_CUP_RESULTS = 'weekly-cup-results',
   EVENT_TWO_DAY_TOURNAMENT = 'event_two_day-tournament',
   TOP_FUR_EARNERS = 'top_fur_earners',
   TOP_XP_EARNERS = 'top_xp_earners',

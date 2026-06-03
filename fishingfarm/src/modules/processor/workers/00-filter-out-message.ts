@@ -43,6 +43,8 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'інвентар повний',
   'всі грядки зайняті!',
   'потрібен рівень ',
+  'не вдалося створити гільдію',
+  'ти не в гільдії',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
