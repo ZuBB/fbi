@@ -1,0 +1,25 @@
+{
+  "name": "fbi",
+  "version": "0.0.1",
+  "description": "",
+  "keywords": [
+    "bot",
+    "fishing",
+    "game"
+  ],
+  "homepage": "https://github.com/ZuBB/fbi#readme",
+  "bugs": {
+    "url": "https://github.com/ZuBB/fbi/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ZuBB/fbi.git"
+  },
+  "license": "UNLICENSED",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
