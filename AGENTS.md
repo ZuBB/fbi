@@ -1,0 +1,110 @@
+# Agent Guide
+
+This repo contains two related projects:
+
+- `fisherman/`: a WXT + React browser extension that observes game chat and sends events to the backend.
+- `fishingfarm/`: a Bun + Elysia backend with listener, processor, decider, and control runtimes.
+
+Work from the repo root unless a command explicitly says to run inside a subproject.
+
+## Commands
+
+Backend:
+
+```sh
+cd fishingfarm
+bun run typecheck
+bun run build
+bun run dev:listener
+bun run dev:processor
+bun run dev:decider
+```
+
+Extension:
+
+```sh
+cd fisherman
+bun run compile
+bun run build
+bun run dev
+```
+
+Prefer the narrowest useful verification. For backend-only TypeScript edits, `cd fishingfarm && bun run typecheck` is usually enough. For extension TypeScript edits, use `cd fisherman && bun run compile`.
+
+## Repo Hygiene
+
+- Do not edit generated/runtime folders unless explicitly asked: `node_modules/`, `dist/`, `.wxt/`, `.output/`, `profile/`, `data/`, and log folders.
+- Logs under `fishingfarm/logs/` and `old_logs/` are diagnostic samples. Use them as fixtures/context when requested, and delete matching logs only when the user explicitly asks.
+- There may be unrelated local changes. Do not revert, stage, or commit them unless the user asks.
+- The root `package.json` may be unrelated to the two subprojects. Check before using it.
+
+## TypeScript And Imports
+
+- Both projects use ESM.
+- `fishingfarm` uses `moduleResolution: NodeNext`; local TypeScript imports should use `.js` extensions.
+- Keep types strict and avoid broad `any`.
+- Prefer small, local helper functions over broad abstractions unless the surrounding code already uses one.
+
+## Backend Architecture
+
+`fishingfarm` has several runtime modules:
+
+- `listener`: receives chat messages from the addon.
+- `processor`: validates, detects message types, and persists chat events.
+- `decider`: polls persisted messages and decides actions.
+- `control`: exposes bot control behavior.
+
+The processor pipeline is queue-driven. Worker filename prefixes are mostly documentation; actual order is controlled by queue handoffs in `processor-service.ts` and worker handlers.
+
+## Message Type Detectors
+
+Most detector work lives in:
+
+```text
+fishingfarm/src/modules/processor/workers/02-message-type-detectors/
+```
+
+Shared marker mappings live in:
+
+```text
+fishingfarm/src/modules/processor/workers/_message-type-markers.ts
+```
+
+When adding a new bot message type:
+
+1. Add the enum value in `fishingfarm/src/shared/protocol/bots-message-type.ts`.
+2. If the type is a simple exact marker, add it to `_message-type-markers.ts`.
+3. If the type needs message/content checks, add a dedicated `detect-*.detector.ts`.
+4. Register dedicated detectors in `02-message-type-detectors/index.ts` before the guarded fallback section.
+5. Keep broad marker detectors behind more specific detectors when overlap is possible.
+6. If a bot broadcast does not require an addressee, add it to the optional-addressee set in `04-validate-message-addressee.ts`.
+7. Run `cd fishingfarm && bun run typecheck`.
+
+For detector ordering, `detectUnknownOriginalTypeDetector` and other fallback-style detectors should stay last.
+
+## Protocol Coupling
+
+The extension and backend both define chat/control protocol shapes:
+
+- `fisherman/src/shared/protocol/`
+- `fishingfarm/src/shared/protocol/`
+
+When changing payload fields or message names, check both sides. The extension sends chat payloads; the backend listener accepts them and wraps them into processor envelopes.
+
+## Extension Notes
+
+The extension runtime is page-scoped:
+
+- `entrypoints/game.content.ts` orchestrates chat observation, overlay mounting, and websocket clients.
+- Chat parsing belongs under `fisherman/src/content/chat/`.
+- Overlay UI belongs under `fisherman/src/content/overlay/`.
+- WebSocket behavior belongs under `fisherman/src/ws/`.
+
+Keep chat observation independent from overlay rendering so one can fail without breaking the other.
+
+## Style
+
+- Follow existing file naming and code style.
+- Keep comments sparse, but add short comments for known overlap/ordering hazards.
+- Prefer exact checks for known bot messages. Use prefix/suffix checks only when logs show the value varies.
+- When using logs to drive a change, match the actual field shape: `originalEvent.message` and `originalEvent.messageType` are often different.
