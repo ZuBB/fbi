@@ -45,6 +45,7 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set([
   'потрібен рівень ',
   'не вдалося створити гільдію',
   'ти не в гільдії',
+  'максимум 120 хвилин',
 ]);
 
 export function createFilterOutMessageWorkerHandler({
