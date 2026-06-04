@@ -11,7 +11,7 @@ type CreateNormalizeMessageWorkerHandlerOptions = {
 };
 
 const WORKER_NAME = 'normalize-message';
-const PREFIXES_TO_TRIM = [', ', ' !'];
+const PREFIXES_TO_TRIM = [', ', ' !', ': '];
 
 export function createNormalizeMessageWorkerHandler({
   logger,
