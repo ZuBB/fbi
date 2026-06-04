@@ -27,7 +27,7 @@ const detectBotMessageType = (
 
     if (!result) continue;
 
-    return typeof type === 'function' ? type(message, originalMessageType) : type;
+    return typeof type === 'string' ? type : type(message, originalMessageType);
   }
 
   return BotsMessageType.MISSING_TYPE;

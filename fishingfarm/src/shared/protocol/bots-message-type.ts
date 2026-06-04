@@ -99,7 +99,7 @@ export enum BotsMessageType {
   DAILY_CUP_RESULTS = 'daily-cup-results',
   WEEKLY_CUP_STATUS = 'weekly-cup-status',
   WEEKLY_CUP_RESULTS = 'weekly-cup-results',
-  EVENT_TWO_DAY_TOURNAMENT = 'event-two-day-tournament',
+  TWO_DAY_EVENT = 'two-day-event',
   TOP_FUR_EARNERS = 'top_fur_earners',
   TOP_XP_EARNERS = 'top_xp_earners',
   INTELLIGENCE_RESULT = 'intelligence-result',
