@@ -41,6 +41,7 @@ import { detectSickleImprovedDetector } from './detect-sickle-improved.detector.
 import { detectWeeklyCupStatusDetector } from './detect-weekly-cup-status.detector.js';
 import { detectPrestigeBumpDetector } from './detect-prestige-bump.detector.js';
 import { detectMiningNotReadyDetector } from './detect-mining-not-ready.detector.js';
+import { detectAchievementsDetector } from './detect-achievements.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -84,6 +85,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectWeeklyCupStatusDetector,
   detectPrestigeBumpDetector,
   detectMiningNotReadyDetector,
+  detectAchievementsDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,

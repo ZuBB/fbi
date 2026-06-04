@@ -104,7 +104,7 @@ export enum BotsMessageType {
   TOP_XP_EARNERS = 'top_xp_earners',
   INTELLIGENCE_RESULT = 'intelligence-result',
   INTELLIGENCE_NOT_READY = 'intelligence-not-ready',
-  ACHIEVEMENT = 'achievement',
+  ACHIEVEMENTS = 'achievements',
   NEW_SPECIES_CAUGHT = 'new-species-caught',
   AQUARIUM = 'aquarium',
   GUIDE = 'guide',
