@@ -42,8 +42,9 @@ export function createDetectBotMessageTypeWorkerHandler({
     const transformedEvent = { ...job.data.event.transformedEvent };
 
     if (originalEvent.author === HOMKAS_FISHING_BOT_AUTHOR) {
-      const { message, messageType } = originalEvent;
-      const newMessageType = detectBotMessageType(message, messageType);
+      const { message, messageType, messageTypeFallback } = originalEvent;
+      const compositeMessageType = messageType || messageTypeFallback;
+      const newMessageType = detectBotMessageType(message, compositeMessageType);
 
       if (newMessageType) {
         transformedEvent.messageType = newMessageType;

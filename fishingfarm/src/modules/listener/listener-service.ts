@@ -26,12 +26,12 @@ const createEnvelope = (
   originalEvent: {
     occuredAt: payload.occuredAt,
     author: payload.author,
+    addressee: payload.addressee,
     messageType: payload.messageType,
     messageTypeFallback: payload.messageTypeFallback,
     messageTypeReason: payload.messageTypeReason,
     message: payload.message,
     fullMessage: payload.fullMessage,
-    addressee: payload.addressee,
     nodeHTML: payload.nodeHTML,
   },
   transformedEvent: {},
