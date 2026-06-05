@@ -14,7 +14,7 @@ const INCLUDES2 = 'Рейди сьогодні:';
 export const detectGuildDetector: MessageTypeDetector = {
   check: (message: string, messageType: string | null) => {
     return (
-      messageType === MESSAGE_TYPE &&
+      messageType?.startsWith(MESSAGE_TYPE) === true &&
       message.includes(INCLUDES1) &&
       message.includes(INCLUDES2)
     );
