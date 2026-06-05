@@ -14,8 +14,8 @@ export enum BotsMessageType {
   ROD_NOT_READY = 'rod-not-ready',
   SUMMARY_OF_CATCH = 'summary-of-catch',
   FISH_ESCAPED = 'fish-escaped',
-  PROBABLE_FISH1 = 'probable-fish1',
-  PROBABLE_FISH2 = 'probable-fish2',
+  PROBABLE_FISH_DURING_DAY = 'probable-fish-during-day',
+  PROBABLE_FISH_DURING_NIGHT = 'probable-fish-during-night',
   END_FISHING = 'end-fishing',
   CAUGHT_FISH = 'caught-fish',
   ACTION_REQUIRES_SAILING = 'action-requires-sailing',
@@ -88,9 +88,10 @@ export enum BotsMessageType {
   REQURRYING_QUEST_IN = 'requrrying-quest-in',
 
   // INTERACTIONS
-  STEAL = 'steal',
   ROBBERY = 'robbery',
   ROBBERY_NOT_READY = 'robbery-not-ready',
+  GUILD = 'guild',
+  NOT_ENOUGH_MEMBERS_FOR_RAID = 'not-enough-members-for-raid',
 
   // OTHERS
   WELCOME = 'welcome',

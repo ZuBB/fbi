@@ -42,11 +42,14 @@ import { detectWeeklyCupStatusDetector } from './detect-weekly-cup-status.detect
 import { detectPrestigeBumpDetector } from './detect-prestige-bump.detector.js';
 import { detectMiningNotReadyDetector } from './detect-mining-not-ready.detector.js';
 import { detectAchievementsDetector } from './detect-achievements.detector.js';
+import { detectGuildDetector } from './detect-guild.detector.js';
+import { detectNotEnoughMembersForRaidDetector } from './detect-not-enough-members-for-raid.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
   detectByMessagePrefixDetector,
   detectProfileResponseDetector,
+  // new detectors should be added before this comment unless you 1000% sure about it
   detectRodNotReadyDetector,
   detectEndOfFishingDetector,
   detectDailyQuestOptionsDetector,
@@ -86,6 +89,8 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectPrestigeBumpDetector,
   detectMiningNotReadyDetector,
   detectAchievementsDetector,
+  detectGuildDetector,
+  detectNotEnoughMembersForRaidDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,
