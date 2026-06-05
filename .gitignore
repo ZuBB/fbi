@@ -1,8 +1,13 @@
 */node_modules
-old_logs
+*/misc.md
+*/_misc.md
 */old_logs
+
+old_logs
 profile
 misc.md
 _misc.md
-*/misc.md
-*/_misc.md
+
+fishingfarm/src/modules/processor/workers/_detector-index.ts.txt
+fishingfarm/src/modules/processor/workers/_future-detectors/
+
