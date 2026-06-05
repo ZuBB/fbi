@@ -1,13 +1,11 @@
-import { parseChatMessage } from '@/src/content/chat/parse-chat-message';
 import type { ChatEvent } from '@/src/shared/protocol/chat';
+import { parseChatMessage } from './parse-chat-message';
+import {
+  messageRootContainerSelector as chatMessageRootSelector,
+  textBlockContainerSelector as chatMessageSelector
+} from './selectors.const';
 
-type ObserveChatOptions = {
-  chatLogContainerSelector: string;
-  chatMessageSelector: string;
-  chatMessageRootSelector: string;
-  onMessage: (event: ChatEvent) => void;
-};
-
+const chatLogContainerSelector = '[data-test-selector="chat-scrollable-area__message-container"]';
 const DUPLICATE_SUPPRESSION_MS = 5000;
 
 const getChatMessageElement = (
@@ -33,12 +31,7 @@ const getMessageSignature = (messageElement: Element) =>
     ].join('|');
   };
 
-export function observeChat({
-  chatLogContainerSelector,
-  chatMessageSelector,
-  chatMessageRootSelector,
-  onMessage,
-}: ObserveChatOptions) {
+export function observeChat(callback: (event: ChatEvent) => void) {
   const seenElements = new WeakSet<Element>();
   const recentSignatures = new Map<string, number>();
   let rootObserver: MutationObserver | null = null;
@@ -93,7 +86,7 @@ export function observeChat({
     const event = parseChatMessage(messageElement);
 
     if (event) {
-      onMessage({
+      callback({
         ...event,
         messageId: crypto.randomUUID(),
         occuredAt: new Date(observedAtMs),

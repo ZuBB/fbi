@@ -3,8 +3,10 @@ import type { ContentScriptContext } from '#imports';
 import { observeChat } from '@/src/content/chat/observe-chat';
 import { mountOverlay } from '@/src/content/overlay/mount-overlay';
 import { createSessionStore } from '@/src/content/state/session-store';
-import { runtimeConfig } from '@/src/shared/config/runtime';
 import { ChatSocket } from '@/src/ws/chat-socket';
+
+const SEND_CHAT_EVENTS = true;
+const LOG_CHAT_EVENTS = false;
 
 export async function startAddon(ctx: ContentScriptContext) {
   const store = createSessionStore({
@@ -27,17 +29,20 @@ export async function startAddon(ctx: ContentScriptContext) {
   store.pushLog('info', 'Control socket disabled');
   await mountOverlay({ ctx, store });
 
-  observeChat({
-    chatLogContainerSelector: runtimeConfig.chat.selectors.log,
-    chatMessageSelector: runtimeConfig.chat.selectors.messageRootContainer.textBlockContainer.self,
-    chatMessageRootSelector: runtimeConfig.chat.selectors.messageRootContainer.self,
-    onMessage: (event) => {
-      store.patch({
-        lastChatEventAt: event.occuredAt.getTime(),
-        lastChatPreview: event.message,
-      });
+  observeChat((event) => {
+    store.patch({
+      lastChatEventAt: event.occuredAt.getTime(),
+      lastChatPreview: event.message,
+    });
+
+    if (SEND_CHAT_EVENTS) {
       chatSocket.sendChatEvent(event);
-    },
+    }
+
+    if (LOG_CHAT_EVENTS) {
+      const { nodeHTML, ...rest } = event;
+      console.log('info', JSON.stringify(rest, null, 2));
+    }
   });
 
   chatSocket.connect();
