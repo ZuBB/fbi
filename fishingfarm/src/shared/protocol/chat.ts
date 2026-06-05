@@ -4,9 +4,12 @@ export type MessageIngressPayload = {
   messageId: string;
   occuredAt: string;
   author: string;
-  message: string;
-  addressee: string | null;
   messageType: string | null;
+  messageTypeFallback: string | null;
+  messageTypeReason: string | null;
+  message: string;
+  fullMessage: string | null;
+  addressee: string | null;
   nodeHTML: string;
 };
 
