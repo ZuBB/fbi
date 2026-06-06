@@ -3,7 +3,11 @@ import type { ContentScriptContext } from '#imports';
 import { observeChat } from '@/src/content/chat/observe-chat';
 import { mountOverlay } from '@/src/content/overlay/mount-overlay';
 import { createSessionStore } from '@/src/content/state/session-store';
-import { ChatSocket } from '@/src/ws/chat-socket';
+import type {
+  ChatSubscribeResponse,
+  RuntimeMessage,
+} from '@/src/shared/protocol/runtime-message';
+import { serializeChatEvent } from '@/src/ws/chat-socket';
 
 const SEND_CHAT_EVENTS = true;
 const LOG_CHAT_EVENTS = false;
@@ -13,15 +17,14 @@ export async function startAddon(ctx: ContentScriptContext) {
     controlConnection: 'closed',
     botState: 'disabled',
   });
-  const chatSocket = new ChatSocket();
+  browser.runtime.onMessage.addListener((message: RuntimeMessage) => {
+    if (message.type === 'chat.connection-state') {
+      store.patch({ chatConnection: message.state });
+      return;
+    }
 
-  chatSocket.onConnectionStateChange((state) => {
-    store.patch({ chatConnection: state });
-  });
-
-  chatSocket.onMessage((event) => {
-    if (event.type === 'server.notice') {
-      store.pushLog('info', event.message);
+    if (message.type === 'chat.server-message') {
+      store.pushLog('info', message.message);
     }
   });
 
@@ -36,7 +39,14 @@ export async function startAddon(ctx: ContentScriptContext) {
     });
 
     if (SEND_CHAT_EVENTS) {
-      chatSocket.sendChatEvent(event);
+      browser.runtime
+        .sendMessage({
+          type: 'chat.event',
+          event: serializeChatEvent(event),
+        } satisfies RuntimeMessage)
+        .catch((error: unknown) => {
+          console.error('Failed to forward chat event', error);
+        });
     }
 
     if (LOG_CHAT_EVENTS) {
@@ -45,6 +55,13 @@ export async function startAddon(ctx: ContentScriptContext) {
     }
   });
 
-  chatSocket.connect();
+  const response = await browser.runtime.sendMessage({
+    type: 'chat.subscribe',
+  } satisfies RuntimeMessage) as ChatSubscribeResponse | undefined;
+
+  if (response) {
+    store.patch({ chatConnection: response.chatConnection });
+  }
+
   store.pushLog('info', 'Chat socket connecting');
 }

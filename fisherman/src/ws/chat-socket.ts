@@ -3,6 +3,7 @@ import type {
   ChatEvent,
   ChatSocketIncoming,
   ChatSocketOutgoing,
+  SerializedChatEvent,
 } from '@/src/shared/protocol/chat';
 import { BaseWebSocket } from '@/src/ws/base-websocket';
 
@@ -19,7 +20,7 @@ export class ChatSocket extends BaseWebSocket<
     });
   }
 
-  sendChatEvent(event: ChatEvent) {
+  sendChatEvent(event: ChatSocketOutgoing) {
     this.send(event);
   }
 
@@ -30,4 +31,11 @@ export class ChatSocket extends BaseWebSocket<
       return null;
     }
   }
+}
+
+export function serializeChatEvent(event: ChatEvent): SerializedChatEvent {
+  return {
+    ...event,
+    occuredAt: event.occuredAt.toISOString(),
+  };
 }

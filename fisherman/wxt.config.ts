@@ -4,6 +4,16 @@ import { defineConfig } from 'wxt';
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   outDir: "dist",
+  manifest: {
+    host_permissions: [
+      'https://www.twitch.tv/homkasfishingbot',
+      'http://localhost/*',
+      'http://127.0.0.1/*',
+      // TODO: we might need get this configurable
+      'http://192.168.0.94/*',
+    ],
+    permissions: ['tabs', 'scripting'],
+  },
   dev: {
     server: {
       port: 3100,

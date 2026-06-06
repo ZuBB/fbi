@@ -28,8 +28,12 @@ export interface ChatEvent extends MessageDetails {
   occuredAt: Date;
 };
 
+export type SerializedChatEvent = Omit<ChatEvent, 'occuredAt'> & {
+  occuredAt: string;
+};
+
 export type ChatSocketIncoming =
   | { type: 'ack'; messageId?: string }
   | { type: 'server.notice'; message: string };
 
-export type ChatSocketOutgoing = ChatEvent;
+export type ChatSocketOutgoing = SerializedChatEvent;
