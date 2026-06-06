@@ -1,0 +1,49 @@
+import type { MessageEventEnvelope } from '../../shared/protocol/chat.js';
+import type { IncomingIrcMessageJobData } from '../../shared/protocol/communicator.js';
+
+const getRawTagString = (
+  tags: Record<string, unknown>,
+  key: string,
+) => {
+  const value = tags[key];
+
+  return typeof value === 'string' && value.trim() ? value : null;
+};
+
+const getSentAt = (tags: Record<string, unknown>) => {
+  const sentAt = getRawTagString(tags, 'tmi-sent-ts');
+  const timestamp = sentAt ? Number(sentAt) : NaN;
+
+  return Number.isFinite(timestamp)
+    ? new Date(timestamp).toISOString()
+    : new Date().toISOString();
+};
+
+const getAuthor = (tags: Record<string, unknown>) => {
+  const displayName = getRawTagString(tags, 'display-name');
+  const username = getRawTagString(tags, 'username');
+  return displayName ?? username ?? '';
+};
+
+export const toMessageJobData = (data: IncomingIrcMessageJobData): MessageEventEnvelope => {
+  const { tags } = data;
+  const occuredAt = getSentAt(tags);
+  const author = getAuthor(tags);
+  const messageId = getRawTagString(tags, 'id') ?? `irc:${occuredAt}!${author}`;
+
+  const event: MessageEventEnvelope = {
+    messageId,
+    occuredAt,
+    originalEvent: data,
+    transformedEvent: {
+      author,
+      addressee: null,
+      messageTypeString: null,
+      messageType: null,
+      message: data.message,
+      meaning: null,
+    },
+  };
+
+  return event;
+};

@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 
 import { runtimeConfig } from './shared/config/runtime.js';
-import { createLogger } from './shared/logging/logger.js';
+import { createLogger } from './shared/services/logger.js';
 import type { ControlCommand, ControlEvent } from './shared/protocol/control.js';
 import { ControlEngine } from './modules/control/control-engine.js';
 

@@ -25,19 +25,19 @@ export enum BotsMessageType {
   BOAT_DETAILS = 'boat-details',
   BOAT_IMPROVED = 'boat-improved',
   BOAT_LEFT_MARINA = 'boat-left-marina',
-  WEATHER = 'weather',
   GULL_STEAL_FISH = 'gull-steal-fish',
   PUSHED_TO_SHORE = 'pushed-to-shore',
 
   // WORK
-  NON_ACTIONABLE_WHILE_IN_MINE = 'non-actionable-while-in-mine',
   START_MINING = 'start-mining',
-  STILL_MINING = 'still-mining',
+  ALREADY_MINING = 'already-mining',
   MINING_NOT_READY = 'mining-not-ready',
-  START_GATHERING = 'start-gathering',
-  STILL_GATHERING = 'still-gathering',
-  GATHERING_NOT_READY = 'gathering-not-ready',
+  STILL_BUSY_WITH_MINING = 'still-busy-with-mining',
   SHOVEL_IMPROVED = 'shovel-improved',
+  START_GATHERING = 'start-gathering',
+  ALREADY_GATHERING = 'already-gathering',
+  GATHERING_NOT_READY = 'gathering-not-ready',
+  STILL_BUSY_WITH_GATHERING = 'still-busy-with-gathering',
   SICKLE_IMPROVED = 'sickle-improved',
 
   // FARMING
@@ -59,6 +59,8 @@ export enum BotsMessageType {
   COOK_MEAL = 'cook-meal',
   COOK_POTION = 'cook-potion',
   MEAL_COOKED = 'meal-cooked',
+  GREEN_SALAD_PREPARED = 'green-salad-prepared',
+  SPICY_SNACK_PREPARED = 'spicy-snack-prepared',
   POTION_COOKED = 'potion-cooked',
 
   // PROFILE
@@ -89,8 +91,10 @@ export enum BotsMessageType {
 
   // INTERACTIONS
   ROBBERY = 'robbery',
+  ROBBERY_BUSTED = 'robbery-busted',
   ROBBERY_NOT_READY = 'robbery-not-ready',
   GUILD = 'guild',
+  GUILDS_BANK_DEPOSITED = 'guilds-bank-deposited',
   NOT_ENOUGH_MEMBERS_FOR_RAID = 'not-enough-members-for-raid',
 
   // OTHERS
@@ -114,4 +118,5 @@ export enum BotsMessageType {
   TITULUS = 'titulus',
   THIS_TITULUS_ALREADY_GONE = 'this-titulus-already-gone',
   SPAM = 'spam',
+  WEATHER = 'weather',
 };

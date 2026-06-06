@@ -77,7 +77,7 @@ When adding a new bot message type:
 3. If the type needs message/content checks, add a dedicated `detect-*.detector.ts`.
 4. Register dedicated detectors in `02-message-type-detectors/index.ts` before the guarded fallback section.
 5. Keep broad marker detectors behind more specific detectors when overlap is possible.
-6. If a bot broadcast does not require an addressee, add it to the optional-addressee set in `04-validate-message-addressee.ts`.
+6. If a bot broadcast does not require an addressee, add it to the optional-addressee set in `06-validate-message-addressee.handler.ts`.
 7. Run `cd fishingfarm && bun run typecheck`.
 
 For detector ordering, `detectUnknownOriginalTypeDetector` and other fallback-style detectors should stay last.

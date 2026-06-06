@@ -1,0 +1,39 @@
+import { HOMKAS_FISHING_BOT_AUTHOR } from '../../../shared/constants/chat.js';
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
+import { writeWorkerLog } from '../utils/write-worker-log.js';
+import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
+
+const HANDLER_NAME = 'addressee';
+const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
+  BotsMessageType.GOODS_AVAILABILITY,
+  BotsMessageType.WEEKLY_QUEST_INFO,
+  BotsMessageType.WEATHER,
+  BotsMessageType.PROBABLE_FISH_DURING_NIGHT,
+  BotsMessageType.PROBABLE_FISH_DURING_DAY,
+  BotsMessageType.DAILY_QUEST_OPTIONS,
+  BotsMessageType.TWO_DAY_EVENT,
+  BotsMessageType.TOP_FUR_EARNERS,
+  BotsMessageType.GUILD,
+]);
+
+const writeSuspiciousLog = async (event: MessageEventEnvelope) => {
+  await writeWorkerLog(HANDLER_NAME, event);
+};
+
+export const validateMessageAddresseeHandler: MessageHandler = {
+  name: HANDLER_NAME,
+  async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
+    const { transformedEvent: { addressee, messageType, author } } = data;
+
+    const isAuthorBot = author === HOMKAS_FISHING_BOT_AUTHOR;
+    const addresseeRequired = !MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE.has(messageType!);
+
+    if (isAuthorBot && addresseeRequired && !addressee) {
+      await writeSuspiciousLog(data);
+      return null;
+    }
+
+    return data;
+  },
+};

@@ -1,151 +1,49 @@
-import type { Database } from 'bun:sqlite';
-import type { Worker } from 'bullmq';
+import { ChatRepository, StatesRepository } from '../../infra/db/index.js';
+import { StatsDispatcher } from '../../shared/index.js';
+import type { ServiceDependencies } from '../../shared/index.js';
+import { createCommunicatorIncomingWorker } from '../../infra/queue/chat-queues.js';
+import { createHandlersDispatcher } from './handlers/index.js';
+import { toMessageJobData } from './processor-ingress.js';
 
-import {
-  createChatDecipherMessageTypeQueue,
-  createChatDecipherMessageTypeWorker,
-  createChatNormalizeMessageQueue,
-  createChatNormalizeMessageWorker,
-  createChatPersistMessageQueue,
-  createChatPersistMessageWorker,
-  createChatPersistedQueue,
-  createChatPersistedWorker,
-  createChatValidateAuthorQueue,
-  createChatValidateAuthorWorker,
-  createChatValidateAddresseeQueue,
-  createChatValidateAddresseeWorker,
-  createChatValidateWorker,
-} from '../../infra/queue/chat-queues.js';
-import { runtimeConfig } from '../../shared/config/runtime.js';
-import { createLogger } from '../../shared/logging/logger.js';
-import { ChatRepository } from '../../shared/chat/chat-repository.js';
-import { createFilterOutMessageWorkerHandler } from './workers/00-filter-out-message.js';
-import { createNormalizeMessageWorkerHandler } from './workers/01-normalize-message.js';
-import { createDetectBotMessageTypeWorkerHandler } from './workers/02-detect-bot-message-type.js';
-import { createValidateMessageAuthorWorkerHandler } from './workers/03-validate-message-author.js';
-import { createValidateMessageAddresseeWorkerHandler } from './workers/04-validate-message-addressee.js';
-import { createValidateMessageTypeWorkerHandler } from './workers/05-validate-message-type.js';
-import { createPersistMessageWorkerHandler } from './workers/99-persist-message.js';
+const STATS_LOG_INTERVAL = 5 * 60 * 1000;
+const STATS_FIELDS = ['received', 'persisted', 'discarded'] as const;
 
-type ProcessorServiceOptions = {
-  db: Database;
-};
-
-const logger = createLogger(runtimeConfig.processor.name);
-const STATS_LOG_INTERVAL_MS = 5 * 60 * 1000;
-
-const closeWorker = async (worker: Worker) => {
-  await worker.close();
-};
-
-export function createProcessorService({ db }: ProcessorServiceOptions) {
+export function createProcessorService({ db, logger }: ServiceDependencies) {
   const chatRepository = new ChatRepository(db);
-  const stats = {
-    received: 0,
-    persisted: 0,
-    discarded: 0,
-  };
-  let statsTimer: ReturnType<typeof setInterval> | null = null;
-  const normalizeMessageQueue = createChatNormalizeMessageQueue();
-  const validateAuthorQueue = createChatValidateAuthorQueue();
-  const decipherMessageTypeQueue = createChatDecipherMessageTypeQueue();
-  const validateAddresseeQueue = createChatValidateAddresseeQueue();
-  const persistedQueue = createChatPersistedQueue();
-  const persistMessageQueue = createChatPersistMessageQueue();
-  const logAndResetStats = () => {
-    const { received, persisted, discarded } = stats;
-    const types = [`received: ${received}`, `persisted: ${persisted}`, `discarded: ${discarded}`];
-
-    logger.info('5 mins stats:', types.join(', '));
-
-    stats.received = 0;
-    stats.persisted = 0;
-    stats.discarded = 0;
-  };
-  const filterOutWorker = createChatValidateWorker(
-    createFilterOutMessageWorkerHandler({
-      logger,
-      normalizeMessageQueue,
-      onReceived: () => {
-        stats.received += 1;
-      },
-      onDiscarded: () => {
-        stats.discarded += 1;
-      },
-    }),
-  );
-  const normalizeMessageWorker = createChatNormalizeMessageWorker(
-    createNormalizeMessageWorkerHandler({
-      logger,
-      validateAuthorQueue,
-    }),
-  );
-  const validateAuthorWorker = createChatValidateAuthorWorker(
-    createValidateMessageAuthorWorkerHandler({
-      logger,
-      detectBotMessageTypeQueue: decipherMessageTypeQueue,
-      onDiscarded: () => {
-        stats.discarded += 1;
-      },
-    }),
-  );
-  const decipherMessageTypeWorker = createChatDecipherMessageTypeWorker(
-    createDetectBotMessageTypeWorkerHandler({
-      logger,
-      validateAddresseeQueue,
-    }),
-  );
-  const validateAddresseeWorker = createChatValidateAddresseeWorker(
-    createValidateMessageAddresseeWorkerHandler({
-      logger,
-      validateMessageTypeQueue: persistedQueue,
-    }),
-  );
-  const validateMessageTypeWorker = createChatPersistedWorker(
-    createValidateMessageTypeWorkerHandler({
-      logger,
-      persistMessageQueue,
-    }),
-  );
-
-  const persistedWorker = createChatPersistMessageWorker(
-    createPersistMessageWorkerHandler({
+  const statesRepository = new StatesRepository(db);
+  const stats = new StatsDispatcher({ fields: STATS_FIELDS, logger, interval: STATS_LOG_INTERVAL });
+  const dispatcher = createHandlersDispatcher({
+    repositories: {
       chatRepository,
-      logger,
-      onPersisted: () => {
-        stats.persisted += 1;
+      statesRepository,
+    },
+    hooks: {
+      onReceived: () => {
+        stats.increment('received');
       },
-    }),
-  );
+      onDiscarded: () => {
+        stats.increment('discarded');
+      },
+      onCompleted: () => {
+        stats.increment('persisted');
+      },
+    },
+  });
+
+  const incomingWorker = createCommunicatorIncomingWorker(async (job) => {
+    await dispatcher.process(toMessageJobData(job.data));
+  });
 
   return {
     async start() {
-      statsTimer = setInterval(logAndResetStats, STATS_LOG_INTERVAL_MS);
-      const qAmount = Object.keys(runtimeConfig.queue).length;
+      stats.start();
 
-      logger.info('Processor service started; queues initialized:', qAmount);
+      logger.info('Processor service started; single incoming worker initialized');
     },
     async stop() {
-      if (statsTimer) {
-        clearInterval(statsTimer);
-        statsTimer = null;
-      }
+      stats.stop();
 
-      await Promise.all([
-        closeWorker(filterOutWorker),
-        closeWorker(normalizeMessageWorker),
-        closeWorker(validateAuthorWorker),
-        closeWorker(decipherMessageTypeWorker),
-        closeWorker(validateAddresseeWorker),
-        closeWorker(validateMessageTypeWorker),
-        closeWorker(persistedWorker),
-        normalizeMessageQueue.close(),
-        validateAuthorQueue.close(),
-        decipherMessageTypeQueue.close(),
-        validateAddresseeQueue.close(),
-        persistedQueue.close(),
-        persistMessageQueue.close(),
-      ]);
+      await incomingWorker.close();
     },
   };
 }

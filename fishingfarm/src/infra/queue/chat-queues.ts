@@ -1,7 +1,10 @@
 import { Queue, Worker, type ConnectionOptions, type JobsOptions } from 'bullmq';
 
 import { runtimeConfig } from '../../shared/config/runtime.js';
-import type { MessageJobData } from '../../shared/protocol/chat.js';
+import type {
+  IncomingIrcMessageJobData,
+  OutgoingMessageJobData,
+} from '../../shared/protocol/communicator.js';
 
 const defaultJobOptions: JobsOptions = {
   attempts: 3,
@@ -15,9 +18,9 @@ const connection: ConnectionOptions = {
   maxRetriesPerRequest: runtimeConfig.redis.maxRetriesPerRequest,
 };
 
-export function createChatIngressQueue() {
-  return new Queue<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatValidate,
+export function createCommunicatorIncomingQueue() {
+  return new Queue<IncomingIrcMessageJobData, unknown, string>(
+    runtimeConfig.queue.communicatorIncoming,
     {
       connection,
       defaultJobOptions,
@@ -25,19 +28,19 @@ export function createChatIngressQueue() {
   );
 }
 
-export function createChatValidateWorker(
-  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
+export function createCommunicatorIncomingWorker(
+  processor: ConstructorParameters<typeof Worker<IncomingIrcMessageJobData, unknown, string>>[1],
 ) {
-  return new Worker<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatValidate,
+  return new Worker<IncomingIrcMessageJobData, unknown, string>(
+    runtimeConfig.queue.communicatorIncoming,
     processor,
     { connection },
   );
 }
 
-export function createChatNormalizeMessageQueue() {
-  return new Queue<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatNormalizeMessage,
+export function createCommunicatorOutgoingQueue() {
+  return new Queue<OutgoingMessageJobData, unknown, string>(
+    runtimeConfig.queue.communicatorOutgoing,
     {
       connection,
       defaultJobOptions,
@@ -45,111 +48,11 @@ export function createChatNormalizeMessageQueue() {
   );
 }
 
-export function createChatNormalizeMessageWorker(
-  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
+export function createCommunicatorOutgoingWorker(
+  processor: ConstructorParameters<typeof Worker<OutgoingMessageJobData, unknown, string>>[1],
 ) {
-  return new Worker<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatNormalizeMessage,
-    processor,
-    { connection },
-  );
-}
-
-export function createChatValidateAuthorQueue() {
-  return new Queue<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatValidateAuthor,
-    {
-      connection,
-      defaultJobOptions,
-    },
-  );
-}
-
-export function createChatValidateAuthorWorker(
-  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
-) {
-  return new Worker<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatValidateAuthor,
-    processor,
-    { connection },
-  );
-}
-
-export function createChatDecipherMessageTypeQueue() {
-  return new Queue<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatDecipherMessageType,
-    {
-      connection,
-      defaultJobOptions,
-    },
-  );
-}
-
-export function createChatDecipherMessageTypeWorker(
-  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
-) {
-  return new Worker<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatDecipherMessageType,
-    processor,
-    { connection },
-  );
-}
-
-export function createChatValidateAddresseeQueue() {
-  return new Queue<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatValidateAddressee,
-    {
-      connection,
-      defaultJobOptions,
-    },
-  );
-}
-
-export function createChatValidateAddresseeWorker(
-  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
-) {
-  return new Worker<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatValidateAddressee,
-    processor,
-    { connection },
-  );
-}
-
-export function createChatPersistedQueue() {
-  return new Queue<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatPersisted,
-    {
-      connection,
-      defaultJobOptions,
-    },
-  );
-}
-
-export function createChatPersistedWorker(
-  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
-) {
-  return new Worker<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatPersisted,
-    processor,
-    { connection },
-  );
-}
-
-export function createChatPersistMessageQueue() {
-  return new Queue<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatPersistMessage,
-    {
-      connection,
-      defaultJobOptions,
-    },
-  );
-}
-
-export function createChatPersistMessageWorker(
-  processor: ConstructorParameters<typeof Worker<MessageJobData, unknown, string>>[1],
-) {
-  return new Worker<MessageJobData, unknown, string>(
-    runtimeConfig.queue.chatPersistMessage,
+  return new Worker<OutgoingMessageJobData, unknown, string>(
+    runtimeConfig.queue.communicatorOutgoing,
     processor,
     { connection },
   );

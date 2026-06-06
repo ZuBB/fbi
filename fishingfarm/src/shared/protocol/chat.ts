@@ -1,40 +1,23 @@
-import type { BotsMessageType } from './bots-message-type.js';
+import { BotsMessageType } from './bots-message-type.js';
+import { IncomingIrcMessageJobData } from './communicator.js';
 
-export type MessageIngressPayload = {
-  messageId: string;
-  occuredAt: string;
-  author: string;
-  messageType: string | null;
-  messageTypeFallback: string | null;
-  messageTypeReason: string | null;
-  message: string;
-  fullMessage: string | null;
-  addressee: string | null;
-  nodeHTML: string;
-};
-
-export type MessageSource = 'addon' | (string & {});
-
-export type OriginalMessageEvent = Omit<MessageIngressPayload, 'messageId'>;
+export interface StateMeaning {
+  objectType: string;
+  state: Record<string, unknown>;
+}
 
 export type MessageTransformedEvent = {
-  messageType?: BotsMessageType | string;
-} & Record<string, unknown>;
+  author: string | null;
+  addressee: string | null;
+  messageTypeString: string | null;
+  messageType: BotsMessageType | null;
+  message: string;
+  meaning: StateMeaning | null;
+};
 
 export type MessageEventEnvelope = {
   messageId: string;
-  source: MessageSource;
-  originalEvent: OriginalMessageEvent;
+  occuredAt: string;
+  originalEvent: IncomingIrcMessageJobData;
   transformedEvent: MessageTransformedEvent;
-  serviceFields: {
-    pipelineVersion: number;
-    parseWarnings: string[];
-    receivedAt: string;
-    processedAt?: string;
-    worker?: string;
-  };
-};
-
-export type MessageJobData = {
-  event: MessageEventEnvelope;
 };

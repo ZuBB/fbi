@@ -10,8 +10,20 @@ export const runtimeConfig = {
     port: Number(process.env.CHAT_WS_PORT ?? 8081),
     websocketPath: '/chat',
   },
-  processor: {
-    name: 'processor',
+  communicator: {
+    senderUsername: process.env.TWITCH_SENDER_USERNAME ?? 'gazdazubb',
+    senderUserId: process.env.TWITCH_SENDER_USER_ID ?? '1392174604',
+    channelUsername: process.env.TWITCH_CHANNEL_USERNAME ?? 'homkasfishingbot',
+    channelUserId: process.env.TWITCH_CHANNEL_USER_ID ?? '1486257319',
+  },
+  tokenManager: {
+    provider: 'twitch',
+    purpose: 'chat',
+    clientId: process.env.TWITCH_CLIENT_ID ?? '',
+    clientSecret: process.env.TWITCH_CLIENT_SECRET ?? '',
+    initialRefreshToken: process.env.TWITCH_INITIAL_REFRESH_TOKEN ?? '',
+    refreshSkewMs: Number(process.env.TWITCH_TOKEN_REFRESH_SKEW_MS ?? 5 * 60 * 1000),
+    pollIntervalMs: Number(process.env.TOKEN_MANAGER_POLL_INTERVAL_MS ?? 60 * 1000),
   },
   decider: {
     name: 'decider',
@@ -33,12 +45,7 @@ export const runtimeConfig = {
     filePath: process.env.SQLITE_FILE_PATH ?? path.join(dataDir, 'fishingfarm.sqlite'),
   },
   queue: {
-    chatValidate: 'chat.validate',
-    chatNormalizeMessage: 'chat.normalize.message',
-    chatValidateAuthor: 'chat.validate.author',
-    chatDecipherMessageType: 'chat.decipher-message-type',
-    chatValidateAddressee: 'chat.validate.addressee',
-    chatPersisted: 'chat.persisted',
-    chatPersistMessage: 'chat.persist.message',
+    communicatorIncoming: 'communicator.incoming',
+    communicatorOutgoing: 'communicator.outgoing',
   },
 } as const;

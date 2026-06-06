@@ -1,17 +1,18 @@
-import { createDatabase } from '../../infra/db/client.js';
-import { ensureSchema } from '../../infra/db/ensure-schema.js';
-import { ensureDirectory } from '../../shared/fs/ensure-data-dir.js';
-import { runtimeConfig } from '../../shared/config/runtime.js';
+import { runtimeConfig, ensureDirectory, createLogger } from '../../shared/index.js';
+import { createDatabase, ensureSchema } from '../../infra/db/index.js';
 import { createProcessorService } from './processor-service.js';
 
+const { dataDir, filePath } = runtimeConfig.sqlite;
+const logger = createLogger('PROC');
+
 async function bootstrap() {
-  console.info('[processor] using sqlite db', runtimeConfig.sqlite.filePath);
-  await ensureDirectory(runtimeConfig.sqlite.dataDir);
+  logger.info('Using sqlite db', filePath);
+  await ensureDirectory(dataDir);
 
   const db = createDatabase();
   await ensureSchema(db);
 
-  const service = createProcessorService({ db });
+  const service = createProcessorService({ db, logger });
 
   await service.start();
 
@@ -26,10 +27,6 @@ async function bootstrap() {
 }
 
 bootstrap().catch((error) => {
-  console.error('[processor] bootstrap failed', {
-    filePath: runtimeConfig.sqlite.filePath,
-    dataDir: runtimeConfig.sqlite.dataDir,
-    error,
-  });
+  logger.error('Bootstrap failed', error);
   process.exit(1);
 });
