@@ -56,4 +56,5 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🚫': BotsMessageType.SPAM,
   '🎓': BotsMessageType.LEARNING,
   '👑': BotsMessageType.TITULUS,
+  '📖': BotsMessageType.GUIDE,
 };

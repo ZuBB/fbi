@@ -12,7 +12,6 @@ import { detectUnknownOriginalTypeDetector } from './detect-unknown-original-typ
 import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js';
 import { detectDailyQuestStatusDetector } from './detect-daily-quest-status.detector.js';
 import { detectSeedPlantedDetector } from './detect-seed-planted.detector.js';
-import { detectGuideDetector } from './detect-guide.detector.js';
 import { detectWelcomeDetector } from './detect-welcome.detector.js';
 import { detectRequrryingQuestInDetector } from './detect-requrring-quest-in.detector.js';
 // import { detectDailyQuestCompletedDetector } from './detect-daily-quest-completed.detector.js';
@@ -66,7 +65,6 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectIntelligenceNotReadyDetector,
   detectStillGatheringDetector,
   detectStillMiningDetector,
-  detectGuideDetector,
   detectWelcomeDetector,
   detectGatheringNotReadyDetector,
   detectGullStealFishDetector,
