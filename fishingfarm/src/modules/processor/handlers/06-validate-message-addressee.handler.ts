@@ -31,7 +31,6 @@ export const validateMessageAddresseeHandler: MessageHandler = {
 
     if (isAuthorBot && addresseeRequired && !addressee) {
       await writeSuspiciousLog(data);
-      return null;
     }
 
     return data;
