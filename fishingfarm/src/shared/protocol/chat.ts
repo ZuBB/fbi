@@ -6,10 +6,16 @@ export interface StateMeaning {
   state: Record<string, unknown>;
 }
 
+export type MessageTypeCandidate = {
+  source: '2x' | '1x';
+  typeStr: string;
+  message: string;
+};
+
 export type MessageTransformedEvent = {
   author: string | null;
   addressee: string | null;
-  messageTypeString: string | null;
+  typeCandidates: MessageTypeCandidate[];
   messageType: BotsMessageType | null;
   message: string;
   meaning: StateMeaning | null;

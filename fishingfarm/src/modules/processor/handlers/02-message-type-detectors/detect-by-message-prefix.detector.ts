@@ -2,7 +2,9 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import { MESSAGE_TYPE_BY_MARKER } from '../_message-type-markers.js';
 import type { MessageTypeDetector } from './_detector.interface.js';
 
-export const MESSAGE_TYPE_MARKERS = Object.keys(MESSAGE_TYPE_BY_MARKER);
+export const MESSAGE_TYPE_MARKERS = Object
+  .keys(MESSAGE_TYPE_BY_MARKER)
+  .sort((left, right) => right.length - left.length);
 
 export const detectByMessagePrefixDetector: MessageTypeDetector = {
   check: (message: string, _messageType: string | null) => {

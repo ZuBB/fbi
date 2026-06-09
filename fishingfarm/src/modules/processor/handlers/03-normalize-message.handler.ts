@@ -4,23 +4,31 @@ import type { MessageHandler, MessageHandlerResult } from './_handler.interface.
 const HANDLER_NAME = 'normalize-message';
 const PREFIXES_TO_TRIM = [', ', ' !', ': '];
 
+const normalizeMessage = (message: string) => {
+  let normalizedMessage = message;
+
+  for (const prefix of PREFIXES_TO_TRIM) {
+    if (normalizedMessage.startsWith(prefix)) {
+      normalizedMessage = normalizedMessage.slice(prefix.length);
+    }
+  }
+
+  return normalizedMessage;
+};
+
 export const normalizeMessageHandler: MessageHandler = {
   name: HANDLER_NAME,
   handle(data: MessageEventEnvelope): MessageHandlerResult {
     const { transformedEvent } = data;
-    let message = transformedEvent.message;
-
-    for (const prefix of PREFIXES_TO_TRIM) {
-      if (message.startsWith(prefix)) {
-        message = message.slice(prefix.length);
-      }
-    }
 
     return {
       ...data,
       transformedEvent: {
         ...data.transformedEvent,
-        message,
+        typeCandidates: transformedEvent.typeCandidates.map((candidate) => ({
+          ...candidate,
+          message: normalizeMessage(candidate.message),
+        })),
       },
     };
   },

@@ -9,14 +9,8 @@ type AddresseeMatch = {
   message: string;
 };
 
-const extractAddressee = (message: string): AddresseeMatch | null => {
-  const match = message.match(ADDRESSEE_REGEX);
-
-  if (!match || match.index === undefined) {
-    return null;
-  }
-
-  const addressee = match[0];
+const extractAddressee = (message: string): AddresseeMatch => {
+  const addressee = message.match(ADDRESSEE_REGEX)![0];
   const messageWithoutAddressee = message.startsWith(addressee)
     ? message.slice(addressee.length).trim()
     : message;
@@ -27,23 +21,28 @@ const extractAddressee = (message: string): AddresseeMatch | null => {
 export const extractMessageAdresseeHandler: MessageHandler = {
   name: HANDLER_NAME,
   handle(data: MessageEventEnvelope): MessageHandlerResult {
-    const { message } = data.transformedEvent;
+    const { transformedEvent, originalEvent: { message } } = data;
 
     if (!message.includes('@')) {
       return data;
     }
 
-    const extracted = extractAddressee(message);
+    let addressee = '';
 
-    if (!extracted) {
-      return data;
-    }
+    const typeCandidates = transformedEvent.typeCandidates.map((candidate) => {
+      const extracted = extractAddressee(candidate.message);
+      const { addressee: addresseeCandidate, message: messageCandidate } = extracted;
+      addressee = addresseeCandidate;
+
+      return { ...candidate, message: messageCandidate };
+    });
 
     return {
       ...data,
       transformedEvent: {
-        ...data.transformedEvent,
-        ...extracted,
+        ...transformedEvent,
+        addressee,
+        typeCandidates,
       },
     };
   },

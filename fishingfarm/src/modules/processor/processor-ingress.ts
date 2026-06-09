@@ -38,9 +38,9 @@ export const toMessageJobData = (data: IncomingIrcMessageJobData): MessageEventE
     transformedEvent: {
       author,
       addressee: null,
-      messageTypeString: null,
+      typeCandidates: [],
       messageType: null,
-      message: data.message,
+      message: '',
       meaning: null,
     },
   };
