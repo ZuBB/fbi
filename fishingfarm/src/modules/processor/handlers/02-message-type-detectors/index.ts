@@ -48,13 +48,16 @@ import { detectAchievementsDetector } from './detect-achievements.detector.js';
 import { detectGuildDetector } from './detect-guild.detector.js';
 import { detectGuildsBankDepositedDetector } from './detect-guilds-bank-deposited.detector.js';
 import { detectNotEnoughMembersForRaidDetector } from './detect-not-enough-members-for-raid.detector.js';
+import { detectOnRestartDetector } from './detect-on-restart.detector.js';
+import { detectAfterRestartDetector } from './detect-after-restart.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
   detectByMessagePrefixDetector,
   detectProfileResponseDetector,
-  // new detectors should be added before this comment unless you 1000% sure about it
-  detectRodNotReadyDetector,
+  // new detectors should not be added before this comment unless you 1000% sure about it
+  // TODO: this is not working as expected
+  // detectRodNotReadyDetector,
   detectEndOfFishingDetector,
   detectDailyQuestOptionsDetector,
   detectDailyQuestConfirmedDetector,
@@ -99,6 +102,8 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectGuildsBankDepositedDetector,
   detectGuildDetector,
   detectNotEnoughMembersForRaidDetector,
+  detectOnRestartDetector,
+  detectAfterRestartDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,

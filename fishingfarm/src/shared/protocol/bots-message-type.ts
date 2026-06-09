@@ -121,4 +121,6 @@ export enum BotsMessageType {
   THIS_TITULUS_ALREADY_GONE = 'this-titulus-already-gone',
   SPAM = 'spam',
   WEATHER = 'weather',
+  APP_RESTARTING = 'app-restarting',
+  APP_RESTARTED = 'app-restarted',
 };

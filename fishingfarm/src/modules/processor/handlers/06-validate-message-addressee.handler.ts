@@ -15,6 +15,10 @@ const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
   BotsMessageType.TWO_DAY_EVENT,
   BotsMessageType.TOP_FUR_EARNERS,
   BotsMessageType.GUILD,
+  BotsMessageType.MIGHTY_OCTOPUS,
+  BotsMessageType.CRAZY_SHARK,
+  BotsMessageType.APP_RESTARTING,
+  BotsMessageType.APP_RESTARTED,
 ]);
 
 const writeSuspiciousLog = async (event: MessageEventEnvelope) => {
