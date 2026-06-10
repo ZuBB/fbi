@@ -42,6 +42,11 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set<string>([
   'на базарі немає',
   // '@gazdazubb, ти вже виконав дейлі квест сьогодні! Завтра буде новий 📋✅'
   'ти вже виконав дейлі квест сьогодні',
+  // for some reason adressee is not extracted from this message
+  // "@papagelu, немає насіння! Купи на базарі або знайди під час активностей",
+  'немає насіння! Купи на базарі або знайди під час активностей',
+  // "@kaktusoidka, Не вистачає ресурсів! 🪵дерево: 59/150",
+  'Не вистачає ресурсів! 🪵дерево',
 ]);
 
 export const filterOutMessageHandler: MessageHandler = {
