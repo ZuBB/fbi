@@ -55,6 +55,8 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set<string>([
   'немає знайдених позицій! Спочатку !розвідка',
   // "@papagelu, ти вже виконав дейлі квест сьогодні! Завтра буде новий 📋✅",
   'ти вже виконав дейлі квест сьогодні! Завтра буде новий',
+  // "@kaktusoidka, 📖 Повний гайд по рибалці: https://bot.neohomka.com/guide"
+  'Повний гайд по рибалці'
 ]);
 
 export const filterOutMessageHandler: MessageHandler = {
