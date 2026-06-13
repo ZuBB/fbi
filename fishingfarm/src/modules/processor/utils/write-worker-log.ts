@@ -12,7 +12,8 @@ export async function writeWorkerLog(
   const workerLogDir = path.resolve(process.cwd(), 'logs', workerName);
   const fileName = toLogFilename(event.occuredAt);
   const filePath = path.join(workerLogDir, fileName);
-  const content = `${JSON.stringify(event, null, 2)}\n`;
+  const { originalEvent: _originalEvent, ...slimEvent } = event;
+  const content = `${JSON.stringify(slimEvent, null, 2)}\n`;
 
   await mkdir(workerLogDir, { recursive: true });
   await writeFile(filePath, content, 'utf8');
