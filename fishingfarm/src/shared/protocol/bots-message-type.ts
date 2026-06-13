@@ -30,6 +30,9 @@ export enum BotsMessageType {
 
   // WORK
   START_MINING = 'start-mining',
+  MINING_STARTED = 'mining-started',
+  MINING_PROGRESS = 'mining-progress',
+  MINING_RETURNED = 'mining-returned',
   ALREADY_MINING = 'already-mining',
   MINING_NOT_READY = 'mining-not-ready',
   STILL_BUSY_WITH_MINING = 'still-busy-with-mining',

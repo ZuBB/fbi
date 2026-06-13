@@ -50,6 +50,9 @@ import { detectGuildsBankDepositedDetector } from './detect-guilds-bank-deposite
 import { detectNotEnoughMembersForRaidDetector } from './detect-not-enough-members-for-raid.detector.js';
 import { detectOnRestartDetector } from './detect-on-restart.detector.js';
 import { detectAfterRestartDetector } from './detect-after-restart.detector.js';
+import { detectMiningStartedDetector } from './detect-mining-started.detector.js';
+import { detectMiningProgressDetector } from './detect-mining-progress.detector.js';
+import { detectMiningReturnedDetector } from './detect-mining-returned.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -104,6 +107,9 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectNotEnoughMembersForRaidDetector,
   detectOnRestartDetector,
   detectAfterRestartDetector,
+  detectMiningStartedDetector,
+  detectMiningProgressDetector,
+  detectMiningReturnedDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,
