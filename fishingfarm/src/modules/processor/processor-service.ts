@@ -1,7 +1,7 @@
 import { ChatRepository, StatesRepository } from '../../infra/db/index.js';
 import { StatsDispatcher } from '../../shared/index.js';
 import type { ServiceDependencies } from '../../shared/index.js';
-import { createCommunicatorIncomingWorker } from '../../infra/queue/chat-queues.js';
+import { createChatterIncomingWorker } from '../../infra/queue/chat-queues.js';
 import { createHandlersDispatcher } from './handlers/index.js';
 import { toMessageJobData } from './processor-ingress.js';
 
@@ -30,7 +30,7 @@ export function createProcessorService({ db, logger }: ServiceDependencies) {
     },
   });
 
-  const incomingWorker = createCommunicatorIncomingWorker(async (job) => {
+  const incomingWorker = createChatterIncomingWorker(async (job) => {
     await dispatcher.process(toMessageJobData(job.data));
   });
 

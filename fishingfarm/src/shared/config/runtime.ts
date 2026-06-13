@@ -1,20 +1,38 @@
 import path from 'node:path';
 
+import { readAppEnv, readOptionalNumber, readOptionalString } from './env.js';
+
 const cwd = process.cwd();
-const dataDir = path.resolve(cwd, 'data');
+const appEnv = readAppEnv();
+const defaultDataDir = path.resolve(cwd, 'data');
+const sqliteFilePath = path.resolve(
+  readOptionalString('SQLITE_FILE_PATH', path.join(defaultDataDir, 'fishingfarm.sqlite')),
+);
+const dataDir = path.dirname(sqliteFilePath);
+
+const portOptions = { integer: true, min: 1, max: 65535 };
+const intervalOptions = { integer: true, min: 1 };
+
+const twitch = {
+  senderUsername: 'gazdazubb',
+  senderUserId: '1392174604',
+  channelUsername: 'homkasfishingbot',
+  channelUserId: '1486257319',
+};
 
 export const runtimeConfig = {
-  host: process.env.APP_HOST ?? '127.0.0.1',
+  env: appEnv,
+  host: readOptionalString('APP_HOST', appEnv === 'production' ? '0.0.0.0' : '127.0.0.1'),
   listener: {
     name: 'listener',
-    port: Number(process.env.CHAT_WS_PORT ?? 8081),
+    port: 8081,
     websocketPath: '/chat',
   },
-  communicator: {
-    senderUsername: process.env.TWITCH_SENDER_USERNAME ?? 'gazdazubb',
-    senderUserId: process.env.TWITCH_SENDER_USER_ID ?? '1392174604',
-    channelUsername: process.env.TWITCH_CHANNEL_USERNAME ?? 'homkasfishingbot',
-    channelUserId: process.env.TWITCH_CHANNEL_USER_ID ?? '1486257319',
+  chatter: {
+    senderUsername: twitch.senderUsername,
+    senderUserId: twitch.senderUserId,
+    channelUsername: twitch.channelUsername,
+    channelUserId: twitch.channelUserId,
   },
   tokenManager: {
     provider: 'twitch',
@@ -22,30 +40,38 @@ export const runtimeConfig = {
     clientId: process.env.TWITCH_CLIENT_ID ?? '',
     clientSecret: process.env.TWITCH_CLIENT_SECRET ?? '',
     initialRefreshToken: process.env.TWITCH_INITIAL_REFRESH_TOKEN ?? '',
-    refreshSkewMs: Number(process.env.TWITCH_TOKEN_REFRESH_SKEW_MS ?? 5 * 60 * 1000),
-    pollIntervalMs: Number(process.env.TOKEN_MANAGER_POLL_INTERVAL_MS ?? 60 * 1000),
+    refreshSkewMs: readOptionalNumber(
+      'TWITCH_TOKEN_REFRESH_SKEW_MS',
+      5 * 60 * 1000,
+      intervalOptions,
+    ),
+    pollIntervalMs: readOptionalNumber(
+      'TOKEN_MANAGER_POLL_INTERVAL_MS',
+      60 * 1000,
+      intervalOptions,
+    ),
   },
   decider: {
     name: 'decider',
-    pollIntervalMs: Number(process.env.DECIDER_POLL_INTERVAL_MS ?? 2000),
+    pollIntervalMs: readOptionalNumber('DECIDER_POLL_INTERVAL_MS', 2000, intervalOptions),
   },
   main: {
     name: 'main',
-    port: Number(process.env.CONTROL_WS_PORT ?? 8082),
+    port: readOptionalNumber('CONTROL_WS_PORT', 8082, portOptions),
     websocketPath: '/control',
     tickIntervalMs: 1000,
   },
   redis: {
-    host: process.env.REDIS_HOST ?? '127.0.0.1',
-    port: Number(process.env.REDIS_PORT ?? 6379),
+    host: readOptionalString('REDIS_HOST', '127.0.0.1'),
+    port: readOptionalNumber('REDIS_PORT', 6379, portOptions),
     maxRetriesPerRequest: null,
   },
   sqlite: {
     dataDir,
-    filePath: process.env.SQLITE_FILE_PATH ?? path.join(dataDir, 'fishingfarm.sqlite'),
+    filePath: sqliteFilePath,
   },
   queue: {
-    communicatorIncoming: 'communicator.incoming',
-    communicatorOutgoing: 'communicator.outgoing',
+    chatterIncoming: 'fbi.chatter.incoming',
+    chatterOutgoing: 'fbi.chatter.outgoing',
   },
 } as const;

@@ -4,7 +4,7 @@ import { runtimeConfig } from '../../shared/config/runtime.js';
 import type {
   IncomingIrcMessageJobData,
   OutgoingMessageJobData,
-} from '../../shared/protocol/communicator.js';
+} from '../../shared/protocol/chatter.js';
 
 const defaultJobOptions: JobsOptions = {
   attempts: 3,
@@ -18,9 +18,9 @@ const connection: ConnectionOptions = {
   maxRetriesPerRequest: runtimeConfig.redis.maxRetriesPerRequest,
 };
 
-export function createCommunicatorIncomingQueue() {
+export function createChatterIncomingQueue() {
   return new Queue<IncomingIrcMessageJobData, unknown, string>(
-    runtimeConfig.queue.communicatorIncoming,
+    runtimeConfig.queue.chatterIncoming,
     {
       connection,
       defaultJobOptions,
@@ -28,19 +28,19 @@ export function createCommunicatorIncomingQueue() {
   );
 }
 
-export function createCommunicatorIncomingWorker(
+export function createChatterIncomingWorker(
   processor: ConstructorParameters<typeof Worker<IncomingIrcMessageJobData, unknown, string>>[1],
 ) {
   return new Worker<IncomingIrcMessageJobData, unknown, string>(
-    runtimeConfig.queue.communicatorIncoming,
+    runtimeConfig.queue.chatterIncoming,
     processor,
     { connection },
   );
 }
 
-export function createCommunicatorOutgoingQueue() {
+export function createChatterOutgoingQueue() {
   return new Queue<OutgoingMessageJobData, unknown, string>(
-    runtimeConfig.queue.communicatorOutgoing,
+    runtimeConfig.queue.chatterOutgoing,
     {
       connection,
       defaultJobOptions,
@@ -48,11 +48,11 @@ export function createCommunicatorOutgoingQueue() {
   );
 }
 
-export function createCommunicatorOutgoingWorker(
+export function createChatterOutgoingWorker(
   processor: ConstructorParameters<typeof Worker<OutgoingMessageJobData, unknown, string>>[1],
 ) {
   return new Worker<OutgoingMessageJobData, unknown, string>(
-    runtimeConfig.queue.communicatorOutgoing,
+    runtimeConfig.queue.chatterOutgoing,
     processor,
     { connection },
   );

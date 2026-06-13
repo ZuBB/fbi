@@ -1,9 +1,9 @@
 import { ensureSchema, createDatabase } from '../../infra/db/index.js';
 import { runtimeConfig, ensureDirectory, createLogger } from '../../shared/index.js';
-import { createCommunicatorService } from './communicator-service.js';
+import { createChatterService } from './chatter-service.js';
 
 const { filePath, dataDir } = runtimeConfig.sqlite;
-const logger = createLogger('COMM');
+const logger = createLogger('CHATTER');
 
 async function bootstrap() {
   logger.info('Using sqlite db', filePath);
@@ -12,7 +12,7 @@ async function bootstrap() {
   const db = createDatabase();
   await ensureSchema(db);
 
-  const service = createCommunicatorService({ db, logger });
+  const service = createChatterService({ db, logger });
 
   await service.start();
 
@@ -23,7 +23,7 @@ async function bootstrap() {
     }
 
     shuttingDown = true;
-    logger.info('Shutting down communicator', { signal });
+    logger.info('Shutting down chatter', { signal });
 
     try {
       await service.stop();

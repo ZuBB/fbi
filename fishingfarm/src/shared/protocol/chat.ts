@@ -1,5 +1,5 @@
 import { BotsMessageType } from './bots-message-type.js';
-import { IncomingIrcMessageJobData } from './communicator.js';
+import { IncomingIrcMessageJobData } from './chatter.js';
 
 export interface StateMeaning {
   objectType: string;

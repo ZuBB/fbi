@@ -1,5 +1,5 @@
 import type { MessageEventEnvelope } from '../../shared/protocol/chat.js';
-import type { IncomingIrcMessageJobData } from '../../shared/protocol/communicator.js';
+import type { IncomingIrcMessageJobData } from '../../shared/protocol/chatter.js';
 
 const getRawTagString = (
   tags: Record<string, unknown>,

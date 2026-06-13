@@ -1,9 +1,9 @@
 import tmi, { type ChatUserstate } from 'tmi.js';
 
 import {
-  createCommunicatorIncomingQueue,
-  createCommunicatorOutgoingQueue,
-  createCommunicatorOutgoingWorker,
+  createChatterIncomingQueue,
+  createChatterOutgoingQueue,
+  createChatterOutgoingWorker,
 } from '../../infra/queue/chat-queues.js';
 import { AuthCredentialsRepository, OutgoingMessagesRepository } from '../../infra/db/index.js';
 import { BoundedIdSet, runtimeConfig } from '../../shared/index.js';
@@ -12,8 +12,8 @@ import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
 
 const INCOMING_MESSAGE_DEDUPE_LIMIT = 2000;
 
-const username = runtimeConfig.communicator.senderUsername;
-const channels = [runtimeConfig.communicator.channelUsername];
+const username = runtimeConfig.chatter.senderUsername;
+const channels = [runtimeConfig.chatter.channelUsername];
 const connection = { reconnect: true, secure: true };
 
 const getErrorMessage = (error: unknown) =>
@@ -33,15 +33,15 @@ const removeClientListeners = (client: InstanceType<typeof tmi.Client>) => {
   removableClient.removeAllListeners?.('message');
 };
 
-export function createCommunicatorService({ db, logger }: ServiceDependencies) {
-  const incomingQueue = createCommunicatorIncomingQueue();
-  const outgoingQueue = createCommunicatorOutgoingQueue();
+export function createChatterService({ db, logger }: ServiceDependencies) {
+  const incomingQueue = createChatterIncomingQueue();
+  const outgoingQueue = createChatterOutgoingQueue();
   const outgoingMessagesRepository = new OutgoingMessagesRepository(db);
   const repository = new AuthCredentialsRepository(db);
   const tokenService = new TwitchTokenService({ repository, logger });
 
   let client: InstanceType<typeof tmi.Client> | null = null;
-  let outgoingWorker: ReturnType<typeof createCommunicatorOutgoingWorker> | null = null;
+  let outgoingWorker: ReturnType<typeof createChatterOutgoingWorker> | null = null;
   let stopping = false;
   const seenIncomingMessageIds = new BoundedIdSet(INCOMING_MESSAGE_DEDUPE_LIMIT);
 
@@ -64,7 +64,7 @@ export function createCommunicatorService({ db, logger }: ServiceDependencies) {
     }
   };
 
-  const handleOutgoingJob: Parameters<typeof createCommunicatorOutgoingWorker>[0] = async (job) => {
+  const handleOutgoingJob: Parameters<typeof createChatterOutgoingWorker>[0] = async (job) => {
     if (!client) {
       throw new Error('Twitch IRC client is not connected');
     }
@@ -104,7 +104,7 @@ export function createCommunicatorService({ db, logger }: ServiceDependencies) {
       const credential = await tokenService.ensureFreshCredential();
 
       if (!credential) {
-        logger.error('Twitch credential is missing; communicator will run in receive-only mode');
+        logger.error('Twitch credential is missing; chatter will run in receive-only mode');
         return;
       }
 
@@ -132,7 +132,7 @@ export function createCommunicatorService({ db, logger }: ServiceDependencies) {
 
       await client.connect();
 
-      outgoingWorker = createCommunicatorOutgoingWorker(handleOutgoingJob);
+      outgoingWorker = createChatterOutgoingWorker(handleOutgoingJob);
       await enqueuePendingOutgoingMessages();
 
       logger.info('connected to Twitch IRC');

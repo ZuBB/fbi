@@ -59,7 +59,7 @@ export class TwitchTokenService {
     return this.options.repository.findCredential({
       provider: runtimeConfig.tokenManager.provider,
       purpose: runtimeConfig.tokenManager.purpose,
-      userId: runtimeConfig.communicator.senderUserId,
+      userId: runtimeConfig.chatter.senderUserId,
     });
   }
 
@@ -117,8 +117,8 @@ export class TwitchTokenService {
     await this.options.repository.upsertCredential({
       provider: runtimeConfig.tokenManager.provider,
       purpose: runtimeConfig.tokenManager.purpose,
-      username: runtimeConfig.communicator.senderUsername,
-      user_id: runtimeConfig.communicator.senderUserId,
+      username: runtimeConfig.chatter.senderUsername,
+      user_id: runtimeConfig.chatter.senderUserId,
       access_token: payload.access_token,
       refresh_token: payload.refresh_token ?? refreshToken,
       expires_at: expiresAt,

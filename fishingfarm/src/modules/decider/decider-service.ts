@@ -1,4 +1,4 @@
-import { createCommunicatorOutgoingQueue } from '../../infra/queue/chat-queues.js';
+import { createChatterOutgoingQueue } from '../../infra/queue/chat-queues.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import {
   ChatRepository,
@@ -19,7 +19,7 @@ const decideOutgoingMessage = (_row: ChatMessageRow): string | null => {
 export function createDeciderService({ db, logger }: ServiceDependencies) {
   const chatRepository = new ChatRepository(db);
   const outgoingMessagesRepository = new OutgoingMessagesRepository(db);
-  const outgoingQueue = createCommunicatorOutgoingQueue();
+  const outgoingQueue = createChatterOutgoingQueue();
   let lastSeenId = 0;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let commandTimer: ReturnType<typeof setInterval> | null = null;
@@ -28,7 +28,7 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
 
   const enqueueOutgoingMessage = async (message: string) => {
     const outgoingMessageId = await outgoingMessagesRepository.createOutgoingMessage({
-      channel: runtimeConfig.communicator.channelUsername,
+      channel: runtimeConfig.chatter.channelUsername,
       message,
     });
 
