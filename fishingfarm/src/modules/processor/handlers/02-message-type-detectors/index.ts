@@ -53,6 +53,7 @@ import { detectAfterRestartDetector } from './detect-after-restart.detector.js';
 import { detectMiningStartedDetector } from './detect-mining-started.detector.js';
 import { detectMiningProgressDetector } from './detect-mining-progress.detector.js';
 import { detectMiningReturnedDetector } from './detect-mining-returned.detector.js';
+import { detectSeaMonsterAppearanceDetector } from './detect-sea-monster-appearance.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -105,6 +106,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectGuildsBankDepositedDetector,
   detectGuildDetector,
   detectNotEnoughMembersForRaidDetector,
+  detectSeaMonsterAppearanceDetector,
   detectOnRestartDetector,
   detectAfterRestartDetector,
   detectMiningStartedDetector,

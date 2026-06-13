@@ -99,8 +99,7 @@ export enum BotsMessageType {
   GUILD = 'guild',
   GUILDS_BANK_DEPOSITED = 'guilds-bank-deposited',
   NOT_ENOUGH_MEMBERS_FOR_RAID = 'not-enough-members-for-raid',
-  MIGHTY_OCTOPUS = 'mighty-octopus',
-  CRAZY_SHARK = 'crazy-shark',
+  SEA_MONSTER = 'sea monster',
 
   // OTHERS
   WELCOME = 'welcome',
