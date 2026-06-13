@@ -3,13 +3,14 @@ import type { MessageTypeDetector } from './_detector.interface.js';
 
 // const REMAINING = 'залишилось';
 // const PREFIX = 'нова подія';
-const EVENT_MARKERS = ['🌊', '🌕', '🌾', '💰', '🎣', '🌅', '🌿'];
+// 'Турнір з рибалки',
+const EVENT_MARKERS = ['🌊', '🌕', '🌾', '💰', '🎣', '🌅', '🌿', '🏆'];
 const EVENT_NAMES = [
   'Шторм',
   'Повний місяць',
   'Фестиваль врожаю',
   'Золота лихоманка',
-  'Турнір з рибалки',
+  'Рибальський турнір',
   'Штиль',
   'День травника',
 ];
