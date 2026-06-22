@@ -1,0 +1,47 @@
+name: fbi
+
+x-fishingfarm-service: &fishingfarm-service
+  build:
+    context: ./fishingfarm
+  image: fbi-fishingfarm:local
+  env_file:
+    - path: ./fishingfarm/.env.development.local
+      required: false
+  environment:
+    APP_ENV: development
+    APP_HOST: 0.0.0.0
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+    SQLITE_FILE_PATH: /app/app-state/local/data/fishingfarm.sqlite
+    LOG_DIR: /app/app-state/local/logs
+  volumes:
+    - ./fishingfarm/app-state/local:/app/app-state/local
+  depends_on:
+    redis:
+      condition: service_started
+
+services:
+  redis:
+    image: redis:7-alpine
+
+  main:
+    <<: *fishingfarm-service
+    command: ["bun", "run", "start:main"]
+    ports:
+      - "8082:8082"
+
+  chatter:
+    <<: *fishingfarm-service
+    command: ["bun", "run", "start:chatter"]
+
+  token-manager:
+    <<: *fishingfarm-service
+    command: ["bun", "run", "start:auth"]
+
+  processor:
+    <<: *fishingfarm-service
+    command: ["bun", "run", "start:processor"]
+
+  decider:
+    <<: *fishingfarm-service
+    command: ["bun", "run", "start:decider"]
