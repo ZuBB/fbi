@@ -1,11 +1,12 @@
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageTypeDetector } from './_detector.interface.js';
 
-const WEEKLY_CUP_STATUS_MESSAGE_TYPE_PREFIX = '🏆 Кубок тижня: 🥇';
+const MESSAGE_TYPE = '🏆';
+const MESSAGE_PREFIX = 'Кубок тижня:';
 
 export const detectWeeklyCupStatusDetector: MessageTypeDetector = {
-  check: (_message: string, messageType: string | null) => {
-    return !!messageType?.startsWith(WEEKLY_CUP_STATUS_MESSAGE_TYPE_PREFIX);
+  check: (message: string, messageType: string | null) => {
+    return messageType === MESSAGE_TYPE && message.startsWith(MESSAGE_PREFIX);
   },
-  type: BotsMessageType.TOP_XP_EARNERS,
+  type: BotsMessageType.WEEKLY_CUP_STATUS,
 };

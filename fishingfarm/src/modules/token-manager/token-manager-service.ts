@@ -17,15 +17,7 @@ export function createTokenManagerService({ db, logger }: ServiceDependencies) {
     refreshing = true;
 
     try {
-      const credential = await tokenService.safeEnsureFreshCredential();
-
-      logger.info('Twitch credential is available', {
-        provider: credential.provider,
-        purpose: credential.purpose,
-        username: credential.username,
-        userId: credential.user_id,
-        expiresAt: credential.expires_at,
-      });
+      await tokenService.safeEnsureFreshCredential();
     } finally {
       refreshing = false;
     }
@@ -34,16 +26,15 @@ export function createTokenManagerService({ db, logger }: ServiceDependencies) {
   return {
     async start() {
       await refresh();
+      const pollIntervalMs = runtimeConfig.tokenManager.pollIntervalMs;
 
       pollTimer = setInterval(() => {
         void refresh().catch((error) => {
           logger.error('Scheduled Twitch credential refresh failed', error);
         });
-      }, runtimeConfig.tokenManager.pollIntervalMs);
+      }, pollIntervalMs);
 
-      logger.info('Token manager service started', {
-        pollIntervalMs: runtimeConfig.tokenManager.pollIntervalMs,
-      });
+      logger.info('Token manager service started', { pollIntervalMs });
     },
     async stop() {
       if (pollTimer) {

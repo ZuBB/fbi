@@ -1,0 +1,145 @@
+import { describe, expect, test } from 'bun:test';
+
+import { filterOutMessageHandler } from '../00-filter-out-message.handler.js';
+import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+
+const createEnvelope = (message: string): MessageEventEnvelope => ({
+  messageId: 'message-1',
+  occuredAt: '2026-06-22T20:00:00.000Z',
+  originalEvent: {
+    channel: '#homkasfishingbot',
+    tags: {},
+    message,
+    self: false,
+  },
+  transformedEvent: {
+    author: 'HomkasFishingBot',
+    addressee: null,
+    messageTypeString: null,
+    messageType: null,
+    message,
+    meaning: null,
+  },
+});
+
+describe('filterOutMessageHandler', () => {
+  test('unknown recipe with recipes hint', () => {
+    const message = '@gazdazubb, невідомий рецепт! !рецепти щоб побачити список';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('no boss now', () => {
+    const message = '@gazdazubb, зараз немає боса!';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('unknown crop with available crops list', () => {
+    const message = '@gazdazubb, невідома культура! Доступні: морква, картопля, цибуля, помідор, перець, часник, гарбуз';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('already on water', () => {
+    const message = '@gazdazubb, ти вже на воді! Лови рибу або !повернутись 🚣';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('bank only on shore', () => {
+    const message = '@gazdazubb, банк працює тільки на березі!';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('no deposit', () => {
+    const message = '@gazdazubb, у вас немає депозиту!';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('must return to shore', () => {
+    const message = '@gazdazubb, спочатку повернись на берег! 🚣';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('slot required', () => {
+    const message = '@gazdazubb, вкажи слот: вудка, капелюх, чоботи, штани, стілець, рукавички, гарпун, амулет, перстень';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('rod cooldown with recipient name', () => {
+    const message = '@papagelu, вудка ще сохне! Зачекай 40с 🎣';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('no seeds with bazaar or activity hint', () => {
+    const message = '@gazdazubb, немає насіння! Купи на базарі або знайди під час активностей';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('daily bonus already claimed', () => {
+    const message = '@gazdazubb, ти вже отримав бонус сьогодні! Приходь завтра 🌅';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('deposit withdrawal cooldown', () => {
+    const message = '@gazdazubb, зачекайте 1г 43хв після зняття вкладу!';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('guide link', () => {
+    const message = '@gazdazubb, 📖 Повний гайд по рибалці: https://bot.neohomka.com/guide';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('sickle max level', () => {
+    const message = '@gazdazubb, Серп вже максимального рівня! 💎';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('max level generic', () => {
+    const message = '@gazdazubb, максимальний рівень Стілець!';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('shovel max level', () => {
+    const message = '@gazdazubb, Лопата вже максимального рівня! 💎';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('not enough fur with current balance', () => {
+    const message = '@gazdazubb, недостатньо хутра (у тебе 89913).';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('exploration cooldown minutes and seconds', () => {
+    const message = '@gazdazubb, зачекай 4хв 43с перед наступною розвідкою!';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('unknown item with bazaar hint', () => {
+    const message = '@gazdazubb, невідомий предмет! !базар';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('bazaar item missing with seed listing', () => {
+    const message = '@gazdazubb, на базарі немає 🌱Насіння картоплі!';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('unknown item with inventory hint', () => {
+    const message = '@gazdazubb, невідомий предмет! !інвентар';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('currently gathering with return hint', () => {
+    const message = '@gazdazubb, ти зараз збираєш! Зачекай поки повернешся 🌿';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('currently gathering with short wait', () => {
+    const message = '@gazdazubb, ти зараз збираєш! Зачекай 🌿';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
+  test('daily quest already completed with tomorrow hint', () => {
+    const message = '@gazdazubb, ти вже виконав дейлі квест сьогодні! Завтра буде новий 📋✅';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+});

@@ -1,9 +1,14 @@
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import type { MessageHandler } from './_handler.interface.js';
 
+export type HandlerDiscard = {
+  event: MessageEventEnvelope;
+  handlerName: string;
+};
+
 export type HandlersDispatcherHooks = {
   onReceived?: () => void;
-  onDiscarded?: () => void;
+  onDiscarded?: (discard: HandlerDiscard) => Promise<void> | void;
   onCompleted?: () => void;
 };
 
@@ -21,10 +26,14 @@ export class HandlersDispatcher {
     let current: MessageEventEnvelope | null = data;
 
     for (const handler of this.options.handlers) {
+      const input = current;
       current = await handler.handle(current);
 
       if (!current) {
-        this.options.hooks?.onDiscarded?.();
+        await this.options.hooks?.onDiscarded?.({
+          event: input,
+          handlerName: handler.name,
+        });
         return;
       }
     }

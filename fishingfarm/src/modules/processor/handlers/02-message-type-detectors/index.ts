@@ -54,6 +54,8 @@ import { detectMiningStartedDetector } from './detect-mining-started.detector.js
 import { detectMiningProgressDetector } from './detect-mining-progress.detector.js';
 import { detectMiningReturnedDetector } from './detect-mining-returned.detector.js';
 import { detectSeaMonsterAppearanceDetector } from './detect-sea-monster-appearance.detector.js';
+import { detectDailyContestDetector } from './detect-daily-contest.detector.js';
+import { detectSeaMonsterTookHitDetector } from './detect-sea-monster-took-hit.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -112,6 +114,8 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectMiningStartedDetector,
   detectMiningProgressDetector,
   detectMiningReturnedDetector,
+  detectDailyContestDetector,
+  detectSeaMonsterTookHitDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,

@@ -49,6 +49,7 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🍾':  BotsMessageType.BOTTLE_QUEST,
   '📜':  BotsMessageType.BOTTLE_QUEST_NEXT_PHASE,
   '📜✅': BotsMessageType.BOTTLE_QUEST_COMPLETED,
+  '❌': BotsMessageType.BOTTLE_QUEST_CANCELLED,
   '🔍': BotsMessageType.CLUE_FOUND,
   '🏦': BotsMessageType.BANK,
   '📋✅': BotsMessageType.DAILY_QUEST_COMPLETED,

@@ -89,6 +89,7 @@ export enum BotsMessageType {
   BOTTLE_QUEST_STATUS = 'bottle-quest-status',
   BOTTLE_QUEST_NEXT_PHASE = 'bottle-quest-next-phase',
   BOTTLE_QUEST_COMPLETED = 'bottle-quest-completed',
+  BOTTLE_QUEST_CANCELLED = 'bottle-quest-cancelled',
   CLUE_FOUND = 'clue-found',
   REQURRYING_QUEST_IN = 'requrrying-quest-in',
 
@@ -97,13 +98,16 @@ export enum BotsMessageType {
   ROBBERY_BUSTED = 'robbery-busted',
   ROBBERY_NOT_READY = 'robbery-not-ready',
   GUILD = 'guild',
+  GUILD_UNKNOWN_COMMAND = 'guild-unknown-command',
   GUILDS_BANK_DEPOSITED = 'guilds-bank-deposited',
   NOT_ENOUGH_MEMBERS_FOR_RAID = 'not-enough-members-for-raid',
   SEA_MONSTER = 'sea monster',
+  SEA_MONSTER_TOOK_HIT = 'sea monster-took-hit',
 
   // OTHERS
   WELCOME = 'welcome',
   ANNOUNCEMENT = 'announcement',
+  DAILY_CONTEST = 'daily-contest',
   DAILY_CUP_STATUS = 'daily-cup-status',
   DAILY_CUP_RESULTS = 'daily-cup-results',
   WEEKLY_CUP_STATUS = 'weekly-cup-status',

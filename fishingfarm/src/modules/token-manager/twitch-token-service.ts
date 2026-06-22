@@ -55,7 +55,7 @@ export class TwitchTokenService {
     this.logger = options.logger ?? createLogger('TS');
   }
 
-  async getCredential() {
+  async getCredential(): Promise<AuthCredentialRow | null> {
     return this.options.repository.findCredential({
       provider: runtimeConfig.tokenManager.provider,
       purpose: runtimeConfig.tokenManager.purpose,
@@ -63,7 +63,7 @@ export class TwitchTokenService {
     });
   }
 
-  async ensureFreshCredential() {
+  async ensureFreshCredential(): Promise<AuthCredentialRow> {
     const credential = await this.getCredential();
 
     if (!credential) {
