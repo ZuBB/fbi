@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "dev": "bun run --watch src/main.ts",
     "dev:main": "bun run --watch src/main.ts",
     "dev:chatter": "bun run --watch src/modules/chatter/main.ts",
@@ -16,6 +16,7 @@
     "start:auth": "bun run dist/modules/token-manager/main.js",
     "start:processor": "bun run dist/modules/processor/main.js",
     "start:decider": "bun run dist/modules/decider/main.js",
+    "test": "bun test src",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
