@@ -12,6 +12,7 @@
 .env.production.local
 
 data
+app-state
 dist
 logs
 src/modules/processor/handlers/_future-detectors/

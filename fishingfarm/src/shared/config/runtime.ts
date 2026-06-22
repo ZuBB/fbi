@@ -4,11 +4,15 @@ import { readAppEnv, readOptionalNumber, readOptionalString } from './env.js';
 
 const cwd = process.cwd();
 const appEnv = readAppEnv();
-const defaultDataDir = path.resolve(cwd, 'data');
+const appStateDirName = appEnv === 'production' ? 'prod' : 'local';
+const appStateDir = path.resolve(cwd, 'app-state', appStateDirName);
+const defaultDataDir = path.join(appStateDir, 'data');
+const defaultLogsDir = path.join(appStateDir, 'logs');
 const sqliteFilePath = path.resolve(
   readOptionalString('SQLITE_FILE_PATH', path.join(defaultDataDir, 'fishingfarm.sqlite')),
 );
 const dataDir = path.dirname(sqliteFilePath);
+const logsDir = path.resolve(readOptionalString('LOG_DIR', defaultLogsDir));
 
 const portOptions = { integer: true, min: 1, max: 65535 };
 const intervalOptions = { integer: true, min: 1 };
@@ -69,6 +73,9 @@ export const runtimeConfig = {
   sqlite: {
     dataDir,
     filePath: sqliteFilePath,
+  },
+  logs: {
+    dir: logsDir,
   },
   queue: {
     chatterIncoming: 'fbi.chatter.incoming',
