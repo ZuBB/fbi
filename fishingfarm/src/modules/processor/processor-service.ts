@@ -4,6 +4,7 @@ import type { ServiceDependencies } from '../../shared/index.js';
 import { createChatterIncomingWorker } from '../../infra/queue/chat-queues.js';
 import { createHandlersDispatcher } from './handlers/index.js';
 import { toMessageJobData } from './processor-ingress.js';
+import type { HandlerDiscard } from './handlers/handlers-dispatcher.js';
 
 const STATS_LOG_INTERVAL = 5 * 60 * 1000;
 const STATS_FIELDS = ['received', 'persisted', 'discarded'] as const;
@@ -21,8 +22,11 @@ export function createProcessorService({ db, logger }: ServiceDependencies) {
       onReceived: () => {
         stats.increment('received');
       },
-      onDiscarded: () => {
+      onDiscarded: (discard: HandlerDiscard) => {
         stats.increment('discarded');
+
+        const message = discard.event.transformedEvent.message;
+        logger.info('Message discarded:', message);
       },
       onCompleted: () => {
         stats.increment('persisted');
