@@ -34,7 +34,7 @@ export function createTokenManagerService({ db, logger }: ServiceDependencies) {
         });
       }, pollIntervalMs);
 
-      logger.info('Token manager service started', { pollIntervalMs });
+      logger.info(`Token manager service started, polling every ${pollIntervalMs}ms`);
     },
     async stop() {
       if (pollTimer) {

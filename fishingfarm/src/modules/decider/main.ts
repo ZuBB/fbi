@@ -2,11 +2,11 @@ import { runtimeConfig, createLogger, ensureDirectory } from '../../shared/index
 import { createDatabase, ensureSchema } from '../../infra/db/index.js';
 import { createDeciderService } from './decider-service.js';
 
-const { filePath, dataDir } = runtimeConfig.sqlite;
+const { relpath, dataDir } = runtimeConfig.sqlite;
 const logger = createLogger('DECIDER');
 
 async function bootstrap() {
-  logger.info('Using sqlite db', filePath);
+  logger.info('Using sqlite db', relpath);
   await ensureDirectory(dataDir);
 
   const db = createDatabase();

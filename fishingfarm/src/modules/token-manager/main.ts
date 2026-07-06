@@ -2,11 +2,11 @@ import { runtimeConfig, ensureDirectory, createLogger } from '../../shared/index
 import { ensureSchema, createDatabase } from '../../infra/db/index.js';
 import { createTokenManagerService } from './token-manager-service.js';
 
-const logger = createLogger('TM');
-const { filePath, dataDir } = runtimeConfig.sqlite;
+const logger = createLogger('AUTH');
+const { relpath, dataDir } = runtimeConfig.sqlite;
 
 async function bootstrap() {
-  logger.info('Using sqlite db', filePath);
+  logger.info('Using sqlite db', relpath);
   await ensureDirectory(dataDir);
 
   const db = createDatabase();

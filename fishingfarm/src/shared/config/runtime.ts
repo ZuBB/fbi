@@ -73,6 +73,7 @@ export const runtimeConfig = {
   sqlite: {
     dataDir,
     filePath: sqliteFilePath,
+    relpath: path.relative(cwd, sqliteFilePath),
   },
   logs: {
     dir: logsDir,

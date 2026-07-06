@@ -2,11 +2,11 @@ import { runtimeConfig, ensureDirectory, createLogger } from '../../shared/index
 import { createDatabase, ensureSchema } from '../../infra/db/index.js';
 import { createProcessorService } from './processor-service.js';
 
-const { dataDir, filePath } = runtimeConfig.sqlite;
+const { dataDir, relpath } = runtimeConfig.sqlite;
 const logger = createLogger('PROC');
 
 async function bootstrap() {
-  logger.info('Using sqlite db', filePath);
+  logger.info('Using sqlite db', relpath);
   await ensureDirectory(dataDir);
 
   const db = createDatabase();

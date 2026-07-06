@@ -2,11 +2,11 @@ import { ensureSchema, createDatabase } from '../../infra/db/index.js';
 import { runtimeConfig, ensureDirectory, createLogger } from '../../shared/index.js';
 import { createChatterService } from './chatter-service.js';
 
-const { filePath, dataDir } = runtimeConfig.sqlite;
-const logger = createLogger('CHATTER');
+const { relpath, dataDir } = runtimeConfig.sqlite;
+const logger = createLogger('CHAT');
 
 async function bootstrap() {
-  logger.info('Using sqlite db', filePath);
+  logger.info('Using sqlite db', relpath);
   await ensureDirectory(dataDir);
 
   const db = createDatabase();
