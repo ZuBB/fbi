@@ -38,6 +38,11 @@ describe('filterOutMessageHandler', () => {
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
+  test('ready crops with harvest hint', () => {
+    const message = '🌾 @gazdazubb, у тебе 1 дозрілих культур! !врожай (зігниють через ~23г)';
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  });
+
   test('already on water', () => {
     const message = '@gazdazubb, ти вже на воді! Лови рибу або !повернутись 🚣';
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
