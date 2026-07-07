@@ -18,6 +18,7 @@ const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
   BotsMessageType.SEA_MONSTER,
   BotsMessageType.APP_RESTARTING,
   BotsMessageType.APP_RESTARTED,
+  BotsMessageType.DAILY_CUP_AUTO_STATUS,
 ]);
 
 const writeSuspiciousLog = async (event: MessageEventEnvelope) => {

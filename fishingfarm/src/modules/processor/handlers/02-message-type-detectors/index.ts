@@ -32,10 +32,8 @@ import { detectRobberyNotReadyDetector } from './detect-robbery-not-ready.detect
 import { detectPlayerLeveledUpDetector } from './detect-player-leveled-up.detector.js';
 import { detectTopXpEarnersDetector } from './detect-top-xp-earners.detector.js';
 import { detectBoatLeftMarinaDetector } from './detect-boat-left-marina.detector.js';
-import { detectDailyCupStatusDetector } from './detect-daily-cup-status.detector.js';
 import { detectActionRequiresSailingDetector } from './detect-action-requires-sailing.detector.js';
 import { detectBoatDetailsDetector } from './detect-boat-details.detector.js';
-import { detectDailyCupResultsDetector } from './detect-daily-cup-results.detector.js';
 import { detectHintFromStrangerDetector } from './detect-hint-from-stranger.detector.js';
 import { detectStillBusyWithGatheringDetector } from './detect-still-busy-with-gathering.detector.js';
 import { detectStillBusyWithMiningDetector } from './detect-still-busy-with-mining.detector.js'
@@ -55,7 +53,9 @@ import { detectMiningStartedDetector } from './detect-mining-started.detector.js
 import { detectMiningProgressDetector } from './detect-mining-progress.detector.js';
 import { detectMiningReturnedDetector } from './detect-mining-returned.detector.js';
 import { detectSeaMonsterAppearanceDetector } from './detect-sea-monster-appearance.detector.js';
-import { detectDailyContestDetector } from './detect-daily-contest.detector.js';
+import { detectDailyCupAutoStatusDetector } from './detect-daily-cup-auto-status.detector.js';
+import { detectDailyCupManualStatusDetector } from './detect-daily-cup-manual-status.detector.js';
+import { detectDailyCupResultsDetector } from './detect-daily-cup-results.detector.js';
 import { detectSeaMonsterTookHitDetector } from './detect-sea-monster-took-hit.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
@@ -92,11 +92,12 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectRobberyNotReadyDetector,
   detectPlayerLeveledUpDetector,
   detectTopXpEarnersDetector,
-  detectDailyCupStatusDetector,
+  detectDailyCupManualStatusDetector,
+  detectDailyCupAutoStatusDetector,
+  detectDailyCupResultsDetector,
   detectBoatLeftMarinaDetector,
   detectActionRequiresSailingDetector,
   detectBoatDetailsDetector,
-  detectDailyCupResultsDetector,
   detectHintFromStrangerDetector,
   detectStillBusyWithGatheringDetector,
   detectStillBusyWithMiningDetector,
@@ -116,7 +117,6 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectMiningStartedDetector,
   detectMiningProgressDetector,
   detectMiningReturnedDetector,
-  detectDailyContestDetector,
   detectSeaMonsterTookHitDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,

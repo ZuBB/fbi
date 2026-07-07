@@ -108,8 +108,8 @@ export enum BotsMessageType {
   // OTHERS
   WELCOME = 'welcome',
   ANNOUNCEMENT = 'announcement',
-  DAILY_CONTEST = 'daily-contest',
-  DAILY_CUP_STATUS = 'daily-cup-status',
+  DAILY_CUP_AUTO_STATUS = 'daily-cup-auto-status',
+  DAILY_CUP_MANUAL_STATUS = 'daily-cup-manual-status',
   DAILY_CUP_RESULTS = 'daily-cup-results',
   WEEKLY_CUP_STATUS = 'weekly-cup-status',
   WEEKLY_CUP_RESULTS = 'weekly-cup-results',
