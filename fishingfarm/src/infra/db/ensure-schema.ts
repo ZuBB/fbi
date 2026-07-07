@@ -79,6 +79,35 @@ export async function ensureSchema(db: Database) {
   }
 
   db.run(`
+    CREATE TABLE IF NOT EXISTS fishing_police_questions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      message_id TEXT NOT NULL,
+      addressee TEXT,
+      question TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      puzzle_type TEXT,
+      answers TEXT NOT NULL DEFAULT '[]',
+      asked_at TEXT NOT NULL,
+      deadline_at TEXT NOT NULL,
+      closed_at TEXT
+    )
+  `);
+
+  if (!hasIndex(db, 'fishing_police_questions_message_id_unique')) {
+    db.run(`
+      CREATE UNIQUE INDEX fishing_police_questions_message_id_unique
+      ON fishing_police_questions (message_id)
+    `);
+  }
+
+  if (!hasIndex(db, 'fishing_police_questions_status_addressee_deadline_idx')) {
+    db.run(`
+      CREATE INDEX fishing_police_questions_status_addressee_deadline_idx
+      ON fishing_police_questions (status, addressee, deadline_at)
+    `);
+  }
+
+  db.run(`
     CREATE TABLE IF NOT EXISTS states (
       changed_at TEXT NOT NULL,
       valid_till TEXT,

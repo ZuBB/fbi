@@ -50,6 +50,37 @@ export interface OutgoingMessagesTable {
 export type OutgoingMessageRow = OutgoingMessagesTable;
 export type NewOutgoingMessageRow = Pick<OutgoingMessagesTable, 'channel' | 'message'>;
 
+export type FishingPoliceQuestionStatus = 'pending' | 'answered' | 'failed';
+export type FishingPoliceQuestionAnswerStatus = 'computed' | 'sent' | 'rejected';
+
+export type FishingPoliceQuestionAnswer = {
+  answer: string;
+  computedAt: string;
+  sentAt?: string;
+  status: FishingPoliceQuestionAnswerStatus;
+};
+
+export interface FishingPoliceQuestionsTable {
+  id: number;
+  message_id: string;
+  addressee: string | null;
+  question: string;
+  status: FishingPoliceQuestionStatus;
+  puzzle_type: string | null;
+  answers: string;
+  asked_at: string;
+  deadline_at: string;
+  closed_at: string | null;
+}
+
+export type FishingPoliceQuestionRow = FishingPoliceQuestionsTable;
+export type NewFishingPoliceQuestionRow = Pick<
+  FishingPoliceQuestionsTable,
+  'message_id' | 'addressee' | 'question' | 'asked_at' | 'deadline_at'
+> & {
+  puzzle_type?: string | null;
+};
+
 export interface StatesTable {
   changed_at: string;
   valid_till: string | null;

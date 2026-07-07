@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite';
 
-import type { NewStateRow } from '../schema.js';
+import type { NewStateRow, StatesTable } from '../schema.js';
 
 type PlayerStateRow = NewStateRow & {
   player: string;
@@ -75,4 +75,21 @@ export class StatesRepository {
         state: row.state,
       });
   }
+
+  async findCurrentStates(now = new Date().toISOString()) {
+    return this.db
+      .query<StatesTable, { now: string }>(`
+        SELECT
+          changed_at,
+          valid_till,
+          object_type,
+          player,
+          state
+        FROM states
+        WHERE valid_till IS NULL OR valid_till > $now
+        ORDER BY object_type ASC, player ASC, changed_at DESC
+      `)
+      .all({ now });
+  }
+
 }
