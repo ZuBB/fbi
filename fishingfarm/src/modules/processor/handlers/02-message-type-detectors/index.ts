@@ -43,6 +43,7 @@ import { detectShovelImprovedDetector } from './detect-shovel-improved.detector.
 import { detectSickleImprovedDetector } from './detect-sickle-improved.detector.js';
 import { detectWeeklyCupStatusDetector } from './detect-weekly-cup-status.detector.js';
 import { detectPrestigeBumpDetector } from './detect-prestige-bump.detector.js';
+import { detectPoliceCheckWaitingDetector } from './detect-police-check-waiting.detector.js';
 import { detectMiningNotReadyDetector } from './detect-mining-not-ready.detector.js';
 import { detectAchievementsDetector } from './detect-achievements.detector.js';
 import { detectGuildDetector } from './detect-guild.detector.js';
@@ -102,6 +103,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectShovelImprovedDetector,
   detectSickleImprovedDetector,
   detectWeeklyCupStatusDetector,
+  detectPoliceCheckWaitingDetector,
   detectPrestigeBumpDetector,
   detectMiningNotReadyDetector,
   detectAchievementsDetector,
