@@ -7,6 +7,7 @@ export enum BotsMessageType {
   // FISHING
   FISHING_POLICE = 'fishing-police',
   POLICE_CHECK_PASSED = 'police-check-passed',
+  POLICE_CHECK_WAITING = 'police-check-waiting',
   FISHING_SAFETY = 'fishing-safety',
   FISHING_SADNESS = 'fishing-sadness',
   EPIC_CAUGHT = 'epic-caught',
