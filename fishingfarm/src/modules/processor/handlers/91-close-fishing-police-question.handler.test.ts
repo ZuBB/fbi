@@ -1,0 +1,74 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
+import { createCloseFishingPoliceQuestionHandler } from './91-close-fishing-police-question.handler.js';
+
+const createEnvelope = (
+  messageType: BotsMessageType | null,
+  addressee = '@gazdazubb',
+): MessageEventEnvelope => ({
+  messageId: 'message-1',
+  occuredAt: '2026-07-07T03:06:34.796Z',
+  originalEvent: {
+    channel: '#homkasfishingbot',
+    tags: {},
+    message: '',
+    self: false,
+  },
+  transformedEvent: {
+    author: 'HomkasFishingBot',
+    addressee,
+    messageTypeString: null,
+    messageType,
+    message: '',
+    meaning: null,
+  },
+});
+
+describe('createCloseFishingPoliceQuestionHandler', () => {
+  test('closes latest pending question on passed police check', async () => {
+    const calls: unknown[] = [];
+    const handler = createCloseFishingPoliceQuestionHandler({
+      fishingPoliceQuestionsRepository: {
+        async markLatestPendingQuestionAnsweredForAddressee(
+          addressee: string,
+          closedAt: string,
+        ) {
+          calls.push({ addressee, closedAt });
+          return {
+            id: 1,
+            message_id: 'question-message-1',
+          };
+        },
+      } as unknown as FishingPoliceQuestionsRepository,
+    });
+
+    await handler.handle(createEnvelope(BotsMessageType.POLICE_CHECK_PASSED));
+
+    expect(calls).toEqual([
+      {
+        addressee: '@gazdazubb',
+        closedAt: '2026-07-07T03:06:34.796Z',
+      },
+    ]);
+  });
+
+  test('ignores other message types and missing addressee', async () => {
+    const calls: unknown[] = [];
+    const handler = createCloseFishingPoliceQuestionHandler({
+      fishingPoliceQuestionsRepository: {
+        async markLatestPendingQuestionAnsweredForAddressee() {
+          calls.push({});
+          return null;
+        },
+      } as unknown as FishingPoliceQuestionsRepository,
+    });
+
+    await handler.handle(createEnvelope(BotsMessageType.FISHING_POLICE));
+    await handler.handle(createEnvelope(BotsMessageType.POLICE_CHECK_PASSED, ''));
+
+    expect(calls).toEqual([]);
+  });
+});

@@ -1,0 +1,112 @@
+import { formatLocalTimestamp, type LoggerInstance } from '../../shared/index.js';
+import type { StatesRepository } from '../../infra/db/index.js';
+import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
+import { commands, OthersCommands } from '../../shared/protocol/commands/others.js';
+import { DeciderScheduler, duration } from './decider-scheduler.js';
+
+const HOURLY_COMMAND_MINUTE = 0;
+const HOURLY_COMMAND_SECOND = 1;
+const WEATHER_COMMAND_SECOND = 20;
+
+export const PERMANENT_SCHEDULE_IDS = {
+  hourlyWeather: 'hourly-weather',
+  temporaryRepeatFishingUntilMorning: 'temporary-repeat-fishing-until-morning',
+  repeatExplorationUntilMorning: 'repeat-exploration-until-morning',
+} as const;
+
+type PermanentSchedulesOptions = {
+  scheduler: DeciderScheduler;
+  logger: LoggerInstance;
+  statesRepository: StatesRepository;
+};
+
+type StartupPermanentCommandsOptions = {
+  enqueueOutgoingMessage: (message: string) => Promise<void>;
+  logger: LoggerInstance;
+  now?: Date;
+};
+
+export const getNextHourlyCommandRunAtMs = (now = new Date()) => {
+  const next = new Date(now);
+
+  next.setMinutes(HOURLY_COMMAND_MINUTE, HOURLY_COMMAND_SECOND, 0);
+
+  if (next.getTime() <= now.getTime()) {
+    next.setHours(next.getHours() + 1);
+  }
+
+  return next.getTime();
+};
+
+export const getNextHourlyWeatherRunAtMs = (now = new Date()) => {
+  const next = new Date(now);
+
+  next.setMinutes(HOURLY_COMMAND_MINUTE, WEATHER_COMMAND_SECOND, 0);
+
+  if (next.getTime() <= now.getTime()) {
+    next.setHours(next.getHours() + 1);
+  }
+
+  return next.getTime();
+};
+
+const shouldIssueWeatherOnStart = (now = new Date()) => {
+  return now.getMinutes() === HOURLY_COMMAND_MINUTE && now.getSeconds() >= WEATHER_COMMAND_SECOND;
+};
+
+const getCommandCooldownModifier = async (
+  _command: Pick<CommandDefinition, 'text'>,
+  _statesRepository: StatesRepository,
+) => {
+  return 1;
+};
+
+export const calculateCommandRepeatIntervalMs = async (
+  command: Pick<CommandDefinition, 'text' | 'cooldownMs'>,
+  statesRepository: StatesRepository,
+) => {
+  const modifier = await getCommandCooldownModifier(command, statesRepository);
+  const intervalMs = command.cooldownMs * modifier;
+
+  if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
+    throw new Error(`Invalid repeat interval for command ${command.text}`);
+  }
+
+  return Math.floor(intervalMs);
+};
+
+export const schedulePermanentSchedules = async ({
+  scheduler,
+  logger,
+  statesRepository: _statesRepository,
+}: PermanentSchedulesOptions) => {
+  const schedule = scheduler.repeatEvery(commands[OthersCommands.WEATHER], duration.hours(1), {
+    id: PERMANENT_SCHEDULE_IDS.hourlyWeather,
+    replace: true,
+    startAt: new Date(getNextHourlyWeatherRunAtMs()),
+  });
+
+  logger.info('Scheduled hourly weather command', {
+    scheduleId: schedule.id,
+    nextRunAt: formatLocalTimestamp(new Date(schedule.nextRunAtMs)),
+  });
+};
+
+export const issuePermanentCommandsDueOnStart = async ({
+  enqueueOutgoingMessage,
+  logger,
+  now = new Date(),
+}: StartupPermanentCommandsOptions) => {
+  if (!shouldIssueWeatherOnStart(now)) {
+    return;
+  }
+
+  const hourKey = formatLocalTimestamp(now).slice(0, 8);
+
+  await enqueueOutgoingMessage(commands[OthersCommands.WEATHER].text);
+
+  logger.info('Issued hourly weather command', {
+    command: commands[OthersCommands.WEATHER].text,
+    hour: hourKey,
+  });
+};

@@ -1,6 +1,24 @@
+const pad = (value: number, length = 2) => String(value).padStart(length, '0');
+
+export const formatLocalTimestamp = (date = new Date()) => {
+  return [
+    pad(date.getMonth() + 1),
+    '-',
+    pad(date.getDate()),
+    'T',
+    pad(date.getHours()),
+    ':',
+    pad(date.getMinutes()),
+    ':',
+    pad(date.getSeconds()),
+    '.',
+    pad(date.getMilliseconds(), 3),
+  ].join('');
+};
+
 export const createLogger = (scope: string) => {
   const format = (level: 'info' | 'warn' | 'error', message: string, meta?: unknown) => {
-    const prefix = `[${new Date().toISOString()}] [${scope}] [${level.toUpperCase()}]`;
+    const prefix = `[${formatLocalTimestamp()}] [${scope}] [${level.toUpperCase()}]`;
 
     if (meta === undefined) {
       return [prefix, message] as const;

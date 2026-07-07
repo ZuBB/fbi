@@ -1,0 +1,140 @@
+import { Ollama } from 'ollama';
+
+import { runtimeConfig } from '../../shared/index.js';
+
+type OllamaChatClient = Pick<Ollama, 'chat'>;
+
+type FishingPoliceAnswerServiceOptions = {
+  client?: OllamaChatClient;
+  host?: string;
+  keepAlive?: string;
+  model?: string;
+};
+
+const stripAnswerPrefix = (answer: string) => {
+  return answer.trim().replace(/^!+/, '').trim();
+};
+
+const parseAnswer = (content: string) => {
+  try {
+    const parsed = JSON.parse(content) as unknown;
+
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'answer' in parsed &&
+      (typeof parsed.answer === 'number' || typeof parsed.answer === 'string')
+    ) {
+      const answer = stripAnswerPrefix(String(parsed.answer));
+
+      if (answer) {
+        return answer;
+      }
+
+      return null;
+    }
+  } catch {
+    // Fall through to text parsing; some local models ignore JSON mode.
+  }
+
+  const answer = stripAnswerPrefix(
+    content
+      .replace(/^відповідь\s*:\s*/iu, '')
+      .replace(/^answer\s*:\s*/iu, ''),
+  );
+
+  return answer || null;
+};
+
+const normalizeRejectedAnswer = (answer: string) => {
+  return stripAnswerPrefix(answer);
+};
+
+const createRetryPromptSection = (rejectedAnswers: string[]) => {
+  const normalizedAnswers = rejectedAnswers
+    .map(normalizeRejectedAnswer)
+    .filter(Boolean);
+
+  if (normalizedAnswers.length === 0) {
+    return '';
+  }
+
+  return [
+    'Previous attempts:',
+    'The game did not confirm these answers:',
+    ...normalizedAnswers.map((answer) => `- ${answer}`),
+    'Do not return any answer from this list. Re-check the puzzle and choose another valid answer.',
+  ].join('\n');
+};
+
+export class FishingPoliceAnswerService {
+  private readonly client: OllamaChatClient;
+  private readonly keepAlive: string;
+  private readonly model: string;
+
+  constructor(options: FishingPoliceAnswerServiceOptions = {}) {
+    this.client = options.client ?? new Ollama({
+      host: options.host ?? runtimeConfig.ollama.host,
+    });
+    this.keepAlive = options.keepAlive ?? runtimeConfig.ollama.keepAlive;
+    this.model = options.model ?? runtimeConfig.ollama.fishingPoliceModel;
+  }
+
+  async answer(question: string, rejectedAnswers: string[] = []) {
+    const retryHint = createRetryPromptSection(rejectedAnswers);
+
+    const response = await this.client.chat({
+      model: this.model,
+      stream: false,
+      keep_alive: this.keepAlive,
+      think: false,
+      format: {
+        type: 'object',
+        properties: {
+          answer: {
+            type: 'string',
+          },
+        },
+        required: ['answer'],
+      },
+      options: {
+        temperature: 0,
+      },
+      messages: [
+        {
+          role: 'system',
+          content: [
+            'You solve short HomkasFishingBot fishing-police puzzles.',
+            'Questions may be Ukrainian or English.',
+            'Return JSON only: {"answer":"VALUE"}.',
+            'Never include ! in the answer value.',
+            'The answer may be a number, an option number, or a word.',
+            'Ignore bot names, addressees, marker emoji, and deadline text.',
+            'For fish-counting puzzles, count only fish emoji inside the requested sequence after тут: or here:; do not count fish emoji in the first part of the message, where it may appear as a marker/prefix.',
+            'For arithmetic, compute exactly. Ukrainian math words: плюс means +, додати means +, Додайте A до B means B + A, сума A і B means A + B, помножити на means *, Помножте A на B means A * B, добуток A і B means A * B, A разів по B means A * B, відняти means -.',
+            'Respect parentheses. For "A додати B, і помножити на C", add first, then multiply: (A + B) * C. For "A помножити на B, і відняти C", multiply first, then subtract: (A * B) - C.',
+            'For missing-letter puzzles, usually fishing/game-related but not guaranteed: complete the word and return the matching option number.',
+            'Known missing-letter words: Щ_КА=ЩУКА, РИ_АК=РИБАК, ВУ_КА=ВУДКА, О_ЕТЕР=ОСЕТЕР, ЧО_ЕН=ЧОВЕН, ОК_НЬ=ОКУНЬ, В_ГОР=ВУГОР, С_ДАК=СУДАК, ФО_ЕЛЬ=ФОРЕЛЬ.',
+            'For unscramble puzzles, usually fishing/game-related but not guaranteed. Return a real, well-known dictionary word that uses exactly the provided letters once each. Do not invent a word. If several dictionary words are possible, prefer the fishing/game-related one.',
+            'Known words include: щука, вудка, сазан, човен, лящ, окунь, форель, карась, налим, краб, сом, вугор, судак, бичок, whale.',
+            'For category exclusion puzzles, return the option number that does not belong.',
+            'For generic multiple-choice puzzles, when possible answers are supplied, choose the correct option and return its option number.',
+            'Do not include explanation, units, markdown, or extra fields.',
+          ].join(' '),
+        },
+        {
+          role: 'user',
+          content: [question, retryHint].filter(Boolean).join('\n\n'),
+        },
+      ],
+    });
+
+    const answer = parseAnswer(response.message.content.trim());
+
+    if (!answer) {
+      throw new Error(`Ollama did not return an answer: ${response.message.content}`);
+    }
+
+    return `!${answer}`;
+  }
+}

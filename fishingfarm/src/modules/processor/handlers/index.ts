@@ -1,4 +1,8 @@
-import { ChatRepository, StatesRepository } from '../../../infra/db/index.js';
+import {
+  ChatRepository,
+  FishingPoliceQuestionsRepository,
+  StatesRepository,
+} from '../../../infra/db/index.js';
 import type { MessageHandler } from './_handler.interface.js';
 import { filterOutMessageHandler } from './00-filter-out-message.handler.js';
 import { extractMessageTypeSourceStringHandler } from './01-extract-message-type-source-string.handler.js';
@@ -10,23 +14,42 @@ import { validateMessageAddresseeHandler } from './06-validate-message-addressee
 import { validateMessageTypeHandler } from './07-validate-message-type.handler.js';
 import { extractMessageMeaningHandler } from './08-extract-message-meaning.handler.js';
 import { createPersistMessageHandler } from './90-persist-message.handler.js';
+import { createEnqueueOllamaQuestionHandler } from './91-enqueue-ollama-question.handler.js';
+import { createCloseFishingPoliceQuestionHandler } from './91-close-fishing-police-question.handler.js';
+import { createRetryFishingPoliceQuestionHandler } from './91-retry-fishing-police-question.handler.js';
+import { createSaveCommandResponseStateHandler } from './91-save-command-response-state.handler.js';
 import { createSaveStateHandler } from './91-save-state.handler.js';
 import {
   HandlersDispatcher,
   type HandlersDispatcherHooks,
 } from './handlers-dispatcher.js';
+import type { FishingPoliceQuestionJobData } from '../../../shared/protocol/fishing-police-challenge.js';
+import type { LoggerInstance } from '../../../shared/services/logger.js';
 
 type CreateHandlersDispatcherOptions = {
   hooks?: HandlersDispatcherHooks;
+  logger?: LoggerInstance;
+  ollamaQuestionQueue: {
+    add(
+      name: string,
+      data: FishingPoliceQuestionJobData,
+      options: { jobId: string },
+    ): Promise<unknown>;
+  };
   repositories: {
     chatRepository: ChatRepository;
+    fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
     statesRepository: StatesRepository;
   };
 };
 
 export function createHandlersDispatcher(options: CreateHandlersDispatcherOptions) {
-  const { hooks, repositories } = options;
-  const { chatRepository, statesRepository } = repositories;
+  const { hooks, logger, ollamaQuestionQueue, repositories } = options;
+  const {
+    chatRepository,
+    fishingPoliceQuestionsRepository,
+    statesRepository,
+  } = repositories;
   const handlers: MessageHandler[] = [
     filterOutMessageHandler,
     extractMessageTypeSourceStringHandler,
@@ -38,6 +61,17 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     validateMessageTypeHandler,
     extractMessageMeaningHandler,
     createPersistMessageHandler({ chatRepository }),
+    createCloseFishingPoliceQuestionHandler({
+      fishingPoliceQuestionsRepository,
+      logger,
+    }),
+    createRetryFishingPoliceQuestionHandler({
+      fishingPoliceQuestionsRepository,
+      logger,
+      ollamaQuestionQueue,
+    }),
+    createEnqueueOllamaQuestionHandler({ logger, ollamaQuestionQueue }),
+    createSaveCommandResponseStateHandler({ statesRepository }),
     createSaveStateHandler({ statesRepository }),
   ];
 

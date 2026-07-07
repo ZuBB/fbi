@@ -1,30 +1,63 @@
 import { createChatterOutgoingQueue } from '../../infra/queue/chat-queues.js';
+import {
+  createOllamaQuestionQueue,
+  createOllamaQuestionWorker,
+} from '../../infra/queue/ollama-queues.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import {
-  ChatRepository,
+  FishingPoliceQuestionsRepository,
   OutgoingMessagesRepository,
+  StatesRepository,
 } from '../../infra/db/index.js';
-import type { ChatMessageRow } from '../../infra/db/schema.js';
-import { commands, OthersCommands } from '../../shared/protocol/commands/others.js';
+import type { StatesTable } from '../../infra/db/schema.js';
 import type { ServiceDependencies } from '../../shared/types/service-dependencies.js';
+import {
+  createCommandResponseScheduleMemory,
+  markIssuedCommandResponseSchedule,
+  syncCommandResponseSchedules,
+} from './command-response-schedules.js';
+import { DeciderScheduler } from './decider-scheduler.js';
+import {
+  issuePermanentCommandsDueOnStart,
+  schedulePermanentSchedules,
+} from './permanent-schedules.js';
+import { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
+import { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
+import { createFishingPoliceQuestionProcessor } from './fishing-police-question-processor.js';
 
 const pollInterval = runtimeConfig.decider.pollIntervalMs;
-const HOURLY_COMMAND_MINUTE = 0;
-const HOURLY_COMMAND_SECOND = 20;
 
-const decideOutgoingMessage = (_row: ChatMessageRow): string | null => {
-  return null;
+type DeciderStateContext = {
+  commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
+  logger: ServiceDependencies['logger'];
+  states: StatesTable[];
+  scheduler: DeciderScheduler;
+  statesRepository: StatesRepository;
+};
+
+const decideSchedulesFromStates = async (context: DeciderStateContext) => {
+  await syncCommandResponseSchedules({
+    logger: context.logger,
+    memory: context.commandResponseScheduleMemory,
+    scheduler: context.scheduler,
+    states: context.states,
+    statesRepository: context.statesRepository,
+  });
+
+  // Future decider rules go here. They should use stable schedule ids so polling
+  // the same state does not create duplicate timers.
 };
 
 export function createDeciderService({ db, logger }: ServiceDependencies) {
-  const chatRepository = new ChatRepository(db);
+  const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
+  const statesRepository = new StatesRepository(db);
   const outgoingMessagesRepository = new OutgoingMessagesRepository(db);
   const outgoingQueue = createChatterOutgoingQueue();
-  let lastSeenId = 0;
+  const ollamaQuestionQueue = createOllamaQuestionQueue();
   let pollTimer: ReturnType<typeof setInterval> | null = null;
-  let commandTimer: ReturnType<typeof setInterval> | null = null;
+  let ollamaQuestionWorker: ReturnType<typeof createOllamaQuestionWorker> | null = null;
   let polling = false;
-  let lastWeatherCommandHour: string | null = null;
+  const commandResponseScheduleMemory = createCommandResponseScheduleMemory();
 
   const enqueueOutgoingMessage = async (message: string) => {
     const outgoingMessageId = await outgoingMessagesRepository.createOutgoingMessage({
@@ -35,37 +68,50 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
     await outgoingQueue.add('send-outgoing-message', { outgoingMessageId });
   };
 
-  const issueHourlyCommands = async () => {
-    const now = new Date();
+  const fishingPoliceAnswerService = new FishingPoliceAnswerService();
+  const fishingPoliceDeterministicAnswerService = new FishingPoliceDeterministicAnswerService();
+  const handleFishingPoliceChallengeJob = createFishingPoliceQuestionProcessor({
+    answerService: fishingPoliceAnswerService,
+    deterministicAnswerService: fishingPoliceDeterministicAnswerService,
+    enqueueOutgoingMessage,
+    logger,
+    ollamaQuestionQueue,
+    questionsRepository: fishingPoliceQuestionsRepository,
+  });
 
-    if (now.getMinutes() !== HOURLY_COMMAND_MINUTE) {
-      return;
-    }
+  const scheduler = new DeciderScheduler(async (schedule) => {
+    await enqueueOutgoingMessage(schedule.command);
+    markIssuedCommandResponseSchedule(commandResponseScheduleMemory, schedule.id);
 
-    if (now.getSeconds() < HOURLY_COMMAND_SECOND) {
-      return;
-    }
-
-    const hourKey = now.toISOString().slice(0, 13);
-
-    if (hourKey === lastWeatherCommandHour) {
-      return;
-    }
-
-    await enqueueOutgoingMessage(commands[OthersCommands.WEATHER].text);
-    lastWeatherCommandHour = hourKey;
-
-    logger.info('Issued hourly command', {
-      command: commands[OthersCommands.WEATHER].text,
-      hour: hourKey,
+    logger.info('Issued scheduled command', {
+      scheduleId: schedule.id,
+      command: schedule.command,
+      runCount: schedule.runCount + 1,
     });
-  };
+  }, logger);
 
   return {
     async start() {
-      await issueHourlyCommands();
+      await issuePermanentCommandsDueOnStart({ enqueueOutgoingMessage, logger });
+      await schedulePermanentSchedules({ scheduler, logger, statesRepository });
 
-      pollTimer = setInterval(async () => {
+      ollamaQuestionWorker = createOllamaQuestionWorker(
+        handleFishingPoliceChallengeJob,
+      );
+      ollamaQuestionWorker.on('failed', (job, error) => {
+        logger.error('Ollama question job failed', {
+          error,
+          jobId: job?.id,
+          messageId: job?.data.messageId,
+          attemptsMade: job?.attemptsMade,
+          deadlineAt: job?.data.deadlineAt,
+        });
+      });
+      ollamaQuestionWorker.on('error', (error) => {
+        logger.error('Ollama question worker error', error);
+      });
+
+      const pollStates = async () => {
         if (polling) {
           return;
         }
@@ -73,33 +119,35 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
         polling = true;
 
         try {
-          const rows = await chatRepository.findChatMessagesAfterId(lastSeenId);
+          const expiredQuestionCount = await fishingPoliceQuestionsRepository
+            .markExpiredPendingQuestionsFailed(new Date().toISOString());
 
-          if (rows.length === 0) {
-            return;
+          if (expiredQuestionCount > 0) {
+            logger.info('Marked expired fishing police questions as failed', {
+              count: expiredQuestionCount,
+            });
           }
 
-          lastSeenId = rows[rows.length - 1]?.id ?? lastSeenId;
+          const states = await statesRepository.findCurrentStates();
 
-          for (const row of rows) {
-            const message = decideOutgoingMessage(row);
-
-            if (!message) {
-              continue;
-            }
-
-            await enqueueOutgoingMessage(message);
-          }
+          await decideSchedulesFromStates({
+            commandResponseScheduleMemory,
+            logger,
+            states,
+            scheduler,
+            statesRepository,
+          });
         } finally {
           polling = false;
         }
-      }, runtimeConfig.decider.pollIntervalMs);
+      };
 
-      commandTimer = setInterval(() => {
-        void issueHourlyCommands().catch((error) => {
-          logger.error('Failed to issue hourly commands', error);
+      await pollStates();
+      pollTimer = setInterval(() => {
+        void pollStates().catch((error) => {
+          logger.error('Failed to poll decider states', error);
         });
-      }, pollInterval);
+      }, runtimeConfig.decider.pollIntervalMs);
 
       logger.info('Decider service started. Poll interval: %s ms', pollInterval);
     },
@@ -109,12 +157,14 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
         pollTimer = null;
       }
 
-      if (commandTimer) {
-        clearInterval(commandTimer);
-        commandTimer = null;
+      scheduler.stop();
+      if (ollamaQuestionWorker) {
+        await ollamaQuestionWorker.close();
+        ollamaQuestionWorker = null;
       }
 
       await outgoingQueue.close();
+      await ollamaQuestionQueue.close();
     },
   };
 }
