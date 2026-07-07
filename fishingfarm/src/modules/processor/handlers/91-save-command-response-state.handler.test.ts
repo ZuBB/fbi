@@ -1,0 +1,94 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { StatesRepository } from '../../../infra/db/index.js';
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
+import { getCommandResponseStateObjectType } from '../../../shared/protocol/command-response-state.js';
+import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
+import { SocialCommands } from '../../../shared/protocol/commands/social.js';
+import { createSaveCommandResponseStateHandler } from './91-save-command-response-state.handler.js';
+
+const createEnvelope = (
+  messageType: BotsMessageType,
+  addressee = '@gazdazubb',
+): MessageEventEnvelope => ({
+  messageId: 'message-1',
+  occuredAt: '2026-07-07T01:04:47.016Z',
+  originalEvent: {
+    channel: '#homkasfishingbot',
+    tags: {},
+    message: '',
+    self: false,
+  },
+  transformedEvent: {
+    author: 'HomkasFishingBot',
+    addressee,
+    messageTypeString: null,
+    messageType,
+    message: '',
+    meaning: null,
+  },
+});
+
+describe('createSaveCommandResponseStateHandler', () => {
+  test('stores fishing response time', async () => {
+    const rows: unknown[] = [];
+    const handler = createSaveCommandResponseStateHandler({
+      statesRepository: {
+        async upsertPlayerState(row: unknown) {
+          rows.push(row);
+        },
+      } as unknown as StatesRepository,
+    });
+
+    await handler.handle(createEnvelope(BotsMessageType.FISH));
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      changedAt: '2026-07-07T01:04:47.016Z',
+      objectType: getCommandResponseStateObjectType(FishingCommands.FISHING),
+      player: '@gazdazubb',
+    });
+    expect(JSON.parse((rows[0] as { state: string }).state)).toEqual({
+      commandId: FishingCommands.FISHING,
+      lastResponseAt: '2026-07-07T01:04:47.016Z',
+    });
+  });
+
+  test('stores scout response time', async () => {
+    const rows: unknown[] = [];
+    const handler = createSaveCommandResponseStateHandler({
+      statesRepository: {
+        async upsertPlayerState(row: unknown) {
+          rows.push(row);
+        },
+      } as unknown as StatesRepository,
+    });
+
+    await handler.handle(createEnvelope(BotsMessageType.INTELLIGENCE_RESULT));
+
+    expect(rows[0]).toMatchObject({
+      objectType: getCommandResponseStateObjectType(SocialCommands.SCOUT),
+      player: '@gazdazubb',
+    });
+    expect(JSON.parse((rows[0] as { state: string }).state)).toEqual({
+      commandId: SocialCommands.SCOUT,
+      lastResponseAt: '2026-07-07T01:04:47.016Z',
+    });
+  });
+
+  test('ignores responses without addressee', async () => {
+    const rows: unknown[] = [];
+    const handler = createSaveCommandResponseStateHandler({
+      statesRepository: {
+        async upsertPlayerState(row: unknown) {
+          rows.push(row);
+        },
+      } as unknown as StatesRepository,
+    });
+
+    await handler.handle(createEnvelope(BotsMessageType.FISH, ''));
+
+    expect(rows).toEqual([]);
+  });
+});

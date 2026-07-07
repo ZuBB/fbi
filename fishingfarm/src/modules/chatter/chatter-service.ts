@@ -9,8 +9,10 @@ import { AuthCredentialsRepository, OutgoingMessagesRepository } from '../../inf
 import { BoundedIdSet, runtimeConfig } from '../../shared/index.js';
 import type { ServiceDependencies } from '../../shared/index.js';
 import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
+import { OutgoingMessageRateLimiter } from './outgoing-message-rate-limiter.js';
 
 const INCOMING_MESSAGE_DEDUPE_LIMIT = 2000;
+const OUTGOING_MESSAGE_MIN_INTERVAL_MS = 2000;
 
 const username = runtimeConfig.chatter.senderUsername;
 const channels = [runtimeConfig.chatter.channelUsername];
@@ -39,6 +41,9 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
   const outgoingMessagesRepository = new OutgoingMessagesRepository(db);
   const repository = new AuthCredentialsRepository(db);
   const tokenService = new TwitchTokenService({ repository, logger });
+  const outgoingMessageRateLimiter = new OutgoingMessageRateLimiter(
+    OUTGOING_MESSAGE_MIN_INTERVAL_MS,
+  );
 
   let client: InstanceType<typeof tmi.Client> | null = null;
   let outgoingWorker: ReturnType<typeof createChatterOutgoingWorker> | null = null;
@@ -55,7 +60,7 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
       await outgoingQueue.add(
         'send-outgoing-message',
         { outgoingMessageId: row.id },
-        { jobId: `outgoing:${row.id}` },
+        { jobId: `outgoing-${row.id}` },
       );
     }
 
@@ -85,6 +90,7 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
     }
 
     try {
+      await outgoingMessageRateLimiter.waitForTurn();
       await outgoingMessagesRepository.markSending(row.id);
       await client.say(row.channel, row.message);
       await outgoingMessagesRepository.markSent(row.id);

@@ -59,6 +59,11 @@ export const runtimeConfig = {
     name: 'decider',
     pollIntervalMs: readOptionalNumber('DECIDER_POLL_INTERVAL_MS', 2000, intervalOptions),
   },
+  ollama: {
+    host: readOptionalString('OLLAMA_HOST', 'http://127.0.0.1:11434'),
+    fishingPoliceModel: readOptionalString('FISHING_POLICE_OLLAMA_MODEL', 'qwen3:8b'),
+    keepAlive: readOptionalString('FISHING_POLICE_OLLAMA_KEEP_ALIVE', '30s'),
+  },
   main: {
     name: 'main',
     port: readOptionalNumber('CONTROL_WS_PORT', 8082, portOptions),
@@ -81,5 +86,6 @@ export const runtimeConfig = {
   queue: {
     chatterIncoming: 'fbi.chatter.incoming',
     chatterOutgoing: 'fbi.chatter.outgoing',
+    ollamaQuestions: 'fbi.ollama.questions',
   },
 } as const;

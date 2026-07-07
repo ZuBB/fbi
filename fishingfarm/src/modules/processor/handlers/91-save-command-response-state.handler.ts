@@ -1,0 +1,63 @@
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
+import { getCommandResponseStateObjectType } from '../../../shared/protocol/command-response-state.js';
+import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
+import { SocialCommands } from '../../../shared/protocol/commands/social.js';
+import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
+import type { StatesRepository } from '../../../infra/db/index.js';
+import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
+
+type CreateSaveCommandResponseStateHandlerOptions = {
+  statesRepository: StatesRepository;
+};
+
+const HANDLER_NAME = 'save-command-response-state';
+
+const FISHING_RESPONSE_TYPES = new Set<BotsMessageType>([
+  BotsMessageType.FISH,
+  BotsMessageType.FISH_ESCAPED,
+  BotsMessageType.FISHING_SADNESS,
+  BotsMessageType.FISHING_SAFETY,
+  BotsMessageType.EPIC_CAUGHT,
+  BotsMessageType.LEGENDARY_CAUGHT,
+  BotsMessageType.NEW_SPECIES_CAUGHT,
+]);
+
+const COMMAND_BY_RESPONSE_TYPE = new Map<BotsMessageType, string>([
+  ...[...FISHING_RESPONSE_TYPES].map(
+    (messageType) => [messageType, FishingCommands.FISHING] as const,
+  ),
+  [BotsMessageType.INTELLIGENCE_RESULT, SocialCommands.SCOUT],
+]);
+
+export function createSaveCommandResponseStateHandler({
+  statesRepository,
+}: CreateSaveCommandResponseStateHandlerOptions): MessageHandler {
+  return {
+    name: HANDLER_NAME,
+    async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
+      const { addressee, messageType } = data.transformedEvent;
+
+      if (!messageType || !addressee) {
+        return data;
+      }
+
+      const commandId = COMMAND_BY_RESPONSE_TYPE.get(messageType);
+
+      if (!commandId) {
+        return data;
+      }
+
+      await statesRepository.upsertPlayerState({
+        changedAt: data.occuredAt,
+        objectType: getCommandResponseStateObjectType(commandId),
+        player: addressee,
+        state: JSON.stringify({
+          commandId,
+          lastResponseAt: data.occuredAt,
+        }),
+      });
+
+      return data;
+    },
+  };
+}
