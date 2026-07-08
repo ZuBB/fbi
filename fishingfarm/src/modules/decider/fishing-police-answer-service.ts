@@ -50,6 +50,14 @@ const normalizeRejectedAnswer = (answer: string) => {
   return stripAnswerPrefix(answer);
 };
 
+const requiresWordAnswer = (question: string) => {
+  return /!\s*<\s*(слово|word)\s*>/iu.test(question);
+};
+
+const isNumericAnswer = (answer: string) => {
+  return /^\d+$/u.test(answer);
+};
+
 const createRetryPromptSection = (rejectedAnswers: string[]) => {
   const normalizedAnswers = rejectedAnswers
     .map(normalizeRejectedAnswer)
@@ -116,7 +124,8 @@ export class FishingPoliceAnswerService {
             'For missing-letter puzzles, usually fishing/game-related but not guaranteed: complete the word and return the matching option number.',
             'Known missing-letter words: Щ_КА=ЩУКА, РИ_АК=РИБАК, ВУ_КА=ВУДКА, О_ЕТЕР=ОСЕТЕР, ЧО_ЕН=ЧОВЕН, ОК_НЬ=ОКУНЬ, В_ГОР=ВУГОР, С_ДАК=СУДАК, ФО_ЕЛЬ=ФОРЕЛЬ.',
             'For unscramble puzzles, usually fishing/game-related but not guaranteed. Return a real, well-known dictionary word that uses exactly the provided letters once each. Do not invent a word. If several dictionary words are possible, prefer the fishing/game-related one.',
-            'Known words include: щука, вудка, сазан, човен, лящ, окунь, форель, карась, налим, краб, сом, вугор, судак, бичок, whale.',
+            'When the requested answer placeholder is !<слово> or !<word>, return a word, never a number or option number.',
+            'Known words include: щука, вудка, сазан, човен, лящ, окунь, форель, карась, налим, рибак, краб, краби, сом, вугор, судак, бичок, whale.',
             'For category exclusion puzzles, return the option number that does not belong.',
             'For generic multiple-choice puzzles, when possible answers are supplied, choose the correct option and return its option number.',
             'Do not include explanation, units, markdown, or extra fields.',
@@ -133,6 +142,10 @@ export class FishingPoliceAnswerService {
 
     if (!answer) {
       throw new Error(`Ollama did not return an answer: ${response.message.content}`);
+    }
+
+    if (requiresWordAnswer(question) && isNumericAnswer(answer)) {
+      throw new Error(`Ollama returned numeric answer for word puzzle: ${response.message.content}`);
     }
 
     return `!${answer}`;

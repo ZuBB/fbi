@@ -100,6 +100,32 @@ describe('FishingPoliceAnswerService', () => {
     expect(prompt).toContain('matching option number');
   });
 
+  test('rejects numeric answers for word-only puzzles', async () => {
+    let prompt = '';
+    const service = new FishingPoliceAnswerService({
+      client: {
+        async chat(request: { messages?: Array<{ content?: string }> }) {
+          prompt = request.messages?.[0]?.content ?? '';
+
+          return {
+            message: {
+              role: 'assistant',
+              content: '{"answer":2}',
+            },
+          };
+        },
+      } as never,
+      model: 'qwen3:8b',
+    });
+
+    await expect(
+      service.answer(
+        'перевірка кмітливості! Розбери слово «аиркб» — які букви переплутані? Відповідь: !<слово>',
+      ),
+    ).rejects.toThrow('Ollama returned numeric answer for word puzzle');
+    expect(prompt).toContain('return a word, never a number or option number');
+  });
+
   test('appends previous attempts on retries', async () => {
     let prompt = '';
     const service = new FishingPoliceAnswerService({

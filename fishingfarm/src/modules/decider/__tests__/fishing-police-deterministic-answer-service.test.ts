@@ -36,6 +36,17 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
+  test('prefers the observed answer for ambiguous unscramble puzzles', async () => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      '🚔🐟 @gazdazubb, перевірка кмітливості! Розбери слово «аиркб» — які букви переплутані? Відповідь: !<слово> (3 хв)',
+    )).resolves.toEqual({
+      answer: '!рибак',
+      puzzleType: 'unscramble',
+    });
+  });
+
   test('computes observed arithmetic templates exactly', async () => {
     const service = new FishingPoliceDeterministicAnswerService();
 

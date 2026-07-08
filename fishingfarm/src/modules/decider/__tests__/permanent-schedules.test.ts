@@ -63,10 +63,10 @@ describe('permanent schedules', () => {
     expect(messages).toEqual(['!погода']);
   });
 
-  test('calculates repeat interval from command cooldown and state modifier', async () => {
+  test('temporarily overrides fishing repeat interval', async () => {
     await expect(
       calculateCommandRepeatIntervalMs(fishingCommands[FishingCommands.FISHING], statesRepository),
-    ).resolves.toBe(fishingCommands[FishingCommands.FISHING].cooldownMs);
+    ).resolves.toBe(1000 * (2 * 60 + 55));
   });
 
   test('registers only weather as a permanent schedule', async () => {
