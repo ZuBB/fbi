@@ -1,15 +1,29 @@
 import { Database } from 'bun:sqlite';
+import { drizzle, type SQLiteBunDatabase } from 'drizzle-orm/bun-sqlite';
+
 import { runtimeConfig } from '../../shared/config/runtime.js';
 
 const options = { create: true, strict: true };
 const { filePath } = runtimeConfig.sqlite;
 
+export type AppDatabase = SQLiteBunDatabase & {
+  $client: Database;
+};
+
+export function createDrizzleDatabase(sqlite: Database): AppDatabase {
+  return drizzle({ client: sqlite });
+}
+
 export function createDatabase() {
-  const db = new Database(filePath, options);
+  const sqlite = new Database(filePath, options);
 
-  db.run('PRAGMA journal_mode = WAL;');
-  db.run('PRAGMA synchronous = NORMAL;');
-  db.run('PRAGMA busy_timeout = 5000;');
+  sqlite.run('PRAGMA journal_mode = WAL;');
+  sqlite.run('PRAGMA synchronous = NORMAL;');
+  sqlite.run('PRAGMA busy_timeout = 5000;');
 
-  return db;
+  return createDrizzleDatabase(sqlite);
+}
+
+export function closeDatabase(db: AppDatabase) {
+  db.$client.close();
 }

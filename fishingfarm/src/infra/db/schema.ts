@@ -1,31 +1,146 @@
-export interface ChatMessagesTable {
-  id: number;
-  message_id: string | null;
-  occured_at: string;
-  message_type: string | null;
-  author: string | null;
-  addressee: string | null;
-  message: string;
-}
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
+
+import { HOMKAS_FISHING_BOT_AUTHOR } from '../../shared/constants/chat.js';
+
+const botAuthorSql = HOMKAS_FISHING_BOT_AUTHOR.replaceAll("'", "''");
+
+export const chatMessages = sqliteTable(
+  'chat_messages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    message_id: text('message_id'),
+    occured_at: text('occured_at').notNull().default(''),
+    message_type: text('message_type'),
+    author: text('author').notNull().default(''),
+    addressee: text('addressee'),
+    message: text('message').notNull().default(''),
+  },
+  (table) => [
+    uniqueIndex('chat_messages_message_id_unique')
+      .on(table.message_id)
+      .where(sql`${table.message_id} IS NOT NULL`),
+    check(
+      'chat_messages_bot_message_type_check',
+      sql.raw(`"author" != '${botAuthorSql}' OR "message_type" IS NOT NULL`),
+    ),
+  ],
+);
+
+export const authCredentials = sqliteTable(
+  'auth_credentials',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    provider: text('provider').notNull(),
+    purpose: text('purpose').notNull(),
+    username: text('username').notNull(),
+    user_id: text('user_id').notNull(),
+    access_token: text('access_token').notNull(),
+    refresh_token: text('refresh_token').notNull(),
+    expires_at: text('expires_at').notNull(),
+    scopes: text('scopes').notNull().default('[]'),
+    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex('auth_credentials_provider_user_purpose_unique').on(
+      table.provider,
+      table.user_id,
+      table.purpose,
+    ),
+  ],
+);
+
+const outgoingMessageStatuses = [
+  'pending',
+  'sending',
+  'sent',
+  'failed',
+  'skipped',
+] as const;
+
+export const outgoingMessages = sqliteTable(
+  'outgoing_messages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    channel: text('channel').notNull(),
+    message: text('message').notNull(),
+    skip_command_sending: integer('skip_command_sending').notNull().default(0),
+    status: text('status', { enum: outgoingMessageStatuses }).notNull().default('pending'),
+    attempt_count: integer('attempt_count').notNull().default(0),
+    last_error: text('last_error'),
+    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    sent_at: text('sent_at'),
+  },
+  (table) => [index('outgoing_messages_status_id_idx').on(table.status, table.id)],
+);
+
+const fishingPoliceQuestionStatuses = ['pending', 'answered', 'failed'] as const;
+
+export const fishingPoliceQuestions = sqliteTable(
+  'fishing_police_questions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    message_id: text('message_id').notNull(),
+    addressee: text('addressee'),
+    question: text('question').notNull(),
+    status: text('status', { enum: fishingPoliceQuestionStatuses })
+      .notNull()
+      .default('pending'),
+    puzzle_type: text('puzzle_type'),
+    answers: text('answers').notNull().default('[]'),
+    asked_at: text('asked_at').notNull(),
+    deadline_at: text('deadline_at').notNull(),
+    closed_at: text('closed_at'),
+  },
+  (table) => [
+    uniqueIndex('fishing_police_questions_message_id_unique').on(table.message_id),
+    index('fishing_police_questions_status_addressee_deadline_idx').on(
+      table.status,
+      table.addressee,
+      table.deadline_at,
+    ),
+  ],
+);
+
+export const states = sqliteTable(
+  'states',
+  {
+    changed_at: text('changed_at').notNull(),
+    valid_till: text('valid_till'),
+    object_type: text('object_type').notNull(),
+    player: text('player'),
+    state: text('state').notNull(),
+  },
+  (table) => [
+    index('states_object_type_player_changed_at_idx').on(
+      table.object_type,
+      table.player,
+      table.changed_at,
+    ),
+    uniqueIndex('states_object_type_player_unique')
+      .on(table.object_type, table.player)
+      .where(sql`${table.player} IS NOT NULL`),
+  ],
+);
+
+export type ChatMessagesTable = typeof chatMessages.$inferSelect;
 
 export type ChatMessageRow = ChatMessagesTable;
-export type NewChatMessageRow = Omit<ChatMessagesTable, 'id' | 'message_id'> & {
+export type NewChatMessageRow = Omit<ChatMessagesTable, 'id' | 'message_id' | 'author'> & {
   message_id: string;
+  author: string | null;
 };
 
-export interface AuthCredentialsTable {
-  id: number;
-  provider: string;
-  purpose: string;
-  username: string;
-  user_id: string;
-  access_token: string;
-  refresh_token: string;
-  expires_at: string;
-  scopes: string;
-  created_at: string;
-  updated_at: string;
-}
+export type AuthCredentialsTable = typeof authCredentials.$inferSelect;
 
 export type AuthCredentialRow = AuthCredentialsTable;
 export type UpsertAuthCredentialRow = Omit<
@@ -33,27 +148,16 @@ export type UpsertAuthCredentialRow = Omit<
   'id' | 'created_at' | 'updated_at'
 >;
 
-export type OutgoingMessageStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'skipped';
+export type OutgoingMessageStatus = (typeof outgoingMessageStatuses)[number];
 
-export interface OutgoingMessagesTable {
-  id: number;
-  channel: string;
-  message: string;
-  skip_command_sending: number;
-  status: OutgoingMessageStatus;
-  attempt_count: number;
-  last_error: string | null;
-  created_at: string;
-  updated_at: string;
-  sent_at: string | null;
-}
+export type OutgoingMessagesTable = typeof outgoingMessages.$inferSelect;
 
 export type OutgoingMessageRow = OutgoingMessagesTable;
 export type NewOutgoingMessageRow = Pick<OutgoingMessagesTable, 'channel' | 'message'> & {
   skipCommandSending?: boolean;
 };
 
-export type FishingPoliceQuestionStatus = 'pending' | 'answered' | 'failed';
+export type FishingPoliceQuestionStatus = (typeof fishingPoliceQuestionStatuses)[number];
 export type FishingPoliceQuestionAnswerStatus = 'computed' | 'sent' | 'rejected';
 
 export type FishingPoliceQuestionAnswer = {
@@ -63,18 +167,7 @@ export type FishingPoliceQuestionAnswer = {
   status: FishingPoliceQuestionAnswerStatus;
 };
 
-export interface FishingPoliceQuestionsTable {
-  id: number;
-  message_id: string;
-  addressee: string | null;
-  question: string;
-  status: FishingPoliceQuestionStatus;
-  puzzle_type: string | null;
-  answers: string;
-  asked_at: string;
-  deadline_at: string;
-  closed_at: string | null;
-}
+export type FishingPoliceQuestionsTable = typeof fishingPoliceQuestions.$inferSelect;
 
 export type FishingPoliceQuestionRow = FishingPoliceQuestionsTable;
 export type NewFishingPoliceQuestionRow = Pick<
@@ -84,13 +177,7 @@ export type NewFishingPoliceQuestionRow = Pick<
   puzzle_type?: string | null;
 };
 
-export interface StatesTable {
-  changed_at: string;
-  valid_till: string | null;
-  object_type: string;
-  player: string | null;
-  state: string;
-}
+export type StatesTable = typeof states.$inferSelect;
 
 export type NewStateRow = {
   changedAt: string;

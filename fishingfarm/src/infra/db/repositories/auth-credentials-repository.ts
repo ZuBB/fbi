@@ -1,9 +1,11 @@
-import type { Database } from 'bun:sqlite';
+import { and, eq, sql } from 'drizzle-orm';
 
+import type { AppDatabase } from '../client.js';
 import type {
   AuthCredentialRow,
   UpsertAuthCredentialRow,
 } from '../schema.js';
+import { authCredentials } from '../schema.js';
 
 type CredentialLookup = {
   provider: string;
@@ -12,67 +14,42 @@ type CredentialLookup = {
 };
 
 export class AuthCredentialsRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: AppDatabase) {}
 
   async findCredential({ provider, userId, purpose }: CredentialLookup) {
-    return this.db
-      .query<AuthCredentialRow, CredentialLookup>(`
-        SELECT
-          id,
-          provider,
-          purpose,
-          username,
-          user_id,
-          access_token,
-          refresh_token,
-          expires_at,
-          scopes,
-          created_at,
-          updated_at
-        FROM auth_credentials
-        WHERE provider = $provider
-          AND user_id = $userId
-          AND purpose = $purpose
-        LIMIT 1
-      `)
-      .get({
-        provider,
-        userId,
-        purpose,
-      });
+    const [row] = await this.db
+      .select()
+      .from(authCredentials)
+      .where(
+        and(
+          eq(authCredentials.provider, provider),
+          eq(authCredentials.user_id, userId),
+          eq(authCredentials.purpose, purpose),
+        ),
+      )
+      .limit(1);
+
+    return row ?? null;
   }
 
   async upsertCredential(row: UpsertAuthCredentialRow) {
-    this.db
-      .query<never, UpsertAuthCredentialRow>(`
-        INSERT INTO auth_credentials (
-          provider,
-          purpose,
-          username,
-          user_id,
-          access_token,
-          refresh_token,
-          expires_at,
-          scopes
-        )
-        VALUES (
-          $provider,
-          $purpose,
-          $username,
-          $user_id,
-          $access_token,
-          $refresh_token,
-          $expires_at,
-          $scopes
-        )
-        ON CONFLICT(provider, user_id, purpose) DO UPDATE SET
-          username = excluded.username,
-          access_token = excluded.access_token,
-          refresh_token = excluded.refresh_token,
-          expires_at = excluded.expires_at,
-          scopes = excluded.scopes,
-          updated_at = CURRENT_TIMESTAMP
-      `)
-      .run(row);
+    await this.db
+      .insert(authCredentials)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [
+          authCredentials.provider,
+          authCredentials.user_id,
+          authCredentials.purpose,
+        ],
+        set: {
+          username: sql`excluded.username`,
+          access_token: sql`excluded.access_token`,
+          refresh_token: sql`excluded.refresh_token`,
+          expires_at: sql`excluded.expires_at`,
+          scopes: sql`excluded.scopes`,
+          updated_at: sql`CURRENT_TIMESTAMP`,
+        },
+      });
   }
 }

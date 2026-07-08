@@ -1,5 +1,7 @@
-import type { Database } from 'bun:sqlite';
+import { and, desc, eq, lte } from 'drizzle-orm';
 
+import type { AppDatabase } from '../client.js';
+import { fishingPoliceQuestions } from '../schema.js';
 import type {
   FishingPoliceQuestionAnswer,
   FishingPoliceQuestionRow,
@@ -28,47 +30,20 @@ const parseAnswers = (answers: string): FishingPoliceQuestionAnswer[] => {
 };
 
 export class FishingPoliceQuestionsRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: AppDatabase) {}
 
   async createQuestion(row: NewFishingPoliceQuestionRow) {
-    this.db
-      .query<
-        never,
-        [
-          string,
-          string | null,
-          string,
-          string | null,
-          string,
-          string,
-        ]
-      >(`
-        INSERT INTO fishing_police_questions (
-          message_id,
-          addressee,
-          question,
-          puzzle_type,
-          asked_at,
-          deadline_at
-        )
-        VALUES (
-          ?1,
-          ?2,
-          ?3,
-          ?4,
-          ?5,
-          ?6
-        )
-        ON CONFLICT (message_id) DO NOTHING
-      `)
-      .run(
-        row.message_id,
-        row.addressee,
-        row.question,
-        row.puzzle_type ?? null,
-        row.asked_at,
-        row.deadline_at,
-      );
+    await this.db
+      .insert(fishingPoliceQuestions)
+      .values({
+        message_id: row.message_id,
+        addressee: row.addressee,
+        question: row.question,
+        puzzle_type: row.puzzle_type ?? null,
+        asked_at: row.asked_at,
+        deadline_at: row.deadline_at,
+      })
+      .onConflictDoNothing({ target: fishingPoliceQuestions.message_id });
 
     const created = await this.findQuestionByMessageId(row.message_id);
 
@@ -80,68 +55,39 @@ export class FishingPoliceQuestionsRepository {
   }
 
   async findQuestionById(id: number) {
-    return this.db
-      .query<FishingPoliceQuestionRow, [number]>(`
-        SELECT
-          id,
-          message_id,
-          addressee,
-          question,
-          status,
-          puzzle_type,
-          answers,
-          asked_at,
-          deadline_at,
-          closed_at
-        FROM fishing_police_questions
-        WHERE id = ?1
-        LIMIT 1
-      `)
-      .get(id);
+    const [row] = await this.db
+      .select()
+      .from(fishingPoliceQuestions)
+      .where(eq(fishingPoliceQuestions.id, id))
+      .limit(1);
+
+    return row ?? null;
   }
 
   async findQuestionByMessageId(messageId: string) {
-    return this.db
-      .query<FishingPoliceQuestionRow, [string]>(`
-        SELECT
-          id,
-          message_id,
-          addressee,
-          question,
-          status,
-          puzzle_type,
-          answers,
-          asked_at,
-          deadline_at,
-          closed_at
-        FROM fishing_police_questions
-        WHERE message_id = ?1
-        LIMIT 1
-      `)
-      .get(messageId);
+    const [row] = await this.db
+      .select()
+      .from(fishingPoliceQuestions)
+      .where(eq(fishingPoliceQuestions.message_id, messageId))
+      .limit(1);
+
+    return row ?? null;
   }
 
   async findLatestPendingQuestionForAddressee(addressee: string) {
-    return this.db
-      .query<FishingPoliceQuestionRow, [string]>(`
-        SELECT
-          id,
-          message_id,
-          addressee,
-          question,
-          status,
-          puzzle_type,
-          answers,
-          asked_at,
-          deadline_at,
-          closed_at
-        FROM fishing_police_questions
-        WHERE status = 'pending'
-          AND addressee = ?1
-        ORDER BY asked_at DESC, id DESC
-        LIMIT 1
-      `)
-      .get(addressee);
+    const [row] = await this.db
+      .select()
+      .from(fishingPoliceQuestions)
+      .where(
+        and(
+          eq(fishingPoliceQuestions.status, 'pending'),
+          eq(fishingPoliceQuestions.addressee, addressee),
+        ),
+      )
+      .orderBy(desc(fishingPoliceQuestions.asked_at), desc(fishingPoliceQuestions.id))
+      .limit(1);
+
+    return row ?? null;
   }
 
   async appendAnswerAttempt(
@@ -157,13 +103,10 @@ export class FishingPoliceQuestionsRepository {
     const answers = parseAnswers(question.answers);
     answers.push(attempt);
 
-    this.db
-      .query<never, [string, number]>(`
-        UPDATE fishing_police_questions
-        SET answers = ?1
-        WHERE id = ?2
-      `)
-      .run(JSON.stringify(answers), questionId);
+    await this.db
+      .update(fishingPoliceQuestions)
+      .set({ answers: JSON.stringify(answers) })
+      .where(eq(fishingPoliceQuestions.id, questionId));
 
     return attempt;
   }
@@ -189,13 +132,10 @@ export class FishingPoliceQuestionsRepository {
       status: 'rejected',
     };
 
-    this.db
-      .query<never, [string, number]>(`
-        UPDATE fishing_police_questions
-        SET answers = ?1
-        WHERE id = ?2
-      `)
-      .run(JSON.stringify(answers), questionId);
+    await this.db
+      .update(fishingPoliceQuestions)
+      .set({ answers: JSON.stringify(answers) })
+      .where(eq(fishingPoliceQuestions.id, questionId));
 
     return true;
   }
@@ -219,13 +159,10 @@ export class FishingPoliceQuestionsRepository {
       status: 'rejected',
     };
 
-    this.db
-      .query<never, [string, number]>(`
-        UPDATE fishing_police_questions
-        SET answers = ?1
-        WHERE id = ?2
-      `)
-      .run(JSON.stringify(answers), questionId);
+    await this.db
+      .update(fishingPoliceQuestions)
+      .set({ answers: JSON.stringify(answers) })
+      .where(eq(fishingPoliceQuestions.id, questionId));
 
     return true;
   }
@@ -240,44 +177,51 @@ export class FishingPoliceQuestionsRepository {
       return null;
     }
 
-    this.db
-      .query<never, [string, number]>(`
-        UPDATE fishing_police_questions
-        SET
-          status = 'answered',
-          closed_at = ?1
-        WHERE id = ?2
-          AND status = 'pending'
-      `)
-      .run(closedAt, question.id);
+    await this.db
+      .update(fishingPoliceQuestions)
+      .set({
+        status: 'answered',
+        closed_at: closedAt,
+      })
+      .where(
+        and(
+          eq(fishingPoliceQuestions.id, question.id),
+          eq(fishingPoliceQuestions.status, 'pending'),
+        ),
+      );
 
     return this.findQuestionById(question.id);
   }
 
   async markFailed(questionId: number, closedAt: string) {
-    this.db
-      .query<never, [string, number]>(`
-        UPDATE fishing_police_questions
-        SET
-          status = 'failed',
-          closed_at = ?1
-        WHERE id = ?2
-          AND status = 'pending'
-      `)
-      .run(closedAt, questionId);
+    await this.db
+      .update(fishingPoliceQuestions)
+      .set({
+        status: 'failed',
+        closed_at: closedAt,
+      })
+      .where(
+        and(
+          eq(fishingPoliceQuestions.id, questionId),
+          eq(fishingPoliceQuestions.status, 'pending'),
+        ),
+      );
   }
 
   async markExpiredPendingQuestionsFailed(now: string) {
     return this.db
-      .query<never, [string]>(`
-        UPDATE fishing_police_questions
-        SET
-          status = 'failed',
-          closed_at = ?1
-        WHERE status = 'pending'
-          AND deadline_at <= ?1
-      `)
-      .run(now).changes;
+      .update(fishingPoliceQuestions)
+      .set({
+        status: 'failed',
+        closed_at: now,
+      })
+      .where(
+        and(
+          eq(fishingPoliceQuestions.status, 'pending'),
+          lte(fishingPoliceQuestions.deadline_at, now),
+        ),
+      )
+      .run().changes;
   }
 
   parseAnswers(row: FishingPoliceQuestionRow) {

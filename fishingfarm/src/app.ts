@@ -1,6 +1,9 @@
-import type { Database } from 'bun:sqlite';
-
-import { createDatabase, ensureSchema } from './infra/db/index.js';
+import {
+  closeDatabase,
+  createDatabase,
+  runDatabaseMigrations,
+  type AppDatabase,
+} from './infra/db/index.js';
 import { createChatterService } from './modules/chatter/chatter-service.js';
 import { createControlService } from './modules/control/control-service.js';
 import { createDeciderService } from './modules/decider/decider-service.js';
@@ -22,7 +25,7 @@ type RuntimeService = {
 
 type RuntimeServiceFactory = {
   name: string;
-  create(db: Database): ServiceLifecycle;
+  create(db: AppDatabase): ServiceLifecycle;
 };
 
 const createServiceFactories = (): RuntimeServiceFactory[] => [
@@ -65,7 +68,7 @@ export async function bootstrapUnifiedRuntime() {
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
 
   const db = createDatabase();
-  await ensureSchema(db);
+  runDatabaseMigrations(db);
 
   const startedServices: RuntimeService[] = [];
   let shuttingDown = false;
@@ -81,7 +84,7 @@ export async function bootstrapUnifiedRuntime() {
     try {
       await stopServices(startedServices);
     } finally {
-      db.close();
+      closeDatabase(db);
       process.exit(exitCode);
     }
   };

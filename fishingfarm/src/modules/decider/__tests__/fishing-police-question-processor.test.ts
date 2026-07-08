@@ -1,10 +1,13 @@
-import { Database } from 'bun:sqlite';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import {
-  ensureSchema,
   FishingPoliceQuestionsRepository,
 } from '../../../infra/db/index.js';
+import type { AppDatabase } from '../../../infra/db/client.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../../infra/db/test-utils.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import {
   FISHING_POLICE_CONFIRMATION_DELAY_MS,
@@ -33,19 +36,18 @@ const questionJobData = (
 });
 
 describe('createFishingPoliceQuestionProcessor', () => {
-  let db: Database;
+  let db: AppDatabase;
   let repository: FishingPoliceQuestionsRepository;
   let currentTime: Date;
 
-  beforeEach(async () => {
-    db = new Database(':memory:');
-    await ensureSchema(db);
+  beforeEach(() => {
+    db = createInMemoryDatabase();
     repository = new FishingPoliceQuestionsRepository(db);
     currentTime = new Date('2026-07-07T03:05:07.000Z');
   });
 
   afterEach(() => {
-    db.close();
+    closeInMemoryDatabase(db);
   });
 
   const createProcessor = (

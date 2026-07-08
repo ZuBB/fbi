@@ -1,70 +1,31 @@
-import type { Database } from 'bun:sqlite';
+import { asc, gt } from 'drizzle-orm';
 
-import type { NewChatMessageRow } from '../schema.js';
+import type { AppDatabase } from '../client.js';
+import { chatMessages, type NewChatMessageRow } from '../schema.js';
 
 export class ChatRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: AppDatabase) {}
 
   async insertChatMessage(row: NewChatMessageRow) {
-    this.db
-      .query<
-        never,
-        {
-          messageId: string;
-          occuredAt: string;
-          messageType: string | null;
-          author: string | null;
-          addressee: string | null;
-          message: string;
-        }
-      >(`
-        INSERT INTO chat_messages (
-          message_id,
-          occured_at,
-          message_type,
-          author,
-          addressee,
-          message
-        )
-        VALUES (
-          $messageId,
-          $occuredAt,
-          $messageType,
-          $author,
-          $addressee,
-          $message
-        )
-        ON CONFLICT DO NOTHING
-      `)
-      .run({
-        messageId: row.message_id,
-        occuredAt: row.occured_at,
-        messageType: row.message_type,
-        author: row.author,
+    await this.db
+      .insert(chatMessages)
+      .values({
+        message_id: row.message_id,
+        occured_at: row.occured_at,
+        message_type: row.message_type,
+        author: row.author ?? '',
         addressee: row.addressee,
         message: row.message,
-      });
+      })
+      .onConflictDoNothing();
   }
 
   async findChatMessagesAfterId(id: number, limit = 100) {
     return this.db
-      .query<NewChatMessageRow & { id: number }, { id: number; limit: number }>(`
-        SELECT
-          id,
-          message_id,
-          occured_at,
-          message_type,
-          author,
-          addressee,
-          message
-        FROM chat_messages
-        WHERE id > $id
-        ORDER BY id ASC
-        LIMIT $limit
-      `)
-      .all({
-        id,
-        limit,
-      });
+      .select()
+      .from(chatMessages)
+      .where(gt(chatMessages.id, id))
+      .orderBy(asc(chatMessages.id))
+      .limit(limit);
   }
 }

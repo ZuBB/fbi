@@ -1,21 +1,20 @@
-import { Database } from 'bun:sqlite';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { ensureSchema } from '../ensure-schema.js';
+import type { AppDatabase } from '../client.js';
+import { closeInMemoryDatabase, createInMemoryDatabase } from '../test-utils.js';
 import { FishingPoliceQuestionsRepository } from './fishing-police-questions-repository.js';
 
 describe('FishingPoliceQuestionsRepository', () => {
-  let db: Database;
+  let db: AppDatabase;
   let repository: FishingPoliceQuestionsRepository;
 
-  beforeEach(async () => {
-    db = new Database(':memory:');
-    await ensureSchema(db);
+  beforeEach(() => {
+    db = createInMemoryDatabase();
     repository = new FishingPoliceQuestionsRepository(db);
   });
 
   afterEach(() => {
-    db.close();
+    closeInMemoryDatabase(db);
   });
 
   test('creates question idempotently from message data', async () => {

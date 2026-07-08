@@ -1,8 +1,11 @@
-import { Database } from 'bun:sqlite';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { ensureSchema } from '../../infra/db/ensure-schema.js';
+import type { AppDatabase } from '../../infra/db/client.js';
 import { OutgoingMessagesRepository } from '../../infra/db/repositories/outgoing-messages-repository.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../infra/db/test-utils.js';
 import type { LoggerInstance } from '../../shared/index.js';
 import { processOutgoingMessage } from './chatter-service.js';
 
@@ -13,17 +16,16 @@ const logger: LoggerInstance = {
 };
 
 describe('processOutgoingMessage', () => {
-  let db: Database;
+  let db: AppDatabase;
   let repository: OutgoingMessagesRepository;
 
-  beforeEach(async () => {
-    db = new Database(':memory:');
-    await ensureSchema(db);
+  beforeEach(() => {
+    db = createInMemoryDatabase();
     repository = new OutgoingMessagesRepository(db);
   });
 
   afterEach(() => {
-    db.close();
+    closeInMemoryDatabase(db);
   });
 
   test('skips commands without sending to Twitch', async () => {

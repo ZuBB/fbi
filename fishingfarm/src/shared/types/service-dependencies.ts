@@ -1,8 +1,7 @@
-import type { Database } from 'bun:sqlite';
-
 import type { LoggerInstance } from '../services/logger.js';
+import type { AppDatabase } from '../../infra/db/client.js';
 
 export type ServiceDependencies = {
-  db: Database;
+  db: AppDatabase;
   logger: LoggerInstance;
 };

@@ -1,21 +1,20 @@
-import { Database } from 'bun:sqlite';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { ensureSchema } from '../ensure-schema.js';
+import type { AppDatabase } from '../client.js';
+import { closeInMemoryDatabase, createInMemoryDatabase } from '../test-utils.js';
 import { OutgoingMessagesRepository } from './outgoing-messages-repository.js';
 
 describe('OutgoingMessagesRepository', () => {
-  let db: Database;
+  let db: AppDatabase;
   let repository: OutgoingMessagesRepository;
 
-  beforeEach(async () => {
-    db = new Database(':memory:');
-    await ensureSchema(db);
+  beforeEach(() => {
+    db = createInMemoryDatabase();
     repository = new OutgoingMessagesRepository(db);
   });
 
   afterEach(() => {
-    db.close();
+    closeInMemoryDatabase(db);
   });
 
   test('defaults outgoing messages to command sending enabled', async () => {
