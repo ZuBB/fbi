@@ -1,6 +1,6 @@
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope, StateMeaning } from '../../../shared/protocol/chat.js';
-import { HOMKAS_FISHING_BOT_AUTHOR } from '../../../shared/constants/chat.js';
+import { isFishingBotName } from '../../../shared/constants/chat.js';
 import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
 import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meaning.extractor.js';
 import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
@@ -28,7 +28,7 @@ export const extractMessageMeaningHandler: MessageHandler = {
   handle(data: MessageEventEnvelope): MessageHandlerResult {
     const { transformedEvent: { message, messageType, author } } = data;
 
-    if (author !== HOMKAS_FISHING_BOT_AUTHOR) return data;
+    if (!isFishingBotName(author)) return data;
 
     switch (messageType) {
       case BotsMessageType.WEATHER:

@@ -1,10 +1,11 @@
-import { HOMKAS_FISHING_BOT_AUTHOR } from '../../../shared/constants/chat.js';
+import { isFishingBotName } from '../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import { MESSAGE_TYPE_DETECTORS } from './02-message-type-detectors/index.js';
 import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
 
 const HANDLER_NAME = 'message-type';
+
 const detectBotMessageType = (
   message: string,
   originalMessageType: string | null,
@@ -26,7 +27,7 @@ export const detectBotMessageTypeHandler: MessageHandler = {
   handle(data: MessageEventEnvelope): MessageHandlerResult {
     const { transformedEvent } = data;
 
-    if (data.transformedEvent.author !== HOMKAS_FISHING_BOT_AUTHOR) {
+    if (!isFishingBotName(data.transformedEvent.author)) {
       return data;
     }
 

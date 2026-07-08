@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
+import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import { createCloseFishingPoliceQuestionHandler } from './91-close-fishing-police-question.handler.js';
+
+const channelName = `#${FISHING_BOT_NAME}`;
 
 const createEnvelope = (
   messageType: BotsMessageType | null,
@@ -12,13 +15,13 @@ const createEnvelope = (
   messageId: 'message-1',
   occuredAt: '2026-07-07T03:06:34.796Z',
   originalEvent: {
-    channel: '#homkasfishingbot',
+    channel: channelName,
     tags: {},
     message: '',
     self: false,
   },
   transformedEvent: {
-    author: 'HomkasFishingBot',
+    author: FISHING_BOT_NAME,
     addressee,
     messageTypeString: null,
     messageType,

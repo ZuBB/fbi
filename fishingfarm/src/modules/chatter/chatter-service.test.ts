@@ -6,6 +6,7 @@ import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
 } from '../../infra/db/test-utils.js';
+import { FISHING_BOT_NAME } from '../../shared/constants/chat.js';
 import type { LoggerInstance } from '../../shared/index.js';
 import { processOutgoingMessage } from './chatter-service.js';
 
@@ -32,7 +33,7 @@ describe('processOutgoingMessage', () => {
     let sayCount = 0;
     let waitCount = 0;
     const outgoingMessageId = await repository.createOutgoingMessage({
-      channel: 'homkasfishingbot',
+      channel: FISHING_BOT_NAME,
       skipCommandSending: true,
       message: 'р',
     });
@@ -41,7 +42,7 @@ describe('processOutgoingMessage', () => {
       client: {
         async say() {
           sayCount += 1;
-          return ['homkasfishingbot'];
+          return [FISHING_BOT_NAME];
         },
       },
       ircConnected: false,

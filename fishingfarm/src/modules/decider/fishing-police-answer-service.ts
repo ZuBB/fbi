@@ -1,5 +1,6 @@
 import { Ollama } from 'ollama';
 
+import { FISHING_BOT_NAME } from '../../shared/constants/chat.js';
 import { runtimeConfig } from '../../shared/index.js';
 
 type OllamaChatClient = Pick<Ollama, 'chat'>;
@@ -112,7 +113,7 @@ export class FishingPoliceAnswerService {
         {
           role: 'system',
           content: [
-            'You solve short HomkasFishingBot fishing-police puzzles.',
+            `You solve short ${FISHING_BOT_NAME} fishing-police puzzles.`,
             'Questions may be Ukrainian or English.',
             'Return JSON only: {"answer":"VALUE"}.',
             'Never include ! in the answer value.',

@@ -8,9 +8,9 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
-import { HOMKAS_FISHING_BOT_AUTHOR } from '../../shared/constants/chat.js';
+import { FISHING_BOT_NAME } from '../../shared/constants/chat.js';
 
-const botAuthorSql = HOMKAS_FISHING_BOT_AUTHOR.replaceAll("'", "''");
+const botAuthorSql = FISHING_BOT_NAME.replaceAll("'", "''");
 
 export const chatMessages = sqliteTable(
   'chat_messages',
@@ -29,7 +29,7 @@ export const chatMessages = sqliteTable(
       .where(sql`${table.message_id} IS NOT NULL`),
     check(
       'chat_messages_bot_message_type_check',
-      sql.raw(`"author" != '${botAuthorSql}' OR "message_type" IS NOT NULL`),
+      sql.raw(`lower("author") != '${botAuthorSql}' OR "message_type" IS NOT NULL`),
     ),
   ],
 );

@@ -1,19 +1,22 @@
 import { describe, expect, test } from 'bun:test';
 
 import { filterOutMessageHandler } from '../00-filter-out-message.handler.js';
+import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+
+const channelName = `#${FISHING_BOT_NAME}`;
 
 const createEnvelope = (message: string): MessageEventEnvelope => ({
   messageId: 'message-1',
   occuredAt: '2026-06-22T20:00:00.000Z',
   originalEvent: {
-    channel: '#homkasfishingbot',
+    channel: channelName,
     tags: {},
     message,
     self: false,
   },
   transformedEvent: {
-    author: 'HomkasFishingBot',
+    author: FISHING_BOT_NAME,
     addressee: null,
     messageTypeString: null,
     messageType: null,

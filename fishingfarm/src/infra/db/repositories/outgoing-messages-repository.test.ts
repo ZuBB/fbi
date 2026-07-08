@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { AppDatabase } from '../client.js';
+import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
 import { closeInMemoryDatabase, createInMemoryDatabase } from '../test-utils.js';
 import { OutgoingMessagesRepository } from './outgoing-messages-repository.js';
 
@@ -19,7 +20,7 @@ describe('OutgoingMessagesRepository', () => {
 
   test('defaults outgoing messages to command sending enabled', async () => {
     const id = await repository.createOutgoingMessage({
-      channel: 'homkasfishingbot',
+      channel: FISHING_BOT_NAME,
       message: '!погода',
     });
 
@@ -31,7 +32,7 @@ describe('OutgoingMessagesRepository', () => {
 
   test('persists skipped command sending and marks messages skipped', async () => {
     const id = await repository.createOutgoingMessage({
-      channel: 'homkasfishingbot',
+      channel: FISHING_BOT_NAME,
       skipCommandSending: true,
       message: 'р',
     });

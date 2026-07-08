@@ -1,4 +1,4 @@
-import { HOMKAS_FISHING_BOT_AUTHOR } from '../../../shared/constants/chat.js';
+import { isFishingBotName } from '../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import { writeWorkerLog } from '../utils/write-worker-log.js';
@@ -31,7 +31,7 @@ export const validateMessageAddresseeHandler: MessageHandler = {
   async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
     const { transformedEvent: { addressee, messageType, author } } = data;
 
-    const isAuthorBot = author === HOMKAS_FISHING_BOT_AUTHOR;
+    const isAuthorBot = isFishingBotName(author);
     const addresseeRequired = !MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE.has(messageType!);
 
     if (isAuthorBot && addresseeRequired && !addressee) {

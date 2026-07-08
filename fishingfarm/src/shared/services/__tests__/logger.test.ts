@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { FISHING_BOT_NAME } from '../../constants/chat.js';
 import { createLogger, formatLocalTimestamp } from '../logger.js';
 
 describe('formatLocalTimestamp', () => {
@@ -21,13 +22,13 @@ describe('createLogger', () => {
     try {
       const logger = createLogger('CHAT', { console: null, logDir });
 
-      logger.info('Twitch IRC connected', { channel: 'homkasfishingbot' });
+      logger.info('Twitch IRC connected', { channel: FISHING_BOT_NAME });
       logger.warn('Reconnect scheduled');
 
       const content = readFileSync(path.join(logDir, 'CHAT.log'), 'utf8');
 
       expect(content).toContain('[CHAT] [INFO] Twitch IRC connected');
-      expect(content).toContain("{ channel: 'homkasfishingbot' }");
+      expect(content).toContain(`{ channel: '${FISHING_BOT_NAME}' }`);
       expect(content).toContain('[CHAT] [WARN] Reconnect scheduled');
     } finally {
       rmSync(logDir, { force: true, recursive: true });

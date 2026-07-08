@@ -1,4 +1,5 @@
 import { type MessageDetails, MessageTypeReason } from '@/src/shared/protocol/chat';
+import { FISHING_BOT_DISPLAY_NAME } from '@/src/shared/constants/chat';
 import { messageRootContainerSelector } from './selectors.const';
 
 type MessageType = {
@@ -12,7 +13,6 @@ type MessageTypeResult = {
   reason: MessageTypeReason | null;
 };
 
-const botAuthor = 'HomkasFishingBot';
 const authorSelector = '.chat-author__display-name';
 const addresseeSelector = '.mention-fragment';
 const messageTypeRegex =
@@ -158,7 +158,7 @@ export function parseChatMessage(messageElement: Element): MessageDetails | null
     author,
     messageType: dedicated,
     messageTypeFallback: fallback,
-    messageTypeReason: botAuthor === author ? null : reason,
+    messageTypeReason: author === FISHING_BOT_DISPLAY_NAME ? null : reason,
     addressee,
     message,
     fullMessage,

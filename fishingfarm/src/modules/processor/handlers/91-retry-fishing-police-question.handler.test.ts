@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
+import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import { createRetryFishingPoliceQuestionHandler } from './91-retry-fishing-police-question.handler.js';
+
+const channelName = `#${FISHING_BOT_NAME}`;
 
 const createEnvelope = (
   messageType: BotsMessageType | null,
@@ -12,13 +15,13 @@ const createEnvelope = (
   messageId: 'warning-message-1',
   occuredAt: '2026-07-07T03:06:08.079Z',
   originalEvent: {
-    channel: '#homkasfishingbot',
+    channel: channelName,
     tags: {},
     message: '⚠️ @gazdazubb, інспектор чекає відповіді! Залишилось ~2 хв! 🚔',
     self: false,
   },
   transformedEvent: {
-    author: 'HomkasFishingBot',
+    author: FISHING_BOT_NAME,
     addressee,
     messageTypeString: '⚠️',
     messageType,

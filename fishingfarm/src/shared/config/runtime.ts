@@ -6,6 +6,7 @@ import {
   readOptionalNumber,
   readOptionalString,
 } from './env.js';
+import { FISHING_BOT_NAME } from '../constants/chat.js';
 import { FishingCommands } from '../protocol/commands/fishing.js';
 import { SocialCommands } from '../protocol/commands/social.js';
 import type { Commands } from '../protocol/commands/commands.js';
@@ -29,7 +30,7 @@ const intervalOptions = { integer: true, min: 1 };
 const twitch = {
   senderUsername: 'gazdazubb',
   senderUserId: '1392174604',
-  channelUsername: 'homkasfishingbot',
+  channelUsername: FISHING_BOT_NAME,
   channelUserId: '1486257319',
 };
 

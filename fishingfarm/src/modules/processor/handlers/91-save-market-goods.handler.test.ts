@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { GoodsRepository } from '../../../infra/db/index.js';
+import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import type { LoggerInstance } from '../../../shared/services/logger.js';
 import { createSaveMarketGoodsHandler } from './91-save-market-goods.handler.js';
+
+const channelName = `#${FISHING_BOT_NAME}`;
 
 const createEnvelope = (
   items: unknown[],
@@ -13,13 +16,13 @@ const createEnvelope = (
   messageId: 'message-1',
   occuredAt: '2026-07-08T10:00:00.000Z',
   originalEvent: {
-    channel: '#homkasfishingbot',
+    channel: channelName,
     tags: {},
     message: '',
     self: false,
   },
   transformedEvent: {
-    author: 'HomkasFishingBot',
+    author: FISHING_BOT_NAME,
     addressee: null,
     messageTypeString: '🏪',
     messageType: BotsMessageType.GOODS_AVAILABILITY,
@@ -51,7 +54,7 @@ describe('createSaveMarketGoodsHandler', () => {
 
     expect(snapshots).toEqual([
       {
-        ownedBy: 'homkasfishingbot',
+        ownedBy: FISHING_BOT_NAME,
         observedAt: '2026-07-08T10:00:00.000Z',
         items: [
           { name: 'Гриб', quantity: 47, price: 540 },

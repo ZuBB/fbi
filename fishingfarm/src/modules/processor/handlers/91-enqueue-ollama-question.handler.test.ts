@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import { FishingPoliceAnswerService } from '../../decider/fishing-police-answer-service.js';
@@ -9,6 +10,7 @@ import {
 } from './91-enqueue-ollama-question.handler.js';
 
 const ollamaTest = process.env.RUN_OLLAMA_TESTS === '1' ? test : test.skip;
+const channelName = `#${FISHING_BOT_NAME}`;
 
 const createEnvelope = (
   messageType: BotsMessageType | null,
@@ -17,13 +19,13 @@ const createEnvelope = (
   messageId: 'message-1',
   occuredAt: '2026-07-07T01:04:47.016Z',
   originalEvent: {
-    channel: '#homkasfishingbot',
+    channel: channelName,
     tags: {},
     message,
     self: false,
   },
   transformedEvent: {
-    author: 'HomkasFishingBot',
+    author: FISHING_BOT_NAME,
     addressee: '@gazdazubb',
     messageTypeString: null,
     messageType,
