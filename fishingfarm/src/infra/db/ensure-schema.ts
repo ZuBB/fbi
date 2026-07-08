@@ -62,6 +62,7 @@ export async function ensureSchema(db: Database) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       channel TEXT NOT NULL,
       message TEXT NOT NULL,
+      skip_command_sending INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'pending',
       attempt_count INTEGER NOT NULL DEFAULT 0,
       last_error TEXT,

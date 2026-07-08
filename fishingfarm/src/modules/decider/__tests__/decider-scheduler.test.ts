@@ -49,6 +49,7 @@ describe('DeciderScheduler', () => {
       id: 'weather-soon',
       kind: 'once',
       command: '!погода',
+      skipCommandSending: false,
       nextRunAtMs: 31_000,
     });
     expect(timers[0]?.delayMs).toBe(30_000);
@@ -76,6 +77,7 @@ describe('DeciderScheduler', () => {
       id: 'market-refresh',
       kind: 'repeat',
       command: 'базар',
+      skipCommandSending: false,
       intervalMs: 90 * 60 * 1000,
       nextRunAtMs: 20_000,
       endAtMs: 10_000 + 4 * 60 * 60 * 1000,
@@ -109,5 +111,18 @@ describe('DeciderScheduler', () => {
     );
 
     expect(schedule.command).toBe('!погода');
+    expect(schedule.skipCommandSending).toBe(false);
+  });
+
+  test('preserves explicit skip-command-sending command definitions', () => {
+    const { scheduler } = createTestScheduler(1_000);
+
+    const schedule = scheduler.runIn(
+      { text: '!skip', skipCommandSending: true },
+      duration.seconds(5),
+      { id: 'skip-command-sending-command' },
+    );
+
+    expect(schedule.skipCommandSending).toBe(true);
   });
 });

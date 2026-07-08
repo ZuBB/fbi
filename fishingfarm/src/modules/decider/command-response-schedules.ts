@@ -9,6 +9,7 @@ import type { CommandDefinition } from '../../shared/protocol/commands/command-d
 import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands as socialCommands, SocialCommands } from '../../shared/protocol/commands/social.js';
 import { DeciderScheduler } from './decider-scheduler.js';
+import { withCommandSendingPolicy } from './command-sending-policy.js';
 import { calculateCommandRepeatIntervalMs, PERMANENT_SCHEDULE_IDS } from './permanent-schedules.js';
 
 const COMMAND_SPACING_MS = 2000;
@@ -188,11 +189,18 @@ export const syncCommandResponseSchedules = async ({
       continue;
     }
 
-    const scheduleRunAtMs = Math.max(nextRunAtMs, scheduler.nowMs() + SCHEDULE_SOON_MS);
-    const schedule = scheduler.runAt(rule.command, new Date(scheduleRunAtMs), {
-      id: rule.scheduleId,
-      replace: true,
-    });
+    const scheduleRunAtMs = Math.max(
+      nextRunAtMs,
+      scheduler.nowMs() + SCHEDULE_SOON_MS,
+    );
+    const schedule = scheduler.runAt(
+      withCommandSendingPolicy(rule.command),
+      new Date(scheduleRunAtMs),
+      {
+        id: rule.scheduleId,
+        replace: true,
+      },
+    );
 
     memory.pendingKeys.set(rule.scheduleId, scheduleKey);
 

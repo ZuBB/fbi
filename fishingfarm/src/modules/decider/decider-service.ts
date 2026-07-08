@@ -59,9 +59,13 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
   let polling = false;
   const commandResponseScheduleMemory = createCommandResponseScheduleMemory();
 
-  const enqueueOutgoingMessage = async (message: string) => {
+  const enqueueOutgoingMessage = async (
+    message: string,
+    options: { skipCommandSending?: boolean } = {},
+  ) => {
     const outgoingMessageId = await outgoingMessagesRepository.createOutgoingMessage({
       channel: runtimeConfig.chatter.channelUsername,
+      skipCommandSending: options.skipCommandSending,
       message,
     });
 
@@ -80,12 +84,15 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
   });
 
   const scheduler = new DeciderScheduler(async (schedule) => {
-    await enqueueOutgoingMessage(schedule.command);
+    await enqueueOutgoingMessage(schedule.command, {
+      skipCommandSending: schedule.skipCommandSending,
+    });
     markIssuedCommandResponseSchedule(commandResponseScheduleMemory, schedule.id);
 
     logger.info('Issued scheduled command', {
       scheduleId: schedule.id,
       command: schedule.command,
+      skipCommandSending: schedule.skipCommandSending,
       runCount: schedule.runCount + 1,
     });
   }, logger);

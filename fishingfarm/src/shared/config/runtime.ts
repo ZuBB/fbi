@@ -1,6 +1,9 @@
 import path from 'node:path';
 
 import { readAppEnv, readOptionalNumber, readOptionalString } from './env.js';
+import { FishingCommands } from '../protocol/commands/fishing.js';
+import { SocialCommands } from '../protocol/commands/social.js';
+import type { Commands } from '../protocol/commands/commands.js';
 
 const cwd = process.cwd();
 const appEnv = readAppEnv();
@@ -23,6 +26,35 @@ const twitch = {
   senderUserId: '1392174604',
   channelUsername: 'homkasfishingbot',
   channelUserId: '1486257319',
+};
+
+const developmentSkipCommandSendingCommands = [
+  FishingCommands.FISHING,
+  SocialCommands.SCOUT,
+] satisfies Commands[];
+
+const parseSkipCommandSendingCommandIds = (value: string) => {
+  return new Set(
+    value
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part): part is Commands => part.length > 0),
+  );
+};
+
+export const readSkipCommandSendingCommandIds = (
+  env: NodeJS.ProcessEnv = process.env,
+  resolvedAppEnv = readAppEnv(env),
+) => {
+  const rawValue = env.SKIP_COMMAND_SENDING_COMMANDS;
+
+  if (rawValue !== undefined) {
+    return parseSkipCommandSendingCommandIds(rawValue);
+  }
+
+  return new Set<Commands>(
+    resolvedAppEnv === 'development' ? developmentSkipCommandSendingCommands : [],
+  );
 };
 
 export const runtimeConfig = {
@@ -59,6 +91,9 @@ export const runtimeConfig = {
   decider: {
     name: 'decider',
     pollIntervalMs: readOptionalNumber('DECIDER_POLL_INTERVAL_MS', 2000, intervalOptions),
+  },
+  commands: {
+    skipCommandSendingCommandIds: readSkipCommandSendingCommandIds(process.env, appEnv),
   },
   ollama: {
     host: readOptionalString('OLLAMA_HOST', 'http://127.0.0.1:11434'),

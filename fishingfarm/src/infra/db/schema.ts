@@ -33,12 +33,13 @@ export type UpsertAuthCredentialRow = Omit<
   'id' | 'created_at' | 'updated_at'
 >;
 
-export type OutgoingMessageStatus = 'pending' | 'sending' | 'sent' | 'failed';
+export type OutgoingMessageStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'skipped';
 
 export interface OutgoingMessagesTable {
   id: number;
   channel: string;
   message: string;
+  skip_command_sending: number;
   status: OutgoingMessageStatus;
   attempt_count: number;
   last_error: string | null;
@@ -48,7 +49,9 @@ export interface OutgoingMessagesTable {
 }
 
 export type OutgoingMessageRow = OutgoingMessagesTable;
-export type NewOutgoingMessageRow = Pick<OutgoingMessagesTable, 'channel' | 'message'>;
+export type NewOutgoingMessageRow = Pick<OutgoingMessagesTable, 'channel' | 'message'> & {
+  skipCommandSending?: boolean;
+};
 
 export type FishingPoliceQuestionStatus = 'pending' | 'answered' | 'failed';
 export type FishingPoliceQuestionAnswerStatus = 'computed' | 'sent' | 'rejected';

@@ -74,6 +74,16 @@ const migrations: Migration[] = [
       db.run('DROP TABLE states_old_20260607_002');
     },
   },
+  {
+    id: '20260708_001_add_skip_command_sending_to_outgoing_messages',
+    up(db) {
+      if (!hasColumn(db, 'outgoing_messages', 'skip_command_sending')) {
+        db.run(
+          'ALTER TABLE outgoing_messages ADD COLUMN skip_command_sending INTEGER NOT NULL DEFAULT 0',
+        );
+      }
+    },
+  },
 ];
 
 const ensureMigrationsTable = (db: Database) => {

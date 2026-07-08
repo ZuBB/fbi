@@ -3,6 +3,7 @@ import type { StatesRepository } from '../../infra/db/index.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands, OthersCommands } from '../../shared/protocol/commands/others.js';
+import { withCommandSendingPolicy } from './command-sending-policy.js';
 import { DeciderScheduler, duration } from './decider-scheduler.js';
 
 const HOURLY_COMMAND_MINUTE = 0;
@@ -23,7 +24,10 @@ type PermanentSchedulesOptions = {
 };
 
 type StartupPermanentCommandsOptions = {
-  enqueueOutgoingMessage: (message: string) => Promise<void>;
+  enqueueOutgoingMessage: (
+    message: string,
+    options?: { skipCommandSending?: boolean },
+  ) => Promise<void>;
   logger: LoggerInstance;
   now?: Date;
 };
@@ -87,11 +91,15 @@ export const schedulePermanentSchedules = async ({
   logger,
   statesRepository: _statesRepository,
 }: PermanentSchedulesOptions) => {
-  const schedule = scheduler.repeatEvery(commands[OthersCommands.WEATHER], duration.hours(1), {
-    id: PERMANENT_SCHEDULE_IDS.hourlyWeather,
-    replace: true,
-    startAt: new Date(getNextHourlyWeatherRunAtMs()),
-  });
+  const schedule = scheduler.repeatEvery(
+    withCommandSendingPolicy(commands[OthersCommands.WEATHER]),
+    duration.hours(1),
+    {
+      id: PERMANENT_SCHEDULE_IDS.hourlyWeather,
+      replace: true,
+      startAt: new Date(getNextHourlyWeatherRunAtMs()),
+    },
+  );
 
   logger.info('Scheduled hourly weather command', {
     scheduleId: schedule.id,
@@ -110,7 +118,11 @@ export const issuePermanentCommandsDueOnStart = async ({
 
   const hourKey = formatLocalTimestamp(now).slice(0, 8);
 
-  await enqueueOutgoingMessage(commands[OthersCommands.WEATHER].text);
+  const command = withCommandSendingPolicy(commands[OthersCommands.WEATHER]);
+
+  await enqueueOutgoingMessage(command.text, {
+    skipCommandSending: command.skipCommandSending,
+  });
 
   logger.info('Issued hourly weather command', {
     command: commands[OthersCommands.WEATHER].text,

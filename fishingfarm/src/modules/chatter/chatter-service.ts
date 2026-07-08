@@ -6,8 +6,12 @@ import {
   createChatterOutgoingWorker,
 } from '../../infra/queue/chat-queues.js';
 import { AuthCredentialsRepository, OutgoingMessagesRepository } from '../../infra/db/index.js';
-import { BoundedIdSet, runtimeConfig } from '../../shared/index.js';
-import type { ServiceDependencies } from '../../shared/index.js';
+import {
+  BoundedIdSet,
+  runtimeConfig,
+  type LoggerInstance,
+  type ServiceDependencies,
+} from '../../shared/index.js';
 import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
 import { OutgoingMessageRateLimiter } from './outgoing-message-rate-limiter.js';
 
@@ -25,6 +29,15 @@ type TmiClient = InstanceType<typeof tmi.Client>;
 type TmiClientWithMaxReconnect = TmiClient & {
   on(event: 'maxreconnect', listener: () => void): TmiClient;
 };
+type OutgoingMessageClient = Pick<TmiClient, 'say'>;
+type OutgoingMessageProcessorOptions = {
+  client: OutgoingMessageClient | null;
+  ircConnected: boolean;
+  isTransientIrcSendError: (error: unknown) => boolean;
+  logger: LoggerInstance;
+  outgoingMessagesRepository: OutgoingMessagesRepository;
+  outgoingMessageRateLimiter: Pick<OutgoingMessageRateLimiter, 'waitForTurn'>;
+};
 
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -41,6 +54,56 @@ const removeClientListeners = (client: TmiClient) => {
   };
 
   removableClient.removeAllListeners?.();
+};
+
+export const processOutgoingMessage = async (
+  outgoingMessageId: number,
+  {
+    client,
+    ircConnected,
+    isTransientIrcSendError,
+    logger,
+    outgoingMessagesRepository,
+    outgoingMessageRateLimiter,
+  }: OutgoingMessageProcessorOptions,
+) => {
+  const row = await outgoingMessagesRepository.findOutgoingMessageById(outgoingMessageId);
+
+  if (!row) {
+    logger.warn('Outgoing message was not found', { outgoingMessageId });
+    return;
+  }
+
+  if (row.status === 'sent' || row.status === 'skipped') {
+    return;
+  }
+
+  if (row.skip_command_sending === 1) {
+    await outgoingMessagesRepository.markSkipped(row.id);
+    logger.info('Skipped outgoing command send', {
+      outgoingMessageId: row.id,
+      channel: row.channel,
+      message: row.message,
+    });
+    return;
+  }
+
+  if (!client || !ircConnected) {
+    throw new Error('Twitch IRC client is not connected');
+  }
+
+  try {
+    await outgoingMessageRateLimiter.waitForTurn();
+    await outgoingMessagesRepository.markSending(row.id);
+    await client.say(row.channel, row.message);
+    await outgoingMessagesRepository.markSent(row.id);
+  } catch (error) {
+    if (!isTransientIrcSendError(error)) {
+      await outgoingMessagesRepository.markFailed(row.id, getErrorMessage(error));
+    }
+
+    throw error;
+  }
 };
 
 export function createChatterService({ db, logger }: ServiceDependencies) {
@@ -133,37 +196,14 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
   };
 
   const handleOutgoingJob: Parameters<typeof createChatterOutgoingWorker>[0] = async (job) => {
-    if (!client || !ircConnected) {
-      throw new Error('Twitch IRC client is not connected');
-    }
-
-    const row = await outgoingMessagesRepository.findOutgoingMessageById(
-      job.data.outgoingMessageId,
-    );
-
-    if (!row) {
-      logger.warn('Outgoing message was not found', {
-        outgoingMessageId: job.data.outgoingMessageId,
-      });
-      return;
-    }
-
-    if (row.status === 'sent') {
-      return;
-    }
-
-    try {
-      await outgoingMessageRateLimiter.waitForTurn();
-      await outgoingMessagesRepository.markSending(row.id);
-      await client.say(row.channel, row.message);
-      await outgoingMessagesRepository.markSent(row.id);
-    } catch (error) {
-      if (!isTransientIrcSendError(error)) {
-        await outgoingMessagesRepository.markFailed(row.id, getErrorMessage(error));
-      }
-
-      throw error;
-    }
+    await processOutgoingMessage(job.data.outgoingMessageId, {
+      client,
+      ircConnected,
+      isTransientIrcSendError,
+      logger,
+      outgoingMessagesRepository,
+      outgoingMessageRateLimiter,
+    });
   };
 
   const getIrcPassword = async () => {

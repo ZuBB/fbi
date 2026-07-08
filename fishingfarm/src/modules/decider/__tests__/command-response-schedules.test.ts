@@ -78,11 +78,13 @@ describe('syncCommandResponseSchedules', () => {
       expect.objectContaining({
         id: PERMANENT_SCHEDULE_IDS.temporaryRepeatFishingUntilMorning,
         command: fishingCommands[FishingCommands.FISHING].text,
+        skipCommandSending: true,
         nextRunAtMs: nowMs + 1,
       }),
       expect.objectContaining({
         id: PERMANENT_SCHEDULE_IDS.repeatExplorationUntilMorning,
         command: socialCommands[SocialCommands.SCOUT].text,
+        skipCommandSending: true,
         nextRunAtMs: nowMs + 2001,
       }),
     ]);
@@ -132,7 +134,8 @@ describe('syncCommandResponseSchedules', () => {
 
     expect(fishingSchedule).toMatchObject({
       command: fishingCommands[FishingCommands.FISHING].text,
-      nextRunAtMs: Date.parse(lastResponseAt) + fishingCommands[FishingCommands.FISHING].cooldownMs,
+      skipCommandSending: true,
+      nextRunAtMs: Date.parse(lastResponseAt) + 1000 * (2 * 60 + 55),
     });
   });
 

@@ -16,7 +16,12 @@ export type TimeOfDay = {
   second?: number;
 };
 
-export type ScheduledCommandInput = string | Pick<CommandDefinition, 'text'>;
+export type ScheduledCommandInput =
+  | string
+  | (
+    Pick<CommandDefinition, 'text'> &
+    Partial<Pick<CommandDefinition, 'skipCommandSending'>>
+  );
 
 export type ScheduleOptions = {
   id?: string;
@@ -44,6 +49,7 @@ export type ScheduledCommandSnapshot = {
   id: string;
   kind: ScheduleKind;
   command: string;
+  skipCommandSending: boolean;
   nextRunAtMs: number;
   intervalMs?: number;
   startAtMs?: number;
@@ -95,6 +101,7 @@ const snapshotSchedule = (schedule: ActiveSchedule): ScheduledCommandSnapshot =>
   id: schedule.id,
   kind: schedule.kind,
   command: schedule.command,
+  skipCommandSending: schedule.skipCommandSending,
   nextRunAtMs: schedule.nextRunAtMs,
   intervalMs: schedule.intervalMs,
   startAtMs: schedule.startAtMs,
@@ -102,8 +109,15 @@ const snapshotSchedule = (schedule: ActiveSchedule): ScheduledCommandSnapshot =>
   runCount: schedule.runCount,
 });
 
-const getCommandText = (command: ScheduledCommandInput) => {
-  return typeof command === 'string' ? command : command.text;
+const resolveScheduledCommand = (command: ScheduledCommandInput) => {
+  if (typeof command === 'string') {
+    return { text: command, skipCommandSending: false };
+  }
+
+  return {
+    text: command.text,
+    skipCommandSending: command.skipCommandSending === true,
+  };
 };
 
 const resolveDurationMs = (input: DurationInput) => {
@@ -244,10 +258,13 @@ export class DeciderScheduler {
       throw new Error('Schedule ends before its first run.');
     }
 
+    const resolvedCommand = resolveScheduledCommand(command);
+
     return this.register({
       id: this.resolveScheduleId(options),
       kind: 'repeat',
-      command: getCommandText(command),
+      command: resolvedCommand.text,
+      skipCommandSending: resolvedCommand.skipCommandSending,
       intervalMs,
       startAtMs: nextRunAtMs,
       endAtMs: resolvedEndAtMs,
@@ -297,10 +314,13 @@ export class DeciderScheduler {
       throw new Error('Schedule time must be in the future.');
     }
 
+    const resolvedCommand = resolveScheduledCommand(command);
+
     return this.register({
       id: this.resolveScheduleId(options),
       kind: 'once',
-      command: getCommandText(command),
+      command: resolvedCommand.text,
+      skipCommandSending: resolvedCommand.skipCommandSending,
       nextRunAtMs: runAtMs,
       runCount: 0,
       timer: null,
