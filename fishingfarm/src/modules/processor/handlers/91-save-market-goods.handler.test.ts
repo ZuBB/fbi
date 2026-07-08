@@ -51,7 +51,7 @@ describe('createSaveMarketGoodsHandler', () => {
 
     expect(snapshots).toEqual([
       {
-        ownedBy: 'bot',
+        ownedBy: 'homkasfishingbot',
         observedAt: '2026-07-08T10:00:00.000Z',
         items: [
           { name: 'Гриб', quantity: 47, price: 540 },

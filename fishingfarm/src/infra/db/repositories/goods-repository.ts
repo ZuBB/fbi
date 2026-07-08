@@ -7,7 +7,7 @@ export type GoodsSnapshotItem = Pick<NewGoodsRow, 'name' | 'quantity'> & {
   price: number | null;
 };
 
-type SaveMarketSnapshotOptions = {
+type SaveGoodsSnapshotOptions = {
   ownedBy: string;
   observedAt: string;
   items: GoodsSnapshotItem[];
@@ -16,7 +16,7 @@ type SaveMarketSnapshotOptions = {
 export class GoodsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async saveMarketSnapshot({ ownedBy, observedAt, items }: SaveMarketSnapshotOptions) {
+  async saveGoodsSnapshot({ ownedBy, observedAt, items }: SaveGoodsSnapshotOptions) {
     if (items.length === 0) {
       return;
     }
@@ -56,6 +56,10 @@ export class GoodsRepository {
         .where(and(eq(goods.owned_by, ownedBy), notInArray(goods.name, names)))
         .run();
     });
+  }
+
+  async saveMarketSnapshot(snapshot: SaveGoodsSnapshotOptions) {
+    await this.saveGoodsSnapshot(snapshot);
   }
 
   async findGoodsByOwner(ownedBy: string): Promise<GoodsRow[]> {

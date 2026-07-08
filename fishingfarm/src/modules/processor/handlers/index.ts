@@ -18,6 +18,7 @@ import { createPersistMessageHandler } from './90-persist-message.handler.js';
 import { createEnqueueOllamaQuestionHandler } from './91-enqueue-ollama-question.handler.js';
 import { createCloseFishingPoliceQuestionHandler } from './91-close-fishing-police-question.handler.js';
 import { createRetryFishingPoliceQuestionHandler } from './91-retry-fishing-police-question.handler.js';
+import { createSaveInventoryGoodsHandler } from './91-save-inventory-goods.handler.js';
 import { createSaveCommandResponseStateHandler } from './91-save-command-response-state.handler.js';
 import { createSaveMarketGoodsHandler } from './91-save-market-goods.handler.js';
 import { createSaveStateHandler } from './91-save-state.handler.js';
@@ -76,6 +77,7 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     }),
     createEnqueueOllamaQuestionHandler({ logger, ollamaQuestionQueue }),
     createSaveMarketGoodsHandler({ goodsRepository, logger }),
+    createSaveInventoryGoodsHandler({ goodsRepository, logger }),
     createSaveCommandResponseStateHandler({ statesRepository }),
     createSaveStateHandler({ statesRepository }),
   ];

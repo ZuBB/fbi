@@ -1,4 +1,5 @@
 import type { GoodsRepository } from '../../../infra/db/index.js';
+import { runtimeConfig } from '../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import type { LoggerInstance } from '../../../shared/services/logger.js';
@@ -11,7 +12,7 @@ type CreateSaveMarketGoodsHandlerOptions = {
 };
 
 const HANDLER_NAME = 'save-market-goods';
-const MARKET_OWNER = 'bot';
+const MARKET_OWNER = runtimeConfig.chatter.channelUsername;
 
 const isMarketGoodsAvailabilityState = (
   value: Record<string, unknown>,
