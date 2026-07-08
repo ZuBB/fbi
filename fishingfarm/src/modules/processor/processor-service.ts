@@ -2,11 +2,15 @@ import {
   ChatRepository,
   FishingPoliceQuestionsRepository,
   GoodsRepository,
+  OutgoingMessagesRepository,
   StatesRepository,
 } from '../../infra/db/index.js';
 import { StatsDispatcher } from '../../shared/index.js';
 import type { ServiceDependencies } from '../../shared/index.js';
-import { createChatterIncomingWorker } from '../../infra/queue/chat-queues.js';
+import {
+  createChatterIncomingWorker,
+  createChatterOutgoingQueue,
+} from '../../infra/queue/chat-queues.js';
 import { createOllamaQuestionQueue } from '../../infra/queue/ollama-queues.js';
 import { createHandlersDispatcher } from './handlers/index.js';
 import { toMessageJobData } from './processor-ingress.js';
@@ -19,16 +23,20 @@ export function createProcessorService({ db, logger }: ServiceDependencies) {
   const chatRepository = new ChatRepository(db);
   const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
   const goodsRepository = new GoodsRepository(db);
+  const outgoingMessagesRepository = new OutgoingMessagesRepository(db);
   const statesRepository = new StatesRepository(db);
   const ollamaQuestionQueue = createOllamaQuestionQueue();
+  const outgoingMessageQueue = createChatterOutgoingQueue();
   const stats = new StatsDispatcher({ fields: STATS_FIELDS, logger, interval: STATS_LOG_INTERVAL });
   const dispatcher = createHandlersDispatcher({
     logger,
     ollamaQuestionQueue,
+    outgoingMessageQueue,
     repositories: {
       chatRepository,
       fishingPoliceQuestionsRepository,
       goodsRepository,
+      outgoingMessagesRepository,
       statesRepository,
     },
     hooks: {
@@ -62,6 +70,7 @@ export function createProcessorService({ db, logger }: ServiceDependencies) {
 
       await incomingWorker.close();
       await ollamaQuestionQueue.close();
+      await outgoingMessageQueue.close();
     },
   };
 }

@@ -2,6 +2,7 @@ import {
   ChatRepository,
   FishingPoliceQuestionsRepository,
   GoodsRepository,
+  OutgoingMessagesRepository,
   StatesRepository,
 } from '../../../infra/db/index.js';
 import type { MessageHandler } from './_handler.interface.js';
@@ -20,6 +21,7 @@ import { createCloseFishingPoliceQuestionHandler } from './91-close-fishing-poli
 import { createRetryFishingPoliceQuestionHandler } from './91-retry-fishing-police-question.handler.js';
 import { createSaveInventoryGoodsHandler } from './91-save-inventory-goods.handler.js';
 import { createSaveCommandResponseStateHandler } from './91-save-command-response-state.handler.js';
+import { createEnqueueFullBoatDumpCommandsHandler } from './91-enqueue-full-boat-dump-commands.handler.js';
 import { createSaveMarketGoodsHandler } from './91-save-market-goods.handler.js';
 import { createSaveStateHandler } from './91-save-state.handler.js';
 import {
@@ -39,20 +41,29 @@ type CreateHandlersDispatcherOptions = {
       options: { jobId: string },
     ): Promise<unknown>;
   };
+  outgoingMessageQueue: {
+    add(
+      name: string,
+      data: { outgoingMessageId: number },
+      options: { jobId: string; priority: number },
+    ): Promise<unknown>;
+  };
   repositories: {
     chatRepository: ChatRepository;
     fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
     goodsRepository: GoodsRepository;
+    outgoingMessagesRepository: OutgoingMessagesRepository;
     statesRepository: StatesRepository;
   };
 };
 
 export function createHandlersDispatcher(options: CreateHandlersDispatcherOptions) {
-  const { hooks, logger, ollamaQuestionQueue, repositories } = options;
+  const { hooks, logger, ollamaQuestionQueue, outgoingMessageQueue, repositories } = options;
   const {
     chatRepository,
     fishingPoliceQuestionsRepository,
     goodsRepository,
+    outgoingMessagesRepository,
     statesRepository,
   } = repositories;
   const handlers: MessageHandler[] = [
@@ -76,6 +87,12 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
       ollamaQuestionQueue,
     }),
     createEnqueueOllamaQuestionHandler({ logger, ollamaQuestionQueue }),
+    // Temporary processor-side command enqueue; move to decider once boat load is stateful.
+    createEnqueueFullBoatDumpCommandsHandler({
+      logger,
+      outgoingMessageQueue,
+      outgoingMessagesRepository,
+    }),
     createSaveMarketGoodsHandler({ goodsRepository, logger }),
     createSaveInventoryGoodsHandler({ goodsRepository, logger }),
     createSaveCommandResponseStateHandler({ statesRepository }),
