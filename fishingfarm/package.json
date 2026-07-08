@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "db:migrate": "bun run src/infra/db/migrate-cli.ts",
     "dev": "bun run --watch src/main.ts",
     "dev:main": "bun run --watch src/main.ts",
     "start": "bun run dist/main.js",

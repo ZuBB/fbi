@@ -68,7 +68,12 @@ export async function bootstrapUnifiedRuntime() {
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
 
   const db = createDatabase();
-  runDatabaseMigrations(db);
+  if (runtimeConfig.sqlite.applyMigrations) {
+    logger.info('Applying sqlite migrations');
+    runDatabaseMigrations(db);
+  } else {
+    logger.info('Skipping sqlite migrations; run bun run db:migrate to apply manually');
+  }
 
   const startedServices: RuntimeService[] = [];
   let shuttingDown = false;

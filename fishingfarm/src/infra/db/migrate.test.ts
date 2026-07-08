@@ -32,6 +32,7 @@ describe('runDatabaseMigrations', () => {
 
     expect(hasTable(db.$client, 'chat_messages')).toBe(true);
     expect(hasTable(db.$client, 'auth_credentials')).toBe(true);
+    expect(hasTable(db.$client, 'goods')).toBe(true);
     expect(hasTable(db.$client, '__drizzle_migrations')).toBe(true);
   });
 

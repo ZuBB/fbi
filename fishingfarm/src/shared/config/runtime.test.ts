@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
-import { readSkipCommandSendingCommandIds } from './runtime.js';
+import {
+  readApplySqliteMigrations,
+  readSkipCommandSendingCommandIds,
+} from './runtime.js';
 import { FishingCommands } from '../protocol/commands/fishing.js';
 import { OthersCommands } from '../protocol/commands/others.js';
 import { SocialCommands } from '../protocol/commands/social.js';
@@ -40,5 +43,27 @@ describe('runtime command sending skip config', () => {
     );
 
     expect([...ids]).toEqual([]);
+  });
+});
+
+describe('runtime sqlite migration config', () => {
+  test('does not apply sqlite migrations by default in development', () => {
+    expect(readApplySqliteMigrations({}, 'development')).toBe(false);
+  });
+
+  test('applies sqlite migrations by default in production', () => {
+    expect(readApplySqliteMigrations({}, 'production')).toBe(true);
+  });
+
+  test('allows enabling sqlite migrations explicitly in development', () => {
+    expect(
+      readApplySqliteMigrations({ SQLITE_APPLY_MIGRATIONS: 'true' }, 'development'),
+    ).toBe(true);
+  });
+
+  test('allows disabling sqlite migrations explicitly in production', () => {
+    expect(
+      readApplySqliteMigrations({ SQLITE_APPLY_MIGRATIONS: 'false' }, 'production'),
+    ).toBe(false);
   });
 });

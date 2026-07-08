@@ -1,6 +1,11 @@
 import path from 'node:path';
 
-import { readAppEnv, readOptionalNumber, readOptionalString } from './env.js';
+import {
+  readAppEnv,
+  readOptionalBoolean,
+  readOptionalNumber,
+  readOptionalString,
+} from './env.js';
 import { FishingCommands } from '../protocol/commands/fishing.js';
 import { SocialCommands } from '../protocol/commands/social.js';
 import type { Commands } from '../protocol/commands/commands.js';
@@ -54,6 +59,17 @@ export const readSkipCommandSendingCommandIds = (
 
   return new Set<Commands>(
     resolvedAppEnv === 'development' ? developmentSkipCommandSendingCommands : [],
+  );
+};
+
+export const readApplySqliteMigrations = (
+  env: NodeJS.ProcessEnv = process.env,
+  resolvedAppEnv = readAppEnv(env),
+) => {
+  return readOptionalBoolean(
+    'SQLITE_APPLY_MIGRATIONS',
+    resolvedAppEnv === 'production',
+    env,
   );
 };
 
@@ -114,6 +130,7 @@ export const runtimeConfig = {
   sqlite: {
     dataDir,
     filePath: sqliteFilePath,
+    applyMigrations: readApplySqliteMigrations(process.env, appEnv),
     relpath: path.relative(cwd, sqliteFilePath),
   },
   logs: {

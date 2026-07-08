@@ -132,6 +132,20 @@ export const states = sqliteTable(
   ],
 );
 
+export const goods = sqliteTable(
+  'goods',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    quantity: integer('quantity').notNull().default(0),
+    owned_by: text('owned_by').notNull(),
+    observed_at: text('observed_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('goods_owned_by_name_unique').on(table.owned_by, table.name),
+  ],
+);
+
 export type ChatMessagesTable = typeof chatMessages.$inferSelect;
 
 export type ChatMessageRow = ChatMessagesTable;
@@ -185,4 +199,12 @@ export type NewStateRow = {
   objectType: string;
   player?: string | null;
   state: string;
+};
+
+export type GoodsTable = typeof goods.$inferSelect;
+
+export type GoodsRow = GoodsTable;
+export type NewGoodsRow = Pick<GoodsTable, 'name' | 'quantity'> & {
+  ownedBy: string;
+  observedAt: string;
 };

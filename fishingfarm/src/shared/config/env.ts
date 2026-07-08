@@ -28,6 +28,30 @@ export function readOptionalString(
   return value ? value : fallback;
 }
 
+export function readOptionalBoolean(
+  name: string,
+  fallback: boolean,
+  env = process.env,
+): boolean {
+  const rawValue = env[name]?.trim().toLowerCase();
+
+  if (!rawValue) {
+    return fallback;
+  }
+
+  if (['1', 'true', 'yes', 'on'].includes(rawValue)) {
+    return true;
+  }
+
+  if (['0', 'false', 'no', 'off'].includes(rawValue)) {
+    return false;
+  }
+
+  throw new Error(
+    `Invalid ${name} "${env[name]}". Expected one of: true, false, 1, 0, yes, no, on, off.`,
+  );
+}
+
 export function readOptionalNumber(
   name: string,
   fallback: number,
