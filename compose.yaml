@@ -25,24 +25,8 @@ services:
   redis:
     image: redis:7-alpine
 
-  main:
+  fishingfarm:
     <<: *fishingfarm-service
-    command: ["bun", "run", "start:main"]
+    command: ["bun", "run", "start"]
     ports:
       - "8082:8082"
-
-  chatter:
-    <<: *fishingfarm-service
-    command: ["bun", "run", "start:chatter"]
-
-  token-manager:
-    <<: *fishingfarm-service
-    command: ["bun", "run", "start:auth"]
-
-  processor:
-    <<: *fishingfarm-service
-    command: ["bun", "run", "start:processor"]
-
-  decider:
-    <<: *fishingfarm-service
-    command: ["bun", "run", "start:decider"]

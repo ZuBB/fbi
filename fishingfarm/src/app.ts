@@ -1,0 +1,126 @@
+import type { Database } from 'bun:sqlite';
+
+import { createDatabase, ensureSchema } from './infra/db/index.js';
+import { createChatterService } from './modules/chatter/chatter-service.js';
+import { createControlService } from './modules/control/control-service.js';
+import { createDeciderService } from './modules/decider/decider-service.js';
+import { createProcessorService } from './modules/processor/processor-service.js';
+import { createTokenManagerService } from './modules/token-manager/token-manager-service.js';
+import {
+  createLogger,
+  ensureDirectory,
+  runtimeConfig,
+  type ServiceLifecycle,
+} from './shared/index.js';
+
+const logger = createLogger('APP');
+
+type RuntimeService = {
+  name: string;
+  service: ServiceLifecycle;
+};
+
+type RuntimeServiceFactory = {
+  name: string;
+  create(db: Database): ServiceLifecycle;
+};
+
+const createServiceFactories = (): RuntimeServiceFactory[] => [
+  {
+    name: 'token manager',
+    create: (db) => createTokenManagerService({ db, logger: createLogger('AUTH') }),
+  },
+  {
+    name: 'processor',
+    create: (db) => createProcessorService({ db, logger: createLogger('PROC') }),
+  },
+  {
+    name: 'decider',
+    create: (db) => createDeciderService({ db, logger: createLogger('DECIDER') }),
+  },
+  {
+    name: 'chatter',
+    create: (db) => createChatterService({ db, logger: createLogger('CHAT') }),
+  },
+  {
+    name: 'control websocket',
+    create: () => createControlService({ logger: createLogger(runtimeConfig.main.name) }),
+  },
+];
+
+const stopServices = async (services: RuntimeService[]) => {
+  for (const { name, service } of [...services].reverse()) {
+    try {
+      logger.info('Stopping service', { service: name });
+      await service.stop();
+      logger.info('Stopped service', { service: name });
+    } catch (error) {
+      logger.error('Failed to stop service', { service: name, error });
+    }
+  }
+};
+
+export async function bootstrapUnifiedRuntime() {
+  logger.info('Using sqlite db', runtimeConfig.sqlite.relpath);
+  await ensureDirectory(runtimeConfig.sqlite.dataDir);
+
+  const db = createDatabase();
+  await ensureSchema(db);
+
+  const startedServices: RuntimeService[] = [];
+  let shuttingDown = false;
+
+  const shutdown = async (signal: string, exitCode = 0) => {
+    if (shuttingDown) {
+      return;
+    }
+
+    shuttingDown = true;
+    logger.info('Shutting down unified runtime', { signal });
+
+    try {
+      await stopServices(startedServices);
+    } finally {
+      db.close();
+      process.exit(exitCode);
+    }
+  };
+
+  try {
+    for (const factory of createServiceFactories()) {
+      logger.info('Starting service', { service: factory.name });
+      const service = factory.create(db);
+
+      try {
+        await service.start();
+      } catch (error) {
+        logger.error('Service startup failed', { service: factory.name, error });
+
+        try {
+          await service.stop();
+        } catch (stopError) {
+          logger.error('Failed to stop service after startup failure', {
+            service: factory.name,
+            error: stopError,
+          });
+        }
+
+        throw error;
+      }
+
+      startedServices.push({ name: factory.name, service });
+      logger.info('Started service', { service: factory.name });
+    }
+  } catch (error) {
+    logger.error('Unified runtime startup failed', error);
+    await shutdown('startup-failure', 1);
+    return;
+  }
+
+  process.once('SIGINT', () => void shutdown('SIGINT'));
+  process.once('SIGTERM', () => void shutdown('SIGTERM'));
+  process.once('SIGHUP', () => void shutdown('SIGHUP'));
+  process.once('SIGUSR2', () => void shutdown('SIGUSR2'));
+
+  logger.info('Unified fishingfarm runtime started');
+}

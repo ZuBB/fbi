@@ -19,4 +19,4 @@ RUN bun install --production --frozen-lockfile
 
 COPY --from=builder /app/dist ./dist
 
-CMD ["bun", "run", "start:main"]
+CMD ["bun", "run", "start"]
