@@ -138,6 +138,7 @@ export const goods = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     name: text('name').notNull(),
     quantity: integer('quantity').notNull().default(0),
+    price: integer('price'),
     owned_by: text('owned_by').notNull(),
     observed_at: text('observed_at').notNull(),
   },
@@ -207,4 +208,5 @@ export type GoodsRow = GoodsTable;
 export type NewGoodsRow = Pick<GoodsTable, 'name' | 'quantity'> & {
   ownedBy: string;
   observedAt: string;
+  price?: number | null;
 };

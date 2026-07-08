@@ -13,7 +13,6 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🎣 ☀️': BotsMessageType.PROBABLE_FISH_DURING_DAY,
   '🎣':  BotsMessageType.FISH,
 
-  '🏪':  BotsMessageType.GOODS_AVAILABILITY,
   '🌍':  BotsMessageType.WEEKLY_QUEST_INFO,
   '🌤️':  BotsMessageType.WEATHER,
   '🗺️':  BotsMessageType.INTELLIGENCE_RESULT,

@@ -57,9 +57,11 @@ import { detectDailyCupAutoStatusDetector } from './detect-daily-cup-auto-status
 import { detectDailyCupManualStatusDetector } from './detect-daily-cup-manual-status.detector.js';
 import { detectDailyCupResultsDetector } from './detect-daily-cup-results.detector.js';
 import { detectSeaMonsterTookHitDetector } from './detect-sea-monster-took-hit.detector.js';
+import { detectGoodsAvailabilityDetector } from './detect-goods-availability.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
+  detectGoodsAvailabilityDetector,
   detectByMessagePrefixDetector,
   detectProfileResponseDetector,
   // new detectors should not be added before this comment unless you 1000% sure about it

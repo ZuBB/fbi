@@ -15,6 +15,13 @@ const hasTable = (sqlite: Database, tableName: string) => {
     .get(tableName) !== null;
 };
 
+const getColumnNames = (sqlite: Database, tableName: string) => {
+  return sqlite
+    .query<{ name: string }, []>(`PRAGMA table_info(${tableName})`)
+    .all()
+    .map((row) => row.name);
+};
+
 describe('runDatabaseMigrations', () => {
   let db: AppDatabase | null = null;
 
@@ -52,6 +59,23 @@ describe('runDatabaseMigrations', () => {
     expect(hasTable(db.$client, 'chat_messages')).toBe(true);
     expect(hasTable(db.$client, '__drizzle_migrations')).toBe(true);
     expect(hasTable(db.$client, 'schema_migrations')).toBe(false);
+  });
+
+  test('repairs goods table created before price existed', () => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    db.$client.run(`
+      CREATE TABLE goods (
+        id integer PRIMARY KEY AUTOINCREMENT,
+        name text NOT NULL,
+        quantity integer DEFAULT 0 NOT NULL,
+        owned_by text NOT NULL,
+        observed_at text NOT NULL
+      )
+    `);
+
+    runDatabaseMigrations(db);
+
+    expect(getColumnNames(db.$client, 'goods')).toContain('price');
   });
 
   test('rejects an older partial custom schema', () => {

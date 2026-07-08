@@ -3,6 +3,7 @@ import type { MessageEventEnvelope, StateMeaning } from '../../../shared/protoco
 import { HOMKAS_FISHING_BOT_AUTHOR } from '../../../shared/constants/chat.js';
 import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
 import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meaning.extractor.js';
+import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
 import { extractWeatherMeaning } from './08-meaning-extractors/weather-meaning.extractor.js';
 
 const HANDLER_NAME = 'extract-message-meaning';
@@ -34,6 +35,8 @@ export const extractMessageMeaningHandler: MessageHandler = {
         return appendMeaning(data, extractWeatherMeaning(message));
       case BotsMessageType.INVENTORY:
         return appendMeaning(data, extractInventoryMeaning(message));
+      case BotsMessageType.GOODS_AVAILABILITY:
+        return appendMeaning(data, extractMarketMeaning(message));
       default:
         return data;
     }

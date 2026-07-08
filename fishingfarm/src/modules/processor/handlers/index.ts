@@ -1,6 +1,7 @@
 import {
   ChatRepository,
   FishingPoliceQuestionsRepository,
+  GoodsRepository,
   StatesRepository,
 } from '../../../infra/db/index.js';
 import type { MessageHandler } from './_handler.interface.js';
@@ -18,6 +19,7 @@ import { createEnqueueOllamaQuestionHandler } from './91-enqueue-ollama-question
 import { createCloseFishingPoliceQuestionHandler } from './91-close-fishing-police-question.handler.js';
 import { createRetryFishingPoliceQuestionHandler } from './91-retry-fishing-police-question.handler.js';
 import { createSaveCommandResponseStateHandler } from './91-save-command-response-state.handler.js';
+import { createSaveMarketGoodsHandler } from './91-save-market-goods.handler.js';
 import { createSaveStateHandler } from './91-save-state.handler.js';
 import {
   HandlersDispatcher,
@@ -39,6 +41,7 @@ type CreateHandlersDispatcherOptions = {
   repositories: {
     chatRepository: ChatRepository;
     fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
+    goodsRepository: GoodsRepository;
     statesRepository: StatesRepository;
   };
 };
@@ -48,6 +51,7 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
   const {
     chatRepository,
     fishingPoliceQuestionsRepository,
+    goodsRepository,
     statesRepository,
   } = repositories;
   const handlers: MessageHandler[] = [
@@ -71,6 +75,7 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
       ollamaQuestionQueue,
     }),
     createEnqueueOllamaQuestionHandler({ logger, ollamaQuestionQueue }),
+    createSaveMarketGoodsHandler({ goodsRepository, logger }),
     createSaveCommandResponseStateHandler({ statesRepository }),
     createSaveStateHandler({ statesRepository }),
   ];

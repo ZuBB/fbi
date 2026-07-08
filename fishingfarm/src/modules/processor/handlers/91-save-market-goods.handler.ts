@@ -1,0 +1,69 @@
+import type { GoodsRepository } from '../../../infra/db/index.js';
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
+import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { MarketGoodsAvailabilityState } from './08-meaning-extractors/market-meaning.extractor.js';
+import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
+
+type CreateSaveMarketGoodsHandlerOptions = {
+  goodsRepository: GoodsRepository;
+  logger?: LoggerInstance;
+};
+
+const HANDLER_NAME = 'save-market-goods';
+const MARKET_OWNER = 'bot';
+
+const isMarketGoodsAvailabilityState = (
+  value: Record<string, unknown>,
+): value is MarketGoodsAvailabilityState => {
+  return Array.isArray(value.items) && Array.isArray(value.malformedSegments);
+};
+
+export function createSaveMarketGoodsHandler({
+  goodsRepository,
+  logger,
+}: CreateSaveMarketGoodsHandlerOptions): MessageHandler {
+  return {
+    name: HANDLER_NAME,
+    async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
+      const { message, meaning } = data.transformedEvent;
+
+      if (meaning?.objectType !== BotsMessageType.GOODS_AVAILABILITY) {
+        return data;
+      }
+
+      if (!isMarketGoodsAvailabilityState(meaning.state)) {
+        logger?.warn('Skipped market goods snapshot with unexpected state shape', {
+          message,
+          state: meaning.state,
+        });
+        return data;
+      }
+
+      const { items, malformedSegments } = meaning.state;
+
+      if (malformedSegments.length > 0) {
+        logger?.warn('Skipped malformed market goods segments', {
+          message,
+          malformedSegments,
+        });
+      }
+
+      if (items.length === 0) {
+        logger?.warn('Skipped market goods snapshot with no parsed items', {
+          message,
+          malformedSegments,
+        });
+        return data;
+      }
+
+      await goodsRepository.saveMarketSnapshot({
+        ownedBy: MARKET_OWNER,
+        observedAt: data.occuredAt,
+        items,
+      });
+
+      return data;
+    },
+  };
+}

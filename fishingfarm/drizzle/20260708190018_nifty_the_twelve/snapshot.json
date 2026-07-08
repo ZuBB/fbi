@@ -341,6 +341,16 @@
       "table": "goods"
     },
     {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "price",
+      "entityType": "columns",
+      "table": "goods"
+    },
+    {
       "type": "text",
       "notNull": true,
       "autoincrement": false,

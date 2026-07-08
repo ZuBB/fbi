@@ -1,6 +1,7 @@
 import {
   ChatRepository,
   FishingPoliceQuestionsRepository,
+  GoodsRepository,
   StatesRepository,
 } from '../../infra/db/index.js';
 import { StatsDispatcher } from '../../shared/index.js';
@@ -17,6 +18,7 @@ const STATS_FIELDS = ['received', 'persisted', 'discarded'] as const;
 export function createProcessorService({ db, logger }: ServiceDependencies) {
   const chatRepository = new ChatRepository(db);
   const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
+  const goodsRepository = new GoodsRepository(db);
   const statesRepository = new StatesRepository(db);
   const ollamaQuestionQueue = createOllamaQuestionQueue();
   const stats = new StatsDispatcher({ fields: STATS_FIELDS, logger, interval: STATS_LOG_INTERVAL });
@@ -26,6 +28,7 @@ export function createProcessorService({ db, logger }: ServiceDependencies) {
     repositories: {
       chatRepository,
       fishingPoliceQuestionsRepository,
+      goodsRepository,
       statesRepository,
     },
     hooks: {

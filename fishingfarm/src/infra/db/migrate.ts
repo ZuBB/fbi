@@ -100,6 +100,13 @@ const getColumns = (sqlite: Database, tableName: TableName) => {
     .map((row) => row.name);
 };
 
+const getTableColumns = (sqlite: Database, tableName: string) => {
+  return sqlite
+    .query<TableColumnRow, []>(`PRAGMA table_info(${tableName})`)
+    .all()
+    .map((row) => row.name);
+};
+
 const getIndexes = (sqlite: Database) => {
   return sqlite
     .query<SqliteMasterRow, []>(`
@@ -109,6 +116,29 @@ const getIndexes = (sqlite: Database) => {
     `)
     .all()
     .map((row) => row.name);
+};
+
+const hasTable = (sqlite: Database, tableName: string) => {
+  return sqlite
+    .query<SqliteMasterRow, [string]>(`
+      SELECT name
+      FROM sqlite_master
+      WHERE type = 'table'
+        AND name = ?1
+    `)
+    .get(tableName) !== null;
+};
+
+const addGoodsPriceColumnIfMissing = (sqlite: Database) => {
+  if (!hasTable(sqlite, 'goods')) {
+    return;
+  }
+
+  const columns = new Set(getTableColumns(sqlite, 'goods'));
+
+  if (!columns.has('price')) {
+    sqlite.run('ALTER TABLE goods ADD price integer');
+  }
 };
 
 export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
@@ -157,6 +187,7 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
 }
 
 export function runDatabaseMigrations(db: AppDatabase) {
+  addGoodsPriceColumnIfMissing(db.$client);
   assertCurrentSchemaForDrizzleBaseline(db.$client);
   migrate(db, { migrationsFolder });
 }
