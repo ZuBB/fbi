@@ -12,6 +12,7 @@ x-fishingfarm-service: &fishingfarm-service
     APP_HOST: 0.0.0.0
     REDIS_HOST: redis
     REDIS_PORT: 6379
+    QUEUE_PREFIX: fbi.local
     SQLITE_FILE_PATH: /app/app-state/local/data/fishingfarm.sqlite
     LOG_DIR: /app/app-state/local/logs
   volumes:

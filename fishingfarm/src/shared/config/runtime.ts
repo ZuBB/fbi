@@ -8,6 +8,7 @@ const appStateDirName = appEnv === 'production' ? 'prod' : 'local';
 const appStateDir = path.resolve(cwd, 'app-state', appStateDirName);
 const defaultDataDir = path.join(appStateDir, 'data');
 const defaultLogsDir = path.join(appStateDir, 'logs');
+const queuePrefix = readOptionalString('QUEUE_PREFIX', `fbi.${appStateDirName}`);
 const sqliteFilePath = path.resolve(
   readOptionalString('SQLITE_FILE_PATH', path.join(defaultDataDir, 'fishingfarm.sqlite')),
 );
@@ -84,8 +85,9 @@ export const runtimeConfig = {
     dir: logsDir,
   },
   queue: {
-    chatterIncoming: 'fbi.chatter.incoming',
-    chatterOutgoing: 'fbi.chatter.outgoing',
-    ollamaQuestions: 'fbi.ollama.questions',
+    prefix: queuePrefix,
+    chatterIncoming: `${queuePrefix}.chatter.incoming`,
+    chatterOutgoing: `${queuePrefix}.chatter.outgoing`,
+    ollamaQuestions: `${queuePrefix}.ollama.questions`,
   },
 } as const;
