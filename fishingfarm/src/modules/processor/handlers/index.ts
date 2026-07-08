@@ -22,6 +22,7 @@ import { createRetryFishingPoliceQuestionHandler } from './91-retry-fishing-poli
 import { createSaveInventoryGoodsHandler } from './91-save-inventory-goods.handler.js';
 import { createSaveCommandResponseStateHandler } from './91-save-command-response-state.handler.js';
 import { createEnqueueFullBoatDumpCommandsHandler } from './91-enqueue-full-boat-dump-commands.handler.js';
+import { createEnqueueFlippedBoatSailCommandHandler } from './91-enqueue-flipped-boat-sail-command.handler.js';
 import { createSaveMarketGoodsHandler } from './91-save-market-goods.handler.js';
 import { createSaveStateHandler } from './91-save-state.handler.js';
 import {
@@ -89,6 +90,12 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     createEnqueueOllamaQuestionHandler({ logger, ollamaQuestionQueue }),
     // Temporary processor-side command enqueue; move to decider once boat load is stateful.
     createEnqueueFullBoatDumpCommandsHandler({
+      logger,
+      outgoingMessageQueue,
+      outgoingMessagesRepository,
+    }),
+    // Temporary flipped-boat recovery; move to decider once boat/location state exists.
+    createEnqueueFlippedBoatSailCommandHandler({
       logger,
       outgoingMessageQueue,
       outgoingMessagesRepository,
