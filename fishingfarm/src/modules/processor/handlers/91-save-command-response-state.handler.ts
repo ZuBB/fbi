@@ -13,12 +13,13 @@ type CreateSaveCommandResponseStateHandlerOptions = {
 const HANDLER_NAME = 'save-command-response-state';
 
 const FISHING_RESPONSE_TYPES = new Set<BotsMessageType>([
-  BotsMessageType.FISH,
   BotsMessageType.FISH_ESCAPED,
   BotsMessageType.FISHING_SADNESS,
   BotsMessageType.FISHING_SAFETY,
-  BotsMessageType.EPIC_CAUGHT,
-  BotsMessageType.LEGENDARY_CAUGHT,
+  BotsMessageType.CAUGHT_FISH_LEGENDARY,
+  BotsMessageType.CAUGHT_FISH_EPIC,
+  BotsMessageType.CAUGHT_FISH_RARE,
+  BotsMessageType.CAUGHT_FISH_REGULAR,
   BotsMessageType.NEW_SPECIES_CAUGHT,
 ]);
 

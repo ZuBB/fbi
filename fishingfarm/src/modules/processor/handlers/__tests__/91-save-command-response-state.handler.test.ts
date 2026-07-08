@@ -44,7 +44,7 @@ describe('createSaveCommandResponseStateHandler', () => {
       } as unknown as StatesRepository,
     });
 
-    await handler.handle(createEnvelope(BotsMessageType.FISH));
+    await handler.handle(createEnvelope(BotsMessageType.CAUGHT_FISH_REGULAR));
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -90,7 +90,7 @@ describe('createSaveCommandResponseStateHandler', () => {
       } as unknown as StatesRepository,
     });
 
-    await handler.handle(createEnvelope(BotsMessageType.FISH, ''));
+    await handler.handle(createEnvelope(BotsMessageType.CAUGHT_FISH_REGULAR, ''));
 
     expect(rows).toEqual([]);
   });
