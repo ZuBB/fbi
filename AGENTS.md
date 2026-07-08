@@ -31,6 +31,11 @@ bun run dev
 
 Prefer the narrowest useful verification. For backend-only TypeScript edits, `cd fishingfarm && bun run typecheck` is usually enough. For extension TypeScript edits, use `cd fisherman && bun run compile`.
 
+## Tests
+
+- Put tests in the nearest `__tests__/` directory instead of colocating `*.test.ts` files beside implementation files.
+- Keep shared test helpers beside the code they support when they are imported by multiple `__tests__/` directories.
+
 ## Repo Hygiene
 
 - Do not edit generated/runtime folders unless explicitly asked: `node_modules/`, `dist/`, `.wxt/`, `.output/`, `profile/`, `data/`, and log folders.

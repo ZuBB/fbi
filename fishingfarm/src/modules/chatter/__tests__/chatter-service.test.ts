@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import type { AppDatabase } from '../../infra/db/client.js';
-import { OutgoingMessagesRepository } from '../../infra/db/repositories/outgoing-messages-repository.js';
+import type { AppDatabase } from '../../../infra/db/client.js';
+import { OutgoingMessagesRepository } from '../../../infra/db/repositories/outgoing-messages-repository.js';
 import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
-} from '../../infra/db/test-utils.js';
-import { FISHING_BOT_NAME } from '../../shared/constants/chat.js';
-import type { LoggerInstance } from '../../shared/index.js';
-import { processOutgoingMessage } from './chatter-service.js';
+} from '../../../infra/db/test-utils.js';
+import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
+import type { LoggerInstance } from '../../../shared/index.js';
+import { processOutgoingMessage } from '../chatter-service.js';
 
 const logger: LoggerInstance = {
   info() {},

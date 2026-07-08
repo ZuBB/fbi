@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
-import { extractInventoryMeaning } from './inventory-meaning.extractor.js';
+import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
+import { extractInventoryMeaning } from '../inventory-meaning.extractor.js';
 
 const SAMPLE_INVENTORY_MESSAGE =
   "(157/270): 🧅Цибуля x4 | 🥕Морква x10 | 🧂Морська сіль x24 | 🥜Насіння часнику x15 | 🫑Насіння перцю x18 | 🫛Насіння цибулі x3 | 🥒Насіння гарбуза x12 | 🍅Помідор x4 | 🧄Часник x6 | 🥔Картопля x4 | 🌶️Перець x6 | 🫘Насіння картоплі x4 | 🔥Кремінь x10 | 🌱Насіння моркви x5 | 🌾Полин x11 | 🌼Ромашка x9 | 🫐Ягоди x5 | 🪷Лотос x2 | 🪱Черв'як x3 | 🎃Гарбуз x2";

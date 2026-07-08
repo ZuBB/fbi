@@ -3,10 +3,10 @@ import { describe, expect, test } from 'bun:test';
 import {
   readApplySqliteMigrations,
   readSkipCommandSendingCommandIds,
-} from './runtime.js';
-import { FishingCommands } from '../protocol/commands/fishing.js';
-import { OthersCommands } from '../protocol/commands/others.js';
-import { SocialCommands } from '../protocol/commands/social.js';
+} from '../runtime.js';
+import { FishingCommands } from '../../protocol/commands/fishing.js';
+import { OthersCommands } from '../../protocol/commands/others.js';
+import { SocialCommands } from '../../protocol/commands/social.js';
 
 describe('runtime command sending skip config', () => {
   test('defaults fishing and scout to skip command sending in development', () => {

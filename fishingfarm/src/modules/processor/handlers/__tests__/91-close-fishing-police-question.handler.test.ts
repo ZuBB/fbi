@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
-import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
-import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
-import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
-import { createCloseFishingPoliceQuestionHandler } from './91-close-fishing-police-question.handler.js';
+import type { FishingPoliceQuestionsRepository } from '../../../../infra/db/index.js';
+import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
+import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import { createCloseFishingPoliceQuestionHandler } from '../91-close-fishing-police-question.handler.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
 

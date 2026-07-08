@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
-import { extractMarketMeaning } from './market-meaning.extractor.js';
+import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
+import { extractMarketMeaning } from '../market-meaning.extractor.js';
 
 const SAMPLE_MARKET_MESSAGE =
   "Базар: 🍄Гриб x47 (540💰)📈 | 🌾Полин x35 (450💰)📈 | 🫐Ягоди x45 (360💰)📈 | 🔥Кремінь x87 (1050💰)📈 | 🪻Лаванда x28 (900💰)📈 | 🌼Ромашка x68 (300💰)📈 | 🧂Морська сіль x33 (2400💰)📈 | 🪷Лотос x14 (4500💰)📈 | 🐚Тропічна сіль x95 (180💰)📈 | 🪸Коралова ягода x53 (300💰)📈 | 🏵️Екзотичний мох x15 (900💰)📈 | 🫒Пальмова олія x25 (480💰)📈 | 🪱Черв'як x18 (180💰)📈 — !купити <назва>";

@@ -1,8 +1,8 @@
 import { Database } from 'bun:sqlite';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { closeDatabase, createDrizzleDatabase, type AppDatabase } from './client.js';
-import { runDatabaseMigrations } from './migrate.js';
+import { closeDatabase, createDrizzleDatabase, type AppDatabase } from '../client.js';
+import { runDatabaseMigrations } from '../migrate.js';
 
 const hasTable = (sqlite: Database, tableName: string) => {
   return sqlite

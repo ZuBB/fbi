@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
-import { detectPoliceCheckWaitingDetector } from './detect-police-check-waiting.detector.js';
+import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
+import { detectPoliceCheckWaitingDetector } from '../detect-police-check-waiting.detector.js';
 
 describe('detectPoliceCheckWaitingDetector', () => {
   test('detects fishing police waiting warnings', () => {

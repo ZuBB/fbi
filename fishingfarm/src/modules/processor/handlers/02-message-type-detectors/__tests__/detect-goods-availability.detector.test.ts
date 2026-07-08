@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
-import { detectGoodsAvailabilityDetector } from './detect-goods-availability.detector.js';
+import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
+import { detectGoodsAvailabilityDetector } from '../detect-goods-availability.detector.js';
 
 describe('detectGoodsAvailabilityDetector', () => {
   test('detects market goods availability messages', () => {

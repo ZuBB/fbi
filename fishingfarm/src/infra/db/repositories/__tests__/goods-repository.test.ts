@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import type { AppDatabase } from '../client.js';
-import { closeInMemoryDatabase, createInMemoryDatabase } from '../test-utils.js';
-import { GoodsRepository } from './goods-repository.js';
+import type { AppDatabase } from '../../client.js';
+import { closeInMemoryDatabase, createInMemoryDatabase } from '../../test-utils.js';
+import { GoodsRepository } from '../goods-repository.js';
 
 describe('GoodsRepository', () => {
   let db: AppDatabase;
