@@ -13,6 +13,9 @@ FROM oven/bun:1.3.14-alpine AS runtime
 
 WORKDIR /app
 ENV NODE_ENV=production
+ENV TZ=Europe/Warsaw
+
+RUN apk add --no-cache tzdata
 
 COPY package.json bun.lock ./
 RUN bun install --production --frozen-lockfile

@@ -5,6 +5,20 @@ import { inspect } from 'node:util';
 import { runtimeConfig } from '../config/runtime.js';
 
 const pad = (value: number, length = 2) => String(value).padStart(length, '0');
+const monthCodes = [
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DEC',
+] as const;
 
 type LoggerConsole = Pick<typeof console, 'info' | 'warn' | 'error'>;
 
@@ -14,6 +28,7 @@ type CreateLoggerOptions = {
 };
 
 const failedFileScopes = new Set<string>();
+const isoTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 const sanitizeScope = (scope: string) => {
   const sanitized = scope.replace(/[^a-zA-Z0-9._-]+/g, '-');
@@ -37,8 +52,7 @@ const formatFileLine = (parts: readonly [string, string] | readonly [string, str
 
 export const formatLocalTimestamp = (date = new Date()) => {
   return [
-    pad(date.getMonth() + 1),
-    '-',
+    monthCodes[date.getMonth()],
     pad(date.getDate()),
     'T',
     pad(date.getHours()),
@@ -48,6 +62,57 @@ export const formatLocalTimestamp = (date = new Date()) => {
     pad(date.getSeconds()),
     '.',
     pad(date.getMilliseconds(), 3),
+  ].join('');
+};
+
+const formatIsoTimestampString = (value: string) => {
+  if (!isoTimestampPattern.test(value)) {
+    return value;
+  }
+
+  const date = new Date(value);
+
+  return Number.isFinite(date.getTime()) ? formatLocalTimestamp(date) : value;
+};
+
+const isPlainObject = (value: object) => Object.getPrototypeOf(value) === Object.prototype;
+
+const formatLogMeta = (value: unknown, seen = new WeakSet<object>()): unknown => {
+  if (value instanceof Date) {
+    return Number.isFinite(value.getTime()) ? formatLocalTimestamp(value) : value;
+  }
+
+  if (typeof value === 'string') {
+    return formatIsoTimestampString(value);
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => formatLogMeta(item, seen));
+  }
+
+  if (typeof value !== 'object' || value === null || !isPlainObject(value)) {
+    return value;
+  }
+
+  if (seen.has(value)) {
+    return '[Circular]';
+  }
+
+  seen.add(value);
+  const formattedValue = Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, formatLogMeta(item, seen)]),
+  );
+  seen.delete(value);
+
+  return formattedValue;
+};
+
+export const formatLocalHourKey = (date = new Date()) => {
+  return [
+    monthCodes[date.getMonth()],
+    pad(date.getDate()),
+    'T',
+    pad(date.getHours()),
   ].join('');
 };
 
@@ -81,7 +146,7 @@ export const createLogger = (scope: string, options: CreateLoggerOptions = {}) =
       return [prefix, message] as const;
     }
 
-    return [prefix, message, meta] as const;
+    return [prefix, message, formatLogMeta(meta)] as const;
   };
 
   const writeLogFile = (

@@ -1,4 +1,4 @@
-import { formatLocalTimestamp, type LoggerInstance } from '../../shared/index.js';
+import { formatLocalHourKey, formatLocalTimestamp, type LoggerInstance } from '../../shared/index.js';
 import type { StatesRepository } from '../../infra/db/index.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
@@ -116,7 +116,7 @@ export const issuePermanentCommandsDueOnStart = async ({
     return;
   }
 
-  const hourKey = formatLocalTimestamp(now).slice(0, 8);
+  const hourKey = formatLocalHourKey(now);
 
   const command = withCommandSendingPolicy(commands[OthersCommands.WEATHER]);
 
