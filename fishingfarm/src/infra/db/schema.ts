@@ -153,13 +153,16 @@ export const goods = sqliteTable(
 export const goodsCatalog = sqliteTable(
   'goods_catalog',
   {
-    internal_name: text('internal_name').primaryKey(),
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    internal_name: text('internal_name').notNull(),
     icon: text('icon'),
     external_name: text('external_name'),
+    note: text('note'),
     created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
     updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
+    uniqueIndex('goods_catalog_internal_name_unique').on(table.internal_name),
     index('goods_catalog_icon_idx').on(table.icon),
     index('goods_catalog_external_name_idx').on(table.external_name),
     index('goods_catalog_icon_external_name_idx').on(table.icon, table.external_name),
@@ -174,8 +177,10 @@ export const goodsCatalogCandidates = sqliteTable(
     icon: text('icon'),
     external_name: text('external_name'),
     raw_segment: text('raw_segment').notNull(),
+    note: text('note'),
     message_type: text('message_type').notNull(),
     first_seen_at: text('first_seen_at').notNull(),
+    first_seen_in: text('first_seen_in'),
     last_seen_at: text('last_seen_at').notNull(),
     seen_count: integer('seen_count').notNull().default(1),
   },
@@ -259,7 +264,9 @@ export type NewGoodsCatalogCandidateRow = Pick<
   | 'icon'
   | 'external_name'
   | 'raw_segment'
+  | 'note'
   | 'message_type'
   | 'first_seen_at'
+  | 'first_seen_in'
   | 'last_seen_at'
 >;

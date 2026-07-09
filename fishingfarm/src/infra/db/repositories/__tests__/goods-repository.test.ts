@@ -17,7 +17,7 @@ describe('GoodsRepository', () => {
     closeInMemoryDatabase(db);
   });
 
-  test('inserts and updates market snapshot goods', async () => {
+  test('inserts, updates, and removes missing market snapshot goods', async () => {
     await repository.saveMarketSnapshot({
       ownedBy: 'bot',
       observedAt: '2026-07-08T10:00:00.000Z',
@@ -42,12 +42,6 @@ describe('GoodsRepository', () => {
         internal_name: 'mushroom',
         quantity: 12,
         price: 600,
-        observed_at: '2026-07-08T10:05:00.000Z',
-      },
-      {
-        internal_name: 'worm',
-        quantity: 0,
-        price: 180,
         observed_at: '2026-07-08T10:05:00.000Z',
       },
     ]);
@@ -132,6 +126,7 @@ describe('GoodsRepository', () => {
         raw_segment: '🧪 x3',
         message_type: 'inventory',
         first_seen_at: '2026-07-08T10:00:00.000Z',
+        first_seen_in: 'message-1',
         last_seen_at: '2026-07-08T10:00:00.000Z',
       },
     ]);
@@ -143,6 +138,7 @@ describe('GoodsRepository', () => {
         raw_segment: '🧪 x5',
         message_type: 'inventory',
         first_seen_at: '2026-07-08T10:05:00.000Z',
+        first_seen_in: 'message-2',
         last_seen_at: '2026-07-08T10:05:00.000Z',
       },
     ]);
@@ -153,11 +149,12 @@ describe('GoodsRepository', () => {
           raw_segment: string;
           seen_count: number;
           first_seen_at: string;
+          first_seen_in: string;
           last_seen_at: string;
         },
         []
       >(`
-        SELECT raw_segment, seen_count, first_seen_at, last_seen_at
+        SELECT raw_segment, seen_count, first_seen_at, first_seen_in, last_seen_at
         FROM goods_catalog_candidates
       `)
       .all();
@@ -167,6 +164,7 @@ describe('GoodsRepository', () => {
         raw_segment: '🧪 x5',
         seen_count: 2,
         first_seen_at: '2026-07-08T10:00:00.000Z',
+        first_seen_in: 'message-1',
         last_seen_at: '2026-07-08T10:05:00.000Z',
       },
     ]);

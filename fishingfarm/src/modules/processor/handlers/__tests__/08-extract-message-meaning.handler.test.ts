@@ -38,6 +38,7 @@ describe('createExtractMessageMeaningHandler', () => {
 
           return [
             {
+              id: 1,
               internal_name: 'onion',
               icon: '🧅',
               external_name: 'Цибуля',
@@ -71,6 +72,7 @@ describe('createExtractMessageMeaningHandler', () => {
         raw_segment: '🧪 x2',
         message_type: BotsMessageType.INVENTORY,
         first_seen_at: '2026-07-08T10:00:00.000Z',
+        first_seen_in: 'message-1',
         last_seen_at: '2026-07-08T10:00:00.000Z',
       },
     ]);

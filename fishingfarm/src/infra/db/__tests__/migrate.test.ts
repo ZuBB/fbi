@@ -45,6 +45,14 @@ describe('runDatabaseMigrations', () => {
     expect(hasTable(db.$client, '__drizzle_migrations')).toBe(true);
     expect(getColumnNames(db.$client, 'goods')).toContain('internal_name');
     expect(getColumnNames(db.$client, 'goods')).not.toContain('name');
+    expect(getColumnNames(db.$client, 'goods_catalog')[0]).toBe('id');
+    expect(getColumnNames(db.$client, 'goods_catalog')).toContain('note');
+    expect(getColumnNames(db.$client, 'goods_catalog_candidates')).toContain(
+      'first_seen_in',
+    );
+    expect(getColumnNames(db.$client, 'goods_catalog_candidates')).toContain(
+      'note',
+    );
   });
 
   test('preserves current-schema app tables and removes old schema_migrations', () => {
@@ -115,6 +123,59 @@ describe('runDatabaseMigrations', () => {
       internal_name: 'sea_salt',
       icon: '🧂',
       external_name: 'Морська сіль',
+    });
+  });
+
+  test('repairs goods catalog tables created before id and first_seen_in existed', () => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    db.$client.run(`
+      CREATE TABLE goods_catalog (
+        internal_name text PRIMARY KEY NOT NULL,
+        icon text,
+        external_name text,
+        created_at text DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updated_at text DEFAULT CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    db.$client.run(`
+      INSERT INTO goods_catalog (internal_name, icon, external_name)
+      VALUES ('mushroom', '🍄', 'Гриб')
+    `);
+    db.$client.run(`
+      CREATE TABLE goods_catalog_candidates (
+        id integer PRIMARY KEY AUTOINCREMENT,
+        candidate_key text NOT NULL,
+        icon text,
+        external_name text,
+        raw_segment text NOT NULL,
+        message_type text NOT NULL,
+        first_seen_at text NOT NULL,
+        last_seen_at text NOT NULL,
+        seen_count integer DEFAULT 1 NOT NULL
+      )
+    `);
+
+    runDatabaseMigrations(db);
+
+    expect(getColumnNames(db.$client, 'goods_catalog')[0]).toBe('id');
+    expect(getColumnNames(db.$client, 'goods_catalog')).toContain('note');
+    expect(getColumnNames(db.$client, 'goods_catalog_candidates')).toContain(
+      'first_seen_in',
+    );
+    expect(getColumnNames(db.$client, 'goods_catalog_candidates')).toContain(
+      'note',
+    );
+    expect(
+      db.$client
+        .query<{ internal_name: string; icon: string; external_name: string }, []>(`
+          SELECT internal_name, icon, external_name
+          FROM goods_catalog
+        `)
+        .get(),
+    ).toEqual({
+      internal_name: 'mushroom',
+      icon: '🍄',
+      external_name: 'Гриб',
     });
   });
 

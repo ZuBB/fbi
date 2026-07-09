@@ -210,6 +210,87 @@ const repairGoodsIdentityColumn = (sqlite: Database) => {
   }
 };
 
+const repairGoodsCatalogTables = (sqlite: Database) => {
+  if (hasTable(sqlite, 'goods_catalog')) {
+    const columns = new Set(getTableColumns(sqlite, 'goods_catalog'));
+
+    if (!columns.has('id')) {
+      sqlite.run('DROP INDEX IF EXISTS goods_catalog_internal_name_unique');
+      sqlite.run('DROP INDEX IF EXISTS goods_catalog_icon_idx');
+      sqlite.run('DROP INDEX IF EXISTS goods_catalog_external_name_idx');
+      sqlite.run('DROP INDEX IF EXISTS goods_catalog_icon_external_name_idx');
+      sqlite.run('ALTER TABLE goods_catalog RENAME TO goods_catalog_old');
+      sqlite.run(`
+        CREATE TABLE goods_catalog (
+          id integer PRIMARY KEY AUTOINCREMENT,
+          internal_name text NOT NULL,
+          icon text,
+          external_name text,
+          note text,
+          created_at text DEFAULT CURRENT_TIMESTAMP NOT NULL,
+          updated_at text DEFAULT CURRENT_TIMESTAMP NOT NULL
+        )
+      `);
+      const oldColumns = new Set(getTableColumns(sqlite, 'goods_catalog_old'));
+      const noteSelect = oldColumns.has('note') ? 'note' : 'NULL';
+
+      sqlite.run(`
+        INSERT INTO goods_catalog (
+          internal_name,
+          icon,
+          external_name,
+          note,
+          created_at,
+          updated_at
+        )
+        SELECT
+          internal_name,
+          icon,
+          external_name,
+          ${noteSelect},
+          created_at,
+          updated_at
+        FROM goods_catalog_old
+        ORDER BY internal_name
+      `);
+      sqlite.run('DROP TABLE goods_catalog_old');
+    }
+
+    if (!getTableColumns(sqlite, 'goods_catalog').includes('note')) {
+      sqlite.run('ALTER TABLE goods_catalog ADD note text');
+    }
+
+    sqlite.run(`
+      CREATE UNIQUE INDEX IF NOT EXISTS goods_catalog_internal_name_unique
+      ON goods_catalog (internal_name)
+    `);
+    sqlite.run(`
+      CREATE INDEX IF NOT EXISTS goods_catalog_icon_idx
+      ON goods_catalog (icon)
+    `);
+    sqlite.run(`
+      CREATE INDEX IF NOT EXISTS goods_catalog_external_name_idx
+      ON goods_catalog (external_name)
+    `);
+    sqlite.run(`
+      CREATE INDEX IF NOT EXISTS goods_catalog_icon_external_name_idx
+      ON goods_catalog (icon, external_name)
+    `);
+  }
+
+  if (hasTable(sqlite, 'goods_catalog_candidates')) {
+    const columns = new Set(getTableColumns(sqlite, 'goods_catalog_candidates'));
+
+    if (!columns.has('first_seen_in')) {
+      sqlite.run('ALTER TABLE goods_catalog_candidates ADD first_seen_in text');
+    }
+
+    if (!columns.has('note')) {
+      sqlite.run('ALTER TABLE goods_catalog_candidates ADD note text');
+    }
+  }
+};
+
 export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
   const existingTables = new Set(getExistingAppTables(sqlite));
 
@@ -258,8 +339,10 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
 export function runDatabaseMigrations(db: AppDatabase) {
   addGoodsPriceColumnIfMissing(db.$client);
   repairGoodsIdentityColumn(db.$client);
+  repairGoodsCatalogTables(db.$client);
   assertCurrentSchemaForDrizzleBaseline(db.$client);
   migrate(db, { migrationsFolder });
   addGoodsPriceColumnIfMissing(db.$client);
   repairGoodsIdentityColumn(db.$client);
+  repairGoodsCatalogTables(db.$client);
 }

@@ -76,6 +76,7 @@ export function createExtractMessageMeaningHandler({
   const recordUnknownGoods = async (
     messageType: BotsMessageType,
     observedAt: string,
+    messageId: string,
     candidates: UnknownGoodsCatalogCandidate[],
   ) => {
     if (candidates.length === 0) {
@@ -90,6 +91,7 @@ export function createExtractMessageMeaningHandler({
         raw_segment: candidate.rawSegment,
         message_type: messageType,
         first_seen_at: observedAt,
+        first_seen_in: messageId,
         last_seen_at: observedAt,
       })),
     );
@@ -119,7 +121,7 @@ export function createExtractMessageMeaningHandler({
             goodsCatalog: await getGoodsCatalog(),
             onUnknownGoods: (candidate) => candidates.push(candidate),
           });
-          await recordUnknownGoods(messageType, occuredAt, candidates);
+          await recordUnknownGoods(messageType, occuredAt, data.messageId, candidates);
 
           return appendMeaning(data, meaning);
         }
@@ -129,7 +131,7 @@ export function createExtractMessageMeaningHandler({
             goodsCatalog: await getGoodsCatalog(),
             onUnknownGoods: (candidate) => candidates.push(candidate),
           });
-          await recordUnknownGoods(messageType, occuredAt, candidates);
+          await recordUnknownGoods(messageType, occuredAt, data.messageId, candidates);
 
           return appendMeaning(data, meaning);
         }

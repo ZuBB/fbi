@@ -58,11 +58,7 @@ export class GoodsRepository {
       }
 
       tx
-        .update(goods)
-        .set({
-          quantity: 0,
-          observed_at: observedAt,
-        })
+        .delete(goods)
         .where(
           and(
             eq(goods.owned_by, ownedBy),
@@ -89,7 +85,7 @@ export class GoodsRepository {
     return this.db
       .select()
       .from(goodsCatalog)
-      .orderBy(asc(goodsCatalog.internal_name));
+      .orderBy(asc(goodsCatalog.id));
   }
 
   async recordGoodsCatalogCandidates(candidates: NewGoodsCatalogCandidateRow[]) {
@@ -113,6 +109,7 @@ export class GoodsRepository {
               external_name: sql`excluded.external_name`,
               raw_segment: sql`excluded.raw_segment`,
               message_type: sql`excluded.message_type`,
+              first_seen_in: sql`coalesce(${goodsCatalogCandidates.first_seen_in}, excluded.first_seen_in)`,
               last_seen_at: sql`excluded.last_seen_at`,
               seen_count: sql`${goodsCatalogCandidates.seen_count} + 1`,
             },

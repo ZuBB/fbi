@@ -1,10 +1,14 @@
 CREATE TABLE IF NOT EXISTS `goods_catalog` (
-	`internal_name` text PRIMARY KEY NOT NULL,
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`internal_name` text NOT NULL,
 	`icon` text,
 	`external_name` text,
+	`note` text,
 	`created_at` text DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	`updated_at` text DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS `goods_catalog_internal_name_unique` ON `goods_catalog` (`internal_name`);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `goods_catalog_icon_idx` ON `goods_catalog` (`icon`);
 --> statement-breakpoint
@@ -18,8 +22,10 @@ CREATE TABLE IF NOT EXISTS `goods_catalog_candidates` (
 	`icon` text,
 	`external_name` text,
 	`raw_segment` text NOT NULL,
+	`note` text,
 	`message_type` text NOT NULL,
 	`first_seen_at` text NOT NULL,
+	`first_seen_in` text,
 	`last_seen_at` text NOT NULL,
 	`seen_count` integer DEFAULT 1 NOT NULL
 );
