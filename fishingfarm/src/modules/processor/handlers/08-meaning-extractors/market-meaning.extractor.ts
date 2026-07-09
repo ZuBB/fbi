@@ -1,8 +1,14 @@
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { StateMeaning } from '../../../../shared/protocol/chat.js';
+import {
+  parseRawGoodsIdentity,
+  resolveGoodsInternalName,
+  type GoodsCatalogEntry,
+  type UnknownGoodsCatalogCandidate,
+} from './goods-catalog-resolver.js';
 
 export type MarketGoodsItem = {
-  name: string;
+  internalName: string;
   quantity: number;
   price: number;
 };
@@ -12,38 +18,51 @@ export type MarketGoodsAvailabilityState = {
   malformedSegments: string[];
 };
 
+type ExtractMarketMeaningOptions = {
+  goodsCatalog?: GoodsCatalogEntry[];
+  onUnknownGoods?: (candidate: UnknownGoodsCatalogCandidate) => void;
+};
+
 const MARKET_PREFIX = 'Базар:';
 const BUY_HINT_SUFFIX_REGEX = /\s*—\s*!купити\s+<назва>\s*$/u;
 const ITEM_REGEX =
   /^(?<label>.+?)\s+x(?<quantity>\d+)\s+\((?<price>\d+)💰\)\s*(?:\p{Extended_Pictographic}(?:\uFE0F)?)*\s*$/u;
-const LEADING_EMOJI_REGEX =
-  /^(?:\p{Extended_Pictographic}(?:\uFE0F)?)+/u;
 
-const stripLeadingVisualEmoji = (value: string) => {
-  return value.replace(LEADING_EMOJI_REGEX, '').trim();
-};
-
-const parseMarketItem = (segment: string): MarketGoodsItem | null => {
+const parseMarketItem = (
+  segment: string,
+  options: ExtractMarketMeaningOptions,
+): MarketGoodsItem | null => {
   const match = segment.match(ITEM_REGEX);
 
   if (!match?.groups) {
     return null;
   }
 
-  const name = stripLeadingVisualEmoji(match.groups.label);
+  const identity = parseRawGoodsIdentity(match.groups.label);
+  const internalName = resolveGoodsInternalName(
+    identity,
+    options.goodsCatalog ?? [],
+  );
 
-  if (!name) {
+  if (!internalName) {
+    options.onUnknownGoods?.({
+      ...identity,
+      rawSegment: segment,
+    });
     return null;
   }
 
   return {
-    name,
+    internalName,
     quantity: Number(match.groups.quantity),
     price: Number(match.groups.price),
   };
 };
 
-export const extractMarketMeaning = (message: string): StateMeaning | null => {
+export const extractMarketMeaning = (
+  message: string,
+  options: ExtractMarketMeaningOptions = {},
+): StateMeaning | null => {
   if (!message.startsWith(MARKET_PREFIX)) {
     return null;
   }
@@ -60,7 +79,7 @@ export const extractMarketMeaning = (message: string): StateMeaning | null => {
   const malformedSegments: string[] = [];
 
   for (const segment of segments) {
-    const item = parseMarketItem(segment);
+    const item = parseMarketItem(segment, options);
 
     if (!item) {
       malformedSegments.push(segment);

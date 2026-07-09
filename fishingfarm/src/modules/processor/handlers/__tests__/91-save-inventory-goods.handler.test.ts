@@ -51,7 +51,7 @@ describe('createSaveInventoryGoodsHandler', () => {
     });
 
     await handler.handle(createEnvelope([
-      { name: 'Цибуля', quantity: 4 },
+      { internalName: 'onion', quantity: 4 },
     ]));
 
     expect(snapshots).toEqual([
@@ -59,7 +59,7 @@ describe('createSaveInventoryGoodsHandler', () => {
         ownedBy: 'gazdazubb',
         observedAt: '2026-07-08T10:00:00.000Z',
         items: [
-          { name: 'Цибуля', quantity: 4, price: null },
+          { internal_name: 'onion', quantity: 4, price: null },
         ],
       },
     ]);
@@ -82,7 +82,7 @@ describe('createSaveInventoryGoodsHandler', () => {
     });
 
     await handler.handle(createEnvelope(
-      [{ name: 'Цибуля', quantity: 4 }],
+      [{ internalName: 'onion', quantity: 4 }],
       ['без кількості'],
     ));
 
@@ -114,7 +114,7 @@ describe('createSaveInventoryGoodsHandler', () => {
     });
 
     await handler.handle(createEnvelope(
-      [{ name: 'Цибуля', quantity: 4 }],
+      [{ internalName: 'onion', quantity: 4 }],
       [],
       null,
     ));

@@ -1,9 +1,17 @@
 import { asc, and, eq, notInArray, sql } from 'drizzle-orm';
 
 import type { AppDatabase } from '../client.js';
-import { goods, type GoodsRow, type NewGoodsRow } from '../schema.js';
+import {
+  goods,
+  goodsCatalog,
+  goodsCatalogCandidates,
+  type GoodsCatalogRow,
+  type GoodsRow,
+  type NewGoodsCatalogCandidateRow,
+  type NewGoodsRow,
+} from '../schema.js';
 
-export type GoodsSnapshotItem = Pick<NewGoodsRow, 'name' | 'quantity'> & {
+export type GoodsSnapshotItem = Pick<NewGoodsRow, 'internal_name' | 'quantity'> & {
   price: number | null;
 };
 
@@ -21,23 +29,25 @@ export class GoodsRepository {
       return;
     }
 
-    const itemsByName = new Map(items.map((item) => [item.name, item]));
-    const uniqueItems = [...itemsByName.values()];
-    const names = uniqueItems.map((item) => item.name);
+    const itemsByInternalName = new Map(
+      items.map((item) => [item.internal_name, item]),
+    );
+    const uniqueItems = [...itemsByInternalName.values()];
+    const internalNames = uniqueItems.map((item) => item.internal_name);
 
     this.db.transaction((tx) => {
       for (const item of uniqueItems) {
         tx
           .insert(goods)
           .values({
-            name: item.name,
+            internal_name: item.internal_name,
             quantity: item.quantity,
             price: item.price,
             owned_by: ownedBy,
             observed_at: observedAt,
           })
           .onConflictDoUpdate({
-            target: [goods.owned_by, goods.name],
+            target: [goods.owned_by, goods.internal_name],
             set: {
               quantity: sql`excluded.quantity`,
               price: sql`excluded.price`,
@@ -53,7 +63,12 @@ export class GoodsRepository {
           quantity: 0,
           observed_at: observedAt,
         })
-        .where(and(eq(goods.owned_by, ownedBy), notInArray(goods.name, names)))
+        .where(
+          and(
+            eq(goods.owned_by, ownedBy),
+            notInArray(goods.internal_name, internalNames),
+          ),
+        )
         .run();
     });
   }
@@ -67,6 +82,43 @@ export class GoodsRepository {
       .select()
       .from(goods)
       .where(eq(goods.owned_by, ownedBy))
-      .orderBy(asc(goods.name));
+      .orderBy(asc(goods.internal_name));
+  }
+
+  async findGoodsCatalog(): Promise<GoodsCatalogRow[]> {
+    return this.db
+      .select()
+      .from(goodsCatalog)
+      .orderBy(asc(goodsCatalog.internal_name));
+  }
+
+  async recordGoodsCatalogCandidates(candidates: NewGoodsCatalogCandidateRow[]) {
+    if (candidates.length === 0) {
+      return;
+    }
+
+    const uniqueCandidates = [
+      ...new Map(candidates.map((candidate) => [candidate.candidate_key, candidate])).values(),
+    ];
+
+    this.db.transaction((tx) => {
+      for (const candidate of uniqueCandidates) {
+        tx
+          .insert(goodsCatalogCandidates)
+          .values(candidate)
+          .onConflictDoUpdate({
+            target: goodsCatalogCandidates.candidate_key,
+            set: {
+              icon: sql`excluded.icon`,
+              external_name: sql`excluded.external_name`,
+              raw_segment: sql`excluded.raw_segment`,
+              message_type: sql`excluded.message_type`,
+              last_seen_at: sql`excluded.last_seen_at`,
+              seen_count: sql`${goodsCatalogCandidates.seen_count} + 1`,
+            },
+          })
+          .run();
+      }
+    });
   }
 }

@@ -74,7 +74,8 @@ export function createSaveInventoryGoodsHandler({
         ownedBy,
         observedAt: data.occuredAt,
         items: items.map((item) => ({
-          ...item,
+          internal_name: item.internalName,
+          quantity: item.quantity,
           price: null,
         })),
       });

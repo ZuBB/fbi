@@ -22,8 +22,8 @@ describe('GoodsRepository', () => {
       ownedBy: 'bot',
       observedAt: '2026-07-08T10:00:00.000Z',
       items: [
-        { name: 'Гриб', quantity: 47, price: 540 },
-        { name: "Черв'як", quantity: 18, price: 180 },
+        { internal_name: 'mushroom', quantity: 47, price: 540 },
+        { internal_name: 'worm', quantity: 18, price: 180 },
       ],
     });
 
@@ -31,7 +31,7 @@ describe('GoodsRepository', () => {
       ownedBy: 'bot',
       observedAt: '2026-07-08T10:05:00.000Z',
       items: [
-        { name: 'Гриб', quantity: 12, price: 600 },
+        { internal_name: 'mushroom', quantity: 12, price: 600 },
       ],
     });
 
@@ -39,13 +39,13 @@ describe('GoodsRepository', () => {
 
     expect(rows).toMatchObject([
       {
-        name: 'Гриб',
+        internal_name: 'mushroom',
         quantity: 12,
         price: 600,
         observed_at: '2026-07-08T10:05:00.000Z',
       },
       {
-        name: "Черв'як",
+        internal_name: 'worm',
         quantity: 0,
         price: 180,
         observed_at: '2026-07-08T10:05:00.000Z',
@@ -58,7 +58,7 @@ describe('GoodsRepository', () => {
       ownedBy: 'player',
       observedAt: '2026-07-08T10:00:00.000Z',
       items: [
-        { name: 'Лотос', quantity: 1, price: null },
+        { internal_name: 'lotus', quantity: 1, price: null },
       ],
     });
 
@@ -66,7 +66,7 @@ describe('GoodsRepository', () => {
       ownedBy: 'bot',
       observedAt: '2026-07-08T10:05:00.000Z',
       items: [
-        { name: 'Гриб', quantity: 12, price: 600 },
+        { internal_name: 'mushroom', quantity: 12, price: 600 },
       ],
     });
 
@@ -74,7 +74,7 @@ describe('GoodsRepository', () => {
 
     expect(rows).toMatchObject([
       {
-        name: 'Лотос',
+        internal_name: 'lotus',
         quantity: 1,
         price: null,
         observed_at: '2026-07-08T10:00:00.000Z',
@@ -87,7 +87,7 @@ describe('GoodsRepository', () => {
       ownedBy: 'bot',
       observedAt: '2026-07-08T10:00:00.000Z',
       items: [
-        { name: 'Гриб', quantity: 47, price: 540 },
+        { internal_name: 'mushroom', quantity: 47, price: 540 },
       ],
     });
 
@@ -101,10 +101,73 @@ describe('GoodsRepository', () => {
 
     expect(rows).toMatchObject([
       {
-        name: 'Гриб',
+        internal_name: 'mushroom',
         quantity: 47,
         price: 540,
         observed_at: '2026-07-08T10:00:00.000Z',
+      },
+    ]);
+  });
+
+  test('loads seeded goods catalog in stable order', async () => {
+    const catalog = await repository.findGoodsCatalog();
+
+    expect(catalog.length).toBeGreaterThan(0);
+    expect(catalog[0]?.internal_name).toBe('berries');
+    expect(catalog).toContainEqual(
+      expect.objectContaining({
+        internal_name: 'sea_salt',
+        icon: '🧂',
+        external_name: 'Морська сіль',
+      }),
+    );
+  });
+
+  test('upserts unknown goods catalog candidates', async () => {
+    await repository.recordGoodsCatalogCandidates([
+      {
+        candidate_key: 'inventory|🧪|',
+        icon: '🧪',
+        external_name: null,
+        raw_segment: '🧪 x3',
+        message_type: 'inventory',
+        first_seen_at: '2026-07-08T10:00:00.000Z',
+        last_seen_at: '2026-07-08T10:00:00.000Z',
+      },
+    ]);
+    await repository.recordGoodsCatalogCandidates([
+      {
+        candidate_key: 'inventory|🧪|',
+        icon: '🧪',
+        external_name: null,
+        raw_segment: '🧪 x5',
+        message_type: 'inventory',
+        first_seen_at: '2026-07-08T10:05:00.000Z',
+        last_seen_at: '2026-07-08T10:05:00.000Z',
+      },
+    ]);
+
+    const rows = db.$client
+      .query<
+        {
+          raw_segment: string;
+          seen_count: number;
+          first_seen_at: string;
+          last_seen_at: string;
+        },
+        []
+      >(`
+        SELECT raw_segment, seen_count, first_seen_at, last_seen_at
+        FROM goods_catalog_candidates
+      `)
+      .all();
+
+    expect(rows).toEqual([
+      {
+        raw_segment: '🧪 x5',
+        seen_count: 2,
+        first_seen_at: '2026-07-08T10:00:00.000Z',
+        last_seen_at: '2026-07-08T10:05:00.000Z',
       },
     ]);
   });

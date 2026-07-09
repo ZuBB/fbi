@@ -61,7 +61,11 @@ export function createSaveMarketGoodsHandler({
       await goodsRepository.saveMarketSnapshot({
         ownedBy: MARKET_OWNER,
         observedAt: data.occuredAt,
-        items,
+        items: items.map((item) => ({
+          internal_name: item.internalName,
+          quantity: item.quantity,
+          price: item.price,
+        })),
       });
 
       return data;

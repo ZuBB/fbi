@@ -40,7 +40,11 @@ describe('runDatabaseMigrations', () => {
     expect(hasTable(db.$client, 'chat_messages')).toBe(true);
     expect(hasTable(db.$client, 'auth_credentials')).toBe(true);
     expect(hasTable(db.$client, 'goods')).toBe(true);
+    expect(hasTable(db.$client, 'goods_catalog')).toBe(true);
+    expect(hasTable(db.$client, 'goods_catalog_candidates')).toBe(true);
     expect(hasTable(db.$client, '__drizzle_migrations')).toBe(true);
+    expect(getColumnNames(db.$client, 'goods')).toContain('internal_name');
+    expect(getColumnNames(db.$client, 'goods')).not.toContain('name');
   });
 
   test('preserves current-schema app tables and removes old schema_migrations', () => {
@@ -61,7 +65,7 @@ describe('runDatabaseMigrations', () => {
     expect(hasTable(db.$client, 'schema_migrations')).toBe(false);
   });
 
-  test('repairs goods table created before price existed', () => {
+  test('repairs goods table created before price and internal_name existed', () => {
     db = createDrizzleDatabase(new Database(':memory:'));
     db.$client.run(`
       CREATE TABLE goods (
@@ -72,10 +76,46 @@ describe('runDatabaseMigrations', () => {
         observed_at text NOT NULL
       )
     `);
+    db.$client.run(`
+      INSERT INTO goods (name, quantity, owned_by, observed_at)
+      VALUES ('Гриб', 3, 'bot', '2026-07-08T10:00:00.000Z')
+    `);
 
     runDatabaseMigrations(db);
 
-    expect(getColumnNames(db.$client, 'goods')).toContain('price');
+    const columns = getColumnNames(db.$client, 'goods');
+
+    expect(columns).toContain('price');
+    expect(columns).toContain('internal_name');
+    expect(columns).not.toContain('name');
+    expect(
+      db.$client
+        .query<{ internal_name: string }, []>(`
+          SELECT internal_name
+          FROM goods
+        `)
+        .get(),
+    ).toEqual({ internal_name: 'mushroom' });
+  });
+
+  test('seeds goods catalog rows', () => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+
+    runDatabaseMigrations(db);
+
+    const row = db.$client
+      .query<{ internal_name: string; icon: string; external_name: string }, []>(`
+        SELECT internal_name, icon, external_name
+        FROM goods_catalog
+        WHERE internal_name = 'sea_salt'
+      `)
+      .get();
+
+    expect(row).toEqual({
+      internal_name: 'sea_salt',
+      icon: '🧂',
+      external_name: 'Морська сіль',
+    });
   });
 
   test('rejects an older partial custom schema', () => {

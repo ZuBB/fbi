@@ -1,8 +1,14 @@
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { StateMeaning } from '../../../../shared/protocol/chat.js';
+import {
+  parseRawGoodsIdentity,
+  resolveGoodsInternalName,
+  type GoodsCatalogEntry,
+  type UnknownGoodsCatalogCandidate,
+} from './goods-catalog-resolver.js';
 
 export type InventoryItem = {
-  name: string;
+  internalName: string;
   quantity: number;
 };
 
@@ -15,35 +21,48 @@ export type InventoryState = {
   malformedSegments: string[];
 };
 
-const INVENTORY_ITEM_REGEX = /^(?<name>.+)\sx(?<quantity>\d+)$/u;
-const INVENTORY_CAPACITY_TOTAL = 180;
-const LEADING_EMOJI_REGEX =
-  /^(?:\p{Extended_Pictographic}(?:\uFE0F)?)+/u;
-
-const stripLeadingVisualEmoji = (value: string) => {
-  return value.replace(LEADING_EMOJI_REGEX, '').trim();
+type ExtractInventoryMeaningOptions = {
+  goodsCatalog?: GoodsCatalogEntry[];
+  onUnknownGoods?: (candidate: UnknownGoodsCatalogCandidate) => void;
 };
 
-const parseInventoryItem = (value: string): InventoryItem | null => {
-  const match = value.trim().match(INVENTORY_ITEM_REGEX);
+const INVENTORY_ITEM_REGEX = /^(?<name>.+)\sx(?<quantity>\d+)$/u;
+const INVENTORY_CAPACITY_TOTAL = 180;
+
+const parseInventoryItem = (
+  segment: string,
+  options: ExtractInventoryMeaningOptions,
+): InventoryItem | null => {
+  const match = segment.trim().match(INVENTORY_ITEM_REGEX);
 
   if (!match?.groups) {
     return null;
   }
 
-  const name = stripLeadingVisualEmoji(match.groups.name);
+  const identity = parseRawGoodsIdentity(match.groups.name);
+  const internalName = resolveGoodsInternalName(
+    identity,
+    options.goodsCatalog ?? [],
+  );
 
-  if (!name) {
+  if (!internalName) {
+    options.onUnknownGoods?.({
+      ...identity,
+      rawSegment: segment,
+    });
     return null;
   }
 
   return {
-    name,
+    internalName,
     quantity: Number(match.groups.quantity),
   };
 };
 
-export const extractInventoryMeaning = (message: string): StateMeaning | null => {
+export const extractInventoryMeaning = (
+  message: string,
+  options: ExtractInventoryMeaningOptions = {},
+): StateMeaning | null => {
   const detailsStart = message.indexOf(':');
 
   if (detailsStart === -1) {
@@ -63,7 +82,7 @@ export const extractInventoryMeaning = (message: string): StateMeaning | null =>
   const malformedSegments: string[] = [];
 
   for (const segment of segments) {
-    const item = parseInventoryItem(segment);
+    const item = parseInventoryItem(segment, options);
 
     if (!item) {
       malformedSegments.push(segment);

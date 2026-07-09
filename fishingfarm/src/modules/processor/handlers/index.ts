@@ -14,7 +14,7 @@ import { detectBotMessageTypeHandler } from './04-detect-bot-message-type.handle
 import { validateMessageAuthorHandler } from './05-validate-message-author.handler.js';
 import { validateMessageAddresseeHandler } from './06-validate-message-addressee.handler.js';
 import { validateMessageTypeHandler } from './07-validate-message-type.handler.js';
-import { extractMessageMeaningHandler } from './08-extract-message-meaning.handler.js';
+import { createExtractMessageMeaningHandler } from './08-extract-message-meaning.handler.js';
 import { createPersistMessageHandler } from './90-persist-message.handler.js';
 import { createEnqueueOllamaQuestionHandler } from './91-enqueue-ollama-question.handler.js';
 import { createCloseFishingPoliceQuestionHandler } from './91-close-fishing-police-question.handler.js';
@@ -76,7 +76,7 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     validateMessageAuthorHandler,
     validateMessageAddresseeHandler,
     validateMessageTypeHandler,
-    extractMessageMeaningHandler,
+    createExtractMessageMeaningHandler({ goodsRepository, logger }),
     createPersistMessageHandler({ chatRepository }),
     createCloseFishingPoliceQuestionHandler({
       fishingPoliceQuestionsRepository,

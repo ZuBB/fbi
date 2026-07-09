@@ -1,12 +1,26 @@
+import type { GoodsRepository } from '../../../infra/db/index.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope, StateMeaning } from '../../../shared/protocol/chat.js';
 import { isFishingBotName } from '../../../shared/constants/chat.js';
+import type { LoggerInstance } from '../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
 import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meaning.extractor.js';
 import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
 import { extractWeatherMeaning } from './08-meaning-extractors/weather-meaning.extractor.js';
+import {
+  createGoodsCandidateKey,
+  type GoodsCatalogEntry,
+  type UnknownGoodsCatalogCandidate,
+} from './08-meaning-extractors/goods-catalog-resolver.js';
 
 const HANDLER_NAME = 'extract-message-meaning';
+const DEFAULT_GOODS_CATALOG_CACHE_TTL_MS = 30_000;
+
+type CreateExtractMessageMeaningHandlerOptions = {
+  goodsRepository: GoodsRepository;
+  goodsCatalogCacheTtlMs?: number;
+  logger?: LoggerInstance;
+};
 
 const appendMeaning = (
   data: MessageEventEnvelope,
@@ -23,22 +37,105 @@ const appendMeaning = (
   };
 };
 
-export const extractMessageMeaningHandler: MessageHandler = {
-  name: HANDLER_NAME,
-  handle(data: MessageEventEnvelope): MessageHandlerResult {
-    const { transformedEvent: { message, messageType, author } } = data;
+const toGoodsCatalogEntry = (row: {
+  internal_name: string;
+  icon: string | null;
+  external_name: string | null;
+}): GoodsCatalogEntry => ({
+  internalName: row.internal_name,
+  icon: row.icon,
+  externalName: row.external_name,
+});
 
-    if (!isFishingBotName(author)) return data;
+export function createExtractMessageMeaningHandler({
+  goodsRepository,
+  goodsCatalogCacheTtlMs = DEFAULT_GOODS_CATALOG_CACHE_TTL_MS,
+  logger,
+}: CreateExtractMessageMeaningHandlerOptions): MessageHandler {
+  let cachedGoodsCatalog: GoodsCatalogEntry[] | null = null;
+  let cachedGoodsCatalogAt = 0;
 
-    switch (messageType) {
-      case BotsMessageType.WEATHER:
-        return appendMeaning(data, extractWeatherMeaning(message));
-      case BotsMessageType.INVENTORY:
-        return appendMeaning(data, extractInventoryMeaning(message));
-      case BotsMessageType.GOODS_AVAILABILITY:
-        return appendMeaning(data, extractMarketMeaning(message));
-      default:
-        return data;
+  const getGoodsCatalog = async () => {
+    const now = Date.now();
+
+    if (
+      cachedGoodsCatalog &&
+      now - cachedGoodsCatalogAt <= goodsCatalogCacheTtlMs
+    ) {
+      return cachedGoodsCatalog;
     }
-  },
-};
+
+    cachedGoodsCatalog = (await goodsRepository.findGoodsCatalog()).map(
+      toGoodsCatalogEntry,
+    );
+    cachedGoodsCatalogAt = now;
+
+    return cachedGoodsCatalog;
+  };
+
+  const recordUnknownGoods = async (
+    messageType: BotsMessageType,
+    observedAt: string,
+    candidates: UnknownGoodsCatalogCandidate[],
+  ) => {
+    if (candidates.length === 0) {
+      return;
+    }
+
+    await goodsRepository.recordGoodsCatalogCandidates(
+      candidates.map((candidate) => ({
+        candidate_key: createGoodsCandidateKey(messageType, candidate),
+        icon: candidate.icon,
+        external_name: candidate.externalName,
+        raw_segment: candidate.rawSegment,
+        message_type: messageType,
+        first_seen_at: observedAt,
+        last_seen_at: observedAt,
+      })),
+    );
+
+    logger?.warn('Recorded unknown goods catalog candidates', {
+      messageType,
+      candidates,
+    });
+  };
+
+  return {
+    name: HANDLER_NAME,
+    async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
+      const {
+        occuredAt,
+        transformedEvent: { message, messageType, author },
+      } = data;
+
+      if (!isFishingBotName(author)) return data;
+
+      switch (messageType) {
+        case BotsMessageType.WEATHER:
+          return appendMeaning(data, extractWeatherMeaning(message));
+        case BotsMessageType.INVENTORY: {
+          const candidates: UnknownGoodsCatalogCandidate[] = [];
+          const meaning = extractInventoryMeaning(message, {
+            goodsCatalog: await getGoodsCatalog(),
+            onUnknownGoods: (candidate) => candidates.push(candidate),
+          });
+          await recordUnknownGoods(messageType, occuredAt, candidates);
+
+          return appendMeaning(data, meaning);
+        }
+        case BotsMessageType.GOODS_AVAILABILITY: {
+          const candidates: UnknownGoodsCatalogCandidate[] = [];
+          const meaning = extractMarketMeaning(message, {
+            goodsCatalog: await getGoodsCatalog(),
+            onUnknownGoods: (candidate) => candidates.push(candidate),
+          });
+          await recordUnknownGoods(messageType, occuredAt, candidates);
+
+          return appendMeaning(data, meaning);
+        }
+        default:
+          return data;
+      }
+    },
+  };
+}

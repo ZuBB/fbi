@@ -136,14 +136,52 @@ export const goods = sqliteTable(
   'goods',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    name: text('name').notNull(),
+    internal_name: text('internal_name').notNull(),
     quantity: integer('quantity').notNull().default(0),
     price: integer('price'),
     owned_by: text('owned_by').notNull(),
     observed_at: text('observed_at').notNull(),
   },
   (table) => [
-    uniqueIndex('goods_owned_by_name_unique').on(table.owned_by, table.name),
+    uniqueIndex('goods_owned_by_internal_name_unique').on(
+      table.owned_by,
+      table.internal_name,
+    ),
+  ],
+);
+
+export const goodsCatalog = sqliteTable(
+  'goods_catalog',
+  {
+    internal_name: text('internal_name').primaryKey(),
+    icon: text('icon'),
+    external_name: text('external_name'),
+    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    index('goods_catalog_icon_idx').on(table.icon),
+    index('goods_catalog_external_name_idx').on(table.external_name),
+    index('goods_catalog_icon_external_name_idx').on(table.icon, table.external_name),
+  ],
+);
+
+export const goodsCatalogCandidates = sqliteTable(
+  'goods_catalog_candidates',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    candidate_key: text('candidate_key').notNull(),
+    icon: text('icon'),
+    external_name: text('external_name'),
+    raw_segment: text('raw_segment').notNull(),
+    message_type: text('message_type').notNull(),
+    first_seen_at: text('first_seen_at').notNull(),
+    last_seen_at: text('last_seen_at').notNull(),
+    seen_count: integer('seen_count').notNull().default(1),
+  },
+  (table) => [
+    uniqueIndex('goods_catalog_candidates_key_unique').on(table.candidate_key),
+    index('goods_catalog_candidates_last_seen_at_idx').on(table.last_seen_at),
   ],
 );
 
@@ -205,8 +243,23 @@ export type NewStateRow = {
 export type GoodsTable = typeof goods.$inferSelect;
 
 export type GoodsRow = GoodsTable;
-export type NewGoodsRow = Pick<GoodsTable, 'name' | 'quantity'> & {
+export type NewGoodsRow = Pick<GoodsTable, 'internal_name' | 'quantity'> & {
   ownedBy: string;
   observedAt: string;
   price?: number | null;
 };
+
+export type GoodsCatalogTable = typeof goodsCatalog.$inferSelect;
+
+export type GoodsCatalogRow = GoodsCatalogTable;
+
+export type NewGoodsCatalogCandidateRow = Pick<
+  typeof goodsCatalogCandidates.$inferInsert,
+  | 'candidate_key'
+  | 'icon'
+  | 'external_name'
+  | 'raw_segment'
+  | 'message_type'
+  | 'first_seen_at'
+  | 'last_seen_at'
+>;

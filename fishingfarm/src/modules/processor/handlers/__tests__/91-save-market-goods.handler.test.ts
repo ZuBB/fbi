@@ -49,7 +49,7 @@ describe('createSaveMarketGoodsHandler', () => {
     });
 
     await handler.handle(createEnvelope([
-      { name: 'Гриб', quantity: 47, price: 540 },
+      { internalName: 'mushroom', quantity: 47, price: 540 },
     ]));
 
     expect(snapshots).toEqual([
@@ -57,7 +57,7 @@ describe('createSaveMarketGoodsHandler', () => {
         ownedBy: FISHING_BOT_NAME,
         observedAt: '2026-07-08T10:00:00.000Z',
         items: [
-          { name: 'Гриб', quantity: 47, price: 540 },
+          { internal_name: 'mushroom', quantity: 47, price: 540 },
         ],
       },
     ]);
@@ -80,7 +80,7 @@ describe('createSaveMarketGoodsHandler', () => {
     });
 
     await handler.handle(createEnvelope(
-      [{ name: 'Гриб', quantity: 47, price: 540 }],
+      [{ internalName: 'mushroom', quantity: 47, price: 540 }],
       ['без кількості'],
     ));
 

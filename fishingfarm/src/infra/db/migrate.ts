@@ -141,6 +141,75 @@ const addGoodsPriceColumnIfMissing = (sqlite: Database) => {
   }
 };
 
+const knownGoodsInternalNameMappings = [
+  ['Ягоди', 'berries'],
+  ['Морква', 'carrot'],
+  ['Насіння моркви', 'carrot_seed'],
+  ['Ромашка', 'chamomile'],
+  ['Коралова ягода', 'coral_berry'],
+  ['Екзотичний мох', 'exotic_moss'],
+  ['Кремінь', 'flint'],
+  ['Часник', 'garlic'],
+  ['Насіння часнику', 'garlic_seed'],
+  ['Лаванда', 'lavender'],
+  ['Лотос', 'lotus'],
+  ['Гриб', 'mushroom'],
+  ['Цибуля', 'onion'],
+  ['Насіння цибулі', 'onion_seed'],
+  ['Пальмова олія', 'palm_oil'],
+  ['Перець', 'pepper'],
+  ['Насіння перцю', 'pepper_seed'],
+  ['Картопля', 'potato'],
+  ['Насіння картоплі', 'potato_seed'],
+  ['Гарбуз', 'pumpkin'],
+  ['Насіння гарбуза', 'pumpkin_seed'],
+  ['Морська сіль', 'sea_salt'],
+  ['Помідор', 'tomato'],
+  ['Тропічна сіль', 'tropical_salt'],
+  ["Черв'як", 'worm'],
+  ['Полин', 'wormwood'],
+] as const;
+
+const normalizeKnownGoodsInternalNames = (sqlite: Database) => {
+  for (const [externalName, internalName] of knownGoodsInternalNameMappings) {
+    sqlite
+      .query<[], [string, string]>(`
+        UPDATE goods
+        SET internal_name = ?2
+        WHERE internal_name = ?1
+          AND NOT EXISTS (
+            SELECT 1
+            FROM goods existing
+            WHERE existing.owned_by = goods.owned_by
+              AND existing.internal_name = ?2
+          )
+      `)
+      .run(externalName, internalName);
+  }
+};
+
+const repairGoodsIdentityColumn = (sqlite: Database) => {
+  if (!hasTable(sqlite, 'goods')) {
+    return;
+  }
+
+  const columns = new Set(getTableColumns(sqlite, 'goods'));
+
+  sqlite.run('DROP INDEX IF EXISTS goods_owned_by_name_unique');
+
+  if (columns.has('name') && !columns.has('internal_name')) {
+    sqlite.run('ALTER TABLE goods RENAME COLUMN name TO internal_name');
+  }
+
+  if (columns.has('internal_name') || columns.has('name')) {
+    normalizeKnownGoodsInternalNames(sqlite);
+    sqlite.run(`
+      CREATE UNIQUE INDEX IF NOT EXISTS goods_owned_by_internal_name_unique
+      ON goods (owned_by, internal_name)
+    `);
+  }
+};
+
 export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
   const existingTables = new Set(getExistingAppTables(sqlite));
 
@@ -188,6 +257,9 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
 
 export function runDatabaseMigrations(db: AppDatabase) {
   addGoodsPriceColumnIfMissing(db.$client);
+  repairGoodsIdentityColumn(db.$client);
   assertCurrentSchemaForDrizzleBaseline(db.$client);
   migrate(db, { migrationsFolder });
+  addGoodsPriceColumnIfMissing(db.$client);
+  repairGoodsIdentityColumn(db.$client);
 }
