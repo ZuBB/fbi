@@ -106,24 +106,77 @@ describe('runDatabaseMigrations', () => {
     ).toEqual({ internal_name: 'mushroom' });
   });
 
-  test('seeds goods catalog rows', () => {
+  test('seeds goods catalog and reviewed candidate rows', () => {
     db = createDrizzleDatabase(new Database(':memory:'));
 
     runDatabaseMigrations(db);
 
-    const row = db.$client
-      .query<{ internal_name: string; icon: string; external_name: string }, []>(`
-        SELECT internal_name, icon, external_name
+    const rows = db.$client
+      .query<
+        {
+          internal_name: string;
+          icon: string | null;
+          external_name: string;
+          note: string | null;
+        },
+        []
+      >(`
+        SELECT internal_name, icon, external_name, note
         FROM goods_catalog
-        WHERE internal_name = 'sea_salt'
+        WHERE internal_name IN ('sea_salt', 'manor_flint')
+        ORDER BY internal_name
+      `)
+      .all();
+    const rowCount = db.$client
+      .query<{ count: number }, []>(`
+        SELECT COUNT(*) AS count
+        FROM goods_catalog
+      `)
+      .get();
+    const candidateRowCount = db.$client
+      .query<{ count: number }, []>(`
+        SELECT COUNT(*) AS count
+        FROM goods_catalog_candidates
+      `)
+      .get();
+    const candidate = db.$client
+      .query<
+        {
+          candidate_key: string;
+          icon: string;
+          raw_segment: string;
+          seen_count: number;
+        },
+        []
+      >(`
+        SELECT candidate_key, icon, raw_segment, seen_count
+        FROM goods_catalog_candidates
+        WHERE candidate_key = 'inventory|🪨|'
       `)
       .get();
 
-    expect(row).toEqual({
-      internal_name: 'sea_salt',
-      icon: '🧂',
-      external_name: 'Морська сіль',
+    expect(rowCount?.count).toBe(35);
+    expect(candidateRowCount?.count).toBe(14);
+    expect(candidate).toEqual({
+      candidate_key: 'inventory|🪨|',
+      icon: '🪨',
+      raw_segment: '🪨3',
+      seen_count: 2,
     });
+    expect(rows).toEqual([
+      {
+        internal_name: 'manor_flint',
+        icon: null,
+        external_name: 'кремінь',
+        note: 'дивний кремінь №2 з шахти',
+      },
+      {
+        internal_name: 'sea_salt',
+        icon: '🧂',
+        external_name: 'Морська сіль',
+        note: null,
+      },
+    ]);
   });
 
   test('repairs goods catalog tables created before id and first_seen_in existed', () => {

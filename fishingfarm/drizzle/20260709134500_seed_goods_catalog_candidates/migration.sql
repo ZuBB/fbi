@@ -1,0 +1,36 @@
+INSERT INTO `goods_catalog_candidates` (
+	`candidate_key`,
+	`icon`,
+	`external_name`,
+	`raw_segment`,
+	`note`,
+	`message_type`,
+	`first_seen_at`,
+	`first_seen_in`,
+	`last_seen_at`,
+	`seen_count`
+) VALUES
+	('inventory|✨|', '✨', NULL, '✨1', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🌰|', '🌰', NULL, '🌰2', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🌺|', '🌺', NULL, '🌺4', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|💧|', '💧', NULL, '💧2', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|💫|', '💫', NULL, '💫4', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|📜|', '📜', NULL, '📜1', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🖤|', '🖤', NULL, '🖤1', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🗿|', '🗿', NULL, '🗿4', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🥀|', '🥀', NULL, '🥀1', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🦇|', '🦇', NULL, '🦇1', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🧱|', '🧱', NULL, '🧱4', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🪢|', '🪢', NULL, '🪢4', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🪨|', '🪨', NULL, '🪨3', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2),
+	('inventory|🪶|', '🪶', NULL, '🪶1', NULL, 'inventory', '2026-07-09T00:41:31.658', NULL, '2026-07-09T00:41:31.659', 2)
+ON CONFLICT(`candidate_key`) DO UPDATE SET
+	`icon` = excluded.`icon`,
+	`external_name` = excluded.`external_name`,
+	`raw_segment` = excluded.`raw_segment`,
+	`note` = coalesce(`goods_catalog_candidates`.`note`, excluded.`note`),
+	`message_type` = excluded.`message_type`,
+	`first_seen_at` = min(`goods_catalog_candidates`.`first_seen_at`, excluded.`first_seen_at`),
+	`first_seen_in` = coalesce(`goods_catalog_candidates`.`first_seen_in`, excluded.`first_seen_in`),
+	`last_seen_at` = max(`goods_catalog_candidates`.`last_seen_at`, excluded.`last_seen_at`),
+	`seen_count` = max(`goods_catalog_candidates`.`seen_count`, excluded.`seen_count`);
