@@ -4,7 +4,3 @@ export type IncomingIrcMessageJobData = {
   message: string;
   self: boolean;
 };
-
-export type OutgoingMessageJobData = {
-  outgoingMessageId: number;
-};

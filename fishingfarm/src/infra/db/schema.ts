@@ -64,6 +64,8 @@ const outgoingMessageStatuses = [
   'sent',
   'failed',
   'skipped',
+  'rejected',
+  'cancelled',
 ] as const;
 
 export const outgoingMessages = sqliteTable(
@@ -73,15 +75,44 @@ export const outgoingMessages = sqliteTable(
     channel: text('channel').notNull(),
     message: text('message').notNull(),
     skip_command_sending: integer('skip_command_sending').notNull().default(0),
+    backend: text('backend', { enum: ['urgent', 'ordinal'] }).notNull().default('ordinal'),
+    priority: integer('priority').notNull().default(5),
+    queue_position: integer('queue_position').notNull().default(0),
+    origin_occurrence_id: text('origin_occurrence_id'),
+    origin_series_id: text('origin_series_id'),
     status: text('status', { enum: outgoingMessageStatuses }).notNull().default('pending'),
     attempt_count: integer('attempt_count').notNull().default(0),
     last_error: text('last_error'),
+    rejection_reason: text('rejection_reason'),
+    next_attempt_at: text('next_attempt_at'),
+    last_attempt_at: text('last_attempt_at'),
     created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
     updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
     sent_at: text('sent_at'),
   },
-  (table) => [index('outgoing_messages_status_id_idx').on(table.status, table.id)],
+  (table) => [
+    index('outgoing_messages_status_id_idx').on(table.status, table.id),
+    index('outgoing_messages_scheduler_idx').on(
+      table.status,
+      table.backend,
+      table.priority,
+      table.queue_position,
+    ),
+  ],
 );
+
+export const messageSchedulerState = sqliteTable('message_scheduler_state', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const timedSeriesState = sqliteTable('timed_series_state', {
+  series_id: text('series_id').primaryKey(),
+  last_processed_at: text('last_processed_at'),
+  cancelled_at: text('cancelled_at'),
+  updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+});
 
 const fishingPoliceQuestionStatuses = ['pending', 'answered', 'failed'] as const;
 
@@ -216,12 +247,13 @@ export type NewOutgoingMessageRow = Pick<OutgoingMessagesTable, 'channel' | 'mes
 };
 
 export type FishingPoliceQuestionStatus = (typeof fishingPoliceQuestionStatuses)[number];
-export type FishingPoliceQuestionAnswerStatus = 'computed' | 'sent' | 'rejected';
+export type FishingPoliceQuestionAnswerStatus = 'computed' | 'queued' | 'sent' | 'rejected';
 
 export type FishingPoliceQuestionAnswer = {
   answer: string;
   computedAt: string;
   sentAt?: string;
+  outgoingMessageId?: string;
   status: FishingPoliceQuestionAnswerStatus;
 };
 

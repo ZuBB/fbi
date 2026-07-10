@@ -2,10 +2,8 @@ import tmi, { type ChatUserstate } from 'tmi.js';
 
 import {
   createChatterIncomingQueue,
-  createChatterOutgoingQueue,
-  createChatterOutgoingWorker,
 } from '../../infra/queue/chat-queues.js';
-import { AuthCredentialsRepository, OutgoingMessagesRepository } from '../../infra/db/index.js';
+import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import {
   BoundedIdSet,
   runtimeConfig,
@@ -13,10 +11,9 @@ import {
   type ServiceDependencies,
 } from '../../shared/index.js';
 import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
-import { OutgoingMessageRateLimiter } from './outgoing-message-rate-limiter.js';
+import type { MessageScheduler } from '../scheduler/index.js';
 
 const INCOMING_MESSAGE_DEDUPE_LIMIT = 2000;
-const OUTGOING_MESSAGE_MIN_INTERVAL_MS = 2000;
 const IRC_RECONNECT_WATCHDOG_MS = 60_000;
 const IRC_RESTART_BASE_DELAY_MS = 1_000;
 const IRC_RESTART_MAX_DELAY_MS = 30_000;
@@ -28,15 +25,6 @@ const connection = { reconnect: true, secure: true };
 type TmiClient = InstanceType<typeof tmi.Client>;
 type TmiClientWithMaxReconnect = TmiClient & {
   on(event: 'maxreconnect', listener: () => void): TmiClient;
-};
-type OutgoingMessageClient = Pick<TmiClient, 'say'>;
-type OutgoingMessageProcessorOptions = {
-  client: OutgoingMessageClient | null;
-  ircConnected: boolean;
-  isTransientIrcSendError: (error: unknown) => boolean;
-  logger: LoggerInstance;
-  outgoingMessagesRepository: OutgoingMessagesRepository;
-  outgoingMessageRateLimiter: Pick<OutgoingMessageRateLimiter, 'waitForTurn'>;
 };
 
 const getErrorMessage = (error: unknown) =>
@@ -56,72 +44,21 @@ const removeClientListeners = (client: TmiClient) => {
   removableClient.removeAllListeners?.();
 };
 
-export const processOutgoingMessage = async (
-  outgoingMessageId: number,
-  {
-    client,
-    ircConnected,
-    isTransientIrcSendError,
-    logger,
-    outgoingMessagesRepository,
-    outgoingMessageRateLimiter,
-  }: OutgoingMessageProcessorOptions,
-) => {
-  const row = await outgoingMessagesRepository.findOutgoingMessageById(outgoingMessageId);
-
-  if (!row) {
-    logger.warn('Outgoing message was not found', { outgoingMessageId });
-    return;
-  }
-
-  if (row.status === 'sent' || row.status === 'skipped') {
-    return;
-  }
-
-  if (row.skip_command_sending === 1) {
-    await outgoingMessagesRepository.markSkipped(row.id);
-    logger.info('Skipped outgoing command send', {
-      outgoingMessageId: row.id,
-      channel: row.channel,
-      message: row.message,
-    });
-    return;
-  }
-
-  if (!client || !ircConnected) {
-    throw new Error('Twitch IRC client is not connected');
-  }
-
-  try {
-    await outgoingMessageRateLimiter.waitForTurn();
-    await outgoingMessagesRepository.markSending(row.id);
-    await client.say(row.channel, row.message);
-    await outgoingMessagesRepository.markSent(row.id);
-  } catch (error) {
-    if (!isTransientIrcSendError(error)) {
-      await outgoingMessagesRepository.markFailed(row.id, getErrorMessage(error));
-    }
-
-    throw error;
-  }
-};
-
-export function createChatterService({ db, logger }: ServiceDependencies) {
+export function createChatterService({
+  db,
+  logger,
+  scheduler,
+}: ServiceDependencies & { scheduler: MessageScheduler }) {
   const incomingQueue = createChatterIncomingQueue();
-  const outgoingQueue = createChatterOutgoingQueue();
-  const outgoingMessagesRepository = new OutgoingMessagesRepository(db);
   const repository = new AuthCredentialsRepository(db);
   const tokenService = new TwitchTokenService({ repository, logger });
-  const outgoingMessageRateLimiter = new OutgoingMessageRateLimiter(
-    OUTGOING_MESSAGE_MIN_INTERVAL_MS,
-  );
-
   let client: TmiClient | null = null;
-  let outgoingWorker: ReturnType<typeof createChatterOutgoingWorker> | null = null;
   let ircConnected = false;
   let stopping = false;
   let reconnectWatchdog: ReturnType<typeof setTimeout> | null = null;
   let restartTimer: ReturnType<typeof setTimeout> | null = null;
+  let senderTimer: ReturnType<typeof setTimeout> | null = null;
+  let senderRunning = false;
   let restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
   const seenIncomingMessageIds = new BoundedIdSet(INCOMING_MESSAGE_DEDUPE_LIMIT);
 
@@ -139,24 +76,56 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
     }
   };
 
-  const enqueuePendingOutgoingMessages = async () => {
-    const rows = [
-      ...(await outgoingMessagesRepository.findMessagesByStatus('pending')),
-      ...(await outgoingMessagesRepository.findMessagesByStatus('sending')),
-    ];
+  const scheduleSender = (delayMs = 0) => {
+    if (stopping) return;
+    if (senderTimer) clearTimeout(senderTimer);
+    senderTimer = setTimeout(() => {
+      senderTimer = null;
+      void runSender();
+    }, Math.max(0, delayMs));
+  };
 
-    for (const row of rows) {
-      await outgoingQueue.add(
-        'send-outgoing-message',
-        { outgoingMessageId: row.id },
-        { jobId: `outgoing-${row.id}` },
-      );
+  const runSender = async () => {
+    if (stopping || senderRunning) return;
+    if (!client || !ircConnected) {
+      scheduleSender(250);
+      return;
     }
-
-    if (rows.length > 0) {
-      logger.info('Requeued pending outgoing messages', { count: rows.length });
+    const waitMs = scheduler.millisecondsUntilNextAttempt();
+    if (waitMs > 0) {
+      scheduleSender(waitMs);
+      return;
+    }
+    senderRunning = true;
+    let nextDelayMs: number | null = null;
+    try {
+      const message = await scheduler.claimNext();
+      if (!message) {
+        const timedDelay = scheduler.nextTimedDelayMs();
+        nextDelayMs = scheduler.getPauseState().length > 0
+          ? 250
+          : Math.min(timedDelay ?? 250, 250);
+        return;
+      }
+      try {
+        if (!message.skipCommandSending) {
+          await client.say(message.channel, message.message);
+        }
+        scheduler.markSent(message);
+      } catch (error) {
+        scheduler.markFailed(message, getErrorMessage(error));
+        logger.error('Failed to send scheduled outgoing message', {
+          id: message.id,
+          message: getErrorMessage(error),
+        });
+      }
+    } finally {
+      senderRunning = false;
+      scheduleSender(nextDelayMs ?? Math.max(10, scheduler.millisecondsUntilNextAttempt()));
     }
   };
+
+  const unsubscribeScheduler = scheduler.onChange(() => scheduleSender());
 
   const scheduleRestart = (reason: string) => {
     if (stopping || restartTimer) {
@@ -189,21 +158,6 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
         void restartClient(`Twitch IRC reconnect stalled: ${reason}`);
       }
     }, IRC_RECONNECT_WATCHDOG_MS);
-  };
-
-  const isTransientIrcSendError = (error: unknown) => {
-    return !ircConnected || getErrorMessage(error) === 'Not connected to server.';
-  };
-
-  const handleOutgoingJob: Parameters<typeof createChatterOutgoingWorker>[0] = async (job) => {
-    await processOutgoingMessage(job.data.outgoingMessageId, {
-      client,
-      ircConnected,
-      isTransientIrcSendError,
-      logger,
-      outgoingMessagesRepository,
-      outgoingMessageRateLimiter,
-    });
   };
 
   const getIrcPassword = async () => {
@@ -251,11 +205,7 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
       clearReconnectWatchdog();
       clearRestartTimer();
 
-      void enqueuePendingOutgoingMessages().catch((error) => {
-        logger.error('Failed to requeue outgoing messages after IRC reconnect', {
-          message: getErrorMessage(error),
-        });
-      });
+      scheduleSender();
     });
 
     nextClient.on('disconnected', (reason: string) => {
@@ -374,8 +324,7 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
         scheduleReconnectWatchdog('initial connect completed without connected event');
       }
 
-      outgoingWorker = createChatterOutgoingWorker(handleOutgoingJob);
-      await enqueuePendingOutgoingMessages();
+      scheduleSender();
     },
     async stop() {
       if (stopping) {
@@ -385,6 +334,11 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
       stopping = true;
       clearReconnectWatchdog();
       clearRestartTimer();
+      if (senderTimer) {
+        clearTimeout(senderTimer);
+        senderTimer = null;
+      }
+      unsubscribeScheduler();
       ircConnected = false;
 
       const connectedClient = client;
@@ -396,13 +350,7 @@ export function createChatterService({ db, logger }: ServiceDependencies) {
           await connectedClient.disconnect();
         }
       } finally {
-        if (outgoingWorker) {
-          await outgoingWorker.close();
-          outgoingWorker = null;
-        }
-
         await incomingQueue.close();
-        await outgoingQueue.close();
       }
     },
   };

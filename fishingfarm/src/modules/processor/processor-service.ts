@@ -2,41 +2,41 @@ import {
   ChatRepository,
   FishingPoliceQuestionsRepository,
   GoodsRepository,
-  OutgoingMessagesRepository,
   StatesRepository,
 } from '../../infra/db/index.js';
 import { StatsDispatcher } from '../../shared/index.js';
 import type { ServiceDependencies } from '../../shared/index.js';
 import {
   createChatterIncomingWorker,
-  createChatterOutgoingQueue,
 } from '../../infra/queue/chat-queues.js';
 import { createOllamaQuestionQueue } from '../../infra/queue/ollama-queues.js';
 import { createHandlersDispatcher } from './handlers/index.js';
 import { toMessageJobData } from './processor-ingress.js';
 import type { HandlerDiscard } from './handlers/handlers-dispatcher.js';
+import type { MessageScheduler } from '../scheduler/index.js';
 
 const STATS_LOG_INTERVAL = 5 * 60 * 1000;
 const STATS_FIELDS = ['received', 'persisted', 'discarded'] as const;
 
-export function createProcessorService({ db, logger }: ServiceDependencies) {
+export function createProcessorService({
+  db,
+  logger,
+  scheduler,
+}: ServiceDependencies & { scheduler: MessageScheduler }) {
   const chatRepository = new ChatRepository(db);
   const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
   const goodsRepository = new GoodsRepository(db);
-  const outgoingMessagesRepository = new OutgoingMessagesRepository(db);
   const statesRepository = new StatesRepository(db);
   const ollamaQuestionQueue = createOllamaQuestionQueue();
-  const outgoingMessageQueue = createChatterOutgoingQueue();
   const stats = new StatsDispatcher({ fields: STATS_FIELDS, logger, interval: STATS_LOG_INTERVAL });
   const dispatcher = createHandlersDispatcher({
     logger,
     ollamaQuestionQueue,
-    outgoingMessageQueue,
+    scheduler,
     repositories: {
       chatRepository,
       fishingPoliceQuestionsRepository,
       goodsRepository,
-      outgoingMessagesRepository,
       statesRepository,
     },
     hooks: {
@@ -70,7 +70,6 @@ export function createProcessorService({ db, logger }: ServiceDependencies) {
 
       await incomingWorker.close();
       await ollamaQuestionQueue.close();
-      await outgoingMessageQueue.close();
     },
   };
 }

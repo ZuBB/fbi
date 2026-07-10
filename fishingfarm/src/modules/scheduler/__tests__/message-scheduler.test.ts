@@ -1,0 +1,203 @@
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+
+import type { AppDatabase } from '../../../infra/db/client.js';
+import { closeInMemoryDatabase, createInMemoryDatabase } from '../../../infra/db/test-utils.js';
+import type { LoggerInstance } from '../../../shared/index.js';
+import { MessageScheduler } from '../message-scheduler.js';
+
+const logger: LoggerInstance = { info() {}, warn() {}, error() {} };
+
+describe('MessageScheduler', () => {
+  let db: AppDatabase;
+  let nowMs: number;
+  let scheduler: MessageScheduler;
+
+  beforeEach(() => {
+    db = createInMemoryDatabase();
+    nowMs = new Date('2026-07-10T10:00:00.000Z').getTime();
+    scheduler = new MessageScheduler(db, logger, () => nowMs);
+  });
+
+  afterEach(() => closeInMemoryDatabase(db));
+
+  test('uses strict urgent prepend and FIFO append', async () => {
+    scheduler.urgent.appendMessage('tail-1');
+    scheduler.urgent.appendMessage('tail-2');
+    scheduler.urgent.prependMessageToHead('head-1');
+    scheduler.urgent.prependMessageToHead('head-2');
+
+    const messages: string[] = [];
+    for (let index = 0; index < 4; index += 1) {
+      const next = await scheduler.claimNext();
+      expect(next).not.toBeNull();
+      messages.push(next!.message);
+      scheduler.markSent(next!);
+      nowMs += 1_000;
+    }
+
+    expect(messages).toEqual(['head-2', 'head-1', 'tail-1', 'tail-2']);
+  });
+
+  test('uses numeric ordinal priority and FIFO ties', async () => {
+    scheduler.ordinal.appendMessage('default');
+    scheduler.ordinal.appendMessage('priority-2-first', 2);
+    scheduler.ordinal.appendMessage('priority-2-second', 2);
+    scheduler.ordinal.appendMessage('priority-0', 0);
+
+    const messages: string[] = [];
+    for (let index = 0; index < 4; index += 1) {
+      const next = await scheduler.claimNext();
+      messages.push(next!.message);
+      scheduler.markSent(next!);
+      nowMs += 1_000;
+    }
+
+    expect(messages).toEqual([
+      'priority-0',
+      'priority-2-first',
+      'priority-2-second',
+      'default',
+    ]);
+  });
+
+  test('reconsiders a due timed message when urgent takes its opportunity', async () => {
+    const scheduledAt = new Date(nowMs);
+    scheduler.timed.scheduleMessage(
+      'timed',
+      { schedule: { type: 'once', at: scheduledAt } },
+      ({ occurrenceId }) => {
+        scheduler.urgent.appendMessage({ message: 'timed', originOccurrenceId: occurrenceId });
+      },
+    );
+    scheduler.urgent.appendMessage('urgent');
+
+    const first = await scheduler.claimNext();
+    expect(first?.message).toBe('urgent');
+    scheduler.markSent(first!);
+    nowMs += 1_000;
+
+    const second = await scheduler.claimNext();
+    expect(second?.message).toBe('timed');
+  });
+
+  test('rejects consecutive duplicate text without consuming the opportunity', async () => {
+    scheduler.ordinal.appendMessage('same', 0);
+    const sent = await scheduler.claimNext();
+    scheduler.markSent(sent!);
+    nowMs += 1_000;
+
+    scheduler.urgent.appendMessage('same');
+    scheduler.ordinal.appendMessage('different', 0);
+
+    const next = await scheduler.claimNext();
+    expect(next?.message).toBe('different');
+    expect(scheduler.urgent.list()).toHaveLength(0);
+  });
+
+  test('cancels a series and derived pending messages by occurrence id', async () => {
+    const occurrence = scheduler.timed.scheduleMessage(
+      'series',
+      { id: 'series-1', schedule: { type: 'series', everySeconds: 1, startAt: new Date(nowMs) } },
+      () => {},
+    );
+    scheduler.urgent.appendMessage({
+      message: 'derived',
+      originOccurrenceId: occurrence.occurrenceId,
+      originSeriesId: 'series-1',
+    });
+
+    expect(scheduler.timed.cancelSeriesByOccurrenceId(occurrence.occurrenceId)).toBe('removed');
+    expect(scheduler.timed.list()).toHaveLength(0);
+    expect(scheduler.urgent.list()).toHaveLength(0);
+    expect(() => scheduler.timed.scheduleMessage(
+      'again',
+      { id: 'series-1', schedule: { type: 'series', everySeconds: 1 } },
+      () => {},
+    )).toThrow('permanently cancelled');
+  });
+
+  test('pause prevents selection until resume', async () => {
+    scheduler.ordinal.appendMessage('waiting');
+    scheduler.pause('maintenance');
+    expect(await scheduler.claimNext()).toBeNull();
+    await scheduler.resume('maintenance');
+    expect((await scheduler.claimNext())?.message).toBe('waiting');
+  });
+
+  test('reconsiders every missed series occurrence within the 15 minute horizon', async () => {
+    const reconsidered: string[] = [];
+    scheduler.timed.scheduleMessage(
+      'series',
+      {
+        id: 'missed-series',
+        schedule: {
+          type: 'series',
+          everySeconds: 60,
+          startAt: new Date(nowMs - 20 * 60_000),
+        },
+      },
+      ({ scheduledAt }) => {
+        reconsidered.push(scheduledAt.toISOString());
+      },
+    );
+
+    const due = await scheduler.claimNext();
+
+    expect(reconsidered).toHaveLength(15);
+    expect(due?.message).toBe('series');
+  });
+
+  test('resumes a pause by reconsidering all occurrences missed during it', async () => {
+    const reconsidered: string[] = [];
+    scheduler.timed.scheduleMessage(
+      'series',
+      {
+        id: 'paused-series',
+        schedule: { type: 'series', everySeconds: 60, startAt: new Date(nowMs + 60_000) },
+      },
+      ({ occurrenceId }) => {
+        reconsidered.push(occurrenceId);
+      },
+    );
+    scheduler.pause('maintenance');
+    nowMs += 3 * 60_000;
+
+    await scheduler.resume('maintenance');
+
+    expect(reconsidered).toHaveLength(3);
+  });
+
+  test('validates ordinal priorities and series seconds', () => {
+    expect(() => scheduler.ordinal.appendMessage('bad', 10 as never)).toThrow('0 through 9');
+    expect(() => scheduler.timed.scheduleMessage(
+      'bad series',
+      { id: 'bad-series', schedule: { type: 'series', everySeconds: 0 } },
+      () => {},
+    )).toThrow('at least 1');
+  });
+
+  test('inspect returns normalized read-only backend state and next candidate', () => {
+    const ordinalId = scheduler.ordinal.appendMessage('ordinary', 2);
+    const urgentId = scheduler.urgent.appendMessage('urgent');
+    scheduler.timed.scheduleMessage(
+      'future',
+      { schedule: { type: 'once', at: new Date(nowMs + 60_000) } },
+      () => {},
+    );
+
+    const inspection = scheduler.inspect();
+
+    expect(inspection.nextCandidate).toMatchObject({ id: urgentId, backend: 'urgent' });
+    expect(inspection.urgent[0]).toMatchObject({ id: urgentId, blockedBy: [] });
+    expect(inspection.ordinal[0]).toMatchObject({
+      id: ordinalId,
+      priority: 2,
+      blockedBy: ['urgent-precedence'],
+    });
+    expect(inspection.timed[0]).toMatchObject({
+      backend: 'timed',
+      blockedBy: ['not-due'],
+    });
+    expect(scheduler.urgent.list()).toHaveLength(1);
+  });
+});

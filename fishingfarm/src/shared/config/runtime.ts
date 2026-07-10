@@ -140,7 +140,6 @@ export const runtimeConfig = {
   queue: {
     prefix: queuePrefix,
     chatterIncoming: `${queuePrefix}.chatter.incoming`,
-    chatterOutgoing: `${queuePrefix}.chatter.outgoing`,
     ollamaQuestions: `${queuePrefix}.ollama.questions`,
   },
 } as const;

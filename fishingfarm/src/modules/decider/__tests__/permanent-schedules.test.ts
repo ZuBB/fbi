@@ -5,10 +5,7 @@ import {
   getNextHourlyCommandRunAtMs,
   getNextHourlyWeatherRunAtMs,
   issuePermanentCommandsDueOnStart,
-  PERMANENT_SCHEDULE_IDS,
-  schedulePermanentSchedules,
 } from '../permanent-schedules.js';
-import { DeciderScheduler, type ScheduledCommandSnapshot } from '../decider-scheduler.js';
 import type { LoggerInstance } from '../../../shared/index.js';
 import { commands as fishingCommands, FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import type { StatesRepository } from '../../../infra/db/index.js';
@@ -67,29 +64,5 @@ describe('permanent schedules', () => {
     await expect(
       calculateCommandRepeatIntervalMs(fishingCommands[FishingCommands.FISHING], statesRepository),
     ).resolves.toBe(1000 * (2 * 60 + 55));
-  });
-
-  test('registers only weather as a permanent schedule', async () => {
-    const nowMs = new Date(2026, 6, 7, 5, 30, 0, 0).getTime();
-    const scheduler = new DeciderScheduler(
-      async (_schedule: ScheduledCommandSnapshot) => {},
-      logger,
-      {
-        nowMs: () => nowMs,
-        setTimeout() {
-          return 1 as unknown as ReturnType<typeof setTimeout>;
-        },
-        clearTimeout() {},
-      },
-    );
-
-    await schedulePermanentSchedules({ scheduler, logger, statesRepository });
-
-    const schedules = scheduler.list();
-
-    expect(schedules).toHaveLength(1);
-    expect(schedules[0]).toMatchObject({
-      id: PERMANENT_SCHEDULE_IDS.hourlyWeather,
-    });
   });
 });

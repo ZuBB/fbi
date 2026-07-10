@@ -1,4 +1,3 @@
-import { createChatterOutgoingQueue } from '../../infra/queue/chat-queues.js';
 import {
   createOllamaQuestionQueue,
   createOllamaQuestionWorker,
@@ -6,7 +5,6 @@ import {
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import {
   FishingPoliceQuestionsRepository,
-  OutgoingMessagesRepository,
   StatesRepository,
 } from '../../infra/db/index.js';
 import type { StatesTable } from '../../infra/db/schema.js';
@@ -14,16 +12,20 @@ import type { ServiceDependencies } from '../../shared/types/service-dependencie
 import {
   createCommandResponseScheduleMemory,
   markIssuedCommandResponseSchedule,
-  syncCommandResponseSchedules,
+  syncMessageSchedulerCommandResponses,
 } from './command-response-schedules.js';
-import { DeciderScheduler } from './decider-scheduler.js';
 import {
   issuePermanentCommandsDueOnStart,
-  schedulePermanentSchedules,
+  schedulePermanentMessageSchedules,
 } from './permanent-schedules.js';
 import { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
 import { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
 import { createFishingPoliceQuestionProcessor } from './fishing-police-question-processor.js';
+import type { MessageScheduler } from '../scheduler/index.js';
+import {
+  FISHING_POLICE_CONFIRMATION_DELAY_MS,
+  FISHING_POLICE_CONFIRMATION_JOB_NAME,
+} from '../../shared/protocol/fishing-police-challenge.js';
 
 const pollInterval = runtimeConfig.decider.pollIntervalMs;
 
@@ -31,12 +33,12 @@ type DeciderStateContext = {
   commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
   logger: ServiceDependencies['logger'];
   states: StatesTable[];
-  scheduler: DeciderScheduler;
+  scheduler: MessageScheduler;
   statesRepository: StatesRepository;
 };
 
 const decideSchedulesFromStates = async (context: DeciderStateContext) => {
-  await syncCommandResponseSchedules({
+  await syncMessageSchedulerCommandResponses({
     logger: context.logger,
     memory: context.commandResponseScheduleMemory,
     scheduler: context.scheduler,
@@ -48,11 +50,13 @@ const decideSchedulesFromStates = async (context: DeciderStateContext) => {
   // the same state does not create duplicate timers.
 };
 
-export function createDeciderService({ db, logger }: ServiceDependencies) {
+export function createDeciderService({
+  db,
+  logger,
+  scheduler: messageScheduler,
+}: ServiceDependencies & { scheduler: MessageScheduler }) {
   const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
   const statesRepository = new StatesRepository(db);
-  const outgoingMessagesRepository = new OutgoingMessagesRepository(db);
-  const outgoingQueue = createChatterOutgoingQueue();
   const ollamaQuestionQueue = createOllamaQuestionQueue();
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let ollamaQuestionWorker: ReturnType<typeof createOllamaQuestionWorker> | null = null;
@@ -63,13 +67,11 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
     message: string,
     options: { skipCommandSending?: boolean } = {},
   ) => {
-    const outgoingMessageId = await outgoingMessagesRepository.createOutgoingMessage({
+    return messageScheduler.ordinal.appendMessage({
       channel: runtimeConfig.chatter.channelUsername,
       skipCommandSending: options.skipCommandSending,
       message,
     });
-
-    await outgoingQueue.add('send-outgoing-message', { outgoingMessageId });
   };
 
   const fishingPoliceAnswerService = new FishingPoliceAnswerService();
@@ -83,24 +85,38 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
     questionsRepository: fishingPoliceQuestionsRepository,
   });
 
-  const scheduler = new DeciderScheduler(async (schedule) => {
-    await enqueueOutgoingMessage(schedule.command, {
-      skipCommandSending: schedule.skipCommandSending,
-    });
-    markIssuedCommandResponseSchedule(commandResponseScheduleMemory, schedule.id);
-
-    logger.info('Issued scheduled command', {
-      scheduleId: schedule.id,
-      command: schedule.command,
-      skipCommandSending: schedule.skipCommandSending,
-      runCount: schedule.runCount + 1,
-    });
-  }, logger);
+  const unsubscribeSent = messageScheduler.onSent((message) => {
+    if (message.originSeriesId) {
+      markIssuedCommandResponseSchedule(commandResponseScheduleMemory, message.originSeriesId);
+    }
+    void (async () => {
+      const sentAt = new Date().toISOString();
+      const matched = await fishingPoliceQuestionsRepository.markQueuedAttemptSent(
+        message.id,
+        sentAt,
+      );
+      if (!matched) return;
+      await ollamaQuestionQueue.add(
+        FISHING_POLICE_CONFIRMATION_JOB_NAME,
+        {
+          addressee: matched.question.addressee,
+          deadlineAt: matched.question.deadline_at,
+          messageId: matched.question.message_id,
+          questionId: matched.question.id,
+          sentAt,
+        },
+        {
+          delay: FISHING_POLICE_CONFIRMATION_DELAY_MS,
+          jobId: `ollama-confirmation-${matched.question.id}-${sentAt.replace(/[^A-Za-z0-9_-]/g, '-')}`,
+        },
+      );
+    })().catch((error) => logger.error('Failed to confirm delivered fishing-police answer', error));
+  });
 
   return {
     async start() {
       await issuePermanentCommandsDueOnStart({ enqueueOutgoingMessage, logger });
-      await schedulePermanentSchedules({ scheduler, logger, statesRepository });
+      schedulePermanentMessageSchedules({ scheduler: messageScheduler, logger });
 
       ollamaQuestionWorker = createOllamaQuestionWorker(
         handleFishingPoliceChallengeJob,
@@ -141,7 +157,7 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
             commandResponseScheduleMemory,
             logger,
             states,
-            scheduler,
+            scheduler: messageScheduler,
             statesRepository,
           });
         } finally {
@@ -164,13 +180,12 @@ export function createDeciderService({ db, logger }: ServiceDependencies) {
         pollTimer = null;
       }
 
-      scheduler.stop();
+      unsubscribeSent();
       if (ollamaQuestionWorker) {
         await ollamaQuestionWorker.close();
         ollamaQuestionWorker = null;
       }
 
-      await outgoingQueue.close();
       await ollamaQuestionQueue.close();
     },
   };

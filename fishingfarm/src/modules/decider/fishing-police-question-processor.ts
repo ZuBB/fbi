@@ -33,7 +33,7 @@ type JobLike = {
 type CreateFishingPoliceQuestionProcessorOptions = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
   deterministicAnswerService?: Pick<FishingPoliceDeterministicAnswerService, 'answer'>;
-  enqueueOutgoingMessage(message: string): Promise<void>;
+  enqueueOutgoingMessage(message: string): Promise<string | void>;
   logger: LoggerInstance;
   now?: () => Date;
   ollamaQuestionQueue: QueueLike;
@@ -189,31 +189,33 @@ export function createFishingPoliceQuestionProcessor({
       return;
     }
 
-    await enqueueOutgoingMessage(answer);
-
-    const sentAt = toIso(now());
+    const outgoingMessageId = await enqueueOutgoingMessage(answer);
 
     await questionsRepository.appendAnswerAttempt(question.id, {
       answer,
       computedAt,
-      sentAt,
-      status: 'sent',
+      outgoingMessageId: outgoingMessageId ?? undefined,
+      sentAt: outgoingMessageId ? undefined : toIso(now()),
+      status: outgoingMessageId ? 'queued' : 'sent',
     });
 
-    await ollamaQuestionQueue.add(
-      FISHING_POLICE_CONFIRMATION_JOB_NAME,
-      {
-        addressee: question.addressee,
-        deadlineAt: question.deadline_at,
-        messageId: question.message_id,
-        questionId: question.id,
-        sentAt,
-      },
-      {
-        delay: FISHING_POLICE_CONFIRMATION_DELAY_MS,
-        jobId: `ollama-confirmation-${question.id}-${toSafeJobIdPart(sentAt)}`,
-      },
-    );
+    if (!outgoingMessageId) {
+      const sentAt = toIso(now());
+      await ollamaQuestionQueue.add(
+        FISHING_POLICE_CONFIRMATION_JOB_NAME,
+        {
+          addressee: question.addressee,
+          deadlineAt: question.deadline_at,
+          messageId: question.message_id,
+          questionId: question.id,
+          sentAt,
+        },
+        {
+          delay: FISHING_POLICE_CONFIRMATION_DELAY_MS,
+          jobId: `ollama-confirmation-${question.id}-${toSafeJobIdPart(sentAt)}`,
+        },
+      );
+    }
 
     logger.info('Answered fishing police question attempt', {
       answer,

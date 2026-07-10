@@ -8,9 +8,9 @@ import {
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands as socialCommands, SocialCommands } from '../../shared/protocol/commands/social.js';
-import { DeciderScheduler } from './decider-scheduler.js';
 import { withCommandSendingPolicy } from './command-sending-policy.js';
 import { calculateCommandRepeatIntervalMs, PERMANENT_SCHEDULE_IDS } from './permanent-schedules.js';
+import type { MessageScheduler } from '../scheduler/index.js';
 
 const COMMAND_SPACING_MS = 2000;
 const MORNING_CUTOFF_HOUR = 7;
@@ -27,11 +27,11 @@ export type CommandResponseScheduleMemory = {
   pendingKeys: Map<string, string>;
 };
 
-type SyncCommandResponseSchedulesOptions = {
+type SyncMessageSchedulerCommandResponsesOptions = {
   logger: LoggerInstance;
   memory: CommandResponseScheduleMemory;
   nowMs?: number;
-  scheduler: DeciderScheduler;
+  scheduler: MessageScheduler;
   states: StatesTable[];
   statesRepository: StatesRepository;
 };
@@ -142,27 +142,18 @@ const getNextRunAtMs = async (
   return dueAtMs <= nowMs ? nowMs + SCHEDULE_SOON_MS + offsetMs : dueAtMs;
 };
 
-export const syncCommandResponseSchedules = async ({
+export const syncMessageSchedulerCommandResponses = async ({
   logger,
   memory,
   nowMs = Date.now(),
   scheduler,
   states,
   statesRepository,
-}: SyncCommandResponseSchedulesOptions) => {
+}: SyncMessageSchedulerCommandResponsesOptions) => {
   for (const rule of rules) {
     const responseState = findCommandResponseState(states, rule.command.id);
     const scheduleKey = getScheduleKey(responseState?.lastResponseAt ?? null);
-
-    if (memory.issuedKeys.get(rule.scheduleId) === scheduleKey) {
-      continue;
-    }
-
-    const currentSchedule = scheduler.list().find((schedule) => schedule.id === rule.scheduleId);
-
-    if (currentSchedule && memory.pendingKeys.get(rule.scheduleId) === scheduleKey) {
-      continue;
-    }
+    if (memory.issuedKeys.get(rule.scheduleId) === scheduleKey) continue;
 
     const nextRunAtMs = await getNextRunAtMs(
       rule,
@@ -170,45 +161,37 @@ export const syncCommandResponseSchedules = async ({
       nowMs,
       statesRepository,
     );
-
-    if (nextRunAtMs === null) {
-      logger.warn('Skipped command response schedule with invalid timestamp', {
-        commandId: rule.command.id,
-        lastResponseAt: responseState?.lastResponseAt,
-      });
-      continue;
-    }
-
-    if (nextRunAtMs > getNextMorningCutoffAtMs(nowMs)) {
-      scheduler.cancel(rule.scheduleId);
+    if (nextRunAtMs === null || nextRunAtMs > getNextMorningCutoffAtMs(nowMs)) {
+      await scheduler.remove(rule.scheduleId);
       memory.pendingKeys.delete(rule.scheduleId);
-      logger.info('Skipped command response schedule after morning cutoff', {
-        commandId: rule.command.id,
-        nextRunAt: formatLocalTimestamp(new Date(nextRunAtMs)),
-      });
       continue;
     }
 
-    const scheduleRunAtMs = Math.max(
-      nextRunAtMs,
-      scheduler.nowMs() + SCHEDULE_SOON_MS,
-    );
-    const schedule = scheduler.runAt(
-      withCommandSendingPolicy(rule.command),
-      new Date(scheduleRunAtMs),
-      {
-        id: rule.scheduleId,
-        replace: true,
-      },
-    );
-
+    const runAtMs = Math.max(nextRunAtMs, nowMs + SCHEDULE_SOON_MS);
+    const current = scheduler.timed.list().find((entry) => entry.id === rule.scheduleId);
+    if (current && memory.pendingKeys.get(rule.scheduleId) === scheduleKey) continue;
+    if (current) {
+      scheduler.timed.reschedule(rule.scheduleId, { type: 'once', at: new Date(runAtMs) });
+    } else {
+      const command = withCommandSendingPolicy(rule.command);
+      scheduler.timed.scheduleMessage(
+        { message: command.text, skipCommandSending: command.skipCommandSending },
+        { id: rule.scheduleId, schedule: { type: 'once', at: new Date(runAtMs) } },
+        ({ occurrenceId }) => {
+          scheduler.urgent.appendMessage({
+            message: command.text,
+            skipCommandSending: command.skipCommandSending,
+            originOccurrenceId: occurrenceId,
+            originSeriesId: rule.scheduleId,
+          });
+        },
+      );
+    }
     memory.pendingKeys.set(rule.scheduleId, scheduleKey);
-
-    logger.info('Scheduled command from response cooldown', {
-      scheduleId: schedule.id,
-      command: schedule.command,
-      nextRunAt: formatLocalTimestamp(new Date(schedule.nextRunAtMs)),
-      lastResponseAt: formatNullableLocalTimestamp(responseState?.lastResponseAt),
+    logger.info('Scheduled command response message', {
+      scheduleId: rule.scheduleId,
+      command: rule.command.text,
+      nextRunAt: formatLocalTimestamp(new Date(runAtMs)),
     });
   }
 };

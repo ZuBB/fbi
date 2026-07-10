@@ -1,10 +1,7 @@
 import { Queue, Worker, type ConnectionOptions, type JobsOptions } from 'bullmq';
 
 import { runtimeConfig } from '../../shared/config/runtime.js';
-import type {
-  IncomingIrcMessageJobData,
-  OutgoingMessageJobData,
-} from '../../shared/protocol/chatter.js';
+import type { IncomingIrcMessageJobData } from '../../shared/protocol/chatter.js';
 
 const defaultJobOptions: JobsOptions = {
   attempts: 3,
@@ -33,26 +30,6 @@ export function createChatterIncomingWorker(
 ) {
   return new Worker<IncomingIrcMessageJobData, unknown, string>(
     runtimeConfig.queue.chatterIncoming,
-    processor,
-    { connection },
-  );
-}
-
-export function createChatterOutgoingQueue() {
-  return new Queue<OutgoingMessageJobData, unknown, string>(
-    runtimeConfig.queue.chatterOutgoing,
-    {
-      connection,
-      defaultJobOptions,
-    },
-  );
-}
-
-export function createChatterOutgoingWorker(
-  processor: ConstructorParameters<typeof Worker<OutgoingMessageJobData, unknown, string>>[1],
-) {
-  return new Worker<OutgoingMessageJobData, unknown, string>(
-    runtimeConfig.queue.chatterOutgoing,
     processor,
     { connection },
   );

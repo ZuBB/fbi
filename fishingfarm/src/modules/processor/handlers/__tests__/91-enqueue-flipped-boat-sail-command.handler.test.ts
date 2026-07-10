@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { OutgoingMessagesRepository } from '../../../../infra/db/index.js';
+import type { MessageScheduler } from '../../../scheduler/index.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import {
@@ -40,51 +40,31 @@ describe('createEnqueueFlippedBoatSailCommandHandler', () => {
   });
 
   test('queues sail command with top priority for configured player', async () => {
-    const rows: Array<{ channel: string; message: string }> = [];
-    const jobs: unknown[] = [];
+    const messages: string[] = [];
     const handler = createEnqueueFlippedBoatSailCommandHandler({
-      outgoingMessagesRepository: {
-        async createOutgoingMessage(row: { channel: string; message: string }) {
-          rows.push(row);
-          return rows.length;
+      scheduler: {
+        urgent: {
+          prependMessageToHead(message: string) {
+            messages.push(message);
+          },
         },
-      } as unknown as OutgoingMessagesRepository,
-      outgoingMessageQueue: {
-        async add(name, data, options) {
-          jobs.push({ name, data, options });
-        },
-      },
+      } as unknown as MessageScheduler,
     });
 
     await handler.handle(createEnvelope());
 
-    expect(rows.map((row) => row.message)).toEqual(['виплисти']);
-    expect(jobs).toEqual([
-      {
-        name: 'send-outgoing-message',
-        data: { outgoingMessageId: 1 },
-        options: { jobId: 'flipped-boat-sail-message-1', priority: 1 },
-      },
-    ]);
+    expect(messages).toEqual(['виплисти']);
   });
 
   test('ignores other players and unrelated messages', async () => {
-    const rows: unknown[] = [];
+    const messages: unknown[] = [];
     const handler = createEnqueueFlippedBoatSailCommandHandler({
-      outgoingMessagesRepository: {
-        async createOutgoingMessage(row: unknown) {
-          rows.push(row);
-          return rows.length;
-        },
-      } as unknown as OutgoingMessagesRepository,
-      outgoingMessageQueue: {
-        async add() {},
-      },
+      scheduler: { urgent: { prependMessageToHead(message: unknown) { messages.push(message); } } } as unknown as MessageScheduler,
     });
 
     await handler.handle(createEnvelope(undefined, '@someoneelse'));
     await handler.handle(createEnvelope('зловив рибу 🚣27/110'));
 
-    expect(rows).toEqual([]);
+    expect(messages).toEqual([]);
   });
 });
