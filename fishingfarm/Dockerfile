@@ -21,5 +21,6 @@ COPY package.json bun.lock ./
 RUN bun install --production --frozen-lockfile
 
 COPY --from=builder /app/dist ./dist
+COPY drizzle ./drizzle
 
 CMD ["bun", "run", "start"]
