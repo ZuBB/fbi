@@ -3,8 +3,10 @@ import { describe, expect, test } from 'bun:test';
 import {
   calculateCommandRepeatIntervalMs,
   getNextHourlyCommandRunAtMs,
+  getInitialHourlyWeatherRunAtMs,
   getNextHourlyWeatherRunAtMs,
   issuePermanentCommandsDueOnStart,
+  shouldIssueWeatherOnStart,
 } from '../permanent-schedules.js';
 import type { LoggerInstance } from '../../../shared/index.js';
 import { commands as fishingCommands, FishingCommands } from '../../../shared/protocol/commands/fishing.js';
@@ -35,7 +37,14 @@ describe('permanent schedules', () => {
     expect(runAtMs).toBe(new Date(2026, 6, 7, 11, 0, 20, 0).getTime());
   });
 
-  test('weather catches up on startup only during minute zero after second 20', async () => {
+  test('weather registration includes the current exact hourly slot', () => {
+    expect(getInitialHourlyWeatherRunAtMs(new Date(2026, 6, 7, 11, 0, 20, 500)))
+      .toBe(new Date(2026, 6, 7, 11, 0, 20, 0).getTime());
+    expect(getInitialHourlyWeatherRunAtMs(new Date(2026, 6, 7, 11, 0, 21, 0)))
+      .toBe(new Date(2026, 6, 7, 12, 0, 20, 0).getTime());
+  });
+
+  test('weather startup issue excludes the five minutes before the hourly slot', async () => {
     const messages: string[] = [];
     const enqueueOutgoingMessage = async (message: string) => {
       messages.push(message);
@@ -44,20 +53,28 @@ describe('permanent schedules', () => {
     await issuePermanentCommandsDueOnStart({
       enqueueOutgoingMessage,
       logger,
-      now: new Date(2026, 6, 7, 10, 0, 19, 0),
+      now: new Date(2026, 6, 7, 10, 55, 19, 0),
     });
     await issuePermanentCommandsDueOnStart({
       enqueueOutgoingMessage,
       logger,
-      now: new Date(2026, 6, 7, 10, 0, 20, 0),
+      now: new Date(2026, 6, 7, 10, 55, 20, 0),
     });
     await issuePermanentCommandsDueOnStart({
       enqueueOutgoingMessage,
       logger,
-      now: new Date(2026, 6, 7, 10, 1, 0, 0),
+      now: new Date(2026, 6, 7, 11, 0, 20, 0),
+    });
+    await issuePermanentCommandsDueOnStart({
+      enqueueOutgoingMessage,
+      logger,
+      now: new Date(2026, 6, 7, 11, 0, 21, 0),
     });
 
-    expect(messages).toEqual(['!погода']);
+    expect(messages).toEqual(['!погода', '!погода']);
+    expect(shouldIssueWeatherOnStart(new Date(2026, 6, 7, 10, 59, 59, 0))).toBe(false);
+    expect(shouldIssueWeatherOnStart(new Date(2026, 6, 7, 11, 0, 20, 0))).toBe(false);
+    expect(shouldIssueWeatherOnStart(new Date(2026, 6, 7, 11, 0, 21, 0))).toBe(true);
   });
 
   test('temporarily overrides fishing repeat interval', async () => {

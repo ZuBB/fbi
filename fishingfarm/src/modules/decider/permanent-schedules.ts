@@ -50,8 +50,28 @@ export const getNextHourlyWeatherRunAtMs = (now = new Date()) => {
   return next.getTime();
 };
 
-const shouldIssueWeatherOnStart = (now = new Date()) => {
-  return now.getMinutes() === HOURLY_COMMAND_MINUTE && now.getSeconds() >= WEATHER_COMMAND_SECOND;
+export const getInitialHourlyWeatherRunAtMs = (now = new Date()) => {
+  const next = new Date(now);
+  next.setMinutes(HOURLY_COMMAND_MINUTE, WEATHER_COMMAND_SECOND, 0);
+
+  const isCurrentHourlySlot = now.getMinutes() === HOURLY_COMMAND_MINUTE &&
+    now.getSeconds() === WEATHER_COMMAND_SECOND;
+  if (next.getTime() < now.getTime() && !isCurrentHourlySlot) {
+    next.setHours(next.getHours() + 1);
+  }
+
+  return next.getTime();
+};
+
+export const shouldIssueWeatherOnStart = (now = new Date()) => {
+  const minute = now.getMinutes();
+  const second = now.getSeconds();
+  const isBeforeHourlySlot = minute >= 56 || (
+    minute === 55 && second >= WEATHER_COMMAND_SECOND
+  );
+  const isAtHourlySlot = minute === HOURLY_COMMAND_MINUTE && second <= WEATHER_COMMAND_SECOND;
+
+  return !isBeforeHourlySlot && !isAtHourlySlot;
 };
 
 const getCommandCooldownModifier = async (
@@ -99,7 +119,7 @@ export const schedulePermanentMessageSchedules = ({
         schedule: {
           type: 'series',
           everySeconds: 60 * 60,
-          startAt: new Date(getNextHourlyWeatherRunAtMs()),
+          startAt: new Date(getInitialHourlyWeatherRunAtMs()),
         },
       },
       ({ occurrenceId, seriesId }) => {
@@ -116,10 +136,11 @@ export const schedulePermanentMessageSchedules = ({
       scheduleId: schedule.id,
       nextRunAt: formatLocalTimestamp(schedule.nextAt),
     });
+    return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('permanently cancelled')) {
       logger.info('Skipped permanently cancelled hourly weather series');
-      return;
+      return false;
     }
     throw error;
   }
@@ -131,7 +152,7 @@ export const issuePermanentCommandsDueOnStart = async ({
   now = new Date(),
 }: StartupPermanentCommandsOptions) => {
   if (!shouldIssueWeatherOnStart(now)) {
-    return;
+    return false;
   }
 
   const hourKey = formatLocalHourKey(now);
@@ -146,4 +167,5 @@ export const issuePermanentCommandsDueOnStart = async ({
     command: commands[OthersCommands.WEATHER].text,
     hour: hourKey,
   });
+  return true;
 };

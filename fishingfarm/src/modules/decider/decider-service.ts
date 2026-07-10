@@ -15,7 +15,9 @@ import {
   syncMessageSchedulerCommandResponses,
 } from './command-response-schedules.js';
 import {
+  getNextHourlyWeatherRunAtMs,
   issuePermanentCommandsDueOnStart,
+  PERMANENT_SCHEDULE_IDS,
   schedulePermanentMessageSchedules,
 } from './permanent-schedules.js';
 import { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
@@ -115,8 +117,23 @@ export function createDeciderService({
 
   return {
     async start() {
-      await issuePermanentCommandsDueOnStart({ enqueueOutgoingMessage, logger });
-      schedulePermanentMessageSchedules({ scheduler: messageScheduler, logger });
+      const weatherSeriesActive = schedulePermanentMessageSchedules({
+        scheduler: messageScheduler,
+        logger,
+      });
+      if (weatherSeriesActive) {
+        const issuedWeather = await issuePermanentCommandsDueOnStart({
+          enqueueOutgoingMessage,
+          logger,
+        });
+        if (issuedWeather) {
+          messageScheduler.timed.reschedule(PERMANENT_SCHEDULE_IDS.hourlyWeather, {
+            type: 'series',
+            everySeconds: 60 * 60,
+            startAt: new Date(getNextHourlyWeatherRunAtMs()),
+          });
+        }
+      }
 
       ollamaQuestionWorker = createOllamaQuestionWorker(
         handleFishingPoliceChallengeJob,
