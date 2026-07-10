@@ -9,7 +9,7 @@ import type { MessageScheduler } from '../scheduler/index.js';
 const HOURLY_COMMAND_MINUTE = 0;
 const HOURLY_COMMAND_SECOND = 1;
 const WEATHER_COMMAND_SECOND = 20;
-const TEMPORARY_FISHING_COMMAND_COOLDOWN_MS = 1000 * (2 * 60 + 55);
+const TEMPORARY_FISHING_COMMAND_COOLDOWN_MS = 1000 * (3 * 60 + 25);
 
 export const PERMANENT_SCHEDULE_IDS = {
   hourlyWeather: 'hourly-weather',
