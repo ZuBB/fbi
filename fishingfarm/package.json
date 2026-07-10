@@ -1,6 +1,6 @@
 {
   "name": "fishingfarm",
-  "version": "1.0.50",
+  "version": "0.1.99",
   "private": true,
   "type": "module",
   "scripts": {
