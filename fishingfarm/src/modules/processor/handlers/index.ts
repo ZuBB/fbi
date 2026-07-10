@@ -2,7 +2,6 @@ import {
   ChatRepository,
   FishingPoliceQuestionsRepository,
   GoodsRepository,
-  OutgoingMessagesRepository,
   StatesRepository,
 } from '../../../infra/db/index.js';
 import type { MessageHandler } from './_handler.interface.js';
@@ -25,12 +24,14 @@ import { createEnqueueFullBoatDumpCommandsHandler } from './91-enqueue-full-boat
 import { createEnqueueFlippedBoatSailCommandHandler } from './91-enqueue-flipped-boat-sail-command.handler.js';
 import { createSaveMarketGoodsHandler } from './91-save-market-goods.handler.js';
 import { createSaveStateHandler } from './91-save-state.handler.js';
+import { createControlMessageSchedulerHandler } from './91-control-message-scheduler.handler.js';
 import {
   HandlersDispatcher,
   type HandlersDispatcherHooks,
 } from './handlers-dispatcher.js';
 import type { FishingPoliceQuestionJobData } from '../../../shared/protocol/fishing-police-challenge.js';
 import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { MessageScheduler } from '../../scheduler/index.js';
 
 type CreateHandlersDispatcherOptions = {
   hooks?: HandlersDispatcherHooks;
@@ -42,29 +43,21 @@ type CreateHandlersDispatcherOptions = {
       options: { jobId: string },
     ): Promise<unknown>;
   };
-  outgoingMessageQueue: {
-    add(
-      name: string,
-      data: { outgoingMessageId: number },
-      options: { jobId: string; priority: number },
-    ): Promise<unknown>;
-  };
+  scheduler: MessageScheduler;
   repositories: {
     chatRepository: ChatRepository;
     fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
     goodsRepository: GoodsRepository;
-    outgoingMessagesRepository: OutgoingMessagesRepository;
     statesRepository: StatesRepository;
   };
 };
 
 export function createHandlersDispatcher(options: CreateHandlersDispatcherOptions) {
-  const { hooks, logger, ollamaQuestionQueue, outgoingMessageQueue, repositories } = options;
+  const { hooks, logger, ollamaQuestionQueue, scheduler, repositories } = options;
   const {
     chatRepository,
     fishingPoliceQuestionsRepository,
     goodsRepository,
-    outgoingMessagesRepository,
     statesRepository,
   } = repositories;
   const handlers: MessageHandler[] = [
@@ -91,15 +84,14 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     // Temporary processor-side command enqueue; move to decider once boat load is stateful.
     createEnqueueFullBoatDumpCommandsHandler({
       logger,
-      outgoingMessageQueue,
-      outgoingMessagesRepository,
+      scheduler,
     }),
     // Temporary flipped-boat recovery; move to decider once boat/location state exists.
     createEnqueueFlippedBoatSailCommandHandler({
       logger,
-      outgoingMessageQueue,
-      outgoingMessagesRepository,
+      scheduler,
     }),
+    createControlMessageSchedulerHandler({ logger, scheduler }),
     createSaveMarketGoodsHandler({ goodsRepository, logger }),
     createSaveInventoryGoodsHandler({ goodsRepository, logger }),
     createSaveCommandResponseStateHandler({ statesRepository }),

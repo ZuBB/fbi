@@ -4,7 +4,7 @@ import type { CommandDefinition } from '../../shared/protocol/commands/command-d
 import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands, OthersCommands } from '../../shared/protocol/commands/others.js';
 import { withCommandSendingPolicy } from './command-sending-policy.js';
-import { DeciderScheduler, duration } from './decider-scheduler.js';
+import type { MessageScheduler } from '../scheduler/index.js';
 
 const HOURLY_COMMAND_MINUTE = 0;
 const HOURLY_COMMAND_SECOND = 1;
@@ -17,17 +17,11 @@ export const PERMANENT_SCHEDULE_IDS = {
   repeatExplorationUntilMorning: 'repeat-exploration-until-morning',
 } as const;
 
-type PermanentSchedulesOptions = {
-  scheduler: DeciderScheduler;
-  logger: LoggerInstance;
-  statesRepository: StatesRepository;
-};
-
 type StartupPermanentCommandsOptions = {
   enqueueOutgoingMessage: (
     message: string,
     options?: { skipCommandSending?: boolean },
-  ) => Promise<void>;
+  ) => Promise<string | void>;
   logger: LoggerInstance;
   now?: Date;
 };
@@ -86,25 +80,49 @@ export const calculateCommandRepeatIntervalMs = async (
   return Math.floor(intervalMs);
 };
 
-export const schedulePermanentSchedules = async ({
+export const schedulePermanentMessageSchedules = ({
   scheduler,
   logger,
-  statesRepository: _statesRepository,
-}: PermanentSchedulesOptions) => {
-  const schedule = scheduler.repeatEvery(
-    withCommandSendingPolicy(commands[OthersCommands.WEATHER]),
-    duration.hours(1),
-    {
-      id: PERMANENT_SCHEDULE_IDS.hourlyWeather,
-      replace: true,
-      startAt: new Date(getNextHourlyWeatherRunAtMs()),
-    },
-  );
+}: {
+  scheduler: MessageScheduler;
+  logger: LoggerInstance;
+}) => {
+  const command = withCommandSendingPolicy(commands[OthersCommands.WEATHER]);
+  try {
+    const schedule = scheduler.timed.scheduleMessage(
+      {
+        message: command.text,
+        skipCommandSending: command.skipCommandSending,
+      },
+      {
+        id: PERMANENT_SCHEDULE_IDS.hourlyWeather,
+        schedule: {
+          type: 'series',
+          everySeconds: 60 * 60,
+          startAt: new Date(getNextHourlyWeatherRunAtMs()),
+        },
+      },
+      ({ occurrenceId, seriesId }) => {
+        scheduler.urgent.appendMessage({
+          message: command.text,
+          skipCommandSending: command.skipCommandSending,
+          originOccurrenceId: occurrenceId,
+          originSeriesId: seriesId,
+        });
+      },
+    );
 
-  logger.info('Scheduled hourly weather command', {
-    scheduleId: schedule.id,
-    nextRunAt: formatLocalTimestamp(new Date(schedule.nextRunAtMs)),
-  });
+    logger.info('Scheduled hourly weather message', {
+      scheduleId: schedule.id,
+      nextRunAt: formatLocalTimestamp(schedule.nextAt),
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('permanently cancelled')) {
+      logger.info('Skipped permanently cancelled hourly weather series');
+      return;
+    }
+    throw error;
+  }
 };
 
 export const issuePermanentCommandsDueOnStart = async ({

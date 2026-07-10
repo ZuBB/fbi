@@ -167,6 +167,29 @@ export class FishingPoliceQuestionsRepository {
     return true;
   }
 
+  async markQueuedAttemptSent(outgoingMessageId: string, sentAt: string) {
+    const rows = await this.db
+      .select()
+      .from(fishingPoliceQuestions)
+      .where(eq(fishingPoliceQuestions.status, 'pending'));
+
+    for (const question of rows) {
+      const answers = parseAnswers(question.answers);
+      const index = answers.findIndex((answer) => {
+        return answer.status === 'queued' && answer.outgoingMessageId === outgoingMessageId;
+      });
+      if (index === -1) continue;
+      answers[index] = { ...answers[index]!, status: 'sent', sentAt };
+      await this.db
+        .update(fishingPoliceQuestions)
+        .set({ answers: JSON.stringify(answers) })
+        .where(eq(fishingPoliceQuestions.id, question.id));
+      return { question, answer: answers[index]! };
+    }
+
+    return null;
+  }
+
   async markLatestPendingQuestionAnsweredForAddressee(
     addressee: string,
     closedAt: string,

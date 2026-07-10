@@ -9,6 +9,7 @@ import { createControlService } from './modules/control/control-service.js';
 import { createDeciderService } from './modules/decider/decider-service.js';
 import { createProcessorService } from './modules/processor/processor-service.js';
 import { createTokenManagerService } from './modules/token-manager/token-manager-service.js';
+import { MessageScheduler } from './modules/scheduler/index.js';
 import {
   createLogger,
   ensureDirectory,
@@ -25,7 +26,7 @@ type RuntimeService = {
 
 type RuntimeServiceFactory = {
   name: string;
-  create(db: AppDatabase): ServiceLifecycle;
+  create(db: AppDatabase, scheduler: MessageScheduler): ServiceLifecycle;
 };
 
 const createServiceFactories = (): RuntimeServiceFactory[] => [
@@ -35,15 +36,15 @@ const createServiceFactories = (): RuntimeServiceFactory[] => [
   },
   {
     name: 'processor',
-    create: (db) => createProcessorService({ db, logger: createLogger('PROC') }),
+    create: (db, scheduler) => createProcessorService({ db, logger: createLogger('PROC'), scheduler }),
   },
   {
     name: 'decider',
-    create: (db) => createDeciderService({ db, logger: createLogger('DECIDER') }),
+    create: (db, scheduler) => createDeciderService({ db, logger: createLogger('DECIDER'), scheduler }),
   },
   {
     name: 'chatter',
-    create: (db) => createChatterService({ db, logger: createLogger('CHAT') }),
+    create: (db, scheduler) => createChatterService({ db, logger: createLogger('CHAT'), scheduler }),
   },
   {
     name: 'control websocket',
@@ -76,6 +77,7 @@ export async function bootstrapUnifiedRuntime() {
   }
 
   const startedServices: RuntimeService[] = [];
+  const scheduler = new MessageScheduler(db, createLogger('SCHEDULER'));
   let shuttingDown = false;
 
   const shutdown = async (signal: string, exitCode = 0) => {
@@ -97,7 +99,7 @@ export async function bootstrapUnifiedRuntime() {
   try {
     for (const factory of createServiceFactories()) {
       logger.info('Starting service', { service: factory.name });
-      const service = factory.create(db);
+      const service = factory.create(db, scheduler);
 
       try {
         await service.start();
