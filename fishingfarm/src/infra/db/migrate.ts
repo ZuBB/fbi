@@ -295,6 +295,7 @@ const repairMessageSchedulerSchema = (sqlite: Database) => {
   if (!hasTable(sqlite, 'outgoing_messages')) return;
   const columns = new Set(getTableColumns(sqlite, 'outgoing_messages'));
   const additions = [
+    ['skip_command_sending', 'integer DEFAULT 0 NOT NULL'],
     ['backend', "text DEFAULT 'ordinal' NOT NULL"],
     ['priority', 'integer DEFAULT 5 NOT NULL'],
     ['queue_position', 'integer DEFAULT 0 NOT NULL'],

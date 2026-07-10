@@ -232,6 +232,26 @@ describe('runDatabaseMigrations', () => {
     });
   });
 
+  test('repairs outgoing messages created before skip_command_sending existed', () => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run('ALTER TABLE outgoing_messages DROP COLUMN skip_command_sending');
+
+    runDatabaseMigrations(db);
+
+    expect(getColumnNames(db.$client, 'outgoing_messages')).toContain(
+      'skip_command_sending',
+    );
+    const column = db.$client
+      .query<
+        { name: string; notnull: number; dflt_value: string | null },
+        []
+      >('PRAGMA table_info(outgoing_messages)')
+      .all()
+      .find(({ name }) => name === 'skip_command_sending');
+    expect(column).toMatchObject({ notnull: 1, dflt_value: '0' });
+  });
+
   test('rejects an older partial custom schema', () => {
     db = createDrizzleDatabase(new Database(':memory:'));
     db.$client.run(`
