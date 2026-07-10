@@ -171,6 +171,11 @@ export function createFishingPoliceQuestionProcessor({
     const answer = deterministicAnswer && !rejectedAnswers.includes(deterministicAnswer.answer)
       ? deterministicAnswer.answer
       : await answerService.answer(question.question, rejectedAnswers);
+
+    if (rejectedAnswers.includes(answer)) {
+      throw new Error(`Fishing police answer was already rejected: ${answer}`);
+    }
+
     const computedAt = toIso(now());
 
     if (question.addressee !== ownAddressee) {
@@ -191,16 +196,17 @@ export function createFishingPoliceQuestionProcessor({
 
     const outgoingMessageId = await enqueueOutgoingMessage(answer);
 
+    const sentAt = outgoingMessageId ? undefined : toIso(now());
+
     await questionsRepository.appendAnswerAttempt(question.id, {
       answer,
       computedAt,
       outgoingMessageId: outgoingMessageId ?? undefined,
-      sentAt: outgoingMessageId ? undefined : toIso(now()),
+      sentAt,
       status: outgoingMessageId ? 'queued' : 'sent',
     });
 
-    if (!outgoingMessageId) {
-      const sentAt = toIso(now());
+    if (!outgoingMessageId && sentAt) {
       await ollamaQuestionQueue.add(
         FISHING_POLICE_CONFIRMATION_JOB_NAME,
         {

@@ -117,7 +117,7 @@ describe('createEnqueueOllamaQuestionHandler', () => {
     expect(jobs).toEqual([]);
   });
 
-  if (process.env.RUN_OLLAMA_TESTS === '1') {
+  if (process.env.RUN_OLLAMA_INTEGRATION_TESTS === '1') {
     test(
       'answers queued fishing police questions with real local Ollama',
       async () => {
@@ -134,6 +134,12 @@ describe('createEnqueueOllamaQuestionHandler', () => {
         await handler.handle(
           createEnvelope(
             BotsMessageType.FISHING_POLICE,
+            '🚔🐟 @gazdazubb, яка буква пропущена: «Щ_КА»? 1)е 2)і 3)о 4)а 5)у Відповідь: !<номер> (3 хв)',
+          ),
+        );
+        await handler.handle(
+          createEnvelope(
+            BotsMessageType.FISHING_POLICE,
             '🚔🐟 @gazdazubb, капітан Судаков питає: 3 разів по 6 — скільки? Відповідь: !<число>',
           ),
         );
@@ -144,8 +150,9 @@ describe('createEnqueueOllamaQuestionHandler', () => {
           ),
         );
 
-        await expect(answerService.answer(jobs[0]!.data.question)).resolves.toBe('!18');
-        await expect(answerService.answer(jobs[1]!.data.question)).resolves.toBe('!4');
+        await expect(answerService.answer(jobs[0]!.data.question)).resolves.toBe('!5');
+        await expect(answerService.answer(jobs[1]!.data.question)).resolves.toBe('!18');
+        await expect(answerService.answer(jobs[2]!.data.question)).resolves.toBe('!4');
       },
       180_000,
     );

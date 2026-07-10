@@ -156,6 +156,7 @@ describe('GoodsRepository', () => {
       >(`
         SELECT raw_segment, seen_count, first_seen_at, first_seen_in, last_seen_at
         FROM goods_catalog_candidates
+        WHERE candidate_key = 'inventory|🧪|'
       `)
       .all();
 

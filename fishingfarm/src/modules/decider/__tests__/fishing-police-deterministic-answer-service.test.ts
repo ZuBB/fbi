@@ -25,6 +25,17 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
+  test('answers the observed crucian carp missing-letter puzzle', async () => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      '🚔🐟 @gazdazubb, яка буква пропущена: «КА_АСЬ»? 1)р 2)т 3)л 4)н 5)м Відповідь: !<номер> (3 хв)',
+    )).resolves.toEqual({
+      answer: '!1',
+      puzzleType: 'missing-letter',
+    });
+  });
+
   test('returns known unscrambled words', async () => {
     const service = new FishingPoliceDeterministicAnswerService();
 
@@ -47,6 +58,17 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
+  test('answers the observed anchor unscramble puzzle', async () => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      '🚔🐟 @gazdazubb, перевірка кмітливості! Розбери слово «яірк» — які букви переплутані? Відповідь: !<слово> (3 хв)',
+    )).resolves.toEqual({
+      answer: '!якір',
+      puzzleType: 'unscramble',
+    });
+  });
+
   test('computes observed arithmetic templates exactly', async () => {
     const service = new FishingPoliceDeterministicAnswerService();
 
@@ -63,6 +85,61 @@ describe('FishingPoliceDeterministicAnswerService', () => {
 
     await expect(service.answer(
       'тест! Що НЕ планета: 1)Земля 2)Уран 3)Нептун 4)Меркурій 5)Табуретка? Відповідь: !<номер>',
+    )).resolves.toEqual({
+      answer: '!5',
+      puzzleType: 'category-exclusion',
+    });
+  });
+
+  test('answers the observed animal category exclusion puzzle', async () => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      '🚔🐟 @gazdazubb, тест! Що НЕ тварина: 1)Лисиця 2)Заєць 3)Ведмідь 4)Вовк 5)Лампа? Відповідь: !<номер> (3 хв)',
+    )).resolves.toEqual({
+      answer: '!5',
+      puzzleType: 'category-exclusion',
+    });
+  });
+
+  test('answers the observed color category exclusion puzzle', async () => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      '🚔🐟 @gazdazubb, тест! Що НЕ колір: 1)Білий 2)Ложка 3)Чорний 4)Сірий 5)Рожевий? Відповідь: !<номер> (3 хв)',
+    )).resolves.toEqual({
+      answer: '!2',
+      puzzleType: 'category-exclusion',
+    });
+  });
+
+  test('answers the observed flying category exclusion puzzle', async () => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      '🚔🐟 @gazdazubb, тест! Що НЕ літає: 1)Голуб 2)Горобець 3)Камінь 4)Ворона 5)Орел? Відповідь: !<номер> (3 хв)',
+    )).resolves.toEqual({
+      answer: '!3',
+      puzzleType: 'category-exclusion',
+    });
+  });
+
+  test('answers the observed clothing category exclusion puzzle', async () => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      '🚔🐟 @gazdazubb, тест! Що НЕ одяг: 1)Пальто 2)Светр 3)Футболка 4)Каструля 5)Шарф? Відповідь: !<номер> (3 хв)',
+    )).resolves.toEqual({
+      answer: '!4',
+      puzzleType: 'category-exclusion',
+    });
+  });
+
+  test('answers the observed domestic animal category exclusion puzzle', async () => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      '🚔🐟 @gazdazubb, тест! Що НЕ тварина: 1)Кіт 2)Собака 3)Корова 4)Кінь 5)Стіл? Відповідь: !<номер> (3 хв)',
     )).resolves.toEqual({
       answer: '!5',
       puzzleType: 'category-exclusion',

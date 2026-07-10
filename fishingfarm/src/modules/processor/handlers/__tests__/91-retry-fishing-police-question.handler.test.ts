@@ -90,7 +90,7 @@ describe('createRetryFishingPoliceQuestionHandler', () => {
       },
     ]);
     expect((jobs[0] as { options: { delay: number; jobId: string } }).options).toMatchObject({
-      delay: 3_000,
+      delay: 0,
     });
     expect((jobs[0] as { options: { jobId: string } }).options.jobId).not.toContain(':');
   });

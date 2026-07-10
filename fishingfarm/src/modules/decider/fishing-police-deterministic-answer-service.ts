@@ -36,6 +36,7 @@ const MISSING_LETTER_WORDS = new Map([
   ['В_ГОР', 'ВУГОР'],
   ['С_ДАК', 'СУДАК'],
   ['ФО_ЕЛЬ', 'ФОРЕЛЬ'],
+  ['КА_АСЬ', 'КАРАСЬ'],
 ]);
 
 const UNSCRAMBLE_WORDS = [
@@ -49,6 +50,7 @@ const UNSCRAMBLE_WORDS = [
   'карась',
   'налим',
   'рибак',
+  'якір',
   'краб',
   'краби',
   'сом',
@@ -68,6 +70,11 @@ const CATEGORY_EXCLUSION_WORDS = new Set([
   'ключ',
   'дах',
   'мітла',
+  'лампа',
+  'ложка',
+  'камінь',
+  'каструля',
+  'стіл',
 ]);
 
 const FISHING_WORDS = new Set([
@@ -81,6 +88,7 @@ const FISHING_WORDS = new Set([
   'карась',
   'налим',
   'рибак',
+  'якір',
   'краб',
   'краби',
   'сом',

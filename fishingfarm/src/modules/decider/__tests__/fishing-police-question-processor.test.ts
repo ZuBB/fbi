@@ -91,13 +91,13 @@ describe('createFishingPoliceQuestionProcessor', () => {
     return { outgoing, processor, queuedJobs, rejectedAnswerCalls };
   };
 
-  test('calculates fibonacci retry delay with required message spacing', () => {
+  test('retries immediately after the six-second confirmation window', () => {
     expect([1, 2, 3, 4, 5].map(getFishingPoliceRetryDelayMs)).toEqual([
-      3_000,
-      4_000,
-      5_000,
-      7_000,
-      10_000,
+      0,
+      0,
+      0,
+      0,
+      0,
     ]);
   });
 
@@ -212,7 +212,7 @@ describe('createFishingPoliceQuestionProcessor', () => {
     });
 
     expect(retry).toBeDefined();
-    expect(retry!.options.delay).toBe(3_000);
+    expect(retry!.options.delay).toBe(0);
 
     await processor({
       data: retry!.data,
@@ -296,7 +296,7 @@ describe('createFishingPoliceQuestionProcessor', () => {
     const retry = queuedJobs.find((job) => {
       return job.name === FISHING_POLICE_QUESTION_JOB_NAME;
     });
-    expect(retry!.options.delay).toBe(3_000);
+    expect(retry!.options.delay).toBe(0);
 
     await processor({
       data: retry!.data,
@@ -305,6 +305,38 @@ describe('createFishingPoliceQuestionProcessor', () => {
 
     expect(outgoing).toEqual(['!3', '!4']);
     expect(rejectedAnswerCalls).toEqual([['!3']]);
+  });
+
+  test('does not send an answer that was already rejected', async () => {
+    const { outgoing, processor, queuedJobs } = createProcessor(['!4', '!4']);
+
+    await processor({
+      data: questionJobData(),
+      name: FISHING_POLICE_QUESTION_JOB_NAME,
+    });
+
+    const row = await repository.findQuestionByMessageId('message-@gazdazubb');
+    const sentAt = repository.parseAnswers(row!)[0]!.sentAt!;
+
+    currentTime = new Date('2026-07-07T03:05:13.000Z');
+    await processor({
+      data: {
+        addressee: '@gazdazubb',
+        deadlineAt: row!.deadline_at,
+        messageId: row!.message_id,
+        questionId: row!.id,
+        sentAt,
+      },
+      name: FISHING_POLICE_CONFIRMATION_JOB_NAME,
+    });
+
+    const retry = queuedJobs.find((job) => job.name === FISHING_POLICE_QUESTION_JOB_NAME);
+
+    await expect(processor({
+      data: retry!.data,
+      name: retry!.name,
+    })).rejects.toThrow('Fishing police answer was already rejected: !4');
+    expect(outgoing).toEqual(['!4']);
   });
 
   test('does not retry answered questions', async () => {
