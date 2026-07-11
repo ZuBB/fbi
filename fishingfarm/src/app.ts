@@ -99,7 +99,7 @@ export async function bootstrapUnifiedRuntime() {
 
   try {
     for (const factory of createServiceFactories()) {
-      logger.info('Starting service', { service: factory.name });
+      logger.info(`Starting service: ${factory.name}`);
       const service = factory.create(db, scheduler);
 
       try {
@@ -120,7 +120,7 @@ export async function bootstrapUnifiedRuntime() {
       }
 
       startedServices.push({ name: factory.name, service });
-      logger.info('Started service', { service: factory.name });
+      logger.info(`Started service: ${factory.name}`);
     }
   } catch (error) {
     logger.error('Unified runtime startup failed', error);
