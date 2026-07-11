@@ -20,6 +20,15 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
+    "docker:build": "docker compose -f compose.prod.yaml build",
+    "docker:start": "docker compose -f compose.prod.yaml up -d --remove-orphans",
+    "docker:deploy": "docker compose -f compose.prod.yaml up -d --build --remove-orphans",
+    "docker:restart": "docker compose -f compose.prod.yaml restart",
+    "docker:stop": "docker compose -f compose.prod.yaml stop",
+    "docker:down": "docker compose -f compose.prod.yaml down",
+    "docker:logs": "docker compose -f compose.prod.yaml logs -f --tail=200",
+    "docker:status": "docker compose -f compose.prod.yaml ps",
+    "docker:config": "docker compose -f compose.prod.yaml config",
     "test": "echo \"Error: no test specified\" && exit 1"
   }
 }
