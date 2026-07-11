@@ -10,8 +10,8 @@
     "dev:main": "bun run --watch src/main.ts",
     "start": "bun run dist/main.js",
     "start:main": "bun run dist/main.js",
-    "test": "bun test src",
-    "test:ollama": "RUN_OLLAMA_INTEGRATION_TESTS=1 bun test src/modules/processor/handlers/__tests__/91-enqueue-ollama-question.handler.test.ts",
+    "test": "bun test src --path-ignore-patterns='**/*.ollama.test.ts'",
+    "test:ollama": "bun test src/modules/processor/handlers/__tests__/91-enqueue-ollama-question.ollama.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

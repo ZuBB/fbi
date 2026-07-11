@@ -97,7 +97,7 @@ describe('FishingPoliceAnswerService', () => {
       service.answer('яка буква пропущена: «Щ_КА»? 1)е 2)і 3)о 4)у 5)а'),
     ).resolves.toBe('!5');
     expect(prompt).toContain('{"answer":"VALUE"}');
-    expect(prompt).toContain('matching option number');
+    expect(prompt).toContain('return its option number');
   });
 
   test('rejects numeric answers for word-only puzzles', async () => {

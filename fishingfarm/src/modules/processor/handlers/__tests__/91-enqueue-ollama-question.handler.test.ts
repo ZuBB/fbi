@@ -3,7 +3,6 @@ import { describe, expect, test } from 'bun:test';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import { FishingPoliceAnswerService } from '../../../decider/fishing-police-answer-service.js';
 import {
   createEnqueueOllamaQuestionHandler,
   normalizeFishingPoliceQuestion,
@@ -117,46 +116,4 @@ describe('createEnqueueOllamaQuestionHandler', () => {
     expect(jobs).toEqual([]);
   });
 
-  if (process.env.RUN_OLLAMA_INTEGRATION_TESTS === '1') {
-    test(
-      'answers queued fishing police questions with real local Ollama',
-      async () => {
-        const jobs: Array<{ data: { question: string } }> = [];
-        const handler = createEnqueueOllamaQuestionHandler({
-          ollamaQuestionQueue: {
-            async add(_name, data) {
-              jobs.push({ data });
-            },
-          },
-        });
-        const answerService = new FishingPoliceAnswerService();
-
-        await handler.handle(
-          createEnvelope(
-            BotsMessageType.FISHING_POLICE,
-            '🚔🐟 @gazdazubb, яка буква пропущена: «Щ_КА»? 1)е 2)і 3)о 4)а 5)у Відповідь: !<номер> (3 хв)',
-          ),
-        );
-        await handler.handle(
-          createEnvelope(
-            BotsMessageType.FISHING_POLICE,
-            '🚔🐟 @gazdazubb, капітан Судаков питає: 3 разів по 6 — скільки? Відповідь: !<число>',
-          ),
-        );
-        await handler.handle(
-          createEnvelope(
-            BotsMessageType.FISHING_POLICE,
-            '🚔🐟 @gazdazubb, яка буква пропущена: «Щ_КА»? 1)е 2)і 3)о 4)у 5)а Відповідь: !<номер> (3 хв)',
-          ),
-        );
-
-        await expect(answerService.answer(jobs[0]!.data.question)).resolves.toBe('!5');
-        await expect(answerService.answer(jobs[1]!.data.question)).resolves.toBe('!18');
-        await expect(answerService.answer(jobs[2]!.data.question)).resolves.toBe('!4');
-      },
-      180_000,
-    );
-  } else {
-    test.skip('answers queued fishing police questions with real local Ollama', () => {});
-  }
 });

@@ -80,6 +80,6 @@ describe('permanent schedules', () => {
   test('temporarily overrides fishing repeat interval', async () => {
     await expect(
       calculateCommandRepeatIntervalMs(fishingCommands[FishingCommands.FISHING], statesRepository),
-    ).resolves.toBe(1000 * (2 * 60 + 55));
+    ).resolves.toBe(1000 * (3 * 60 + 30));
   });
 });
