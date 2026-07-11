@@ -15,7 +15,7 @@ x-fishingfarm-service: &fishingfarm-service
     REDIS_PORT: 6379
     QUEUE_PREFIX: fbi.prod
     SQLITE_FILE_PATH: /app/app-state/prod/data/fishingfarm.sqlite
-    LOG_DIR: /app/app-state/prod/logs
+    # LOG_DIR: /app/app-state/prod/logs
   volumes:
     - ./fishingfarm/app-state/prod:/app/app-state/prod
   depends_on:
