@@ -16,7 +16,7 @@ export class ControlSocket extends BaseWebSocket<ControlEvent, ControlCommand> {
   }
 
   sendCommand(command: ControlCommand) {
-    this.send(command);
+    return this.send(command);
   }
 
   protected parseIncoming(raw: string) {

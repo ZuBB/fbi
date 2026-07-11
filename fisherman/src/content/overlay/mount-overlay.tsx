@@ -9,11 +9,13 @@ import { runtimeConfig } from '@/src/shared/config/runtime';
 type MountOverlayOptions = {
   ctx: ContentScriptContext;
   store: SessionStore;
+  sendCommand: (command: string) => void;
 };
 
 export async function mountOverlay({
   ctx,
   store,
+  sendCommand,
 }: MountOverlayOptions) {
   const ui = await createShadowRootUi(ctx, {
     name: runtimeConfig.dashboard.overlayName,
@@ -25,7 +27,7 @@ export async function mountOverlay({
       container.append(rootElement);
 
       const root = createRoot(rootElement);
-      root.render(<OverlayApp store={store} />);
+      root.render(<OverlayApp store={store} sendCommand={sendCommand} />);
 
       return root;
     },

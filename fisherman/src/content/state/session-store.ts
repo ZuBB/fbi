@@ -8,12 +8,8 @@ export type SessionLogEntry = {
 };
 
 export type SessionState = {
-  overlayExpanded: boolean;
-  chatConnection: ConnectionState;
   controlConnection: ConnectionState;
   botState: string;
-  lastChatEventAt: number | null;
-  lastChatPreview: string | null;
   logs: SessionLogEntry[];
 };
 
@@ -25,12 +21,8 @@ const MAX_LOG_ENTRIES = 8;
 
 export function createSessionStore(initial?: Partial<SessionState>) {
   let state: SessionState = {
-    overlayExpanded: false,
-    chatConnection: 'idle',
     controlConnection: 'idle',
     botState: 'unknown',
-    lastChatEventAt: null,
-    lastChatPreview: null,
     logs: [],
     ...initial,
   };
@@ -58,9 +50,6 @@ export function createSessionStore(initial?: Partial<SessionState>) {
       return () => listeners.delete(listener);
     },
     patch,
-    setOverlayExpanded(overlayExpanded: boolean) {
-      patch({ overlayExpanded });
-    },
     pushLog(level: SessionLogEntry['level'], message: string) {
       patch((current) => ({
         logs: [

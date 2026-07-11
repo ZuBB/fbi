@@ -103,10 +103,11 @@ export abstract class BaseWebSocket<TIncoming, TOutgoing> {
     return () => this.connectionListeners.delete(listener);
   }
 
-  send(message: TOutgoing) {
+  send(message: TOutgoing): 'sent' | 'queued' {
     if (this.socket?.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify(message));
-      return;
+      console.info(`[Fisherman:${this.options.name}] message sent`, message);
+      return 'sent';
     }
 
     this.queue.push(message);
@@ -116,6 +117,12 @@ export abstract class BaseWebSocket<TIncoming, TOutgoing> {
     }
 
     this.connect();
+    console.info(`[Fisherman:${this.options.name}] message queued`, {
+      message,
+      connectionState: this.state,
+      queueLength: this.queue.length,
+    });
+    return 'queued';
   }
 
   protected abstract parseIncoming(raw: string): TIncoming | null;
@@ -160,6 +167,7 @@ export abstract class BaseWebSocket<TIncoming, TOutgoing> {
 
   private setState(state: ConnectionState) {
     this.state = state;
+    console.info(`[Fisherman:${this.options.name}] connection state`, state);
     this.connectionListeners.forEach((listener) => listener(state));
   }
 }

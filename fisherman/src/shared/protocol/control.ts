@@ -1,4 +1,5 @@
 export type ControlCommand =
+  | { type: 'chat.command'; command: string }
   | { type: 'bot.start' }
   | { type: 'bot.stop' }
   | { type: 'bot.pause' }

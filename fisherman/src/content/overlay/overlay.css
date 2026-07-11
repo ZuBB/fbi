@@ -17,7 +17,7 @@
 }
 
 .fisherman-panel {
-  width: 96px;
+  width: min(380px, calc(100vw - 32px));
   pointer-events: auto;
   border: 1px solid rgba(172, 221, 190, 0.25);
   border-radius: 16px;
@@ -30,32 +30,37 @@
   backdrop-filter: blur(10px);
 }
 
-.fisherman-panel.is-expanded {
-  width: min(320px, calc(100vw - 32px));
-}
-
-.fisherman-handle {
+.fisherman-heading {
   display: flex;
-  width: 100%;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 0;
-  padding: 12px 14px;
-  background:
-    linear-gradient(135deg, rgba(50, 132, 84, 0.95), rgba(24, 82, 52, 0.95));
-  color: #f8fff9;
-  font: inherit;
+  color: #f5fff7;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
 }
 
-.fisherman-handle-state {
-  color: rgba(240, 255, 244, 0.82);
+.fisherman-heading > strong {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.fisherman-heading > span {
+  color: rgba(240, 255, 244, 0.72);
   font-size: 10px;
+  text-transform: capitalize;
+}
+
+.fisherman-heading > span[data-state='open'] {
+  color: #89f0ab;
+}
+
+.fisherman-heading > span[data-state='connecting'] {
+  color: #ffd86b;
+}
+
+.fisherman-heading > span[data-state='closed'],
+.fisherman-heading > span[data-state='error'] {
+  color: #ff8f8f;
 }
 
 .fisherman-body {
@@ -107,11 +112,31 @@
   color: #ff8f8f;
 }
 
-.fisherman-actions {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.fisherman-command label {
+  color: rgba(227, 244, 233, 0.72);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.fisherman-actions button {
+.fisherman-command > div {
+  display: flex;
+  gap: 8px;
+}
+
+.fisherman-command input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid rgba(164, 220, 186, 0.2);
+  border-radius: 10px;
+  padding: 10px;
+  background: rgba(3, 15, 9, 0.9);
+  color: #f3fff6;
+  font: inherit;
+}
+
+.fisherman-command button {
   border: 1px solid rgba(164, 220, 186, 0.16);
   border-radius: 12px;
   padding: 10px 12px;
@@ -126,40 +151,52 @@
     border-color 120ms ease;
 }
 
-.fisherman-actions button:hover {
+.fisherman-command button:hover:not(:disabled) {
   transform: translateY(-1px);
   background: rgba(23, 62, 40, 0.98);
   border-color: rgba(164, 220, 186, 0.32);
 }
 
-.fisherman-chat-preview p {
-  margin: 0;
-  color: rgba(237, 247, 240, 0.84);
-  font-size: 12px;
-  line-height: 1.4;
+.fisherman-command button:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
 .fisherman-log ul {
   margin: 0;
-  padding: 0;
+  padding: 9px 10px;
   list-style: none;
+  border: 1px solid rgba(164, 220, 186, 0.12);
+  border-radius: 10px;
+  background: rgba(1, 10, 5, 0.78);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+.fisherman-log-title {
+  display: block;
+  margin-bottom: 6px;
+  color: rgba(227, 244, 233, 0.58);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .fisherman-log li {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px;
-  align-items: start;
   color: rgba(232, 243, 236, 0.86);
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .fisherman-log li + li {
-  margin-top: 8px;
+  margin-top: 5px;
 }
 
-.fisherman-log li time {
-  color: rgba(210, 233, 217, 0.54);
+.fisherman-log time {
+  color: rgba(210, 233, 217, 0.4);
   font-variant-numeric: tabular-nums;
 }
 
@@ -177,7 +214,7 @@
     right: 12px;
   }
 
-  .fisherman-panel.is-expanded {
+  .fisherman-panel {
     width: min(280px, calc(100vw - 24px));
   }
 }
