@@ -80,11 +80,11 @@ describe('MessageScheduler', () => {
     expect(second?.message).toBe('timed');
   });
 
-  test('rejects consecutive duplicate text without consuming the opportunity', async () => {
+  test('rejects consecutive duplicate text sent less than 30 seconds ago', async () => {
     scheduler.ordinal.appendMessage('same', 0);
     const sent = await scheduler.claimNext();
     scheduler.markSent(sent!);
-    nowMs += 1_000;
+    nowMs += 2_000;
 
     scheduler.urgent.appendMessage('same');
     scheduler.ordinal.appendMessage('different', 0);
@@ -92,6 +92,18 @@ describe('MessageScheduler', () => {
     const next = await scheduler.claimNext();
     expect(next?.message).toBe('different');
     expect(scheduler.urgent.list()).toHaveLength(0);
+  });
+
+  test('allows consecutive duplicate text after 30 seconds', async () => {
+    scheduler.ordinal.appendMessage('same', 0);
+    const sent = await scheduler.claimNext();
+    scheduler.markSent(sent!);
+    nowMs += 30_000;
+
+    scheduler.urgent.appendMessage('same');
+
+    const next = await scheduler.claimNext();
+    expect(next?.message).toBe('same');
   });
 
   test('cancels a series and derived pending messages by occurrence id', async () => {

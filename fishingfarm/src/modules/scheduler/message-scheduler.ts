@@ -108,6 +108,7 @@ export type SchedulerInspection = {
 const OUTGOING_ID_PREFIX = 'out:';
 const DEFAULT_PRIORITY: OrdinalPriority = 5;
 const MIN_SEND_INTERVAL_MS = 2_000;
+const CONSECUTIVE_DUPLICATE_INTERVAL_MS = 30_000;
 const RECONSIDERATION_HORIZON_MS = 15 * 60 * 1_000;
 
 const toIso = (timeMs: number) => new Date(timeMs).toISOString();
@@ -724,12 +725,15 @@ export class MessageScheduler {
   }
 
   private isConsecutiveDuplicate(message: string) {
-    const last = this.db.$client.query<{ message: string }, []>(`
-      SELECT message FROM outgoing_messages
+    const last = this.db.$client.query<{ message: string; sent_at: string }, []>(`
+      SELECT message, sent_at FROM outgoing_messages
       WHERE status = 'sent'
       ORDER BY sent_at DESC, id DESC LIMIT 1
     `).get();
-    return last?.message === message;
+    if (last?.message !== message) return false;
+    const sentAtMs = Date.parse(last.sent_at);
+    return Number.isFinite(sentAtMs)
+      && this.nowMs() - sentAtMs < CONSECUTIVE_DUPLICATE_INTERVAL_MS;
   }
 
   private rejectClaim(message: ClaimedSchedulerMessage, reason: string) {
