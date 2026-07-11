@@ -154,6 +154,7 @@ export const syncMessageSchedulerCommandResponses = async ({
     const responseState = findCommandResponseState(states, rule.command.id);
     const scheduleKey = getScheduleKey(responseState?.lastResponseAt ?? null);
     if (memory.issuedKeys.get(rule.scheduleId) === scheduleKey) continue;
+    if (memory.pendingKeys.get(rule.scheduleId) === scheduleKey) continue;
 
     const nextRunAtMs = await getNextRunAtMs(
       rule,
@@ -169,7 +170,6 @@ export const syncMessageSchedulerCommandResponses = async ({
 
     const runAtMs = Math.max(nextRunAtMs, nowMs + SCHEDULE_SOON_MS);
     const current = scheduler.timed.list().find((entry) => entry.id === rule.scheduleId);
-    if (current && memory.pendingKeys.get(rule.scheduleId) === scheduleKey) continue;
     if (current) {
       scheduler.timed.reschedule(rule.scheduleId, { type: 'once', at: new Date(runAtMs) });
     } else {

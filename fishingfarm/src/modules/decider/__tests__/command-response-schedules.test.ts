@@ -59,4 +59,29 @@ describe('syncMessageSchedulerCommandResponses', () => {
 
     expect(scheduler.timed.list()).toHaveLength(2);
   });
+
+  test('does not recreate a consumed timed schedule while its command is pending', async () => {
+    const nowMs = new Date(2026, 6, 7, 5, 30, 0, 0).getTime();
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    const memory = createCommandResponseScheduleMemory();
+    memory.pendingKeys.set(
+      PERMANENT_SCHEDULE_IDS.temporaryRepeatFishingUntilMorning,
+      'missing-response',
+    );
+
+    await syncMessageSchedulerCommandResponses({
+      logger,
+      memory,
+      nowMs,
+      scheduler,
+      states: [],
+      statesRepository,
+    });
+
+    expect(scheduler.timed.list()).toEqual([
+      expect.objectContaining({
+        id: PERMANENT_SCHEDULE_IDS.repeatExplorationUntilMorning,
+      }),
+    ]);
+  });
 });
