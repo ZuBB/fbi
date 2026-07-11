@@ -58,6 +58,10 @@ import { detectDailyCupManualStatusDetector } from './detect-daily-cup-manual-st
 import { detectDailyCupResultsDetector } from './detect-daily-cup-results.detector.js';
 import { detectSeaMonsterTookHitDetector } from './detect-sea-monster-took-hit.detector.js';
 import { detectGoodsAvailabilityDetector } from './detect-goods-availability.detector.js';
+import { detectCaughtFishLegendaryDetector } from './detect-caught-fish-legendary.detector.js';
+import { detectCaughtFishEpicDetector } from './detect-caught-fish-epic.detector.js';
+import { detectCaughtFishRareDetector } from './detect-caught-fish-rare.detector.js';
+import { detectCaughtFishRegularDetector } from './detect-caught-fish-regular.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -65,6 +69,11 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectByMessagePrefixDetector,
   detectProfileResponseDetector,
   // new detectors should not be added before this comment unless you 1000% sure about it
+  detectCaughtFishLegendaryDetector,
+  detectCaughtFishEpicDetector,
+  detectCaughtFishRareDetector,
+  // Keep the broad regular-fish detector behind the rare-fish content check.
+  detectCaughtFishRegularDetector,
   // TODO: this is not working as expected
   // detectRodNotReadyDetector,
   detectEndOfFishingDetector,
