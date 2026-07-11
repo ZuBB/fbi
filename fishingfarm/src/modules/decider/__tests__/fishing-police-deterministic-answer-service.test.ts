@@ -146,6 +146,17 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
+  test('answers the observed woodland animal category exclusion puzzle', async () => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      '🚔🐟 @gazdazubb, тест! Що НЕ тварина:\n1) Олень 2)Їжак 3)Хомʼяк 4)Білка\n5)Праска? Відповідь: !«номер> (3 хв)',
+    )).resolves.toEqual({
+      answer: '!5',
+      puzzleType: 'category-exclusion',
+    });
+  });
+
   test('returns option number for narrow generic multiple-choice puzzles', async () => {
     const service = new FishingPoliceDeterministicAnswerService();
 

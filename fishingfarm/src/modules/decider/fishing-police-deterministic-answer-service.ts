@@ -74,6 +74,7 @@ const CATEGORY_EXCLUSION_WORDS = new Set([
   'ложка',
   'камінь',
   'каструля',
+  'праска',
   'стіл',
 ]);
 
