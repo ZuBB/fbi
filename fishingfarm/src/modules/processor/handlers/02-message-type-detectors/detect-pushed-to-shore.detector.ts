@@ -4,6 +4,8 @@ import type { MessageTypeDetector } from './_detector.interface.js';
 const PUSHED_TO_SHORE_MARKERS = [
   'Прибило до берега',
   'Хвиля перевернула човен',
+  'заснув на воді',
+  'Човен прибило до берега'
 ] as const;
 
 export const detectPushedToShoreDetector: MessageTypeDetector = {

@@ -1,8 +1,9 @@
 import { runtimeConfig } from '../../../shared/config/runtime.js';
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import type { LoggerInstance } from '../../../shared/services/logger.js';
-import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
+import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
 
 type CreateEnqueueFlippedBoatSailCommandHandlerOptions = {
   logger?: LoggerInstance;
@@ -11,19 +12,11 @@ type CreateEnqueueFlippedBoatSailCommandHandlerOptions = {
 
 const HANDLER_NAME = 'enqueue-flipped-boat-sail-command';
 const SAIL_COMMAND = 'виплисти';
-const FLIPPED_BOAT_MARKERS = [
-  'Прибило до берега',
-  'Хвиля перевернула човен',
-] as const;
 
-const isForConfiguredPlayer = (event: MessageEventEnvelope) => {
+const isForConfiguredPlayer = (addressee: string | null) => {
   const configuredAddressee = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 
-  return event.transformedEvent.addressee?.toLowerCase() === configuredAddressee;
-};
-
-export const isFlippedBoatMessage = (message: string) => {
-  return FLIPPED_BOAT_MARKERS.some((marker) => message.includes(marker));
+  return addressee?.toLowerCase() === configuredAddressee;
 };
 
 export function createEnqueueFlippedBoatSailCommandHandler({
@@ -33,7 +26,8 @@ export function createEnqueueFlippedBoatSailCommandHandler({
   return {
     name: HANDLER_NAME,
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
-      if (!isForConfiguredPlayer(data) || !isFlippedBoatMessage(data.transformedEvent.message)) {
+      const { messageType, addressee } = data.transformedEvent;
+      if (!isForConfiguredPlayer(addressee) || messageType !== BotsMessageType.PUSHED_TO_SHORE) {
         return data;
       }
 
