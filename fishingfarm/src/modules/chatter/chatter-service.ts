@@ -234,7 +234,7 @@ export function createChatterService({
         return;
       }
 
-      logger.info('Twitch IRC joined channel', { channel: channel.toString() });
+      logger.info('Twitch IRC joined channel', channel.toString());
       if (channel.login !== expectedChannelLogin) {
         return;
       }

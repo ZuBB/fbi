@@ -54,7 +54,7 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
           open(ws) {
             sockets.add(ws as LiveSocket);
             ws.send(engine.currentState());
-            logger.info('Control websocket client connected', { clients: sockets.size });
+            logger.info(`Control websocket client connected: ${sockets.size}`);
           },
           message(ws, message: ControlCommand) {
             if (message.type === 'chat.command') {

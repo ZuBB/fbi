@@ -56,11 +56,11 @@ const createServiceFactories = (): RuntimeServiceFactory[] => [
 const stopServices = async (services: RuntimeService[]) => {
   for (const { name, service } of [...services].reverse()) {
     try {
-      logger.info('Stopping service', { service: name });
+      logger.info(`Stopping service: ${name}`);
       await service.stop();
-      logger.info('Stopped service', { service: name });
+      logger.info(`Stopped service: ${name}`);
     } catch (error) {
-      logger.error('Failed to stop service', { service: name, error });
+      logger.error(`Failed to stop service: ${name}`, error);
     }
   }
 };
@@ -87,7 +87,7 @@ export async function bootstrapUnifiedRuntime() {
     }
 
     shuttingDown = true;
-    logger.info('Shutting down unified runtime', { signal });
+    logger.info(`Shutting down unified runtime: ${signal}`);
 
     try {
       await stopServices(startedServices);
@@ -105,7 +105,7 @@ export async function bootstrapUnifiedRuntime() {
       try {
         await service.start();
       } catch (error) {
-        logger.error('Service startup failed', { service: factory.name, error });
+        logger.error(`Service startup failed: ${factory.name}`, error);
 
         try {
           await service.stop();
