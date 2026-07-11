@@ -4,6 +4,7 @@ import { runtimeConfig } from '../../shared/config/runtime.js';
 import type { ControlCommand, ControlEvent } from '../../shared/protocol/control.js';
 import type { LoggerInstance } from '../../shared/services/logger.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
+import type { MessageScheduler } from '../scheduler/index.js';
 import { ControlEngine } from './control-engine.js';
 
 type LiveSocket = {
@@ -12,13 +13,14 @@ type LiveSocket = {
 
 type ControlServiceOptions = {
   logger: LoggerInstance;
+  scheduler: MessageScheduler;
 };
 
 type ControlAppHandle = {
   stop(): Promise<unknown>;
 };
 
-export function createControlService({ logger }: ControlServiceOptions): ServiceLifecycle {
+export function createControlService({ logger, scheduler }: ControlServiceOptions): ServiceLifecycle {
   const engine = new ControlEngine();
   const sockets = new Set<LiveSocket>();
   let app: ControlAppHandle | null = null;
@@ -44,6 +46,8 @@ export function createControlService({ logger }: ControlServiceOptions): Service
         .ws(runtimeConfig.main.websocketPath, {
           body: t.Object({
             type: t.String(),
+            // TODO: revisit it's type later
+            command: t.Optional(t.String()),
             action: t.Optional(t.String()),
             payload: t.Optional(t.Any()),
           }),
@@ -53,6 +57,20 @@ export function createControlService({ logger }: ControlServiceOptions): Service
             logger.info('Control websocket client connected', { clients: sockets.size });
           },
           message(ws, message: ControlCommand) {
+            if (message.type === 'chat.command') {
+              const command = message.command.trim();
+              const id = scheduler.urgent.prependMessageToHead(command);
+              logger.info('Manual chat command queued', { id, command });
+
+              ws.send({
+                type: 'bot.log',
+                level: 'info',
+                message: `Queued manual command: ${command}`,
+              });
+
+              return;
+            }
+
             const events = engine.applyCommand(message);
 
             events.forEach((event) => broadcast(event));

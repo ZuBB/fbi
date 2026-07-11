@@ -48,7 +48,8 @@ const createServiceFactories = (): RuntimeServiceFactory[] => [
   },
   {
     name: 'control websocket',
-    create: () => createControlService({ logger: createLogger(runtimeConfig.main.name) }),
+    create: (_db, scheduler) =>
+      createControlService({ logger: createLogger(runtimeConfig.main.name), scheduler }),
   },
 ];
 

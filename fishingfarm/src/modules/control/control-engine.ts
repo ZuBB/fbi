@@ -17,6 +17,8 @@ export class ControlEngine {
 
   applyCommand(command: ControlCommand): ControlEvent[] {
     switch (command.type) {
+      case 'chat.command':
+        return [];
       case 'bot.start':
         this.snapshot.state = 'running';
         return [{ type: 'bot.log', level: 'info', message: 'Bot started' }];
@@ -30,6 +32,7 @@ export class ControlEngine {
         this.snapshot.state = 'running';
         return [{ type: 'bot.log', level: 'info', message: 'Bot resumed' }];
       case 'bot.action':
+        // TODO: what is that?
         if (command.action === 'set-intensity') {
           const nextIntensity = Number(
             (command.payload as { intensity?: unknown } | undefined)?.intensity,
