@@ -12,10 +12,10 @@ describe('runtime command sending skip config', () => {
   test('defaults fishing and scout to skip command sending in development', () => {
     const ids = readSkipCommandSendingCommandIds({}, 'development');
 
-    expect([...ids].sort()).toEqual([
+    expect([...ids].toSorted()).toEqual([
       FishingCommands.FISHING,
       SocialCommands.SCOUT,
-    ].sort());
+    ].toSorted());
   });
 
   test('defaults to no skipped command sending in production', () => {
@@ -30,10 +30,10 @@ describe('runtime command sending skip config', () => {
       'production',
     );
 
-    expect([...ids].sort()).toEqual([
+    expect([...ids].toSorted()).toEqual([
       SocialCommands.SCOUT,
       OthersCommands.WEATHER,
-    ].sort());
+    ].toSorted());
   });
 
   test('allows an explicit empty value to disable development defaults', () => {

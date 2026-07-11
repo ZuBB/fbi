@@ -96,16 +96,6 @@ const getScheduleKey = (lastResponseAt: string | null) => {
   return lastResponseAt ?? 'missing-response';
 };
 
-const formatNullableLocalTimestamp = (timestamp: string | null | undefined) => {
-  if (!timestamp) {
-    return null;
-  }
-
-  const date = new Date(timestamp);
-
-  return Number.isFinite(date.getTime()) ? formatLocalTimestamp(date) : timestamp;
-};
-
 const getNextMorningCutoffAtMs = (nowMs: number) => {
   const cutoff = new Date(nowMs);
 

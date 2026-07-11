@@ -33,7 +33,7 @@ type JobLike = {
 type CreateFishingPoliceQuestionProcessorOptions = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
   deterministicAnswerService?: Pick<FishingPoliceDeterministicAnswerService, 'answer'>;
-  enqueueOutgoingMessage(message: string): Promise<string | void>;
+  enqueueOutgoingMessage: (message: string) => Promise<string | void>;
   logger: LoggerInstance;
   now?: () => Date;
   ollamaQuestionQueue: QueueLike;
@@ -142,6 +142,24 @@ export function createFishingPoliceQuestionProcessor({
     });
   };
 
+  const resolveQuestionAnswer = async (
+    question: string,
+    rejectedAnswers: string[],
+  ) => {
+    const deterministicAnswer = await (
+      deterministicAnswerService?.answer(question, rejectedAnswers) ?? null
+    );
+
+    if (
+      deterministicAnswer &&
+      !rejectedAnswers.includes(deterministicAnswer.answer)
+    ) {
+      return deterministicAnswer.answer;
+    }
+
+    return answerService.answer(question, rejectedAnswers);
+  };
+
   const handleQuestionJob = async (data: FishingPoliceQuestionJobData) => {
     const question = data.questionId
       ? await questionsRepository.findQuestionById(data.questionId)
@@ -165,12 +183,7 @@ export function createFishingPoliceQuestionProcessor({
       .parseAnswers(question)
       .filter((answer) => answer.status === 'rejected')
       .map((answer) => answer.answer);
-    const deterministicAnswer = await (
-      deterministicAnswerService?.answer(question.question, rejectedAnswers) ?? null
-    );
-    const answer = deterministicAnswer && !rejectedAnswers.includes(deterministicAnswer.answer)
-      ? deterministicAnswer.answer
-      : await answerService.answer(question.question, rejectedAnswers);
+    const answer = await resolveQuestionAnswer(question.question, rejectedAnswers);
 
     if (rejectedAnswers.includes(answer)) {
       throw new Error(`Fishing police answer was already rejected: ${answer}`);
@@ -239,6 +252,6 @@ export function createFishingPoliceQuestionProcessor({
       return;
     }
 
-    await handleQuestionJob(job.data as FishingPoliceQuestionJobData);
+    await handleQuestionJob(job.data);
   };
 }

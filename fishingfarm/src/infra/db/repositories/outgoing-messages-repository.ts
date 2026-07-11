@@ -3,7 +3,6 @@ import { asc, eq, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../client.js';
 import type {
   NewOutgoingMessageRow,
-  OutgoingMessageRow,
   OutgoingMessageStatus,
 } from '../schema.js';
 import { outgoingMessages } from '../schema.js';
@@ -21,7 +20,7 @@ export class OutgoingMessagesRepository {
       })
       .returning({ id: outgoingMessages.id });
 
-    return result[0]!.id;
+    return result[0].id;
   }
 
   async findOutgoingMessageById(id: number) {

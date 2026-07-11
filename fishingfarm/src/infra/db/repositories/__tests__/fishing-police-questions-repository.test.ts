@@ -62,7 +62,7 @@ describe('FishingPoliceQuestionsRepository', () => {
 
     const updated = await repository.findQuestionById(question.id);
 
-    expect(repository.parseAnswers(updated!)).toEqual([
+    expect(repository.parseAnswers(updated)).toEqual([
       {
         answer: '!16',
         computedAt: '2026-07-07T03:05:07.000Z',
@@ -98,7 +98,7 @@ describe('FishingPoliceQuestionsRepository', () => {
 
     const updated = await repository.findQuestionById(question.id);
 
-    expect(repository.parseAnswers(updated!)).toMatchObject([
+    expect(repository.parseAnswers(updated)).toMatchObject([
       {
         answer: '!16',
         status: 'sent',

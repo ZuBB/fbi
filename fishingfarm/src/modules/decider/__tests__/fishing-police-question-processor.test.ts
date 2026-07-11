@@ -117,7 +117,7 @@ describe('createFishingPoliceQuestionProcessor', () => {
       status: 'pending',
     });
     expect(outgoing).toEqual(['!16']);
-    expect(repository.parseAnswers(row!)).toEqual([
+    expect(repository.parseAnswers(row)).toEqual([
       {
         answer: '!16',
         computedAt: '2026-07-07T03:05:07.000Z',
@@ -147,7 +147,7 @@ describe('createFishingPoliceQuestionProcessor', () => {
 
     expect(outgoing).toEqual([]);
     expect(queuedJobs).toEqual([]);
-    expect(repository.parseAnswers(row!)).toEqual([
+    expect(repository.parseAnswers(row)).toEqual([
       {
         answer: '!20',
         computedAt: '2026-07-07T03:05:07.000Z',
@@ -171,7 +171,7 @@ describe('createFishingPoliceQuestionProcessor', () => {
     const row = await repository.findQuestionByMessageId('message-@gazdazubb');
 
     expect(outgoing).toEqual(['!щука']);
-    expect(repository.parseAnswers(row!)).toMatchObject([
+    expect(repository.parseAnswers(row)).toMatchObject([
       {
         answer: '!щука',
         status: 'sent',
@@ -193,15 +193,15 @@ describe('createFishingPoliceQuestionProcessor', () => {
     });
 
     const row = await repository.findQuestionByMessageId('message-@gazdazubb');
-    const sentAt = repository.parseAnswers(row!)[0]!.sentAt!;
+    const sentAt = repository.parseAnswers(row)[0].sentAt!;
 
     currentTime = new Date('2026-07-07T03:05:12.000Z');
     await processor({
       data: {
         addressee: '@gazdazubb',
-        deadlineAt: row!.deadline_at,
-        messageId: row!.message_id,
-        questionId: row!.id,
+        deadlineAt: row.deadline_at,
+        messageId: row.message_id,
+        questionId: row.id,
         sentAt,
       },
       name: FISHING_POLICE_CONFIRMATION_JOB_NAME,
@@ -219,11 +219,11 @@ describe('createFishingPoliceQuestionProcessor', () => {
       name: retry!.name,
     });
 
-    const updated = await repository.findQuestionById(row!.id);
+    const updated = await repository.findQuestionById(row.id);
 
     expect(outgoing).toEqual(['!27', '!24']);
     expect(rejectedAnswerCalls).toEqual([[], ['!27']]);
-    expect(repository.parseAnswers(updated!)).toMatchObject([
+    expect(repository.parseAnswers(updated)).toMatchObject([
       {
         answer: '!27',
         status: 'rejected',
@@ -279,15 +279,15 @@ describe('createFishingPoliceQuestionProcessor', () => {
     });
 
     const row = await repository.findQuestionByMessageId('message-@gazdazubb');
-    const sentAt = repository.parseAnswers(row!)[0]!.sentAt!;
+    const sentAt = repository.parseAnswers(row)[0].sentAt!;
 
     currentTime = new Date('2026-07-07T03:05:12.000Z');
     await processor({
       data: {
         addressee: '@gazdazubb',
-        deadlineAt: row!.deadline_at,
-        messageId: row!.message_id,
-        questionId: row!.id,
+        deadlineAt: row.deadline_at,
+        messageId: row.message_id,
+        questionId: row.id,
         sentAt,
       },
       name: FISHING_POLICE_CONFIRMATION_JOB_NAME,
@@ -316,15 +316,15 @@ describe('createFishingPoliceQuestionProcessor', () => {
     });
 
     const row = await repository.findQuestionByMessageId('message-@gazdazubb');
-    const sentAt = repository.parseAnswers(row!)[0]!.sentAt!;
+    const sentAt = repository.parseAnswers(row)[0].sentAt!;
 
     currentTime = new Date('2026-07-07T03:05:13.000Z');
     await processor({
       data: {
         addressee: '@gazdazubb',
-        deadlineAt: row!.deadline_at,
-        messageId: row!.message_id,
-        questionId: row!.id,
+        deadlineAt: row.deadline_at,
+        messageId: row.message_id,
+        questionId: row.id,
         sentAt,
       },
       name: FISHING_POLICE_CONFIRMATION_JOB_NAME,
@@ -348,7 +348,7 @@ describe('createFishingPoliceQuestionProcessor', () => {
     });
 
     const row = await repository.findQuestionByMessageId('message-@gazdazubb');
-    const sentAt = repository.parseAnswers(row!)[0]!.sentAt!;
+    const sentAt = repository.parseAnswers(row)[0].sentAt!;
 
     await repository.markLatestPendingQuestionAnsweredForAddressee(
       '@gazdazubb',
@@ -358,9 +358,9 @@ describe('createFishingPoliceQuestionProcessor', () => {
     await processor({
       data: {
         addressee: '@gazdazubb',
-        deadlineAt: row!.deadline_at,
-        messageId: row!.message_id,
-        questionId: row!.id,
+        deadlineAt: row.deadline_at,
+        messageId: row.message_id,
+        questionId: row.id,
         sentAt,
       },
       name: FISHING_POLICE_CONFIRMATION_JOB_NAME,

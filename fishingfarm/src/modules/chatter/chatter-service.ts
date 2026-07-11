@@ -7,7 +7,6 @@ import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import {
   BoundedIdSet,
   runtimeConfig,
-  type LoggerInstance,
   type ServiceDependencies,
 } from '../../shared/index.js';
 import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
@@ -25,7 +24,7 @@ const username = runtimeConfig.chatter.senderUsername;
 const channels = [runtimeConfig.chatter.channelUsername];
 const expectedChannelLogin = runtimeConfig.chatter.channelUsername.toLowerCase();
 
-type TmiClient = Client;
+type TmiClient = InstanceType<typeof Client>;
 type MessageEvent = {
   channel: Channel;
   tags: Record<string, unknown>;
@@ -35,6 +34,10 @@ type MessageEvent = {
 
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+const disconnectClient = (client: TmiClient) => {
+  client.close();
+};
 
 export const toIncomingIrcMessage = (event: MessageEvent): IncomingIrcMessageJobData => {
   const sentAt = event.tags.tmiSentTs;
@@ -317,10 +320,6 @@ export function createChatterService({
 
     return nextClient;
   };
-
-  function disconnectClient(disconnectedClient: TmiClient) {
-    disconnectedClient.close();
-  }
 
   async function restartClient(reason: string) {
     if (stopping) {

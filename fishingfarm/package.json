@@ -8,6 +8,8 @@
     "db:migrate": "bun run src/infra/db/migrate-cli.ts",
     "dev": "bun run --watch src/main.ts",
     "dev:main": "bun run --watch src/main.ts",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "start": "bun run dist/main.js",
     "start:main": "bun run dist/main.js",
     "test": "bun test src --path-ignore-patterns='**/*.ollama.test.ts'",
@@ -24,6 +26,8 @@
   "devDependencies": {
     "bun-types": "1.3.14",
     "drizzle-kit": "1.0.0-rc.4",
+    "oxlint": "1.73.0",
+    "oxlint-tsgolint": "0.24.0",
     "typescript": "7.0.2"
   }
 }

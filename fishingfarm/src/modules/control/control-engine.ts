@@ -66,6 +66,8 @@ export class ControlEngine {
           },
         ];
     }
+
+    return [];
   }
 
   tick(): ControlEvent | null {

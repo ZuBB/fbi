@@ -128,7 +128,7 @@ export class FishingPoliceQuestionsRepository {
     }
 
     answers[index] = {
-      ...answers[index]!,
+      ...answers[index],
       status: 'rejected',
     };
 
@@ -155,7 +155,7 @@ export class FishingPoliceQuestionsRepository {
     }
 
     answers[index] = {
-      ...answers[index]!,
+      ...answers[index],
       status: 'rejected',
     };
 
@@ -179,12 +179,12 @@ export class FishingPoliceQuestionsRepository {
         return answer.status === 'queued' && answer.outgoingMessageId === outgoingMessageId;
       });
       if (index === -1) continue;
-      answers[index] = { ...answers[index]!, status: 'sent', sentAt };
+      answers[index] = { ...answers[index], status: 'sent', sentAt };
       await this.db
         .update(fishingPoliceQuestions)
         .set({ answers: JSON.stringify(answers) })
         .where(eq(fishingPoliceQuestions.id, question.id));
-      return { question, answer: answers[index]! };
+      return { question, answer: answers[index] };
     }
 
     return null;

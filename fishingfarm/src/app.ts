@@ -54,7 +54,7 @@ const createServiceFactories = (): RuntimeServiceFactory[] => [
 ];
 
 const stopServices = async (services: RuntimeService[]) => {
-  for (const { name, service } of [...services].reverse()) {
+  for (const { name, service } of [...services].toReversed()) {
     try {
       logger.info(`Stopping service: ${name}`);
       await service.stop();

@@ -1,10 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 
 import type { AppDatabase } from '../client.js';
-import type {
-  AuthCredentialRow,
-  UpsertAuthCredentialRow,
-} from '../schema.js';
+import type { UpsertAuthCredentialRow } from '../schema.js';
 import { authCredentials } from '../schema.js';
 
 type CredentialLookup = {

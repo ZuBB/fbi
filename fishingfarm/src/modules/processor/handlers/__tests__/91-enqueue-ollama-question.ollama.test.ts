@@ -40,7 +40,7 @@ test(
 
     for (const [question] of cases) await handler.handle(createEnvelope(question));
     for (const [index, [, expected]] of cases.entries()) {
-      await expect(answerService.answer(jobs[index]!.question)).resolves.toBe(expected);
+      await expect(answerService.answer(jobs[index].question)).resolves.toBe(expected);
     }
   },
   180_000,

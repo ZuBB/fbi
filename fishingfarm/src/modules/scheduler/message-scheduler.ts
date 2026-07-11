@@ -287,6 +287,22 @@ export class MessageScheduler {
       .all(backend);
   }
 
+  private validateTimedSchedule(id: string, schedule: TimedSchedule) {
+    if (schedule.type === 'once') {
+      validateDate(schedule.at, 'Timed schedule date');
+      return;
+    }
+
+    if (!Number.isInteger(schedule.everySeconds) || schedule.everySeconds < 1) {
+      throw new Error('Series everySeconds must be an integer of at least 1.');
+    }
+    if (schedule.startAt) validateDate(schedule.startAt, 'Series startAt');
+    if (schedule.endAt) validateDate(schedule.endAt, 'Series endAt');
+    if (this.isSeriesCancelled(id)) {
+      throw new Error(`Timed series ${id} was permanently cancelled.`);
+    }
+  }
+
   private scheduleTimedMessage(
     input: SchedulerMessageInput,
     options: TimedMessageOptions,
@@ -298,18 +314,7 @@ export class MessageScheduler {
       throw new Error('Timed schedule ID uses a reserved scheduler prefix.');
     }
 
-    if (schedule.type === 'once') {
-      validateDate(schedule.at, 'Timed schedule date');
-    } else {
-      if (!Number.isInteger(schedule.everySeconds) || schedule.everySeconds < 1) {
-        throw new Error('Series everySeconds must be an integer of at least 1.');
-      }
-      if (schedule.startAt) validateDate(schedule.startAt, 'Series startAt');
-      if (schedule.endAt) validateDate(schedule.endAt, 'Series endAt');
-      if (this.isSeriesCancelled(id)) {
-        throw new Error(`Timed series ${id} was permanently cancelled.`);
-      }
-    }
+    this.validateTimedSchedule(id, schedule);
 
     const existing = this.timedDefinitions.get(id);
     if (existing) {
@@ -349,7 +354,7 @@ export class MessageScheduler {
 
   private listTimed() {
     return [...this.timedDefinitions.values()]
-      .sort((a, b) => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence)
+      .toSorted((a, b) => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence)
       .map((definition) => this.snapshotTimed(definition));
   }
 
@@ -590,7 +595,7 @@ export class MessageScheduler {
   private getDueTimed(now: number) {
     return [...this.timedDefinitions.values()]
       .filter((definition) => definition.nextAtMs <= now)
-      .sort((a, b) => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence)[0] ?? null;
+      .toSorted((a, b) => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence)[0] ?? null;
   }
 
   private async processOlderMissed(now: number) {
@@ -632,7 +637,7 @@ export class MessageScheduler {
 
   private async reconsiderAll(reason: ReconsiderContext['reason'], blockedUntil?: number) {
     const definitions = [...this.timedDefinitions.values()]
-      .sort((a, b) => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence);
+      .toSorted((a, b) => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence);
     for (const definition of definitions) {
       await this.reconsiderTimed(definition, reason, blockedUntil);
     }
@@ -884,7 +889,7 @@ export class MessageScheduler {
       [
         ...globallyBlocked,
         ...(urgent.length > 0 ? ['urgent-precedence'] : []),
-        ...(timed.some((entry) => entry.scheduledAt!.getTime() <= now)
+        ...(timed.some((entry) => entry.scheduledAt.getTime() <= now)
           ? ['timed-precedence']
           : []),
       ],

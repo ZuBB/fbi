@@ -5,7 +5,6 @@ import { detectDailyQuestConfirmedDetector } from './detect-daily-quest-confirme
 import { detectDailyQuestOptionsDetector } from './detect-daily-quest-options.detector.js';
 import { detectProfileResponseDetector } from './detect-profile-response.detector.js';
 import { detectIntelligenceNotReadyDetector } from './detect-intelligence-not-ready.detector.js';
-import { detectRodNotReadyDetector } from './detect-rod-not-ready.detector.js';
 import { detectStillGatheringDetector } from './detect-still-gathering.detector.js';
 import { detectStillMiningDetector } from './detect-still-mining.detector.js';
 import { detectUnknownOriginalTypeDetector } from './detect-unknown-original-type.detector.js';
@@ -75,7 +74,6 @@ export const MESSAGE_TYPE_DETECTORS = [
   // Keep the broad regular-fish detector behind the rare-fish content check.
   detectCaughtFishRegularDetector,
   // TODO: this is not working as expected
-  // detectRodNotReadyDetector,
   detectEndOfFishingDetector,
   detectDailyQuestOptionsDetector,
   detectDailyQuestConfirmedDetector,

@@ -109,7 +109,7 @@ const toSendableAnswer = (answer: string) => {
 };
 
 const sortedLetters = (value: string) => {
-  return [...value.toLocaleLowerCase('uk-UA')].sort().join('');
+  return Array.from(value.toLocaleLowerCase('uk-UA')).toSorted().join('');
 };
 
 const parseOptions = (question: string) => {
@@ -306,7 +306,7 @@ const genericMultipleChoiceResolver: FishingPoliceResolver = {
     });
 
     return {
-      answer: fishingOptions.length === 1 ? fishingOptions[0]!.index : null,
+      answer: fishingOptions.length === 1 ? fishingOptions[0].index : null,
       puzzleType: this.puzzleType,
     };
   },
@@ -351,7 +351,7 @@ const chooseMostPopularAnswer = (candidates: CandidateAnswer[]) => {
     current.firstIndex = Math.min(current.firstIndex, candidate.index);
   }
 
-  const winner = [...byAnswer.entries()].sort((left, right) => {
+  const winner = [...byAnswer.entries()].toSorted((left, right) => {
     const byCount = right[1].count - left[1].count;
 
     if (byCount !== 0) {

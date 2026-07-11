@@ -20,7 +20,7 @@ const connection: ConnectionOptions = {
 };
 
 export function createOllamaQuestionQueue() {
-  return new Queue<OllamaQuestionJobData, unknown, string>(
+  return new Queue<OllamaQuestionJobData, unknown>(
     runtimeConfig.queue.ollamaQuestions,
     {
       connection,
@@ -32,7 +32,7 @@ export function createOllamaQuestionQueue() {
 export function createOllamaQuestionWorker(
   processor: ConstructorParameters<typeof Worker<OllamaQuestionJobData, unknown, string>>[1],
 ) {
-  return new Worker<OllamaQuestionJobData, unknown, string>(
+  return new Worker<OllamaQuestionJobData, unknown>(
     runtimeConfig.queue.ollamaQuestions,
     processor,
     {

@@ -16,7 +16,7 @@ const connection: ConnectionOptions = {
 };
 
 export function createChatterIncomingQueue() {
-  return new Queue<IncomingIrcMessageJobData, unknown, string>(
+  return new Queue<IncomingIrcMessageJobData, unknown>(
     runtimeConfig.queue.chatterIncoming,
     {
       connection,
@@ -28,7 +28,7 @@ export function createChatterIncomingQueue() {
 export function createChatterIncomingWorker(
   processor: ConstructorParameters<typeof Worker<IncomingIrcMessageJobData, unknown, string>>[1],
 ) {
-  return new Worker<IncomingIrcMessageJobData, unknown, string>(
+  return new Worker<IncomingIrcMessageJobData, unknown>(
     runtimeConfig.queue.chatterIncoming,
     processor,
     { connection },
