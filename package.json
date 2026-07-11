@@ -20,15 +20,15 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "docker:build": "docker compose -f compose.prod.yaml build",
-    "docker:start": "docker compose -f compose.prod.yaml up -d --remove-orphans",
-    "docker:deploy": "docker compose -f compose.prod.yaml up -d --build --remove-orphans",
-    "docker:restart": "docker compose -f compose.prod.yaml restart",
-    "docker:stop": "docker compose -f compose.prod.yaml stop",
-    "docker:down": "docker compose -f compose.prod.yaml down",
-    "docker:logs": "docker compose -f compose.prod.yaml logs -f --tail=200 fishingfarm",
-    "docker:status": "docker compose -f compose.prod.yaml ps",
-    "docker:config": "docker compose -f compose.prod.yaml config",
+    "docker:build": "sh ./scripts/docker-compose-prod.sh build",
+    "docker:start": "sh ./scripts/docker-compose-prod.sh up -d --remove-orphans",
+    "docker:deploy": "sh ./scripts/docker-compose-prod.sh up -d --build --remove-orphans",
+    "docker:restart": "sh ./scripts/docker-compose-prod.sh restart",
+    "docker:stop": "sh ./scripts/docker-compose-prod.sh stop",
+    "docker:down": "sh ./scripts/docker-compose-prod.sh down",
+    "docker:logs": "sh ./scripts/docker-compose-prod.sh logs -f --tail=200 fishingfarm",
+    "docker:status": "sh ./scripts/docker-compose-prod.sh ps",
+    "docker:config": "sh ./scripts/docker-compose-prod.sh config",
     "test": "echo \"Error: no test specified\" && exit 1"
   }
 }

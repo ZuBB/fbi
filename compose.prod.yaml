@@ -3,7 +3,7 @@ name: fbi
 x-fishingfarm-service: &fishingfarm-service
   build:
     context: ./fishingfarm
-  image: fbi-fishingfarm:prod
+  image: fbi-fishingfarm:${FBI_IMAGE_TAG:-dev}
   restart: unless-stopped
   env_file:
     - path: ./fishingfarm/.env.production.local
@@ -24,11 +24,13 @@ x-fishingfarm-service: &fishingfarm-service
 
 services:
   redis:
+    container_name: fbi-redis
     image: redis:7-alpine
     restart: unless-stopped
 
   fishingfarm:
     <<: *fishingfarm-service
+    container_name: fbi-farm
     command: ["bun", "run", "start"]
     ports:
       - "8082:8082"
