@@ -10,13 +10,18 @@ import { FISHING_BOT_NAME } from '../constants/chat.js';
 import { FishingCommands } from '../protocol/commands/fishing.js';
 import { SocialCommands } from '../protocol/commands/social.js';
 import type { Commands } from '../protocol/commands/commands.js';
+import { formatLocalTimestamp } from '../utils/local-time.js';
 
 const cwd = process.cwd();
 const appEnv = readAppEnv();
 const appStateDirName = appEnv === 'production' ? 'prod' : 'local';
 const appStateDir = path.resolve(cwd, 'app-state', appStateDirName);
 const defaultDataDir = path.join(appStateDir, 'data');
-const defaultLogsDir = path.join(appStateDir, 'logs');
+const startupTimestamp = formatLocalTimestamp();
+const defaultLogsDir = path.join(
+  appStateDir,
+  appEnv === 'production' ? `logs-${startupTimestamp}` : 'logs',
+);
 const queuePrefix = readOptionalString('QUEUE_PREFIX', `fbi.${appStateDirName}`);
 const sqliteFilePath = path.resolve(
   readOptionalString('SQLITE_FILE_PATH', path.join(defaultDataDir, 'fishingfarm.sqlite')),

@@ -3,22 +3,9 @@ import path from 'node:path';
 import { inspect } from 'node:util';
 
 import { runtimeConfig } from '../config/runtime.js';
+import { formatLocalTimestamp } from '../utils/local-time.js';
 
-const pad = (value: number, length = 2) => String(value).padStart(length, '0');
-const monthCodes = [
-  'JAN',
-  'FEB',
-  'MAR',
-  'APR',
-  'MAY',
-  'JUN',
-  'JUL',
-  'AUG',
-  'SEP',
-  'OCT',
-  'NOV',
-  'DEC',
-] as const;
+export { formatLocalHourKey, formatLocalTimestamp } from '../utils/local-time.js';
 
 type LoggerConsole = Pick<typeof console, 'info' | 'warn' | 'error'>;
 
@@ -48,21 +35,6 @@ const formatFileLine = (parts: readonly [string, string] | readonly [string, str
     compact: true,
     depth: null,
   })}`;
-};
-
-export const formatLocalTimestamp = (date = new Date()) => {
-  return [
-    monthCodes[date.getMonth()],
-    pad(date.getDate()),
-    'T',
-    pad(date.getHours()),
-    ':',
-    pad(date.getMinutes()),
-    ':',
-    pad(date.getSeconds()),
-    '.',
-    pad(date.getMilliseconds(), 3),
-  ].join('');
 };
 
 const formatIsoTimestampString = (value: string) => {
@@ -105,15 +77,6 @@ const formatLogMeta = (value: unknown, seen = new WeakSet<object>()): unknown =>
   seen.delete(value);
 
   return formattedValue;
-};
-
-export const formatLocalHourKey = (date = new Date()) => {
-  return [
-    monthCodes[date.getMonth()],
-    pad(date.getDate()),
-    'T',
-    pad(date.getHours()),
-  ].join('');
 };
 
 export const createLogger = (scope: string, options: CreateLoggerOptions = {}) => {
