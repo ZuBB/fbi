@@ -21,8 +21,8 @@
   "main": "index.js",
   "scripts": {
     "docker:build": "sh ./scripts/docker-compose-prod.sh build",
-    "docker:start": "sh ./scripts/docker-compose-prod.sh up -d --remove-orphans",
-    "docker:deploy": "sh ./scripts/docker-compose-prod.sh up -d --build --remove-orphans",
+    "docker:start": "sh ./scripts/docker-compose-prod.sh up -d --force-recreate --remove-orphans",
+    "docker:deploy": "sh ./scripts/docker-compose-prod.sh up -d --build --force-recreate --remove-orphans",
     "docker:restart": "sh ./scripts/docker-compose-prod.sh restart",
     "docker:stop": "sh ./scripts/docker-compose-prod.sh stop",
     "docker:down": "sh ./scripts/docker-compose-prod.sh down",
