@@ -107,7 +107,7 @@ export type SchedulerInspection = {
 
 const OUTGOING_ID_PREFIX = 'out:';
 const DEFAULT_PRIORITY: OrdinalPriority = 5;
-const MIN_SEND_INTERVAL_MS = 1_000;
+const MIN_SEND_INTERVAL_MS = 2_000;
 const RECONSIDERATION_HORIZON_MS = 15 * 60 * 1_000;
 
 const toIso = (timeMs: number) => new Date(timeMs).toISOString();

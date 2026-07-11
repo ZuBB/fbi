@@ -32,7 +32,7 @@ describe('MessageScheduler', () => {
       expect(next).not.toBeNull();
       messages.push(next!.message);
       scheduler.markSent(next!);
-      nowMs += 1_000;
+      nowMs += 2_000;
     }
 
     expect(messages).toEqual(['head-2', 'head-1', 'tail-1', 'tail-2']);
@@ -49,7 +49,7 @@ describe('MessageScheduler', () => {
       const next = await scheduler.claimNext();
       messages.push(next!.message);
       scheduler.markSent(next!);
-      nowMs += 1_000;
+      nowMs += 2_000;
     }
 
     expect(messages).toEqual([
@@ -74,7 +74,7 @@ describe('MessageScheduler', () => {
     const first = await scheduler.claimNext();
     expect(first?.message).toBe('urgent');
     scheduler.markSent(first!);
-    nowMs += 1_000;
+    nowMs += 2_000;
 
     const second = await scheduler.claimNext();
     expect(second?.message).toBe('timed');
