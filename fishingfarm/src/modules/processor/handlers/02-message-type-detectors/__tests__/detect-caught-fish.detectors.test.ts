@@ -22,7 +22,7 @@ describe('caught fish detectors', () => {
   });
 
   test('detects a rare catch from message type and content', () => {
-    const message = '🎣 @gazdazubb зловив 🐠 Форель! +514 хутро! Рідкісна риба! 🌟 (+84xp) 🚣8/110 ⏳23:30';
+    const message = 'зловив 🐠 Форель! +514 хутро! Рідкісна риба! 🌟 (+84xp) 🚣8/110 ⏳23:30';
 
     expect(detectCaughtFishRareDetector.check(message, '🎣')).toBe(true);
     expect(detectCaughtFishRegularDetector.check(message, '🎣')).toBe(false);
@@ -30,7 +30,7 @@ describe('caught fish detectors', () => {
   });
 
   test('detects a regular catch from message type and content', () => {
-    const message = '🎣 @papagelu зловив 🐟 Сом! +212 хутро (+16xp) 🚣2/110 🪱 ⏳00:27';
+    const message = 'зловив 🐟 Сом! +212 хутро (+16xp) 🚣2/110 🪱 ⏳00:27';
 
     expect(detectCaughtFishRegularDetector.check(message, '🎣')).toBe(true);
     expect(detectCaughtFishRareDetector.check(message, '🎣')).toBe(false);
