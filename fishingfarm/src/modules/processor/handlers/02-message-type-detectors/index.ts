@@ -61,6 +61,7 @@ import { detectCaughtFishLegendaryDetector } from './detect-caught-fish-legendar
 import { detectCaughtFishEpicDetector } from './detect-caught-fish-epic.detector.js';
 import { detectCaughtFishRareDetector } from './detect-caught-fish-rare.detector.js';
 import { detectCaughtFishRegularDetector } from './detect-caught-fish-regular.detector.js';
+import { detectCaughtTrashDetector } from './detect-caught-fish-trash.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
@@ -71,6 +72,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectCaughtFishLegendaryDetector,
   detectCaughtFishEpicDetector,
   detectCaughtFishRareDetector,
+  detectCaughtTrashDetector,
   // Keep the broad regular-fish detector behind the rare-fish content check.
   detectCaughtFishRegularDetector,
   // TODO: this is not working as expected

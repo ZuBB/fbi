@@ -58,6 +58,25 @@ describe('createSaveCommandResponseStateHandler', () => {
     });
   });
 
+  test('stores trash catch as a fishing response', async () => {
+    const rows: unknown[] = [];
+    const handler = createSaveCommandResponseStateHandler({
+      statesRepository: {
+        async upsertPlayerState(row: unknown) {
+          rows.push(row);
+        },
+      } as unknown as StatesRepository,
+    });
+
+    await handler.handle(createEnvelope(BotsMessageType.CAUGHT_TRASH));
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      objectType: getCommandResponseStateObjectType(FishingCommands.FISHING),
+      player: '@gazdazubb',
+    });
+  });
+
   test('stores scout response time', async () => {
     const rows: unknown[] = [];
     const handler = createSaveCommandResponseStateHandler({

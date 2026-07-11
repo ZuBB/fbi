@@ -20,6 +20,7 @@ const FISHING_RESPONSE_TYPES = new Set<BotsMessageType>([
   BotsMessageType.CAUGHT_FISH_EPIC,
   BotsMessageType.CAUGHT_FISH_RARE,
   BotsMessageType.CAUGHT_FISH_REGULAR,
+  BotsMessageType.CAUGHT_TRASH,
   BotsMessageType.NEW_SPECIES_CAUGHT,
 ]);
 

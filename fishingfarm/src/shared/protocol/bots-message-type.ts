@@ -14,6 +14,7 @@ export enum BotsMessageType {
   CAUGHT_FISH_RARE = 'caught-fish-rare',
   CAUGHT_FISH_EPIC = 'caught-fish-epic',
   CAUGHT_FISH_LEGENDARY = 'caught-fish-legendary',
+  CAUGHT_TRASH = 'caught-trash',
   ROD_NOT_READY = 'rod-not-ready',
   SUMMARY_OF_CATCH = 'summary-of-catch',
   FISH_ESCAPED = 'fish-escaped',

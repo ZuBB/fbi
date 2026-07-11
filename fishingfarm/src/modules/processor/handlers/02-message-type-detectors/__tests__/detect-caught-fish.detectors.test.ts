@@ -5,6 +5,7 @@ import { detectCaughtFishEpicDetector } from '../detect-caught-fish-epic.detecto
 import { detectCaughtFishLegendaryDetector } from '../detect-caught-fish-legendary.detector.js';
 import { detectCaughtFishRareDetector } from '../detect-caught-fish-rare.detector.js';
 import { detectCaughtFishRegularDetector } from '../detect-caught-fish-regular.detector.js';
+import { detectCaughtTrashDetector } from '../detect-caught-fish-trash.detector.js';
 
 describe('caught fish detectors', () => {
   test('detects a legendary catch from its message type', () => {
@@ -35,5 +36,12 @@ describe('caught fish detectors', () => {
     expect(detectCaughtFishRegularDetector.check(message, '🎣')).toBe(true);
     expect(detectCaughtFishRareDetector.check(message, '🎣')).toBe(false);
     expect(detectCaughtFishRegularDetector.type).toBe(BotsMessageType.CAUGHT_FISH_REGULAR);
+  });
+
+  test('detects a trash catch from its message markers', () => {
+    const message = 'витягнув... 👓 зламані окуляри! +3 хутро 😅 (+2xp) ⏳17:30';
+
+    expect(detectCaughtTrashDetector.check(message, null)).toBe(true);
+    expect(detectCaughtTrashDetector.type).toBe(BotsMessageType.CAUGHT_TRASH);
   });
 });
