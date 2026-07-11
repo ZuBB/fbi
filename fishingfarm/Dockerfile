@@ -15,7 +15,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV TZ=Europe/Warsaw
 
-RUN apk add --no-cache tzdata
+RUN apk add --no-cache tzdata && rm -rf /var/cache/apk/*
 
 COPY package.json bun.lock ./
 RUN bun install --production --frozen-lockfile
