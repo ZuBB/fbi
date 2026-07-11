@@ -3,11 +3,13 @@ import { describe, expect, test } from 'bun:test';
 import { Channel } from '@tmi.js/chat';
 
 import { toIncomingIrcMessage } from '../chatter-service.js';
+import { toMessageJobData } from '../../processor/processor-ingress.js';
 
 const createMessageEvent = (overrides: {
   channel?: Channel;
   id?: string;
   login?: string;
+  display?: string;
   message?: string;
   tags?: Record<string, unknown>;
 } = {}) => ({
@@ -18,10 +20,12 @@ const createMessageEvent = (overrides: {
   },
   tags: overrides.tags ?? {
     id: overrides.id ?? 'message-1',
-    'display-name': 'Viewer',
-    'tmi-sent-ts': '1783738820000',
+    tmiSentTs: '1783738820000',
   },
-  user: { login: overrides.login ?? 'viewer' },
+  user: {
+    login: overrides.login ?? 'viewer',
+    display: overrides.display ?? 'Viewer',
+  },
 });
 
 describe('toIncomingIrcMessage', () => {
@@ -30,22 +34,45 @@ describe('toIncomingIrcMessage', () => {
 
     expect(toIncomingIrcMessage(event)).toEqual({
       channel: '#homkasfishingbot',
-      tags: event.tags,
+      tags: {
+        ...event.tags,
+        id: 'message-1',
+        'display-name': 'Viewer',
+        'tmi-sent-ts': '1783738820000',
+      },
       message: 'розвідка 🎣',
       self: false,
     });
   });
 
-  test('passes the original raw tags object through unchanged', () => {
+  test('preserves raw tags while adding processor-compatible identity fields', () => {
     const tags = { id: 'message-2', custom: { nested: true } };
-    const event = createMessageEvent({ tags });
+    const event = createMessageEvent({ id: 'message-2', tags, display: 'Some Viewer' });
 
-    expect(toIncomingIrcMessage(event).tags).toBe(tags);
+    expect(toIncomingIrcMessage(event).tags).toEqual({
+      id: 'message-2',
+      custom: { nested: true },
+      'display-name': 'Some Viewer',
+    });
   });
 
   test('recognizes sender messages case-insensitively', () => {
     const event = createMessageEvent({ login: 'GazDaZuBB' });
 
     expect(toIncomingIrcMessage(event).self).toBe(true);
+  });
+
+  test('provides the identity metadata consumed by processor ingress', () => {
+    const incoming = toIncomingIrcMessage(createMessageEvent({
+      id: 'message-3',
+      login: 'viewer',
+      display: 'Viewer Display',
+    }));
+
+    expect(toMessageJobData(incoming)).toMatchObject({
+      messageId: 'message-3',
+      occuredAt: '2026-07-11T03:00:20.000Z',
+      transformedEvent: { author: 'Viewer Display' },
+    });
   });
 });

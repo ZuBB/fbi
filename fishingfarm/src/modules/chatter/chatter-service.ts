@@ -12,6 +12,7 @@ import {
 } from '../../shared/index.js';
 import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
 import type { MessageScheduler } from '../scheduler/index.js';
+import type { IncomingIrcMessageJobData } from '../../shared/protocol/chatter.js';
 
 const INCOMING_MESSAGE_DEDUPE_LIMIT = 2000;
 const IRC_RECONNECT_WATCHDOG_MS = 60_000;
@@ -29,18 +30,28 @@ type MessageEvent = {
   channel: Channel;
   tags: Record<string, unknown>;
   message: { id: string; text: string };
-  user: { login: string };
+  user: { login: string; display: string };
 };
 
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-export const toIncomingIrcMessage = (event: MessageEvent) => ({
-  channel: event.channel.toString(),
-  tags: event.tags,
-  message: event.message.text,
-  self: event.user.login.toLowerCase() === username.toLowerCase(),
-});
+export const toIncomingIrcMessage = (event: MessageEvent): IncomingIrcMessageJobData => {
+  const sentAt = event.tags.tmiSentTs;
+
+  return {
+    channel: event.channel.toString(),
+    tags: {
+      ...event.tags,
+      // Keep the queue payload compatible with the transport-agnostic processor ingress.
+      id: event.message.id,
+      'display-name': event.user.display,
+      ...(typeof sentAt === 'string' ? { 'tmi-sent-ts': sentAt } : {}),
+    },
+    message: event.message.text,
+    self: event.user.login.toLowerCase() === username.toLowerCase(),
+  };
+};
 
 export function createChatterService({
   db,
