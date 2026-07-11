@@ -1,4 +1,4 @@
-import tmi, { type ChatUserstate } from 'tmi.js';
+import { Client, type Channel } from '@tmi.js/chat';
 
 import {
   createChatterIncomingQueue,
@@ -17,32 +17,30 @@ const INCOMING_MESSAGE_DEDUPE_LIMIT = 2000;
 const IRC_RECONNECT_WATCHDOG_MS = 60_000;
 const IRC_RESTART_BASE_DELAY_MS = 1_000;
 const IRC_RESTART_MAX_DELAY_MS = 30_000;
+const EVENT_LOOP_DRIFT_INTERVAL_MS = 15_000;
+const EVENT_LOOP_DRIFT_WARN_MS = 5_000;
 
 const username = runtimeConfig.chatter.senderUsername;
 const channels = [runtimeConfig.chatter.channelUsername];
-const connection = { reconnect: true, secure: true };
+const expectedChannelLogin = runtimeConfig.chatter.channelUsername.toLowerCase();
 
-type TmiClient = InstanceType<typeof tmi.Client>;
-type TmiClientWithMaxReconnect = TmiClient & {
-  on(event: 'maxreconnect', listener: () => void): TmiClient;
+type TmiClient = Client;
+type MessageEvent = {
+  channel: Channel;
+  tags: Record<string, unknown>;
+  message: { id: string; text: string };
+  user: { login: string };
 };
 
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-const getId = (tags: ChatUserstate): string | null => {
-  const value = tags.id;
-
-  return typeof value === 'string' && value.trim() ? value : null;
-};
-
-const removeClientListeners = (client: TmiClient) => {
-  const removableClient = client as {
-    removeAllListeners?: (eventName?: string) => void;
-  };
-
-  removableClient.removeAllListeners?.();
-};
+export const toIncomingIrcMessage = (event: MessageEvent) => ({
+  channel: event.channel.toString(),
+  tags: event.tags,
+  message: event.message.text,
+  self: event.user.login.toLowerCase() === username.toLowerCase(),
+});
 
 export function createChatterService({
   db,
@@ -58,6 +56,7 @@ export function createChatterService({
   let reconnectWatchdog: ReturnType<typeof setTimeout> | null = null;
   let restartTimer: ReturnType<typeof setTimeout> | null = null;
   let senderTimer: ReturnType<typeof setTimeout> | null = null;
+  let eventLoopDriftTimer: ReturnType<typeof setInterval> | null = null;
   let senderRunning = false;
   let restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
   const seenIncomingMessageIds = new BoundedIdSet(INCOMING_MESSAGE_DEDUPE_LIMIT);
@@ -74,6 +73,22 @@ export function createChatterService({
       clearTimeout(restartTimer);
       restartTimer = null;
     }
+  };
+
+  const startEventLoopDriftMonitor = () => {
+    let expectedAt = performance.now() + EVENT_LOOP_DRIFT_INTERVAL_MS;
+    eventLoopDriftTimer = setInterval(() => {
+      const now = performance.now();
+      const driftMs = Math.max(0, now - expectedAt);
+      expectedAt = now + EVENT_LOOP_DRIFT_INTERVAL_MS;
+
+      if (driftMs >= EVENT_LOOP_DRIFT_WARN_MS) {
+        logger.warn('Event loop delay detected', {
+          driftMs: Math.round(driftMs),
+          ircConnected,
+        });
+      }
+    }, EVENT_LOOP_DRIFT_INTERVAL_MS);
   };
 
   const scheduleSender = (delayMs = 0) => {
@@ -162,18 +177,20 @@ export function createChatterService({
 
   const getIrcPassword = async () => {
     const credential = await tokenService.ensureFreshCredential();
-    return `oauth:${credential.access_token}`;
+    return credential.access_token;
   };
 
   const attachClientListeners = (nextClient: TmiClient) => {
     nextClient.on(
       'message',
-      async (channel: string, tags: ChatUserstate, message: string, self: boolean) => {
-        if (self) {
+      async (event: MessageEvent) => {
+        const incomingMessage = toIncomingIrcMessage(event);
+
+        if (incomingMessage.self) {
           return;
         }
 
-        const messageId = getId(tags);
+        const messageId = event.message.id;
 
         if (messageId) {
           if (seenIncomingMessageIds.has(messageId)) {
@@ -183,10 +200,8 @@ export function createChatterService({
           seenIncomingMessageIds.add(messageId);
         }
 
-        const event = { channel, tags, message, self };
-
         try {
-          await incomingQueue.add('incoming-message', event);
+          await incomingQueue.add('incoming-message', incomingMessage);
         } catch (error) {
           logger.error('Failed to enqueue incoming IRC message', {
             message: getErrorMessage(error),
@@ -195,8 +210,21 @@ export function createChatterService({
       },
     );
 
-    nextClient.on('connected', (address: string, port: number) => {
+    nextClient.on('connect', () => {
       if (client !== nextClient || stopping) {
+        return;
+      }
+
+      logger.info('Twitch IRC connected');
+    });
+
+    nextClient.on('join', ({ channel }: { channel: Channel }) => {
+      if (client !== nextClient || stopping) {
+        return;
+      }
+
+      logger.info('Twitch IRC joined channel', { channel: channel.toString() });
+      if (channel.login !== expectedChannelLogin) {
         return;
       }
 
@@ -204,57 +232,74 @@ export function createChatterService({
       restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
       clearReconnectWatchdog();
       clearRestartTimer();
-
       scheduleSender();
     });
 
-    nextClient.on('disconnected', (reason: string) => {
+    nextClient.on('part', ({ channel }: { channel: Channel }) => {
+      if (client !== nextClient || stopping) {
+        return;
+      }
+
+      logger.warn('Twitch IRC left channel', { channel: channel.toString() });
+      if (channel.login !== expectedChannelLogin) {
+        return;
+      }
+
+      ircConnected = false;
+      scheduleReconnectWatchdog(`parted ${channel.toString()}`);
+    });
+
+    nextClient.on('close', ({ reason, code, wasCloseCalled }: {
+      reason: string;
+      code: number;
+      wasCloseCalled: boolean;
+    }) => {
       if (client !== nextClient || stopping) {
         return;
       }
 
       ircConnected = false;
-      logger.warn('Twitch IRC disconnected', { reason });
+      logger.warn('Twitch IRC disconnected', { reason, code, wasCloseCalled });
+      scheduleReconnectWatchdog(reason || `socket closed with code ${code}`);
+    });
+
+    nextClient.on('reconnecting', ({ attempts, waitTime, reason }: {
+      attempts: number;
+      waitTime: number;
+      reason: string;
+    }) => {
+      if (client !== nextClient || stopping) {
+        return;
+      }
+
+      ircConnected = false;
+      logger.warn('Twitch IRC reconnecting', { attempts, waitTime, reason });
       scheduleReconnectWatchdog(reason);
     });
 
-    nextClient.on('reconnect', () => {
-      if (client !== nextClient || stopping) {
-        return;
+    nextClient.on('socketError', (event: Event) => {
+      if (client === nextClient && !stopping) {
+        logger.error('Twitch IRC socket error', { event });
       }
-
-      ircConnected = false;
-      logger.warn('Twitch IRC reconnecting');
-      scheduleReconnectWatchdog('reconnect event');
     });
 
-    (nextClient as TmiClientWithMaxReconnect).on('maxreconnect', () => {
-      if (client !== nextClient || stopping) {
-        return;
+    nextClient.on('error', (error: Error) => {
+      if (client === nextClient && !stopping) {
+        logger.error('Twitch IRC client error', { message: getErrorMessage(error) });
       }
+    });
 
-      ircConnected = false;
-      scheduleRestart('maximum Twitch IRC reconnect attempts reached');
+    nextClient.on('pong', () => {
+      if (client === nextClient && !stopping) {
+        logger.info('Twitch IRC pong', { latencyMs: nextClient.keepalive.latencyMs });
+      }
     });
   };
 
   const createClient = () => {
-    const identity = { username, password: getIrcPassword };
-    const nextClient = new tmi.Client({
-      connection,
-      identity,
+    const nextClient = new Client({
+      token: getIrcPassword,
       channels,
-      logger: {
-        info(message: string) {
-          logger.info(`Twitch IRC: ${message}`);
-        },
-        warn(message: string) {
-          logger.warn(`Twitch IRC: ${message}`);
-        },
-        error(message: string) {
-          logger.error(`Twitch IRC: ${message}`);
-        },
-      },
     });
 
     attachClientListeners(nextClient);
@@ -262,16 +307,8 @@ export function createChatterService({
     return nextClient;
   };
 
-  async function disconnectClient(disconnectedClient: TmiClient) {
-    removeClientListeners(disconnectedClient);
-
-    try {
-      await disconnectedClient.disconnect();
-    } catch (error) {
-      logger.warn('Twitch IRC client disconnect failed during restart', {
-        message: getErrorMessage(error),
-      });
-    }
+  function disconnectClient(disconnectedClient: TmiClient) {
+    disconnectedClient.close();
   }
 
   async function restartClient(reason: string) {
@@ -287,17 +324,16 @@ export function createChatterService({
     client = null;
 
     if (previousClient) {
-      await disconnectClient(previousClient);
+      disconnectClient(previousClient);
     }
 
     const nextClient = createClient();
     client = nextClient;
 
     try {
-      await nextClient.connect();
+      nextClient.connect();
     } catch (error) {
       if (client === nextClient) {
-        removeClientListeners(nextClient);
         client = null;
       }
 
@@ -318,12 +354,13 @@ export function createChatterService({
       }
 
       client = createClient();
-      await client.connect();
+      client.connect();
 
       if (!ircConnected) {
-        scheduleReconnectWatchdog('initial connect completed without connected event');
+        scheduleReconnectWatchdog('initial connect did not join configured channel');
       }
 
+      startEventLoopDriftMonitor();
       scheduleSender();
     },
     async stop() {
@@ -338,6 +375,10 @@ export function createChatterService({
         clearTimeout(senderTimer);
         senderTimer = null;
       }
+      if (eventLoopDriftTimer) {
+        clearInterval(eventLoopDriftTimer);
+        eventLoopDriftTimer = null;
+      }
       unsubscribeScheduler();
       ircConnected = false;
 
@@ -346,8 +387,7 @@ export function createChatterService({
 
       try {
         if (connectedClient) {
-          removeClientListeners(connectedClient);
-          await connectedClient.disconnect();
+          connectedClient.close();
         }
       } finally {
         await incomingQueue.close();
