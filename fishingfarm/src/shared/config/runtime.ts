@@ -113,6 +113,11 @@ export const runtimeConfig = {
   decider: {
     name: 'decider',
     pollIntervalMs: readOptionalNumber('DECIDER_POLL_INTERVAL_MS', 2000, intervalOptions),
+    temporaryFishingCommandCooldownMs: 1000 * readOptionalNumber(
+      'TEMPORARY_FISHING_COMMAND_COOLDOWN_MS',
+      5 * 60,
+      intervalOptions,
+    ),
   },
   commands: {
     skipCommandSendingCommandIds: readSkipCommandSendingCommandIds(process.env, appEnv),

@@ -1,4 +1,9 @@
-import { formatLocalHourKey, formatLocalTimestamp, type LoggerInstance } from '../../shared/index.js';
+import {
+  formatLocalHourKey,
+  formatLocalTimestamp,
+  runtimeConfig,
+  type LoggerInstance,
+} from '../../shared/index.js';
 import type { StatesRepository } from '../../infra/db/index.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
@@ -9,7 +14,6 @@ import type { MessageScheduler } from '../scheduler/index.js';
 const HOURLY_COMMAND_MINUTE = 0;
 const HOURLY_COMMAND_SECOND = 1;
 const WEATHER_COMMAND_SECOND = 20;
-const TEMPORARY_FISHING_COMMAND_COOLDOWN_MS = 1000 * (3 * 60 + 30);
 
 export const PERMANENT_SCHEDULE_IDS = {
   hourlyWeather: 'hourly-weather',
@@ -80,7 +84,7 @@ const getCommandCooldownModifier = async (
 ) => {
   if (command.text === fishingCommands[FishingCommands.FISHING].text) {
     // Temporary adhoc override until cooldown state is read from persisted bot responses.
-    return TEMPORARY_FISHING_COMMAND_COOLDOWN_MS / command.cooldownMs;
+    return runtimeConfig.decider.temporaryFishingCommandCooldownMs / command.cooldownMs;
   }
 
   return 1;
