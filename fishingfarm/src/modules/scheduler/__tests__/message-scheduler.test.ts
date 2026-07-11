@@ -80,6 +80,14 @@ describe('MessageScheduler', () => {
     expect(second?.message).toBe('timed');
   });
 
+  test('schedules a timed message relative to the current time in seconds', () => {
+    scheduler.timed.scheduleMessageAfterSeconds('later', 3, () => {});
+
+    expect(scheduler.timed.list()[0]?.nextAt).toEqual(new Date(nowMs + 3_000));
+    expect(() => scheduler.timed.scheduleMessageAfterSeconds('bad', 1.5, () => {}))
+      .toThrow('non-negative integer');
+  });
+
   test('rejects consecutive duplicate text sent less than 30 seconds ago', async () => {
     scheduler.ordinal.appendMessage('same', 0);
     const sent = await scheduler.claimNext();

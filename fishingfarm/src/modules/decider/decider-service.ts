@@ -76,12 +76,30 @@ export function createDeciderService({
     });
   };
 
+  const scheduleFishingPoliceAnswer = async (message: string) => {
+    const delaySeconds = Math.floor(Math.random() * 5) + 3;
+    const scheduledMessage = {
+      channel: runtimeConfig.chatter.channelUsername,
+      message,
+    };
+    return messageScheduler.timed.scheduleMessageAfterSeconds(
+      scheduledMessage,
+      delaySeconds,
+      ({ occurrenceId }) => {
+        messageScheduler.urgent.appendMessage({
+          ...scheduledMessage,
+          originOccurrenceId: occurrenceId,
+        });
+      },
+    ).occurrenceId;
+  };
+
   const fishingPoliceAnswerService = new FishingPoliceAnswerService();
   const fishingPoliceDeterministicAnswerService = new FishingPoliceDeterministicAnswerService();
   const handleFishingPoliceChallengeJob = createFishingPoliceQuestionProcessor({
     answerService: fishingPoliceAnswerService,
     deterministicAnswerService: fishingPoliceDeterministicAnswerService,
-    enqueueOutgoingMessage,
+    enqueueOutgoingMessage: scheduleFishingPoliceAnswer,
     logger,
     ollamaQuestionQueue,
     questionsRepository: fishingPoliceQuestionsRepository,

@@ -185,6 +185,20 @@ export class MessageScheduler {
       options: TimedMessageOptions,
       reconsider: ReconsiderHandler,
     ) => this.scheduleTimedMessage(message, options, reconsider),
+    scheduleMessageAfterSeconds: (
+      message: SchedulerMessageInput,
+      seconds: number,
+      reconsider: ReconsiderHandler,
+    ) => {
+      if (!Number.isInteger(seconds) || seconds < 0) {
+        throw new Error('Timed schedule delay must be a non-negative integer number of seconds.');
+      }
+      return this.scheduleTimedMessage(
+        message,
+        { schedule: { type: 'once', at: new Date(this.nowMs() + seconds * 1_000) } },
+        reconsider,
+      );
+    },
     reschedule: (id: SchedulerId, schedule: TimedSchedule) => this.reschedule(id, schedule),
     cancelSeries: (seriesId: SchedulerId) => this.cancelSeries(seriesId),
     cancelSeriesByOccurrenceId: (occurrenceId: SchedulerId) =>
