@@ -4,8 +4,8 @@ import type { LocationState } from '../../infra/db/repositories/buffs-repository
 const NEAR_EXPIRY_MS = 10 * 60 * 1000;
 const WEIGHTS: Record<LocationBuff['type'], number> = {
   rareness: 1,
-  cooldown: 0.7,
-  money: 0.3,
+  cooldown: 0.6,
+  money: 0.2,
 };
 
 export type LocationMovementReason =
