@@ -5,6 +5,9 @@
 		},
 		{
 			"path": "./fishingfarm"
+		},
+		{
+			"path": "./tmi-v2"
 		}
 	],
     "settings": {
