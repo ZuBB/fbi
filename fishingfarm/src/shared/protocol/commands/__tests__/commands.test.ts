@@ -7,6 +7,6 @@ test('command aggregate includes relocation', () => {
   expect(commands[SocialCommands.RELOCATE]).toEqual({
     id: SocialCommands.RELOCATE,
     text: 'пересунутись',
-    cooldownMs: 0,
+    cooldownSeconds: 0,
   });
 });

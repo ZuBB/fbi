@@ -79,15 +79,6 @@ export const readApplySqliteMigrations = (
   );
 };
 
-export const readFishingCommandRepeatIntervalMs = (env: NodeJS.ProcessEnv = process.env) => {
-  const name = 'FISHING_COMMAND_REPEAT_INTERVAL_MS';
-  if (!env[name]?.trim()) {
-    return undefined;
-  }
-
-  return readOptionalNumber(name, 0, intervalOptions, env);
-};
-
 export const runtimeConfig = {
   env: appEnv,
   host: readOptionalString('APP_HOST', appEnv === 'production' ? '0.0.0.0' : '127.0.0.1'),
@@ -122,7 +113,6 @@ export const runtimeConfig = {
   decider: {
     name: 'decider',
     pollIntervalMs: readOptionalNumber('DECIDER_POLL_INTERVAL_MS', 2000, intervalOptions),
-    fishingCommandRepeatIntervalMs: readFishingCommandRepeatIntervalMs(),
   },
   commands: {
     skipCommandSendingCommandIds: readSkipCommandSendingCommandIds(process.env, appEnv),

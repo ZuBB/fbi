@@ -5,6 +5,8 @@ import {
   type LoggerInstance,
 } from '../../shared/index.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
+import { readOptionalNumber } from '../../shared/config/env.js';
+import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands, OthersCommands } from '../../shared/protocol/commands/others.js';
 import { withCommandSendingPolicy } from './command-sending-policy.js';
 import type { MessageScheduler } from '../scheduler/index.js';
@@ -78,19 +80,20 @@ export const shouldIssueWeatherOnStart = (now = new Date()) => {
 
 /**
  * TODO: Restore a StatesRepository dependency when bot-response cooldown state is persisted.
- *
- * The intended precedence is:
- *   environment override -> persisted bot cooldown -> command definition default
- *
- * Do not replace the command default with a runtime-config default: keeping the fallback in the
- * command definition avoids two competing sources of truth. Until persisted cooldowns exist, the
- * repository parameter is deliberately omitted rather than accepted and left unused.
  */
 export const calculateCommandRepeatIntervalMs = (
-  command: Pick<CommandDefinition, 'text' | 'cooldownMs'>,
-  overrideMs = runtimeConfig.decider.fishingCommandRepeatIntervalMs,
+  command: Pick<CommandDefinition, 'id' | 'text' | 'cooldownSeconds'>,
+  env: NodeJS.ProcessEnv = process.env,
 ) => {
-  const intervalMs = overrideMs ?? command.cooldownMs;
+  const cooldownSeconds = command.id === FishingCommands.FISHING
+    ? readOptionalNumber(
+      'FISHING_COMMAND_COOLDOWN',
+      command.cooldownSeconds,
+      { integer: true, min: 1 },
+      env,
+    )
+    : command.cooldownSeconds;
+  const intervalMs = cooldownSeconds * 1000;
 
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
     throw new Error(`Invalid repeat interval for command ${command.text}`);

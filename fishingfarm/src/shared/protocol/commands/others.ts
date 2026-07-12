@@ -8,6 +8,6 @@ export const commands: Record<OthersCommands, CommandDefinition> = {
   [OthersCommands.WEATHER]: {
     id: OthersCommands.WEATHER,
     text: '!погода',
-    cooldownMs: 0
+    cooldownSeconds: 0
   },
 };

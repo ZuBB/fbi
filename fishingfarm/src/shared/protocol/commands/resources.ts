@@ -9,12 +9,12 @@ export const commands: Record<ResourcesCommands, CommandDefinition> = {
   [ResourcesCommands.Market]: {
     id: ResourcesCommands.Market,
     text: 'базар',
-    cooldownMs: 0,
+    cooldownSeconds: 0,
   },
   [ResourcesCommands.Inventory]: {
     id: ResourcesCommands.Inventory,
     text: 'інв',
     aliases: ['інвентар'],
-    cooldownMs: 0,
+    cooldownSeconds: 0,
   },
 };

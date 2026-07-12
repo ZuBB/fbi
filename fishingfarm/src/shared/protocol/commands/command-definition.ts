@@ -4,6 +4,6 @@ export interface CommandDefinition {
   id: Commands;
   text: string;
   aliases?: string[];
-  cooldownMs: number;
+  cooldownSeconds: number;
   skipCommandSending?: boolean;
 }

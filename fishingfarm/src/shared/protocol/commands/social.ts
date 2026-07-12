@@ -9,11 +9,11 @@ export const commands: Record<SocialCommands, CommandDefinition> = {
   [SocialCommands.SCOUT]: {
     id: SocialCommands.SCOUT,
     text: 'розвідка',
-    cooldownMs: 1000 * 60 * 5
+    cooldownSeconds: 5 * 60
   },
   [SocialCommands.RELOCATE]: {
     id: SocialCommands.RELOCATE,
     text: 'пересунутись',
-    cooldownMs: 0,
+    cooldownSeconds: 0,
   },
 };

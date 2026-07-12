@@ -9,6 +9,6 @@ export const commands: Record<FishingCommands, CommandDefinition> = {
     id: FishingCommands.FISHING,
     text: 'р',
     aliases: ['рибалка', 'h'],
-    cooldownMs: 1000 * 60 * 5,
+    cooldownSeconds: 5 * 60,
   },
 };
