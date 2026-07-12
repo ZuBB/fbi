@@ -125,6 +125,9 @@ export function createChatterService({
   let eventLoopDriftTimer: ReturnType<typeof setInterval> | null = null;
   let senderRunning = false;
   let recoveryPromise: Promise<void> | null = null;
+  let recoveryStartedAt: number | null = null;
+  let recoveryReason: string | null = null;
+  let recoveryEpisode = 0;
   let restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
   const seenIncomingMessageIds = new BoundedIdSet(INCOMING_MESSAGE_DEDUPE_LIMIT);
 
@@ -236,16 +239,18 @@ export function createChatterService({
   };
 
   const scheduleReconnectWatchdog = (reason: string) => {
-    if (stopping) {
+    if (stopping || reconnectWatchdog) {
       return;
     }
-
-    clearReconnectWatchdog();
+    recoveryStartedAt = dependencies.now();
+    recoveryReason = reason;
+    const episode = ++recoveryEpisode;
     reconnectWatchdog = dependencies.setTimeout(() => {
       reconnectWatchdog = null;
 
-      if (!isReady()) {
-        void recover(`Twitch IRC reconnect stalled: ${reason}`);
+      if (!isReady() && episode === recoveryEpisode) {
+        recoveryPromise = null;
+        void replaceClient(`Twitch IRC recovery deadline exceeded: ${reason}`);
       }
     }, IRC_RECONNECT_WATCHDOG_MS);
   };
@@ -316,6 +321,9 @@ export function createChatterService({
       joinedExpectedChannel = true;
       activeGeneration = nextClient.connectionStatus.generation;
       setConnectionState('ready');
+      recoveryStartedAt = null;
+      recoveryReason = null;
+      recoveryEpisode++;
       restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
       clearReconnectWatchdog();
       clearRestartTimer();
