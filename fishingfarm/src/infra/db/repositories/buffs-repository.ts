@@ -59,6 +59,14 @@ export class BuffsRepository {
     transaction();
   }
 
+  endLocation(endedAt: string) {
+    const transaction = this.db.$client.transaction(() => {
+      this.db.$client.query(`UPDATE buff_history SET ended_at = ?1 WHERE ended_at IS NULL`).run(endedAt);
+      this.resetCurrent();
+    });
+    transaction();
+  }
+
   private expireLocation(arrivedAt: string, expiresAt: string) {
     const transaction = this.db.$client.transaction(() => {
       this.db.$client.query(`

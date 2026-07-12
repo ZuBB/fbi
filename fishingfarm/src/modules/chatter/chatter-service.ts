@@ -9,7 +9,7 @@ import {
 import {
   createChatterIncomingQueue,
 } from '../../infra/queue/chat-queues.js';
-import { AuthCredentialsRepository } from '../../infra/db/index.js';
+import { AuthCredentialsRepository, BuffsRepository } from '../../infra/db/index.js';
 import {
   BoundedIdSet,
   runtimeConfig,
@@ -139,6 +139,7 @@ export function createChatterService({
   messageLogger?: LoggerInstance;
 }, overrides: Partial<ChatterServiceDependencies> = {}) {
   const repository = new AuthCredentialsRepository(db);
+  const buffsRepository = new BuffsRepository(db);
   const dependencies: ChatterServiceDependencies = {
     createClient: (options) => new Client(options),
     createIncomingQueue: createChatterIncomingQueue,
@@ -292,6 +293,9 @@ export function createChatterService({
           return;
         }
         scheduler.markSent(message);
+        if (message.message.trim().replace(/^!/, '').toLowerCase() === 'повернутись') {
+          buffsRepository.endLocation(new Date(dependencies.now()).toISOString());
+        }
         messageLogger.info('Outgoing chat message acknowledged', {
           direction: 'outgoing',
           channel: message.channel,

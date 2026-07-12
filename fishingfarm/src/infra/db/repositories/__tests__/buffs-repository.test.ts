@@ -4,6 +4,17 @@ import { closeInMemoryDatabase, createInMemoryDatabase } from '../../test-utils.
 import type { AppDatabase } from '../../client.js';
 
 describe('BuffsRepository', () => {
+  test('ends active location buffs immediately', () => {
+    db = createInMemoryDatabase();
+    db.$client.run('DELETE FROM buff_history');
+    const repository = new BuffsRepository(db);
+    repository.confirmArrival('Deep water', [{ type: 'money', value: 25 }], '2026-07-12T10:00:00.000Z');
+
+    repository.endLocation('2026-07-12T10:30:00.000Z');
+
+    expect(repository.findCurrent().every((row) => row.buff_value === 0)).toBe(true);
+    expect(repository.getLocationState().kind).toBe('ended');
+  });
   let db: AppDatabase | null = null;
   afterEach(() => { if (db) closeInMemoryDatabase(db); db = null; });
 

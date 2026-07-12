@@ -30,6 +30,12 @@ export function createHandleLocationBuffsHandler({
       const { messageType, addressee } = data.transformedEvent;
       if (!isConfiguredPlayer(addressee)) return data;
 
+      if (messageType === BotsMessageType.PUSHED_TO_SHORE) {
+        buffsRepository.endLocation(data.occuredAt);
+        logger?.info('Ended location buffs after boat reached shore');
+        return data;
+      }
+
       const meaning = asLocationMeaning(data);
       if (!meaning) return data;
 
