@@ -39,3 +39,7 @@ For every implementation item:
 5. Commit with detailed `Problem`, `Impact`, `Cause`, `Change`, `Compatibility`, and `Tests` sections.
 
 Final acceptance covers initial readiness gating, half-open detection, single-flight recovery, a non-extending deadline, stale-generation isolation, definite versus ambiguous failures, explicit uncertain-delivery requeue, suspension diagnostics, and the overnight failure pattern.
+
+## Implemented result
+
+The bot now consumes transport commit `39d37ea`, derives readiness from transport state and expected-channel membership, coalesces recovery, enforces one 60-second episode deadline, uses typed send failures as health evidence, holds ambiguous delivery, protects sender generations, and emits structured lifecycle and suspension diagnostics.

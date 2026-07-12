@@ -22,7 +22,6 @@ import type { IncomingIrcMessageJobData } from '../../shared/protocol/chatter.js
 const INCOMING_MESSAGE_DEDUPE_LIMIT = 2000;
 const IRC_RECONNECT_WATCHDOG_MS = 60_000;
 const IRC_RESTART_BASE_DELAY_MS = 1_000;
-const IRC_RESTART_MAX_DELAY_MS = 30_000;
 const EVENT_LOOP_DRIFT_INTERVAL_MS = 15_000;
 const EVENT_LOOP_DRIFT_WARN_MS = 5_000;
 
@@ -156,7 +155,7 @@ export function createChatterService({
   let consecutiveAcknowledgementFailures = 0;
   let stopping = false;
   let reconnectWatchdog: ReturnType<typeof setTimeout> | null = null;
-  let restartTimer: ReturnType<typeof setTimeout> | null = null;
+  let replacementRetryTimer: ReturnType<typeof setTimeout> | null = null;
   let senderTimer: ReturnType<typeof setTimeout> | null = null;
   let eventLoopDriftTimer: ReturnType<typeof setInterval> | null = null;
   let senderRunning = false;
@@ -165,7 +164,6 @@ export function createChatterService({
   let recoveryReason: string | null = null;
   let recoveryEpisode = 0;
   let stateChangedAt = dependencies.now();
-  let restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
   const seenIncomingMessageIds = new BoundedIdSet(INCOMING_MESSAGE_DEDUPE_LIMIT);
 
   const setConnectionState = (state: ChatterConnectionState) => {
@@ -195,9 +193,9 @@ export function createChatterService({
   };
 
   const clearRestartTimer = () => {
-    if (restartTimer) {
-      dependencies.clearTimeout(restartTimer);
-      restartTimer = null;
+    if (replacementRetryTimer) {
+      dependencies.clearTimeout(replacementRetryTimer);
+      replacementRetryTimer = null;
     }
   };
 
@@ -326,21 +324,17 @@ export function createChatterService({
   const unsubscribeScheduler = scheduler.onChange(() => scheduleSender());
 
   const scheduleRestart = (reason: string) => {
-    if (stopping || restartTimer) {
+    if (stopping || replacementRetryTimer) {
       return;
     }
-
-    const delayMs = restartDelayMs;
-    restartDelayMs = Math.min(
-      Math.round(restartDelayMs * 1.5),
-      IRC_RESTART_MAX_DELAY_MS,
-    );
-
-    logger.warn('Scheduling Twitch IRC client restart', { reason, delayMs });
-    restartTimer = dependencies.setTimeout(() => {
-      restartTimer = null;
-      void recover(reason);
-    }, delayMs);
+    logger.warn('Scheduling replacement Twitch IRC client retry', {
+      reason,
+      delayMs: IRC_RESTART_BASE_DELAY_MS,
+    });
+    replacementRetryTimer = dependencies.setTimeout(() => {
+      replacementRetryTimer = null;
+      void recover(reason, true);
+    }, IRC_RESTART_BASE_DELAY_MS);
   };
 
   const scheduleReconnectWatchdog = (reason: string) => {
@@ -429,7 +423,6 @@ export function createChatterService({
       recoveryStartedAt = null;
       recoveryReason = null;
       recoveryEpisode++;
-      restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
       clearReconnectWatchdog();
       clearRestartTimer();
       scheduleSender();
@@ -597,7 +590,9 @@ export function createChatterService({
         await recoveringClient.reconnect(reason);
         await recoveringClient.waitUntilReady();
         if (client === recoveringClient && !stopping) {
-          joinedExpectedChannel = true;
+          if (!joinedExpectedChannel) {
+            throw new Error('Transport became ready without joining the expected channel');
+          }
           activeGeneration = recoveringClient.connectionStatus.generation;
           setConnectionState('ready');
         }
