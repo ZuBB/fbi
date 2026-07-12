@@ -43,6 +43,15 @@ Prefer the narrowest useful verification. For backend-only TypeScript edits, `cd
 - There may be unrelated local changes. Do not revert, stage, or commit them unless the user asks.
 - The root `package.json` may be unrelated to the two subprojects. Check before using it.
 
+## Environment Example Files
+
+- Keep each `.env.*.example` file aligned with the environment variables read by the application and its deployment configuration.
+- Group related variables by concern, separate groups with a blank line, and add a short comment explaining every variable, including its unit or format when relevant.
+- Include keys for credentials, tokens, and other sensitive settings, but always leave their example values empty. Never copy values from `.env`, `.env.*.local`, or another developer's environment.
+- Use safe, environment-appropriate example values for non-sensitive settings and keep ports, paths, hosts, and queue prefixes consistent with Compose and documented defaults.
+- Preserve meaningful differences between development and production, especially safety switches such as command-sending overrides and migration behavior.
+- When auditing examples, inspect only the keys of local env files unless the user explicitly asks to review their values. Run `git diff --check` after editing.
+
 ## TypeScript And Imports
 
 - Both projects use ESM.
