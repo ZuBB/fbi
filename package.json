@@ -26,7 +26,9 @@
     "docker:restart": "sh ./scripts/docker-compose-prod.sh restart",
     "docker:stop": "sh ./scripts/docker-compose-prod.sh stop",
     "docker:down": "sh ./scripts/docker-compose-prod.sh down",
-    "docker:logs": "sh ./scripts/docker-compose-prod.sh logs -f --tail=200 fishingfarm",
+    "docker:logs": "sh ./scripts/docker-compose-prod.sh logs --tail=200 fishingfarm",
+    "docker:logs:follow": "sh ./scripts/docker-compose-prod.sh logs -f --tail=200 fishingfarm",
+    "docker:logs:all": "sh ./scripts/docker-compose-prod.sh logs --no-color --tail=all fishingfarm",
     "docker:status": "sh ./scripts/docker-compose-prod.sh ps",
     "docker:config": "sh ./scripts/docker-compose-prod.sh config",
     "test": "echo \"Error: no test specified\" && exit 1"
