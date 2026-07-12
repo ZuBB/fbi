@@ -94,6 +94,15 @@ export const isCurrentSendAttempt = (
   && capturedClient.connectionStatus.generation === capturedGeneration
   && ready;
 
+export const getSocketErrorMetadata = (event: Event) => ({
+  type: event.type,
+  message: 'message' in event && typeof event.message === 'string' ? event.message : undefined,
+  errorName: 'error' in event && event.error instanceof Error ? event.error.name : undefined,
+});
+
+export const calculateTimerGap = (elapsedMs: number, intervalMs: number) =>
+  Math.max(0, elapsedMs - intervalMs);
+
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
@@ -155,11 +164,25 @@ export function createChatterService({
   let recoveryStartedAt: number | null = null;
   let recoveryReason: string | null = null;
   let recoveryEpisode = 0;
+  let stateChangedAt = dependencies.now();
   let restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
   const seenIncomingMessageIds = new BoundedIdSet(INCOMING_MESSAGE_DEDUPE_LIMIT);
 
   const setConnectionState = (state: ChatterConnectionState) => {
+    if (connectionState === state) return;
+    const previous = connectionState;
+    const changedAt = dependencies.now();
     connectionState = state;
+    logger.info('Twitch IRC application state changed', {
+      previous,
+      current: state,
+      previousDurationMs: Math.max(0, changedAt - stateChangedAt),
+      generation: activeGeneration,
+      transportState: client?.connectionStatus.state,
+      recoveryStartedAt,
+      recoveryReason,
+    });
+    stateChangedAt = changedAt;
   };
 
   const isReady = () => connectionState === 'ready' && joinedExpectedChannel;
@@ -180,15 +203,21 @@ export function createChatterService({
 
   const startEventLoopDriftMonitor = () => {
     let expectedAt = performance.now() + EVENT_LOOP_DRIFT_INTERVAL_MS;
+    let previousWallAt = dependencies.now();
     eventLoopDriftTimer = dependencies.setInterval(() => {
       const now = performance.now();
       const driftMs = Math.max(0, now - expectedAt);
+      const wallNow = dependencies.now();
+      const wallGapMs = calculateTimerGap(wallNow - previousWallAt, EVENT_LOOP_DRIFT_INTERVAL_MS);
       expectedAt = now + EVENT_LOOP_DRIFT_INTERVAL_MS;
+      previousWallAt = wallNow;
 
-      if (driftMs >= EVENT_LOOP_DRIFT_WARN_MS) {
-        logger.warn('Event loop delay detected', {
+      if (driftMs >= EVENT_LOOP_DRIFT_WARN_MS || wallGapMs >= EVENT_LOOP_DRIFT_WARN_MS) {
+        logger.warn('Runtime timer gap detected', {
           driftMs: Math.round(driftMs),
+          wallGapMs: Math.round(wallGapMs),
           connectionState,
+          generation: activeGeneration,
         });
       }
     }, EVENT_LOOP_DRIFT_INTERVAL_MS);
@@ -421,10 +450,15 @@ export function createChatterService({
       scheduleReconnectWatchdog(`parted ${channel.toString()}`);
     });
 
-    nextClient.on('close', ({ reason, code, wasCloseCalled }: {
+    nextClient.on('close', ({
+      reason, code, wasCloseCalled, wasClean, generation, lastInboundAt: transportLastInboundAt,
+    }: {
       reason: string;
       code: number;
       wasCloseCalled: boolean;
+      wasClean?: boolean;
+      generation: number;
+      lastInboundAt?: number;
     }) => {
       if (client !== nextClient || stopping) {
         return;
@@ -432,15 +466,19 @@ export function createChatterService({
 
       joinedExpectedChannel = false;
       setConnectionState('disconnected');
-      logger.warn('Twitch IRC disconnected', { reason, code, wasCloseCalled });
+      logger.warn('Twitch IRC disconnected', {
+        reason, code, wasCloseCalled, wasClean, generation, transportLastInboundAt,
+      });
       scheduleReconnectWatchdog(reason || `socket closed with code ${code}`);
       if (!wasCloseCalled) void recover(reason || `socket closed with code ${code}`);
     });
 
-    nextClient.on('reconnecting', ({ attempts, waitTime, reason }: {
+    nextClient.on('reconnecting', ({ attempts, waitTime, reason, generation, scheduledAt }: {
       attempts: number;
       waitTime: number;
       reason: string;
+      generation: number;
+      scheduledAt: number;
     }) => {
       if (client !== nextClient || stopping) {
         return;
@@ -448,20 +486,31 @@ export function createChatterService({
 
       joinedExpectedChannel = false;
       setConnectionState('recovering');
-      logger.warn('Twitch IRC reconnecting', { attempts, waitTime, reason });
+      logger.warn('Twitch IRC reconnecting', {
+        attempts, waitTime, reason, generation, scheduledAt,
+      });
       scheduleReconnectWatchdog(reason);
       void recover(reason);
     });
 
     nextClient.on('socketError', (event: Event) => {
       if (client === nextClient && !stopping) {
-        logger.error('Twitch IRC socket error', { event });
+        logger.error('Twitch IRC socket error', {
+          ...getSocketErrorMetadata(event),
+          generation: nextClient.connectionStatus.generation,
+          state: nextClient.connectionStatus.state,
+        });
       }
     });
 
     nextClient.on('error', (error: Error) => {
       if (client === nextClient && !stopping) {
-        logger.error('Twitch IRC client error', { message: getErrorMessage(error) });
+        logger.error('Twitch IRC client error', {
+          name: error.name,
+          message: getErrorMessage(error),
+          generation: nextClient.connectionStatus.generation,
+          state: nextClient.connectionStatus.state,
+        });
         if (error instanceof AuthenticationError || connectionState !== 'ready') {
           void recover(
             getErrorMessage(error),
@@ -478,7 +527,12 @@ export function createChatterService({
           consecutiveAcknowledgementFailures = 0;
           setConnectionState('ready');
         }
-        logger.info('Twitch IRC pong', { latencyMs: nextClient.keepalive.latencyMs });
+        logger.info('Twitch IRC pong', {
+          latencyMs: nextClient.keepalive.latencyMs,
+          generation: nextClient.connectionStatus.generation,
+          lastInboundAt: nextClient.connectionStatus.lastInboundAt,
+          consecutiveAcknowledgementFailures,
+        });
       }
     });
   };

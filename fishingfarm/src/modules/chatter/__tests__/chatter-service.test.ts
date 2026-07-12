@@ -6,6 +6,8 @@ import { CommandTimeoutError, ConnectionClosedError } from '@tmi.js/chat';
 import {
   shouldRecoverAfterSendFailure,
   isCurrentSendAttempt,
+  calculateTimerGap,
+  getSocketErrorMetadata,
   toChatterConnectionState,
   toIncomingIrcMessage,
 } from '../chatter-service.js';
@@ -42,6 +44,26 @@ describe('isCurrentSendAttempt', () => {
     expect(isCurrentSendAttempt(client, other, 4, true)).toBe(false);
     expect(isCurrentSendAttempt(client, client, 3, true)).toBe(false);
     expect(isCurrentSendAttempt(client, client, 4, false)).toBe(false);
+  });
+});
+
+describe('connection diagnostics', () => {
+  test('reports wall-clock suspension gaps', () => {
+    expect(calculateTimerGap(15_000, 15_000)).toBe(0);
+    expect(calculateTimerGap(1_050_000, 15_000)).toBe(1_035_000);
+  });
+
+  test('extracts safe socket event fields without arbitrary payloads', () => {
+    const event = Object.assign(new Event('error'), {
+      message: 'connection ended',
+      token: 'must-not-log',
+    });
+    expect(getSocketErrorMetadata(event)).toEqual({
+      type: 'error',
+      message: 'connection ended',
+      errorName: undefined,
+    });
+    expect('token' in getSocketErrorMetadata(event)).toBe(false);
   });
 });
 
