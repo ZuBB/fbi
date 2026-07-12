@@ -25,6 +25,19 @@ const channels = [runtimeConfig.chatter.channelUsername];
 const expectedChannelLogin = runtimeConfig.chatter.channelUsername.toLowerCase();
 
 type TmiClient = InstanceType<typeof Client>;
+type IncomingQueue = ReturnType<typeof createChatterIncomingQueue>;
+type TokenProvider = Pick<TwitchTokenService, 'ensureFreshCredential'>;
+
+export type ChatterServiceDependencies = {
+  createClient(options: ConstructorParameters<typeof Client>[0]): TmiClient;
+  createIncomingQueue(): IncomingQueue;
+  createTokenProvider(): TokenProvider;
+  now(): number;
+  setTimeout: typeof globalThis.setTimeout;
+  clearTimeout: typeof globalThis.clearTimeout;
+  setInterval: typeof globalThis.setInterval;
+  clearInterval: typeof globalThis.clearInterval;
+};
 type MessageEvent = {
   channel: Channel;
   tags: Record<string, unknown>;
@@ -60,10 +73,21 @@ export function createChatterService({
   db,
   logger,
   scheduler,
-}: ServiceDependencies & { scheduler: MessageScheduler }) {
-  const incomingQueue = createChatterIncomingQueue();
+}: ServiceDependencies & { scheduler: MessageScheduler }, overrides: Partial<ChatterServiceDependencies> = {}) {
   const repository = new AuthCredentialsRepository(db);
-  const tokenService = new TwitchTokenService({ repository, logger });
+  const dependencies: ChatterServiceDependencies = {
+    createClient: (options) => new Client(options),
+    createIncomingQueue: createChatterIncomingQueue,
+    createTokenProvider: () => new TwitchTokenService({ repository, logger }),
+    now: Date.now,
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    setInterval: globalThis.setInterval,
+    clearInterval: globalThis.clearInterval,
+    ...overrides,
+  };
+  const incomingQueue = dependencies.createIncomingQueue();
+  const tokenService = dependencies.createTokenProvider();
   let client: TmiClient | null = null;
   let ircConnected = false;
   let stopping = false;
@@ -77,21 +101,21 @@ export function createChatterService({
 
   const clearReconnectWatchdog = () => {
     if (reconnectWatchdog) {
-      clearTimeout(reconnectWatchdog);
+      dependencies.clearTimeout(reconnectWatchdog);
       reconnectWatchdog = null;
     }
   };
 
   const clearRestartTimer = () => {
     if (restartTimer) {
-      clearTimeout(restartTimer);
+      dependencies.clearTimeout(restartTimer);
       restartTimer = null;
     }
   };
 
   const startEventLoopDriftMonitor = () => {
     let expectedAt = performance.now() + EVENT_LOOP_DRIFT_INTERVAL_MS;
-    eventLoopDriftTimer = setInterval(() => {
+    eventLoopDriftTimer = dependencies.setInterval(() => {
       const now = performance.now();
       const driftMs = Math.max(0, now - expectedAt);
       expectedAt = now + EVENT_LOOP_DRIFT_INTERVAL_MS;
@@ -107,8 +131,8 @@ export function createChatterService({
 
   const scheduleSender = (delayMs = 0) => {
     if (stopping) return;
-    if (senderTimer) clearTimeout(senderTimer);
-    senderTimer = setTimeout(() => {
+    if (senderTimer) dependencies.clearTimeout(senderTimer);
+    senderTimer = dependencies.setTimeout(() => {
       senderTimer = null;
       void runSender();
     }, Math.max(0, delayMs));
@@ -168,7 +192,7 @@ export function createChatterService({
     );
 
     logger.warn('Scheduling Twitch IRC client restart', { reason, delayMs });
-    restartTimer = setTimeout(() => {
+    restartTimer = dependencies.setTimeout(() => {
       restartTimer = null;
       void restartClient(reason);
     }, delayMs);
@@ -180,7 +204,7 @@ export function createChatterService({
     }
 
     clearReconnectWatchdog();
-    reconnectWatchdog = setTimeout(() => {
+    reconnectWatchdog = dependencies.setTimeout(() => {
       reconnectWatchdog = null;
 
       if (!ircConnected) {
@@ -311,7 +335,7 @@ export function createChatterService({
   };
 
   const createClient = () => {
-    const nextClient = new Client({
+    const nextClient = dependencies.createClient({
       token: getIrcPassword,
       channels,
     });
@@ -382,11 +406,11 @@ export function createChatterService({
       clearReconnectWatchdog();
       clearRestartTimer();
       if (senderTimer) {
-        clearTimeout(senderTimer);
+        dependencies.clearTimeout(senderTimer);
         senderTimer = null;
       }
       if (eventLoopDriftTimer) {
-        clearInterval(eventLoopDriftTimer);
+        dependencies.clearInterval(eventLoopDriftTimer);
         eventLoopDriftTimer = null;
       }
       unsubscribeScheduler();
