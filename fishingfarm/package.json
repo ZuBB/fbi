@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tmi.js/chat": "github:ZuBB/chat#2c28196",
+    "@tmi.js/chat": "github:ZuBB/chat#39d37ea",
     "bullmq": "5.77.6",
     "drizzle-orm": "1.0.0-rc.4",
     "elysia": "1.4.28",

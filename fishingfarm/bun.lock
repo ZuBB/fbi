@@ -5,7 +5,7 @@
     "": {
       "name": "fishingfarm",
       "dependencies": {
-        "@tmi.js/chat": "github:ZuBB/chat#2c28196",
+        "@tmi.js/chat": "github:ZuBB/chat#39d37ea",
         "bullmq": "5.77.6",
         "drizzle-orm": "1.0.0-rc.4",
         "elysia": "1.4.28",
@@ -145,7 +145,7 @@
 
     "@sinclair/typebox": ["@sinclair/typebox@0.34.51", "", {}, "sha512-Nu4sNPT4G3QgAvxmdUCR/NBmsi23F2tEIcbMOZJVHS+qEgk+rmXxQikEeoKFyaX+UEggAoTvHUvIlj8MfYPzXQ=="],
 
-    "@tmi.js/chat": ["@tmi.js/chat@github:ZuBB/chat#2c28196", { "dependencies": { "@tmi.js/irc-parser": "^0.5.0" } }, "ZuBB-chat-2c28196", "sha512-SCqmaKjr1t5O6UZxnF3pVuKh+aniJhgW2JPmu2d3Bk6N6HReKKxXp4KzVHUIYEDz/v/3iTZgu7GxSnN+gJGfaw=="],
+    "@tmi.js/chat": ["@tmi.js/chat@github:ZuBB/chat#39d37ea", { "dependencies": { "@tmi.js/irc-parser": "^0.5.0" } }, "ZuBB-chat-39d37ea", "sha512-Rm5fv5ei+Ztyse6Nd0Pd1yIPW2tG51WQI+Ukz2yEVir+zrYWpUFt2fpeMVUcL56VvJhQBtHki8BzIoU1dpZKNQ=="],
 
     "@tmi.js/irc-parser": ["@tmi.js/irc-parser@0.5.0", "", {}, "sha512-CReUjEyOxqGyIJOffC3z3W5LLp7IxdnYRtbfPQlmiGoaoNWAVHWDNm9mY4twIo56b0D3aJDOglDY7ZUAMKWdrQ=="],
 
