@@ -53,6 +53,17 @@ describe('runDatabaseMigrations', () => {
     expect(getColumnNames(db.$client, 'goods_catalog_candidates')).toContain(
       'note',
     );
+    expect(
+      db.$client.query<{ buff_value: number }, []>(`
+        SELECT buff_value FROM current_buffs
+        WHERE buff_source = 'location' AND buff_type = 'money'
+      `).get()?.buff_value,
+    ).toBe(25);
+    expect(
+      db.$client.query<{ spot_name: string }, []>(`
+        SELECT spot_name FROM buff_history WHERE ended_at IS NULL
+      `).get()?.spot_name,
+    ).toBe('Затонулий корабель');
   });
 
   test('preserves current-schema app tables and removes old schema_migrations', () => {

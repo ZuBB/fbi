@@ -23,4 +23,13 @@ CREATE INDEX IF NOT EXISTS `buff_history_ended_at_idx` ON `buff_history` (`ended
 INSERT OR IGNORE INTO `current_buffs` (`buff_source`, `buff_type`, `buff_value`) VALUES
 	('location', 'rareness', 0),
 	('location', 'cooldown', 0),
-	('location', 'money', 0);
+	('location', 'money', 25);
+--> statement-breakpoint
+INSERT INTO `buff_history` (`spot_name`, `buff_type`, `buff_value`, `arrived_at`, `ended_at`)
+SELECT 'Затонулий корабель', 'money', 25, '2026-07-12T11:26:40.997Z', NULL
+WHERE NOT EXISTS (
+	SELECT 1 FROM `buff_history`
+	WHERE `spot_name` = 'Затонулий корабель'
+		AND `buff_type` = 'money'
+		AND `arrived_at` = '2026-07-12T11:26:40.997Z'
+);

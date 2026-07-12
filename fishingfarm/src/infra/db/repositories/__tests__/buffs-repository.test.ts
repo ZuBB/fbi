@@ -9,6 +9,7 @@ describe('BuffsRepository', () => {
 
   test('keeps stable current row ids while arrivals replace values', () => {
     db = createInMemoryDatabase();
+    db.$client.run('DELETE FROM buff_history');
     const repository = new BuffsRepository(db);
     const before = repository.findCurrent();
     repository.confirmArrival('First', [{ type: 'money', value: 25 }], '2026-07-12T10:00:00.000Z');
@@ -26,6 +27,7 @@ describe('BuffsRepository', () => {
 
   test('expires history and zeroes current values', () => {
     db = createInMemoryDatabase();
+    db.$client.run('DELETE FROM buff_history');
     const repository = new BuffsRepository(db);
     repository.confirmArrival('Old', [{ type: 'money', value: 25 }], '2026-07-12T10:00:00.000Z');
     expect(repository.getLocationState(new Date('2026-07-12T12:00:00.000Z')).kind).toBe('expired');
@@ -34,6 +36,7 @@ describe('BuffsRepository', () => {
 
   test('restores current values from active history after restart-like drift', () => {
     db = createInMemoryDatabase();
+    db.$client.run('DELETE FROM buff_history');
     const repository = new BuffsRepository(db);
     repository.confirmArrival('Active', [{ type: 'cooldown', value: 15 }], '2026-07-12T10:00:00.000Z');
     db.$client.run(`UPDATE current_buffs SET buff_value = 0`);
