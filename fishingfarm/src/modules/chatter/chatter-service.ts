@@ -1,4 +1,10 @@
-import { AuthenticationError, Client, type Channel } from '@tmi.js/chat';
+import {
+  AuthenticationError,
+  Client,
+  CommandTimeoutError,
+  ConnectionClosedError,
+  type Channel,
+} from '@tmi.js/chat';
 
 import {
   createChatterIncomingQueue,
@@ -66,6 +72,18 @@ export const toChatterConnectionState = (
   if (transportState === 'joining') return 'joining';
   return 'disconnected';
 };
+
+export const shouldRecoverAfterSendFailure = (
+  error: unknown,
+  consecutiveTimeouts: number,
+  lastActivityAt: number | undefined,
+  now: number,
+  keepaliveWindowMs: number,
+) => error instanceof ConnectionClosedError
+  || (error instanceof CommandTimeoutError
+    && (consecutiveTimeouts >= 2
+      || lastActivityAt === undefined
+      || now - lastActivityAt > keepaliveWindowMs));
 
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -206,6 +224,30 @@ export function createChatterService({
         lastAcknowledgedSendAt = dependencies.now();
         consecutiveAcknowledgementFailures = 0;
       } catch (error) {
+        if (error instanceof CommandTimeoutError) {
+          consecutiveAcknowledgementFailures++;
+          setConnectionState('degraded');
+          const status = client.connectionStatus;
+          const lastActivity = Math.max(
+            status.lastInboundAt ?? 0,
+            status.lastPongReceivedAt ?? 0,
+            lastInboundAt ?? 0,
+            lastPongAt ?? 0,
+          ) || undefined;
+          const keepaliveWindowMs = (
+            client.keepalive.pingIntervalSeconds + client.keepalive.pingTimeoutSeconds
+          ) * 1000;
+          if (shouldRecoverAfterSendFailure(
+            error,
+            consecutiveAcknowledgementFailures,
+            lastActivity,
+            dependencies.now(),
+            keepaliveWindowMs,
+          )) void recover(getErrorMessage(error));
+        } else if (error instanceof ConnectionClosedError) {
+          setConnectionState('recovering');
+          void recover(getErrorMessage(error));
+        }
         scheduler.markFailed(message, getErrorMessage(error));
         logger.error('Failed to send scheduled outgoing message', {
           id: message.id,

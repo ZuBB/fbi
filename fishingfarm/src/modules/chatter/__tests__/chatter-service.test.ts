@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 
 import { Channel } from '@tmi.js/chat';
+import { CommandTimeoutError, ConnectionClosedError } from '@tmi.js/chat';
 
-import { toChatterConnectionState, toIncomingIrcMessage } from '../chatter-service.js';
+import {
+  shouldRecoverAfterSendFailure,
+  toChatterConnectionState,
+  toIncomingIrcMessage,
+} from '../chatter-service.js';
 import { toMessageJobData } from '../../processor/processor-ingress.js';
 
 const createMessageEvent = (overrides: {
@@ -89,5 +94,22 @@ describe('toChatterConnectionState', () => {
     expect(toChatterConnectionState('joining', false)).toBe('joining');
     expect(toChatterConnectionState('reconnecting', true)).toBe('recovering');
     expect(toChatterConnectionState('disconnected', false)).toBe('disconnected');
+  });
+});
+
+describe('shouldRecoverAfterSendFailure', () => {
+  test('recovers on stale first timeout, repeated timeout, or connection close', () => {
+    const timeout = new CommandTimeoutError('USERSTATE', '#channel', 1, 5000);
+    expect(shouldRecoverAfterSendFailure(timeout, 1, 1000, 30_000, 25_000)).toBe(true);
+    expect(shouldRecoverAfterSendFailure(timeout, 2, 29_000, 30_000, 25_000)).toBe(true);
+    expect(shouldRecoverAfterSendFailure(
+      new ConnectionClosedError(1006, 'lost', 1), 0, 29_000, 30_000, 25_000,
+    )).toBe(true);
+  });
+
+  test('keeps a freshly healthy first timeout degraded without reconnecting', () => {
+    const timeout = new CommandTimeoutError('USERSTATE', '#channel', 1, 5000);
+    expect(shouldRecoverAfterSendFailure(timeout, 1, 29_000, 30_000, 25_000)).toBe(false);
+    expect(shouldRecoverAfterSendFailure(new Error('validation'), 3, 0, 30_000, 25_000)).toBe(false);
   });
 });
