@@ -1,4 +1,4 @@
-import { Client, type Channel } from '@tmi.js/chat';
+import { AuthenticationError, Client, type Channel } from '@tmi.js/chat';
 
 import {
   createChatterIncomingQueue,
@@ -124,6 +124,7 @@ export function createChatterService({
   let senderTimer: ReturnType<typeof setTimeout> | null = null;
   let eventLoopDriftTimer: ReturnType<typeof setInterval> | null = null;
   let senderRunning = false;
+  let recoveryPromise: Promise<void> | null = null;
   let restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
   const seenIncomingMessageIds = new BoundedIdSet(INCOMING_MESSAGE_DEDUPE_LIMIT);
 
@@ -230,7 +231,7 @@ export function createChatterService({
     logger.warn('Scheduling Twitch IRC client restart', { reason, delayMs });
     restartTimer = dependencies.setTimeout(() => {
       restartTimer = null;
-      void restartClient(reason);
+      void recover(reason);
     }, delayMs);
   };
 
@@ -244,7 +245,7 @@ export function createChatterService({
       reconnectWatchdog = null;
 
       if (!isReady()) {
-        void restartClient(`Twitch IRC reconnect stalled: ${reason}`);
+        void recover(`Twitch IRC reconnect stalled: ${reason}`);
       }
     }, IRC_RECONNECT_WATCHDOG_MS);
   };
@@ -349,6 +350,7 @@ export function createChatterService({
       setConnectionState('disconnected');
       logger.warn('Twitch IRC disconnected', { reason, code, wasCloseCalled });
       scheduleReconnectWatchdog(reason || `socket closed with code ${code}`);
+      if (!wasCloseCalled) void recover(reason || `socket closed with code ${code}`);
     });
 
     nextClient.on('reconnecting', ({ attempts, waitTime, reason }: {
@@ -364,6 +366,7 @@ export function createChatterService({
       setConnectionState('recovering');
       logger.warn('Twitch IRC reconnecting', { attempts, waitTime, reason });
       scheduleReconnectWatchdog(reason);
+      void recover(reason);
     });
 
     nextClient.on('socketError', (event: Event) => {
@@ -375,6 +378,12 @@ export function createChatterService({
     nextClient.on('error', (error: Error) => {
       if (client === nextClient && !stopping) {
         logger.error('Twitch IRC client error', { message: getErrorMessage(error) });
+        if (error instanceof AuthenticationError || connectionState !== 'ready') {
+          void recover(
+            getErrorMessage(error),
+            error instanceof AuthenticationError && !(error as AuthenticationError).transient,
+          );
+        }
       }
     });
 
@@ -401,7 +410,7 @@ export function createChatterService({
     return nextClient;
   };
 
-  async function restartClient(reason: string) {
+  async function replaceClient(reason: string) {
     if (stopping) {
       return;
     }
@@ -423,6 +432,7 @@ export function createChatterService({
 
     try {
       nextClient.connect();
+      await nextClient.waitUntilReady();
     } catch (error) {
       if (client === nextClient) {
         client = null;
@@ -433,6 +443,33 @@ export function createChatterService({
       });
       scheduleRestart(getErrorMessage(error));
     }
+  }
+
+  function recover(reason: string, replaceImmediately = false) {
+    if (stopping) return Promise.resolve();
+    if (recoveryPromise) return recoveryPromise;
+    setConnectionState('recovering');
+    const recoveringClient = client;
+    recoveryPromise = (async () => {
+      try {
+        if (!recoveringClient || replaceImmediately) {
+          await replaceClient(reason);
+          return;
+        }
+        await recoveringClient.reconnect(reason);
+        await recoveringClient.waitUntilReady();
+        if (client === recoveringClient && !stopping) {
+          joinedExpectedChannel = true;
+          activeGeneration = recoveringClient.connectionStatus.generation;
+          setConnectionState('ready');
+        }
+      } catch (error) {
+        if (!stopping) await replaceClient(getErrorMessage(error));
+      }
+    })().finally(() => {
+      recoveryPromise = null;
+    });
+    return recoveryPromise;
   }
 
   return {
