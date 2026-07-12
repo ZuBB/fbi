@@ -47,4 +47,23 @@ describe('createLogger', () => {
       rmSync(logDir, { force: true, recursive: true });
     }
   });
+
+  test('streams chatter system, connection, and message records into separate files', () => {
+    const logDir = mkdtempSync(path.join(tmpdir(), 'fbi-chat-loggers-'));
+
+    try {
+      createLogger('CHAT', { console: null, logDir }).error('Recovery failed');
+      createLogger('CHAT-CONN', { console: null, logDir }).info('PONG received');
+      createLogger('CHAT-MSG', { console: null, logDir }).info('Incoming message', {
+        text: 'hello',
+      });
+
+      expect(readFileSync(path.join(logDir, 'CHAT.log'), 'utf8')).toContain('Recovery failed');
+      expect(readFileSync(path.join(logDir, 'CHAT-CONN.log'), 'utf8')).toContain('PONG received');
+      expect(readFileSync(path.join(logDir, 'CHAT-MSG.log'), 'utf8')).toContain("text: 'hello'");
+      expect(readFileSync(path.join(logDir, 'CHAT.log'), 'utf8')).not.toContain('Incoming message');
+    } finally {
+      rmSync(logDir, { force: true, recursive: true });
+    }
+  });
 });

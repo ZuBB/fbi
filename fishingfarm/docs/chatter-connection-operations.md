@@ -16,4 +16,12 @@ An operator may review the row's message, timestamps, attempt count, and `last_e
 
 ## Logs
 
-Connection logs include application and transport states, generation, state duration, close code/reason/cleanliness, reconnect attempt and schedule, last inbound/PONG activity, RTT, acknowledgement-failure count, and recovery context. Credentials and raw IRC `PASS` commands must never be logged.
+Chatter logging is split into continuously appended scope files:
+
+- `CHAT.log` contains important system failures and recovery outcomes.
+- `CHAT-CONN.log` contains connection states, generations, reconnects, PING/PONG health, and runtime timer gaps.
+- `CHAT-MSG.log` contains structured incoming and outgoing message audit records and delivery outcomes.
+
+Connection detail is controlled by `CHAT_CONNECTION_LOGGING_ENABLED` and defaults to `true`. Message audit is controlled by `CHAT_MESSAGE_LOGGING_ENABLED` and defaults to `true`; `CHAT_MESSAGE_LOGGING_CONSOLE` defaults to `false` so message text does not flood standard output.
+
+Connection logs include application and transport states, generation, state duration, close code/reason/cleanliness, reconnect attempt and schedule, last inbound/PONG activity, RTT, acknowledgement-failure count, and recovery context. Credentials, raw IRC tags, and raw IRC `PASS` commands must never be logged.

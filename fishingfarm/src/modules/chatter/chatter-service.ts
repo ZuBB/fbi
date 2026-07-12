@@ -13,6 +13,7 @@ import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import {
   BoundedIdSet,
   runtimeConfig,
+  type LoggerInstance,
   type ServiceDependencies,
 } from '../../shared/index.js';
 import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
@@ -129,8 +130,14 @@ export const toIncomingIrcMessage = (event: MessageEvent): IncomingIrcMessageJob
 export function createChatterService({
   db,
   logger,
+  connectionLogger = logger,
+  messageLogger = logger,
   scheduler,
-}: ServiceDependencies & { scheduler: MessageScheduler }, overrides: Partial<ChatterServiceDependencies> = {}) {
+}: ServiceDependencies & {
+  scheduler: MessageScheduler;
+  connectionLogger?: LoggerInstance;
+  messageLogger?: LoggerInstance;
+}, overrides: Partial<ChatterServiceDependencies> = {}) {
   const repository = new AuthCredentialsRepository(db);
   const dependencies: ChatterServiceDependencies = {
     createClient: (options) => new Client(options),
@@ -171,7 +178,7 @@ export function createChatterService({
     const previous = connectionState;
     const changedAt = dependencies.now();
     connectionState = state;
-    logger.info('Twitch IRC application state changed', {
+    connectionLogger.info('Twitch IRC application state changed', {
       previous,
       current: state,
       previousDurationMs: Math.max(0, changedAt - stateChangedAt),
@@ -211,7 +218,7 @@ export function createChatterService({
       previousWallAt = wallNow;
 
       if (driftMs >= EVENT_LOOP_DRIFT_WARN_MS || wallGapMs >= EVENT_LOOP_DRIFT_WARN_MS) {
-        logger.warn('Runtime timer gap detected', {
+        connectionLogger.warn('Runtime timer gap detected', {
           driftMs: Math.round(driftMs),
           wallGapMs: Math.round(wallGapMs),
           connectionState,
@@ -265,6 +272,14 @@ export function createChatterService({
           return;
         }
         if (!message.skipCommandSending) {
+          messageLogger.info('Outgoing chat message attempted', {
+            direction: 'outgoing',
+            channel: message.channel,
+            messageId: message.id,
+            text: message.message,
+            generation: sendingGeneration,
+            delivery: 'attempted',
+          });
           await sendingClient.say(message.channel, message.message);
         }
         if (!isCurrentSendAttempt(
@@ -277,6 +292,14 @@ export function createChatterService({
           return;
         }
         scheduler.markSent(message);
+        messageLogger.info('Outgoing chat message acknowledged', {
+          direction: 'outgoing',
+          channel: message.channel,
+          messageId: message.id,
+          text: message.message,
+          generation: sendingGeneration,
+          delivery: 'acknowledged',
+        });
         lastAcknowledgedSendAt = dependencies.now();
         consecutiveAcknowledgementFailures = 0;
       } catch (error) {
@@ -307,8 +330,26 @@ export function createChatterService({
         }
         if (error instanceof CommandTimeoutError || error instanceof ConnectionClosedError) {
           scheduler.markDeliveryUnknown(message, getErrorMessage(error));
+          messageLogger.warn('Outgoing chat message delivery unknown', {
+            direction: 'outgoing',
+            channel: message.channel,
+            messageId: message.id,
+            text: message.message,
+            generation: sendingGeneration,
+            delivery: 'delivery_unknown',
+            error: getErrorMessage(error),
+          });
         } else {
           scheduler.markFailed(message, getErrorMessage(error));
+          messageLogger.error('Outgoing chat message failed', {
+            direction: 'outgoing',
+            channel: message.channel,
+            messageId: message.id,
+            text: message.message,
+            generation: sendingGeneration,
+            delivery: 'failed',
+            error: getErrorMessage(error),
+          });
         }
         logger.error('Failed to send scheduled outgoing message', {
           id: message.id,
@@ -327,7 +368,7 @@ export function createChatterService({
     if (stopping || replacementRetryTimer) {
       return;
     }
-    logger.warn('Scheduling replacement Twitch IRC client retry', {
+    connectionLogger.warn('Scheduling replacement Twitch IRC client retry', {
       reason,
       delayMs: IRC_RESTART_BASE_DELAY_MS,
     });
@@ -366,6 +407,16 @@ export function createChatterService({
         const incomingMessage = toIncomingIrcMessage(event);
         lastInboundAt = dependencies.now();
 
+        messageLogger.info('Incoming chat message received', {
+          direction: 'incoming',
+          channel: incomingMessage.channel,
+          messageId: event.message.id,
+          author: event.user.login,
+          text: event.message.text,
+          generation: nextClient.connectionStatus.generation,
+          delivery: 'received',
+        });
+
         if (incomingMessage.self) {
           return;
         }
@@ -382,7 +433,24 @@ export function createChatterService({
 
         try {
           await incomingQueue.add('incoming-message', incomingMessage);
+          messageLogger.info('Incoming chat message queued', {
+            direction: 'incoming',
+            channel: incomingMessage.channel,
+            messageId: event.message.id,
+            author: event.user.login,
+            generation: nextClient.connectionStatus.generation,
+            delivery: 'queued',
+          });
         } catch (error) {
+          messageLogger.error('Incoming chat message queue failed', {
+            direction: 'incoming',
+            channel: incomingMessage.channel,
+            messageId: event.message.id,
+            author: event.user.login,
+            generation: nextClient.connectionStatus.generation,
+            delivery: 'queue_failed',
+            error: getErrorMessage(error),
+          });
           logger.error('Failed to enqueue incoming IRC message', {
             message: getErrorMessage(error),
           });
@@ -395,7 +463,7 @@ export function createChatterService({
         return;
       }
 
-      logger.info('Twitch IRC connected');
+      connectionLogger.info('Twitch IRC connected');
     });
 
     nextClient.on('stateChange', ({ current, generation }: {
@@ -412,7 +480,7 @@ export function createChatterService({
         return;
       }
 
-      logger.info('Twitch IRC joined channel', channel.toString());
+      connectionLogger.info('Twitch IRC joined channel', channel.toString());
       if (channel.login !== expectedChannelLogin) {
         return;
       }
@@ -433,7 +501,7 @@ export function createChatterService({
         return;
       }
 
-      logger.warn('Twitch IRC left channel', { channel: channel.toString() });
+      connectionLogger.warn('Twitch IRC left channel', { channel: channel.toString() });
       if (channel.login !== expectedChannelLogin) {
         return;
       }
@@ -459,7 +527,7 @@ export function createChatterService({
 
       joinedExpectedChannel = false;
       setConnectionState('disconnected');
-      logger.warn('Twitch IRC disconnected', {
+      connectionLogger.warn('Twitch IRC disconnected', {
         reason, code, wasCloseCalled, wasClean, generation, transportLastInboundAt,
       });
       scheduleReconnectWatchdog(reason || `socket closed with code ${code}`);
@@ -479,7 +547,7 @@ export function createChatterService({
 
       joinedExpectedChannel = false;
       setConnectionState('recovering');
-      logger.warn('Twitch IRC reconnecting', {
+      connectionLogger.warn('Twitch IRC reconnecting', {
         attempts, waitTime, reason, generation, scheduledAt,
       });
       scheduleReconnectWatchdog(reason);
@@ -488,7 +556,7 @@ export function createChatterService({
 
     nextClient.on('socketError', (event: Event) => {
       if (client === nextClient && !stopping) {
-        logger.error('Twitch IRC socket error', {
+        connectionLogger.error('Twitch IRC socket error', {
           ...getSocketErrorMetadata(event),
           generation: nextClient.connectionStatus.generation,
           state: nextClient.connectionStatus.state,
@@ -520,7 +588,7 @@ export function createChatterService({
           consecutiveAcknowledgementFailures = 0;
           setConnectionState('ready');
         }
-        logger.info('Twitch IRC pong', {
+        connectionLogger.info('Twitch IRC pong', {
           latencyMs: nextClient.keepalive.latencyMs,
           generation: nextClient.connectionStatus.generation,
           lastInboundAt: nextClient.connectionStatus.lastInboundAt,
@@ -549,7 +617,7 @@ export function createChatterService({
     clearReconnectWatchdog();
     joinedExpectedChannel = false;
     setConnectionState('recovering');
-    logger.warn('Restarting Twitch IRC client', { reason });
+    connectionLogger.warn('Restarting Twitch IRC client', { reason });
 
     const previousClient = client;
     client = null;

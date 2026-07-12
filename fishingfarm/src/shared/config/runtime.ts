@@ -146,6 +146,9 @@ export const runtimeConfig = {
   },
   logs: {
     dir: logsDir,
+    chatConnectionEnabled: readOptionalBoolean('CHAT_CONNECTION_LOGGING_ENABLED', true),
+    chatMessageEnabled: readOptionalBoolean('CHAT_MESSAGE_LOGGING_ENABLED', true),
+    chatMessageConsole: readOptionalBoolean('CHAT_MESSAGE_LOGGING_CONSOLE', false),
   },
   queue: {
     prefix: queuePrefix,

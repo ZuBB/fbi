@@ -44,7 +44,19 @@ const createServiceFactories = (): RuntimeServiceFactory[] => [
   },
   {
     name: 'chatter',
-    create: (db, scheduler) => createChatterService({ db, logger: createLogger('CHAT'), scheduler }),
+    create: (db, scheduler) => createChatterService({
+      db,
+      logger: createLogger('CHAT'),
+      connectionLogger: runtimeConfig.logs.chatConnectionEnabled
+        ? createLogger('CHAT-CONN')
+        : createLogger('CHAT-CONN', { console: null, logDir: null }),
+      messageLogger: runtimeConfig.logs.chatMessageEnabled
+        ? createLogger('CHAT-MSG', {
+          console: runtimeConfig.logs.chatMessageConsole ? console : null,
+        })
+        : createLogger('CHAT-MSG', { console: null, logDir: null }),
+      scheduler,
+    }),
   },
   {
     name: 'control websocket',
