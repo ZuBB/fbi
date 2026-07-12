@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { Channel } from '@tmi.js/chat';
 
-import { toIncomingIrcMessage } from '../chatter-service.js';
+import { toChatterConnectionState, toIncomingIrcMessage } from '../chatter-service.js';
 import { toMessageJobData } from '../../processor/processor-ingress.js';
 
 const createMessageEvent = (overrides: {
@@ -74,5 +74,20 @@ describe('toIncomingIrcMessage', () => {
       occuredAt: '2026-07-11T03:00:20.000Z',
       transformedEvent: { author: 'Viewer Display' },
     });
+  });
+});
+
+describe('toChatterConnectionState', () => {
+  test('requires expected channel membership before transport readiness is send-ready', () => {
+    expect(toChatterConnectionState('ready', false)).toBe('joining');
+    expect(toChatterConnectionState('ready', true)).toBe('ready');
+  });
+
+  test('maps transport lifecycle into application recovery states', () => {
+    expect(toChatterConnectionState('connecting', false)).toBe('connecting');
+    expect(toChatterConnectionState('authenticating', false)).toBe('authenticating');
+    expect(toChatterConnectionState('joining', false)).toBe('joining');
+    expect(toChatterConnectionState('reconnecting', true)).toBe('recovering');
+    expect(toChatterConnectionState('disconnected', false)).toBe('disconnected');
   });
 });

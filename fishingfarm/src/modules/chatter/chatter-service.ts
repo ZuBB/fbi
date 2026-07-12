@@ -45,6 +45,28 @@ type MessageEvent = {
   user: { login: string; display: string };
 };
 
+export type ChatterConnectionState =
+  | 'disconnected'
+  | 'connecting'
+  | 'authenticating'
+  | 'joining'
+  | 'ready'
+  | 'degraded'
+  | 'recovering'
+  | 'stopping';
+
+export const toChatterConnectionState = (
+  transportState: TmiClient['state'],
+  joinedExpectedChannel: boolean,
+): ChatterConnectionState => {
+  if (transportState === 'ready') return joinedExpectedChannel ? 'ready' : 'joining';
+  if (transportState === 'reconnecting') return 'recovering';
+  if (transportState === 'connecting') return 'connecting';
+  if (transportState === 'authenticating' || transportState === 'connected') return 'authenticating';
+  if (transportState === 'joining') return 'joining';
+  return 'disconnected';
+};
+
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
@@ -89,7 +111,13 @@ export function createChatterService({
   const incomingQueue = dependencies.createIncomingQueue();
   const tokenService = dependencies.createTokenProvider();
   let client: TmiClient | null = null;
-  let ircConnected = false;
+  let connectionState: ChatterConnectionState = 'disconnected';
+  let activeGeneration = 0;
+  let joinedExpectedChannel = false;
+  let lastInboundAt: number | null = null;
+  let lastPongAt: number | null = null;
+  let lastAcknowledgedSendAt: number | null = null;
+  let consecutiveAcknowledgementFailures = 0;
   let stopping = false;
   let reconnectWatchdog: ReturnType<typeof setTimeout> | null = null;
   let restartTimer: ReturnType<typeof setTimeout> | null = null;
@@ -98,6 +126,12 @@ export function createChatterService({
   let senderRunning = false;
   let restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
   const seenIncomingMessageIds = new BoundedIdSet(INCOMING_MESSAGE_DEDUPE_LIMIT);
+
+  const setConnectionState = (state: ChatterConnectionState) => {
+    connectionState = state;
+  };
+
+  const isReady = () => connectionState === 'ready' && joinedExpectedChannel;
 
   const clearReconnectWatchdog = () => {
     if (reconnectWatchdog) {
@@ -123,7 +157,7 @@ export function createChatterService({
       if (driftMs >= EVENT_LOOP_DRIFT_WARN_MS) {
         logger.warn('Event loop delay detected', {
           driftMs: Math.round(driftMs),
-          ircConnected,
+          connectionState,
         });
       }
     }, EVENT_LOOP_DRIFT_INTERVAL_MS);
@@ -140,7 +174,7 @@ export function createChatterService({
 
   const runSender = async () => {
     if (stopping || senderRunning) return;
-    if (!client || !ircConnected) {
+    if (!client || !isReady()) {
       scheduleSender(250);
       return;
     }
@@ -165,6 +199,8 @@ export function createChatterService({
           await client.say(message.channel, message.message);
         }
         scheduler.markSent(message);
+        lastAcknowledgedSendAt = dependencies.now();
+        consecutiveAcknowledgementFailures = 0;
       } catch (error) {
         scheduler.markFailed(message, getErrorMessage(error));
         logger.error('Failed to send scheduled outgoing message', {
@@ -207,7 +243,7 @@ export function createChatterService({
     reconnectWatchdog = dependencies.setTimeout(() => {
       reconnectWatchdog = null;
 
-      if (!ircConnected) {
+      if (!isReady()) {
         void restartClient(`Twitch IRC reconnect stalled: ${reason}`);
       }
     }, IRC_RECONNECT_WATCHDOG_MS);
@@ -223,6 +259,7 @@ export function createChatterService({
       'message',
       async (event: MessageEvent) => {
         const incomingMessage = toIncomingIrcMessage(event);
+        lastInboundAt = dependencies.now();
 
         if (incomingMessage.self) {
           return;
@@ -256,6 +293,15 @@ export function createChatterService({
       logger.info('Twitch IRC connected');
     });
 
+    nextClient.on('stateChange', ({ current, generation }: {
+      current: TmiClient['state'];
+      generation: number;
+    }) => {
+      if (client !== nextClient || stopping) return;
+      activeGeneration = generation;
+      setConnectionState(toChatterConnectionState(current, joinedExpectedChannel));
+    });
+
     nextClient.on('join', ({ channel }: { channel: Channel }) => {
       if (client !== nextClient || stopping) {
         return;
@@ -266,7 +312,9 @@ export function createChatterService({
         return;
       }
 
-      ircConnected = true;
+      joinedExpectedChannel = true;
+      activeGeneration = nextClient.connectionStatus.generation;
+      setConnectionState('ready');
       restartDelayMs = IRC_RESTART_BASE_DELAY_MS;
       clearReconnectWatchdog();
       clearRestartTimer();
@@ -283,7 +331,8 @@ export function createChatterService({
         return;
       }
 
-      ircConnected = false;
+      joinedExpectedChannel = false;
+      setConnectionState('joining');
       scheduleReconnectWatchdog(`parted ${channel.toString()}`);
     });
 
@@ -296,7 +345,8 @@ export function createChatterService({
         return;
       }
 
-      ircConnected = false;
+      joinedExpectedChannel = false;
+      setConnectionState('disconnected');
       logger.warn('Twitch IRC disconnected', { reason, code, wasCloseCalled });
       scheduleReconnectWatchdog(reason || `socket closed with code ${code}`);
     });
@@ -310,7 +360,8 @@ export function createChatterService({
         return;
       }
 
-      ircConnected = false;
+      joinedExpectedChannel = false;
+      setConnectionState('recovering');
       logger.warn('Twitch IRC reconnecting', { attempts, waitTime, reason });
       scheduleReconnectWatchdog(reason);
     });
@@ -329,6 +380,11 @@ export function createChatterService({
 
     nextClient.on('pong', () => {
       if (client === nextClient && !stopping) {
+        lastPongAt = dependencies.now();
+        if (connectionState === 'degraded' && joinedExpectedChannel) {
+          consecutiveAcknowledgementFailures = 0;
+          setConnectionState('ready');
+        }
         logger.info('Twitch IRC pong', { latencyMs: nextClient.keepalive.latencyMs });
       }
     });
@@ -351,7 +407,8 @@ export function createChatterService({
     }
 
     clearReconnectWatchdog();
-    ircConnected = false;
+    joinedExpectedChannel = false;
+    setConnectionState('recovering');
     logger.warn('Restarting Twitch IRC client', { reason });
 
     const previousClient = client;
@@ -390,7 +447,7 @@ export function createChatterService({
       client = createClient();
       client.connect();
 
-      if (!ircConnected) {
+      if (!isReady()) {
         scheduleReconnectWatchdog('initial connect did not join configured channel');
       }
 
@@ -414,7 +471,7 @@ export function createChatterService({
         eventLoopDriftTimer = null;
       }
       unsubscribeScheduler();
-      ircConnected = false;
+      setConnectionState('stopping');
 
       const connectedClient = client;
       client = null;
