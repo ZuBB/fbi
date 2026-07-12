@@ -220,4 +220,31 @@ describe('MessageScheduler', () => {
     });
     expect(scheduler.urgent.list()).toHaveLength(1);
   });
+
+  test('holds uncertain delivery until explicit administrative retry', async () => {
+    const id = scheduler.ordinal.appendMessage('uncertain');
+    const claimed = await scheduler.claimNext();
+    scheduler.markDeliveryUnknown(claimed!, 'connection lost after write');
+
+    expect(await scheduler.claimNext()).toBeNull();
+    expect(scheduler.retryDeliveryUnknown(id)).toBe(true);
+    expect((await scheduler.claimNext())?.message).toBe('uncertain');
+  });
+
+  test('records timed uncertain delivery and advances its occurrence', async () => {
+    scheduler.timed.scheduleMessage(
+      'timed uncertain',
+      { id: 'timed-uncertain', schedule: { type: 'once', at: new Date(nowMs) } },
+      () => {},
+    );
+    const claimed = await scheduler.claimNext();
+    scheduler.markDeliveryUnknown(claimed!, 'acknowledgement lost');
+
+    expect(await scheduler.claimNext()).toBeNull();
+    const row = db.$client.query<{ status: string; last_error: string }, []>(`
+      SELECT status, last_error FROM outgoing_messages
+      WHERE status = 'delivery_unknown' LIMIT 1
+    `).get();
+    expect(row).toEqual({ status: 'delivery_unknown', last_error: 'acknowledgement lost' });
+  });
 });

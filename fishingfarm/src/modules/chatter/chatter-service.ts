@@ -248,7 +248,11 @@ export function createChatterService({
           setConnectionState('recovering');
           void recover(getErrorMessage(error));
         }
-        scheduler.markFailed(message, getErrorMessage(error));
+        if (error instanceof CommandTimeoutError || error instanceof ConnectionClosedError) {
+          scheduler.markDeliveryUnknown(message, getErrorMessage(error));
+        } else {
+          scheduler.markFailed(message, getErrorMessage(error));
+        }
         logger.error('Failed to send scheduled outgoing message', {
           id: message.id,
           message: getErrorMessage(error),

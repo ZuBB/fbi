@@ -843,6 +843,51 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
+  markDeliveryUnknown(message: ClaimedSchedulerMessage, error: string) {
+    const outgoingId = parseOutgoingId(message.id);
+    if (outgoingId) {
+      this.db.$client.query<unknown, [number, string]>(`
+        UPDATE outgoing_messages SET status = 'delivery_unknown', last_error = ?2,
+          updated_at = CURRENT_TIMESTAMP WHERE id = ?1 AND status = 'sending'
+      `).run(outgoingId, error);
+    } else {
+      const definition = message.originSeriesId
+        ? this.timedDefinitions.get(message.originSeriesId)
+        : [...this.timedDefinitions.values()].find(
+          (value) => this.occurrenceId(value) === message.id,
+        );
+      this.db.$client.query<unknown, [string, string, string | null, string | null, string, string]>(`
+        INSERT INTO outgoing_messages (
+          channel, message, skip_command_sending, backend, priority, queue_position,
+          origin_occurrence_id, origin_series_id, status, attempt_count,
+          last_attempt_at, last_error
+        ) VALUES (?1, ?2, 0, 'ordinal', 5, 0, ?3, ?4, 'delivery_unknown', 1, ?5, ?6)
+      `).run(
+        message.channel,
+        message.message,
+        message.originOccurrenceId ?? null,
+        message.originSeriesId ?? null,
+        toIso(this.nowMs()),
+        error,
+      );
+      if (definition) this.advanceTimed(definition);
+    }
+    this.logger.warn('Outgoing message delivery is unknown', { id: message.id, error });
+    this.notifyChange();
+  }
+
+  retryDeliveryUnknown(id: SchedulerId) {
+    const outgoingId = parseOutgoingId(id);
+    if (!outgoingId) return false;
+    const result = this.db.$client.query<unknown, [number]>(`
+      UPDATE outgoing_messages SET status = 'pending', attempt_count = 0,
+        next_attempt_at = NULL, last_error = NULL, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?1 AND status = 'delivery_unknown'
+    `).run(outgoingId);
+    if (result.changes > 0) this.notifyChange();
+    return result.changes > 0;
+  }
+
   private advanceTimed(definition: TimedDefinition) {
     const processedAtMs = definition.nextAtMs;
     if (definition.schedule.type === 'once') {

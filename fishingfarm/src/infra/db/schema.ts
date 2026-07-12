@@ -63,6 +63,7 @@ const outgoingMessageStatuses = [
   'sending',
   'sent',
   'failed',
+  'delivery_unknown',
   'skipped',
   'rejected',
   'cancelled',
