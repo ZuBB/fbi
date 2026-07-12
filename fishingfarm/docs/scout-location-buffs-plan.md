@@ -1,0 +1,96 @@
+# Scout Location Buffs
+
+## Summary
+
+Scout results can reveal temporary buff-providing water locations. Parse those results, decide whether relocation is worthwhile, enqueue `пересунутись` when appropriate, and persist buffs only after the bot confirms arrival.
+
+Movement rules, evaluated in order:
+
+1. No location history: move unconditionally.
+2. Current location expired: move unconditionally.
+3. Current location expires within ten minutes, inclusive: move unconditionally, even if the candidate is worse.
+4. Otherwise, compare weighted scores and move when the candidate is equal or better.
+
+The game allows relocation for approximately three minutes after scouting. This is documented near the urgent enqueue logic but is not persisted or enforced as a scheduler deadline.
+
+## Data Model
+
+### `current_buffs`
+
+Columns: `id`, `buff_source`, `buff_type`, `buff_value`.
+
+- Generic current-value snapshot for all buff sources.
+- Use `location` for water-location buffs.
+- Enforce uniqueness on `(buff_source, buff_type)`.
+- Seed stable `location` rows for `rareness`, `cooldown`, and `money` with value zero.
+- Zero means the buff type is inactive.
+- Reset and update rows in place so their IDs remain stable.
+
+### `buff_history`
+
+Columns: `id`, `spot_name`, `buff_type`, `buff_value`, `arrived_at`, `ended_at`.
+
+- Authoritative persisted history for location occupancy and timing.
+- Buffs from one arrival share the same spot name and arrival timestamp.
+- Location buffs naturally expire two hours after confirmed arrival.
+- Null `ended_at` means the stay has not been explicitly closed.
+- Preserve completed history rows.
+
+After restart, reconstruct state from the latest history group. An unended group is active only while `arrived_at + 2h` is in the future. Reconcile `current_buffs` from that authoritative state on startup and before scout decisions.
+
+## Parsing
+
+- Continue using `🗺️ → INTELLIGENCE_RESULT` detection.
+- Parse candidate spot name, optional emoji, one or more buffs, and optional seed information.
+- Parse seeds for structured meaning only; do not persist or score them.
+- Map `рідкісність → rareness`, `кулдаун → cooldown`, and `хутро → money`.
+- Store cooldown reductions as positive benefit magnitudes.
+- Persist malformed chat messages normally, but do not automate results with missing or unknown buffs.
+- Parse `⚓ ... переміщується на <spot> (...)! Бонус активний!` independently and treat it as the authoritative activation message.
+
+## Movement Policy
+
+For the latest location history, calculate:
+
+- `naturalExpiry = arrived_at + 2h`
+- `remainingTime = naturalExpiry - decisionTime`
+
+Decision branches:
+
+- No history, ended history, or `remainingTime <= 0`: move unconditionally.
+- `0 < remainingTime <= 10 minutes`: move unconditionally and bypass scoring.
+- `remainingTime > 10 minutes`: compare location buffs using:
+  - `rareness = 1`
+  - `cooldown = 0.7`
+  - `money = 0.3`
+  - Score = sum of `buff_value × weight`.
+- Move when candidate score is greater than or equal to current score.
+- Ignore zero-valued buffs and buffs from ship, rod, house, or other sources.
+
+Immediately prepend qualifying relocation commands to the urgent scheduler. Discovery, enqueueing, and command delivery must not activate buffs.
+
+## Arrival and Expiration
+
+On confirmed arrival, atomically:
+
+1. End previous active history rows at the confirmation timestamp.
+2. Reset all current `location` values to zero.
+3. Update confirmed current buff rows to their new values.
+4. Insert history rows only for buffs present in the confirmation.
+
+On natural expiration:
+
+1. Set history `ended_at` to `arrived_at + 2h`.
+2. Reset all current location values to zero.
+
+## Verification
+
+- Migration creates stable zero-valued location rows.
+- Arrival updates current rows without changing their IDs.
+- Absent buff types reset to zero.
+- Expiration ends history and resets current values.
+- Restart recovery restores active values from history.
+- No-history, expired, and near-expiry cases move unconditionally.
+- Weighted comparison runs only with more than ten minutes remaining.
+- Better and equal candidates move; worse candidates remain ignored outside the near-expiry window.
+- All supplied scout and confirmation message variants parse correctly.

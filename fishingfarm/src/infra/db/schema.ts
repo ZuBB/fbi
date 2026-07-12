@@ -222,6 +222,38 @@ export const goodsCatalogCandidates = sqliteTable(
   ],
 );
 
+export const currentBuffs = sqliteTable(
+  'current_buffs',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    buff_source: text('buff_source').notNull(),
+    buff_type: text('buff_type').notNull(),
+    buff_value: integer('buff_value').notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex('current_buffs_source_type_unique').on(table.buff_source, table.buff_type),
+  ],
+);
+
+export const buffHistory = sqliteTable(
+  'buff_history',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    spot_name: text('spot_name').notNull(),
+    buff_type: text('buff_type').notNull(),
+    buff_value: integer('buff_value').notNull(),
+    arrived_at: text('arrived_at').notNull(),
+    ended_at: text('ended_at'),
+  },
+  (table) => [
+    index('buff_history_arrived_at_idx').on(table.arrived_at),
+    index('buff_history_ended_at_idx').on(table.ended_at),
+  ],
+);
+
+export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
+export type BuffHistoryRow = typeof buffHistory.$inferSelect;
+
 export type ChatMessagesTable = typeof chatMessages.$inferSelect;
 
 export type ChatMessageRow = ChatMessagesTable;

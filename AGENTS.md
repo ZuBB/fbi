@@ -96,6 +96,13 @@ The extension and backend both define chat/control protocol shapes:
 
 When changing payload fields or message names, check both sides. The extension sends chat payloads; the backend listener accepts them and wraps them into processor envelopes.
 
+## Game Commands
+
+- Never hardcode outgoing game-command text in handlers, services, schedules, or policies.
+- Reuse a command definition under `fishingfarm/src/shared/protocol/commands/`.
+- If no definition exists, add it to the appropriate command enum and registry before using it.
+- Literal command text is allowed in chat fixtures, parser tests, and documentation when it represents observed external text rather than an application-emitted command.
+
 ## Extension Notes
 
 The extension runtime is page-scoped:

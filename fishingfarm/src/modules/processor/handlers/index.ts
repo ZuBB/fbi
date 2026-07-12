@@ -3,6 +3,7 @@ import {
   FishingPoliceQuestionsRepository,
   GoodsRepository,
   StatesRepository,
+  BuffsRepository,
 } from '../../../infra/db/index.js';
 import type { MessageHandler } from './_handler.interface.js';
 import { filterOutMessageHandler } from './00-filter-out-message.handler.js';
@@ -25,6 +26,7 @@ import { createEnqueueFlippedBoatSailCommandHandler } from './91-enqueue-flipped
 import { createSaveMarketGoodsHandler } from './91-save-market-goods.handler.js';
 import { createSaveStateHandler } from './91-save-state.handler.js';
 import { createControlMessageSchedulerHandler } from './91-control-message-scheduler.handler.js';
+import { createHandleLocationBuffsHandler } from './91-handle-location-buffs.handler.js';
 import {
   HandlersDispatcher,
   type HandlersDispatcherHooks,
@@ -49,6 +51,7 @@ type CreateHandlersDispatcherOptions = {
     fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
     goodsRepository: GoodsRepository;
     statesRepository: StatesRepository;
+    buffsRepository: BuffsRepository;
   };
 };
 
@@ -59,6 +62,7 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     fishingPoliceQuestionsRepository,
     goodsRepository,
     statesRepository,
+    buffsRepository,
   } = repositories;
   const handlers: MessageHandler[] = [
     filterOutMessageHandler,
@@ -94,6 +98,7 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     createControlMessageSchedulerHandler({ logger, scheduler }),
     createSaveMarketGoodsHandler({ goodsRepository, logger }),
     createSaveInventoryGoodsHandler({ goodsRepository, logger }),
+    createHandleLocationBuffsHandler({ buffsRepository, scheduler, logger }),
     createSaveCommandResponseStateHandler({ statesRepository }),
     createSaveStateHandler({ statesRepository }),
   ];

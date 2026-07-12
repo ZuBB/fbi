@@ -2,6 +2,7 @@ import { CommandDefinition } from './command-definition.js'
 
 export enum SocialCommands {
   SCOUT = 'scout',
+  RELOCATE = 'relocate',
 }
 
 export const commands: Record<SocialCommands, CommandDefinition> = {
@@ -9,5 +10,10 @@ export const commands: Record<SocialCommands, CommandDefinition> = {
     id: SocialCommands.SCOUT,
     text: 'розвідка',
     cooldownMs: 1000 * 60 * 5
+  },
+  [SocialCommands.RELOCATE]: {
+    id: SocialCommands.RELOCATE,
+    text: 'пересунутись',
+    cooldownMs: 0,
   },
 };

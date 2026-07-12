@@ -7,6 +7,7 @@ import type { MessageHandler, MessageHandlerResult } from './_handler.interface.
 import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meaning.extractor.js';
 import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
 import { extractWeatherMeaning } from './08-meaning-extractors/weather-meaning.extractor.js';
+import { extractLocationBuffMeaning } from './08-meaning-extractors/location-buff-meaning.extractor.js';
 import {
   createGoodsCandidateKey,
   type GoodsCatalogEntry,
@@ -113,6 +114,10 @@ export function createExtractMessageMeaningHandler({
       if (!isFishingBotName(author)) return data;
 
       switch (messageType) {
+        case BotsMessageType.INTELLIGENCE_RESULT:
+          return appendMeaning(data, extractLocationBuffMeaning(message, messageType));
+        case BotsMessageType.REPOSITION:
+          return appendMeaning(data, extractLocationBuffMeaning(message, messageType));
         case BotsMessageType.WEATHER:
           return appendMeaning(data, extractWeatherMeaning(message));
         case BotsMessageType.INVENTORY: {

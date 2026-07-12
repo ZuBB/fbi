@@ -1,0 +1,43 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import { BuffsRepository } from '../buffs-repository.js';
+import { closeInMemoryDatabase, createInMemoryDatabase } from '../../test-utils.js';
+import type { AppDatabase } from '../../client.js';
+
+describe('BuffsRepository', () => {
+  let db: AppDatabase | null = null;
+  afterEach(() => { if (db) closeInMemoryDatabase(db); db = null; });
+
+  test('keeps stable current row ids while arrivals replace values', () => {
+    db = createInMemoryDatabase();
+    const repository = new BuffsRepository(db);
+    const before = repository.findCurrent();
+    repository.confirmArrival('First', [{ type: 'money', value: 25 }], '2026-07-12T10:00:00.000Z');
+    repository.confirmArrival('Second', [{ type: 'rareness', value: 10 }], '2026-07-12T11:00:00.000Z');
+    const after = repository.findCurrent();
+    expect(after.map((row) => row.id)).toEqual(before.map((row) => row.id));
+    expect(Object.fromEntries(after.map((row) => [row.buff_type, row.buff_value]))).toEqual({
+      rareness: 10, cooldown: 0, money: 0,
+    });
+    const oldRows = db.$client.query<{ ended_at: string | null }, []>(
+      `SELECT ended_at FROM buff_history WHERE spot_name = 'First'`,
+    ).all();
+    expect(oldRows.every((row) => row.ended_at === '2026-07-12T11:00:00.000Z')).toBe(true);
+  });
+
+  test('expires history and zeroes current values', () => {
+    db = createInMemoryDatabase();
+    const repository = new BuffsRepository(db);
+    repository.confirmArrival('Old', [{ type: 'money', value: 25 }], '2026-07-12T10:00:00.000Z');
+    expect(repository.getLocationState(new Date('2026-07-12T12:00:00.000Z')).kind).toBe('expired');
+    expect(repository.findCurrent().every((row) => row.buff_value === 0)).toBe(true);
+  });
+
+  test('restores current values from active history after restart-like drift', () => {
+    db = createInMemoryDatabase();
+    const repository = new BuffsRepository(db);
+    repository.confirmArrival('Active', [{ type: 'cooldown', value: 15 }], '2026-07-12T10:00:00.000Z');
+    db.$client.run(`UPDATE current_buffs SET buff_value = 0`);
+    expect(repository.getLocationState(new Date('2026-07-12T11:00:00.000Z')).kind).toBe('active');
+    expect(repository.findCurrent().find((row) => row.buff_type === 'cooldown')?.buff_value).toBe(15);
+  });
+});

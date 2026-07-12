@@ -3,6 +3,7 @@ import {
   FishingPoliceQuestionsRepository,
   GoodsRepository,
   StatesRepository,
+  BuffsRepository,
 } from '../../infra/db/index.js';
 import { StatsDispatcher } from '../../shared/index.js';
 import type { ServiceDependencies } from '../../shared/index.js';
@@ -27,6 +28,8 @@ export function createProcessorService({
   const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
   const goodsRepository = new GoodsRepository(db);
   const statesRepository = new StatesRepository(db);
+  const buffsRepository = new BuffsRepository(db);
+  buffsRepository.getLocationState();
   const ollamaQuestionQueue = createOllamaQuestionQueue();
   const stats = new StatsDispatcher({ fields: STATS_FIELDS, logger, interval: STATS_LOG_INTERVAL });
   const dispatcher = createHandlersDispatcher({
@@ -38,6 +41,7 @@ export function createProcessorService({
       fishingPoliceQuestionsRepository,
       goodsRepository,
       statesRepository,
+      buffsRepository,
     },
     hooks: {
       onReceived: () => {
