@@ -10,19 +10,12 @@ import {
 } from '../permanent-schedules.js';
 import type { LoggerInstance } from '../../../shared/index.js';
 import { commands as fishingCommands, FishingCommands } from '../../../shared/protocol/commands/fishing.js';
-import type { StatesRepository } from '../../../infra/db/index.js';
 
 const logger: LoggerInstance = {
   info() {},
   warn() {},
   error() {},
 };
-
-const statesRepository = {
-  async findCurrentStates() {
-    return [];
-  },
-} as unknown as StatesRepository;
 
 describe('permanent schedules', () => {
   test('generic hourly commands run at the first second of the hour', () => {
@@ -77,9 +70,15 @@ describe('permanent schedules', () => {
     expect(shouldIssueWeatherOnStart(new Date(2026, 6, 7, 11, 0, 21, 0))).toBe(true);
   });
 
-  test('temporarily overrides fishing repeat interval', async () => {
-    await expect(
-      calculateCommandRepeatIntervalMs(fishingCommands[FishingCommands.FISHING], statesRepository),
-    ).resolves.toBe(1000 * (3 * 60 + 30));
+  test('uses the command fishing repeat interval by default', () => {
+    expect(
+      calculateCommandRepeatIntervalMs(fishingCommands[FishingCommands.FISHING]),
+    ).toBe(5 * 60 * 1000);
+  });
+
+  test('allows overriding the fishing repeat interval', () => {
+    expect(
+      calculateCommandRepeatIntervalMs(fishingCommands[FishingCommands.FISHING], 210_000),
+    ).toBe(210_000);
   });
 });

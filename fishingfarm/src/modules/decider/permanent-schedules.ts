@@ -4,9 +4,7 @@ import {
   runtimeConfig,
   type LoggerInstance,
 } from '../../shared/index.js';
-import type { StatesRepository } from '../../infra/db/index.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
-import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands, OthersCommands } from '../../shared/protocol/commands/others.js';
 import { withCommandSendingPolicy } from './command-sending-policy.js';
 import type { MessageScheduler } from '../scheduler/index.js';
@@ -78,24 +76,21 @@ export const shouldIssueWeatherOnStart = (now = new Date()) => {
   return !isBeforeHourlySlot && !isAtHourlySlot;
 };
 
-const getCommandCooldownModifier = async (
+/**
+ * TODO: Restore a StatesRepository dependency when bot-response cooldown state is persisted.
+ *
+ * The intended precedence is:
+ *   environment override -> persisted bot cooldown -> command definition default
+ *
+ * Do not replace the command default with a runtime-config default: keeping the fallback in the
+ * command definition avoids two competing sources of truth. Until persisted cooldowns exist, the
+ * repository parameter is deliberately omitted rather than accepted and left unused.
+ */
+export const calculateCommandRepeatIntervalMs = (
   command: Pick<CommandDefinition, 'text' | 'cooldownMs'>,
-  _statesRepository: StatesRepository,
+  overrideMs = runtimeConfig.decider.fishingCommandRepeatIntervalMs,
 ) => {
-  if (command.text === fishingCommands[FishingCommands.FISHING].text) {
-    // Temporary adhoc override until cooldown state is read from persisted bot responses.
-    return runtimeConfig.decider.temporaryFishingCommandCooldownMs / command.cooldownMs;
-  }
-
-  return 1;
-};
-
-export const calculateCommandRepeatIntervalMs = async (
-  command: Pick<CommandDefinition, 'text' | 'cooldownMs'>,
-  statesRepository: StatesRepository,
-) => {
-  const modifier = await getCommandCooldownModifier(command, statesRepository);
-  const intervalMs = command.cooldownMs * modifier;
+  const intervalMs = overrideMs ?? command.cooldownMs;
 
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
     throw new Error(`Invalid repeat interval for command ${command.text}`);

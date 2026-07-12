@@ -1,12 +1,25 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  readFishingCommandRepeatIntervalMs,
   readApplySqliteMigrations,
   readSkipCommandSendingCommandIds,
 } from '../runtime.js';
 import { FishingCommands } from '../../protocol/commands/fishing.js';
 import { OthersCommands } from '../../protocol/commands/others.js';
 import { SocialCommands } from '../../protocol/commands/social.js';
+
+describe('runtime fishing repeat interval config', () => {
+  test('has no override by default', () => {
+    expect(readFishingCommandRepeatIntervalMs({})).toBeUndefined();
+  });
+
+  test('reads an explicit millisecond override', () => {
+    expect(
+      readFishingCommandRepeatIntervalMs({ FISHING_COMMAND_REPEAT_INTERVAL_MS: '210000' }),
+    ).toBe(210_000);
+  });
+});
 
 describe('runtime command sending skip config', () => {
   test('defaults fishing and scout to skip command sending in development', () => {

@@ -112,9 +112,8 @@ const getNextRunAtMs = async (
   rule: CommandResponseScheduleRule,
   lastResponseAt: string | null,
   nowMs: number,
-  statesRepository: StatesRepository,
 ) => {
-  const cooldownMs = await calculateCommandRepeatIntervalMs(rule.command, statesRepository);
+  const cooldownMs = calculateCommandRepeatIntervalMs(rule.command);
   const offsetMs = rule.firstRunOffsetMs ?? 0;
 
   if (!lastResponseAt) {
@@ -138,7 +137,6 @@ export const syncMessageSchedulerCommandResponses = async ({
   nowMs = Date.now(),
   scheduler,
   states,
-  statesRepository,
 }: SyncMessageSchedulerCommandResponsesOptions) => {
   for (const rule of rules) {
     const responseState = findCommandResponseState(states, rule.command.id);
@@ -150,7 +148,6 @@ export const syncMessageSchedulerCommandResponses = async ({
       rule,
       responseState?.lastResponseAt ?? null,
       nowMs,
-      statesRepository,
     );
     if (nextRunAtMs === null || nextRunAtMs > getNextMorningCutoffAtMs(nowMs)) {
       await scheduler.remove(rule.scheduleId);
