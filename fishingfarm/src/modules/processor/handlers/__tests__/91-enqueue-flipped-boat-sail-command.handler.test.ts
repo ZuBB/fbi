@@ -5,6 +5,7 @@ import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { createEnqueueFlippedBoatSailCommandHandler } from '../91-enqueue-flipped-boat-sail-command.handler.js';
+import { commands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
 
@@ -40,12 +41,17 @@ describe('createEnqueueFlippedBoatSailCommandHandler', () => {
             messages.push(message);
           },
         },
+        timed: {
+          scheduleMessageAfterSeconds(message: string, _seconds: number, _callback: () => void) {
+            messages.push(message);
+          },
+        },
       } as unknown as MessageScheduler,
     });
 
     await handler.handle(createEnvelope());
 
-    expect(messages).toEqual(['виплисти']);
+    expect(messages).toEqual([commands[FishingCommands.SAIL].text, commands[FishingCommands.FISHING].text]);
   });
 
   test('ignores other players and unrelated messages', async () => {

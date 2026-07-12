@@ -7,6 +7,7 @@ import {
   createEnqueueFullBoatDumpCommandsHandler,
   parseBoatLoad,
 } from '../91-enqueue-full-boat-dump-commands.handler.js';
+import { commands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
 
@@ -54,7 +55,7 @@ describe('createEnqueueFullBoatDumpCommandsHandler', () => {
 
     await handler.handle(createEnvelope());
 
-    expect(messages).toEqual(['повернутись', 'виплисти']);
+    expect(messages).toEqual([commands[FishingCommands.RETURN].text, commands[FishingCommands.SAIL].text]);
   });
 
   test('ignores partial boat loads and other players', async () => {

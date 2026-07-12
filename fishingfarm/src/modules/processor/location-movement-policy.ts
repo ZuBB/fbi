@@ -45,4 +45,3 @@ export const decideLocationMovement = (
   const reason = shouldMove ? 'candidate-score' : 'candidate-score-too-low';
   return { shouldMove, reason };
 };
-

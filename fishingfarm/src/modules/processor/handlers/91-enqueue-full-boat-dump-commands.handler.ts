@@ -3,6 +3,7 @@ import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import type { LoggerInstance } from '../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
+import { commands, FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 
 type CreateEnqueueFullBoatDumpCommandsHandlerOptions = {
   logger?: LoggerInstance;
@@ -13,7 +14,10 @@ const HANDLER_NAME = 'enqueue-full-boat-dump-commands';
 const BOAT_LOAD_REGEX = /🚣\s*(\d+)\/(\d+)/u;
 // Temporary processor-side escape hatch until boat capacity becomes proper state
 // that the decider can react to without parsing catch-message text.
-const DUMP_COMMANDS = ['повернутись', 'виплисти'] as const;
+const DUMP_COMMANDS = [
+  commands[FishingCommands.RETURN].text,
+  commands[FishingCommands.SAIL].text,
+] as const;
 
 export const parseBoatLoad = (message: string) => {
   const match = message.match(BOAT_LOAD_REGEX);
