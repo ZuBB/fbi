@@ -231,6 +231,17 @@ describe('MessageScheduler', () => {
     expect((await scheduler.claimNext())?.message).toBe('uncertain');
   });
 
+  test('releases a pre-transmission claim without consuming an attempt', async () => {
+    scheduler.ordinal.appendMessage('not written');
+    const first = await scheduler.claimNext();
+    expect(first?.attemptCount).toBe(1);
+    scheduler.releaseClaim(first!, 'connection changed before transmission');
+
+    const second = await scheduler.claimNext();
+    expect(second?.message).toBe('not written');
+    expect(second?.attemptCount).toBe(1);
+  });
+
   test('records timed uncertain delivery and advances its occurrence', async () => {
     scheduler.timed.scheduleMessage(
       'timed uncertain',

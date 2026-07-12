@@ -85,6 +85,15 @@ export const shouldRecoverAfterSendFailure = (
       || lastActivityAt === undefined
       || now - lastActivityAt > keepaliveWindowMs));
 
+export const isCurrentSendAttempt = (
+  capturedClient: TmiClient,
+  currentClient: TmiClient | null,
+  capturedGeneration: number,
+  ready: boolean,
+) => capturedClient === currentClient
+  && capturedClient.connectionStatus.generation === capturedGeneration
+  && ready;
+
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
@@ -206,6 +215,8 @@ export function createChatterService({
       return;
     }
     senderRunning = true;
+    const sendingClient = client;
+    const sendingGeneration = sendingClient.connectionStatus.generation;
     let nextDelayMs: number | null = null;
     try {
       const message = await scheduler.claimNext();
@@ -217,8 +228,26 @@ export function createChatterService({
         return;
       }
       try {
+        if (!isCurrentSendAttempt(
+          sendingClient,
+          client,
+          sendingGeneration,
+          isReady(),
+        )) {
+          scheduler.releaseClaim(message, 'connection changed before transmission');
+          return;
+        }
         if (!message.skipCommandSending) {
-          await client.say(message.channel, message.message);
+          await sendingClient.say(message.channel, message.message);
+        }
+        if (!isCurrentSendAttempt(
+          sendingClient,
+          client,
+          sendingGeneration,
+          isReady(),
+        )) {
+          scheduler.markDeliveryUnknown(message, 'connection changed before acknowledgement');
+          return;
         }
         scheduler.markSent(message);
         lastAcknowledgedSendAt = dependencies.now();
@@ -227,7 +256,7 @@ export function createChatterService({
         if (error instanceof CommandTimeoutError) {
           consecutiveAcknowledgementFailures++;
           setConnectionState('degraded');
-          const status = client.connectionStatus;
+          const status = sendingClient.connectionStatus;
           const lastActivity = Math.max(
             status.lastInboundAt ?? 0,
             status.lastPongReceivedAt ?? 0,
@@ -235,7 +264,8 @@ export function createChatterService({
             lastPongAt ?? 0,
           ) || undefined;
           const keepaliveWindowMs = (
-            client.keepalive.pingIntervalSeconds + client.keepalive.pingTimeoutSeconds
+            sendingClient.keepalive.pingIntervalSeconds
+              + sendingClient.keepalive.pingTimeoutSeconds
           ) * 1000;
           if (shouldRecoverAfterSendFailure(
             error,

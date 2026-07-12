@@ -5,6 +5,7 @@ import { CommandTimeoutError, ConnectionClosedError } from '@tmi.js/chat';
 
 import {
   shouldRecoverAfterSendFailure,
+  isCurrentSendAttempt,
   toChatterConnectionState,
   toIncomingIrcMessage,
 } from '../chatter-service.js';
@@ -31,6 +32,17 @@ const createMessageEvent = (overrides: {
     login: overrides.login ?? 'viewer',
     display: overrides.display ?? 'Viewer',
   },
+});
+
+describe('isCurrentSendAttempt', () => {
+  test('requires the same client, generation, and ready state', () => {
+    const client = { connectionStatus: { generation: 4 } } as never;
+    const other = { connectionStatus: { generation: 4 } } as never;
+    expect(isCurrentSendAttempt(client, client, 4, true)).toBe(true);
+    expect(isCurrentSendAttempt(client, other, 4, true)).toBe(false);
+    expect(isCurrentSendAttempt(client, client, 3, true)).toBe(false);
+    expect(isCurrentSendAttempt(client, client, 4, false)).toBe(false);
+  });
 });
 
 describe('toIncomingIrcMessage', () => {

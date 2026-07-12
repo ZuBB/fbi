@@ -876,6 +876,19 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
+  releaseClaim(message: ClaimedSchedulerMessage, reason: string) {
+    const outgoingId = parseOutgoingId(message.id);
+    if (outgoingId) {
+      this.db.$client.query<unknown, [number, string]>(`
+        UPDATE outgoing_messages SET status = 'pending',
+          attempt_count = MAX(0, attempt_count - 1), last_error = ?2,
+          next_attempt_at = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?1 AND status = 'sending'
+      `).run(outgoingId, reason);
+    }
+    this.notifyChange();
+  }
+
   retryDeliveryUnknown(id: SchedulerId) {
     const outgoingId = parseOutgoingId(id);
     if (!outgoingId) return false;
