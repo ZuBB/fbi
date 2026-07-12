@@ -12,7 +12,7 @@
     "lint:fix": "oxlint --fix",
     "start": "bun run dist/main.js",
     "start:main": "bun run dist/main.js",
-    "test": "bun test src --path-ignore-patterns='**/*.ollama.test.ts'",
+    "test": "bun test --path-ignore-patterns='**/*.ollama.test.ts' src",
     "test:ollama": "bun test src/modules/processor/handlers/__tests__/91-enqueue-ollama-question.ollama.test.ts",
     "typecheck": "tsc --noEmit"
   },

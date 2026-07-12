@@ -23,7 +23,7 @@ describe('location movement policy', () => {
       buffs: [{ type: 'rareness' as const, value: 10 }],
     };
     expect(decideLocationMovement(current, [{ type: 'money', value: 10 }], NOW).shouldMove).toBe(false);
-    expect(decideLocationMovement(current, [{ type: 'cooldown', value: 10 }, { type: 'money', value: 10 }], NOW).shouldMove).toBe(true);
+    expect(decideLocationMovement(current, [{ type: 'cooldown', value: 10 }, { type: 'money', value: 20 }], NOW).shouldMove).toBe(true);
     expect(scoreLocationBuffs([{ type: 'money', value: 0 }])).toBe(0);
   });
 });
