@@ -87,6 +87,20 @@ describe('extractInventoryMeaning', () => {
     expect(meaning?.state.malformedSegments).toEqual([]);
   });
 
+  test('parses compact emoji and quantity inventory items', () => {
+    const meaning = extractInventoryMeaning('(216/216): 🧅8 🥕8 🫐12', {
+      goodsCatalog: GOODS_CATALOG,
+    });
+
+    expect(meaning?.state.capacity).toEqual({ used: 216, total: 216 });
+    expect(meaning?.state.items).toEqual([
+      { internalName: 'onion', quantity: 8 },
+      { internalName: 'carrot', quantity: 8 },
+      { internalName: 'berries', quantity: 12 },
+    ]);
+    expect(meaning?.state.malformedSegments).toEqual([]);
+  });
+
   test('uses catalog order fallback for duplicate emoji without text', () => {
     const meaning = extractInventoryMeaning('(2/10): 🧪 x4', {
       goodsCatalog: [

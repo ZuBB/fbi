@@ -26,14 +26,16 @@ type ExtractInventoryMeaningOptions = {
   onUnknownGoods?: (candidate: UnknownGoodsCatalogCandidate) => void;
 };
 
-const INVENTORY_ITEM_REGEX = /^(?<name>.+)\sx(?<quantity>\d+)$/u;
+const LEGACY_INVENTORY_ITEM_REGEX = /^(?<name>.+)\sx(?<quantity>\d+)$/u;
+const COMPACT_INVENTORY_ITEM_REGEX = /^(?<name>.+?)(?<quantity>\d+)$/u;
 const INVENTORY_CAPACITY_TOTAL = 180;
 
 const parseInventoryItem = (
   segment: string,
+  itemRegex: RegExp,
   options: ExtractInventoryMeaningOptions,
 ): InventoryItem | null => {
-  const match = segment.trim().match(INVENTORY_ITEM_REGEX);
+  const match = segment.trim().match(itemRegex);
 
   if (!match?.groups) {
     return null;
@@ -59,6 +61,14 @@ const parseInventoryItem = (
   };
 };
 
+const parseLegacyInventorySegments = (details: string) => {
+  return details.split('|');
+};
+
+const parseCompactInventorySegments = (details: string) => {
+  return details.split(/\s+/u);
+};
+
 export const extractInventoryMeaning = (
   message: string,
   options: ExtractInventoryMeaningOptions = {},
@@ -74,15 +84,21 @@ export const extractInventoryMeaning = (
   const capacityMatch = summary.match(/(?<used>\d+)\/(?<total>\d+)/u);
   const used = Number(capacityMatch?.groups?.used ?? 0);
   const total = Number(capacityMatch?.groups?.total ?? INVENTORY_CAPACITY_TOTAL);
-  const segments = details
-    .split('|')
+  const isLegacyFormat = details.includes('|') || /\sx\d+/u.test(details);
+  const itemRegex = isLegacyFormat
+    ? LEGACY_INVENTORY_ITEM_REGEX
+    : COMPACT_INVENTORY_ITEM_REGEX;
+  const segments = (isLegacyFormat
+    ? parseLegacyInventorySegments(details)
+    : parseCompactInventorySegments(details)
+  )
     .map((segment) => segment.trim())
     .filter((segment) => segment.length > 0);
   const items: InventoryItem[] = [];
   const malformedSegments: string[] = [];
 
   for (const segment of segments) {
-    const item = parseInventoryItem(segment, options);
+    const item = parseInventoryItem(segment, itemRegex, options);
 
     if (!item) {
       malformedSegments.push(segment);
