@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -248,6 +249,57 @@ export const buffHistory = sqliteTable(
   (table) => [
     index('buff_history_arrived_at_idx').on(table.arrived_at),
     index('buff_history_ended_at_idx').on(table.ended_at),
+  ],
+);
+
+export const weatherHistory = sqliteTable(
+  'weather_history',
+  {
+    interval: text('interval').primaryKey(),
+    details: text('details').notNull(),
+    is_blank: integer('is_blank', { mode: 'boolean' }).notNull(),
+  },
+  (table) => [check('weather_history_is_blank_check', sql`${table.is_blank} IN (0, 1)`)],
+);
+
+export const weatherConditionStats = sqliteTable(
+  'weather_condition_stats',
+  {
+    hour: integer('hour').notNull(),
+    condition: text('condition').notNull(),
+    occurred: integer('occurred').notNull().default(0),
+    blanks: integer('blanks').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.hour, table.condition] }),
+    check('weather_condition_stats_hour_check', sql`${table.hour} BETWEEN 0 AND 23`),
+    check('weather_condition_stats_occurred_check', sql`${table.occurred} >= 0`),
+    check('weather_condition_stats_blanks_check', sql`${table.blanks} BETWEEN 0 AND ${table.occurred}`),
+  ],
+);
+
+export const weatherBuffStats = sqliteTable(
+  'weather_buff_stats',
+  {
+    hour: integer('hour').notNull(),
+    buff_type: text('buff_type').notNull(),
+    occurred: integer('occurred').notNull().default(0),
+    blanks: integer('blanks').notNull().default(0),
+    buff_value_sum: integer('buff_value_sum').notNull().default(0),
+    min_buff_value: integer('min_buff_value'),
+    max_buff_value: integer('max_buff_value'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.hour, table.buff_type] }),
+    check('weather_buff_stats_hour_check', sql`${table.hour} BETWEEN 0 AND 23`),
+    check('weather_buff_stats_occurred_check', sql`${table.occurred} >= 0`),
+    check('weather_buff_stats_blanks_check', sql`${table.blanks} >= 0`),
+    check(
+      'weather_buff_stats_min_max_check',
+      sql`(${table.occurred} = 0 AND ${table.min_buff_value} IS NULL AND ${table.max_buff_value} IS NULL)
+        OR (${table.occurred} > 0 AND ${table.min_buff_value} IS NOT NULL
+          AND ${table.max_buff_value} IS NOT NULL AND ${table.min_buff_value} <= ${table.max_buff_value})`,
+    ),
   ],
 );
 

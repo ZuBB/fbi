@@ -42,6 +42,14 @@ describe('runDatabaseMigrations', () => {
     expect(hasTable(db.$client, 'goods')).toBe(true);
     expect(hasTable(db.$client, 'goods_catalog')).toBe(true);
     expect(hasTable(db.$client, 'goods_catalog_candidates')).toBe(true);
+    expect(hasTable(db.$client, 'weather_history')).toBe(true);
+    expect(hasTable(db.$client, 'weather_condition_stats')).toBe(true);
+    expect(hasTable(db.$client, 'weather_buff_stats')).toBe(true);
+    expect(getColumnNames(db.$client, 'weather_history')).toEqual([
+      'interval',
+      'details',
+      'is_blank',
+    ]);
     expect(hasTable(db.$client, '__drizzle_migrations')).toBe(true);
     expect(getColumnNames(db.$client, 'goods')).toContain('internal_name');
     expect(getColumnNames(db.$client, 'goods')).not.toContain('name');
