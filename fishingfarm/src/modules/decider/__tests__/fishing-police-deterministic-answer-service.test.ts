@@ -69,6 +69,20 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
+  test.each([
+    ['ротесе', '!осетер'],
+    ['теесор', '!осетер'],
+  ])('answers new sturgeon unscramble puzzle %s', async (scrambled, answer) => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(
+      `перевірка кмітливості! Розбери слово «${scrambled}» — які букви переплутані? Відповідь: !<слово>`,
+    )).resolves.toEqual({
+      answer,
+      puzzleType: 'unscramble',
+    });
+  });
+
   test('computes observed arithmetic templates exactly', async () => {
     const service = new FishingPoliceDeterministicAnswerService();
 
@@ -153,6 +167,36 @@ describe('FishingPoliceDeterministicAnswerService', () => {
       '🚔🐟 @gazdazubb, тест! Що НЕ тварина:\n1) Олень 2)Їжак 3)Хомʼяк 4)Білка\n5)Праска? Відповідь: !«номер> (3 хв)',
     )).resolves.toEqual({
       answer: '!5',
+      puzzleType: 'category-exclusion',
+    });
+  });
+
+  test.each([
+    [
+      'тест! Що НЕ інструмент: 1)Скрипка 2)Флейта 3)Барабан 4)Гітара 5)Подушка? Відповідь: !<номер>',
+      '!5',
+    ],
+    [
+      'тест! Що НЕ фрукт: 1)Банан 2)Молоток 3)Апельсин 4)Груша 5)Яблуко? Відповідь: !<номер>',
+      '!2',
+    ],
+    [
+      'тест! Що зазвичай НЕ ГАРЯЧЕ: 1)Чай 2)Кава 3)Борщ 4)Суп 5)Сніг? Відповідь: !<номер>',
+      '!5',
+    ],
+    [
+      "тест! Що НЕ тварина: 1)Олень 2)Їжак 3)Хом'як 4)Білка 5)Праска? Відповідь: !<номер>",
+      '!5',
+    ],
+    [
+      'тест! Що НЕ планета: 1)Юпітер 2)Сатурн 3)Марс 4)Борщ 5)Венера? Відповідь: !<номер>',
+      '!4',
+    ],
+  ])('answers new category exclusion puzzle', async (question, answer) => {
+    const service = new FishingPoliceDeterministicAnswerService();
+
+    await expect(service.answer(question)).resolves.toEqual({
+      answer,
       puzzleType: 'category-exclusion',
     });
   });

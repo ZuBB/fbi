@@ -57,6 +57,7 @@ const UNSCRAMBLE_WORDS = [
   'вугор',
   'судак',
   'бичок',
+  'осетер',
   'whale',
 ];
 
@@ -76,6 +77,18 @@ const CATEGORY_EXCLUSION_WORDS = new Set([
   'каструля',
   'праска',
   'стіл',
+  'подушка',
+  'молоток',
+  'сніг',
+  'борщ',
+]);
+
+const CATEGORY_EXCLUSION_WORDS_BY_HEADING = new Map([
+  ['інструмент', 'подушка'],
+  ['фрукт', 'молоток'],
+  ['гаряче', 'сніг'],
+  ['тварина', 'праска'],
+  ['планета', 'борщ'],
 ]);
 
 const FISHING_WORDS = new Set([
@@ -278,11 +291,19 @@ const arithmeticResolver: FishingPoliceResolver = {
 const categoryExclusionResolver: FishingPoliceResolver = {
   puzzleType: 'category-exclusion',
   resolve(question) {
-    if (!/що\s+не|what is not/iu.test(question)) {
+    if (!/що[^:?!]*\sне(?:\s|:)|what is not/iu.test(question)) {
       return { answer: null, puzzleType: this.puzzleType };
     }
 
-    const option = parseOptions(question).find((candidate) => {
+    const normalizedQuestion = question.toLocaleLowerCase('uk-UA');
+    const categoryExclusion = [...CATEGORY_EXCLUSION_WORDS_BY_HEADING].find(([heading]) => {
+      return normalizedQuestion.includes(heading);
+    })?.[1];
+    const options = parseOptions(question);
+    const categoryOption = categoryExclusion
+      ? options.find((candidate) => normalizeOptionValue(candidate.value) === categoryExclusion)
+      : null;
+    const option = categoryOption ?? options.find((candidate) => {
       return CATEGORY_EXCLUSION_WORDS.has(normalizeOptionValue(candidate.value));
     });
 
