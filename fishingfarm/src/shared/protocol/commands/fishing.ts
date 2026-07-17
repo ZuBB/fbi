@@ -4,6 +4,7 @@ export enum FishingCommands {
   FISHING = 'fishing',
   SAIL = 'sail',
   RETURN = 'return',
+  BOAT_DETAILS = 'boat-details',
 }
 
 export const commands: Record<FishingCommands, CommandDefinition> = {
@@ -21,6 +22,11 @@ export const commands: Record<FishingCommands, CommandDefinition> = {
   [FishingCommands.RETURN]: {
     id: FishingCommands.RETURN,
     text: 'повернутись',
+    cooldownSeconds: 0,
+  },
+  [FishingCommands.BOAT_DETAILS]: {
+    id: FishingCommands.BOAT_DETAILS,
+    text: 'човен',
     cooldownSeconds: 0,
   },
 };

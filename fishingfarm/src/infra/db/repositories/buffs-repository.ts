@@ -1,6 +1,11 @@
 import type { AppDatabase } from '../client.js';
 import type { BuffHistoryRow, CurrentBuffRow } from '../schema.js';
 import { LOCATION_BUFF_SOURCE, type LocationBuff } from '../../../shared/protocol/location-buffs.js';
+import {
+  PLAYER_BUFF_SOURCE_PREFIX,
+  TWO_DAY_EVENT_BUFF_SOURCE,
+  type ParsedBuffEffect,
+} from '../../../shared/protocol/current-buffs.js';
 
 const LOCATION_DURATION_MS = 2 * 60 * 60 * 1000;
 
@@ -15,9 +20,78 @@ export class BuffsRepository {
 
   findCurrent(source = LOCATION_BUFF_SOURCE): CurrentBuffRow[] {
     return this.db.$client.query<CurrentBuffRow, [string]>(`
-      SELECT id, buff_source, buff_type, buff_value
+      SELECT *
       FROM current_buffs WHERE buff_source = ?1 ORDER BY id
     `).all(source);
+  }
+
+  findAllCurrent(): CurrentBuffRow[] {
+    return this.db.$client.query<CurrentBuffRow, []>(`
+      SELECT * FROM current_buffs WHERE buff_value > 0 ORDER BY id
+    `).all();
+  }
+
+  replacePlayerProjection(effects: ParsedBuffEffect[], nowMs = Date.now()) {
+    const transaction = this.db.$client.transaction(() => {
+      this.db.$client.query(`DELETE FROM current_buffs WHERE buff_source LIKE ?1`)
+        .run(`${PLAYER_BUFF_SOURCE_PREFIX}%`);
+      const insert = this.db.$client.prepare(`
+        INSERT INTO current_buffs (buff_source, buff_type, buff_value)
+        VALUES (?1, ?2, ?3)
+      `);
+      for (const effect of effects) {
+        if (effect.source === 'location') continue;
+        if (effect.validTill && Date.parse(effect.validTill) <= nowMs) continue;
+        const count = effect.stackCount > 1 ? effect.stackCount : 1;
+        const value = count > 1 ? effect.perStackValue : effect.value;
+        for (let stack = 1; stack <= count; stack += 1) {
+          const suffix = count > 1 ? `:stack-${stack}` : '';
+          insert.run(`${PLAYER_BUFF_SOURCE_PREFIX}${effect.source}${suffix}`, effect.type, value);
+        }
+      }
+    });
+    transaction();
+  }
+
+  replaceSourceProjection(source: string, effects: ParsedBuffEffect[], nowMs = Date.now()) {
+    const prefix = `${PLAYER_BUFF_SOURCE_PREFIX}${source}`;
+    const transaction = this.db.$client.transaction(() => {
+      this.db.$client.query(`DELETE FROM current_buffs WHERE buff_source = ?1 OR buff_source LIKE ?2`)
+        .run(prefix, `${prefix}:stack-%`);
+      const insert = this.db.$client.prepare(`
+        INSERT INTO current_buffs (buff_source, buff_type, buff_value) VALUES (?1, ?2, ?3)
+      `);
+      const rows = effects.flatMap((effect) => {
+        if (effect.validTill && Date.parse(effect.validTill) <= nowMs) return [];
+        const count = effect.stackCount > 1 ? effect.stackCount : 1;
+        const value = count > 1 ? effect.perStackValue : effect.value;
+        return Array.from({ length: count }, () => ({ type: effect.type, value }));
+      });
+      const totals = new Map<string, number>();
+      for (const row of rows) totals.set(row.type, (totals.get(row.type) ?? 0) + 1);
+      const indexes = new Map<string, number>();
+      for (const row of rows) {
+        const index = (indexes.get(row.type) ?? 0) + 1;
+        indexes.set(row.type, index);
+        const suffix = (totals.get(row.type) ?? 0) > 1 ? `:stack-${index}` : '';
+        insert.run(`${prefix}${suffix}`, row.type, row.value);
+      }
+    });
+    transaction();
+  }
+
+  replaceTwoDayEventProjection(activeCalm: boolean) {
+    const transaction = this.db.$client.transaction(() => {
+      this.db.$client.query(`DELETE FROM current_buffs WHERE buff_source = ?1`)
+        .run(TWO_DAY_EVENT_BUFF_SOURCE);
+      if (activeCalm) {
+        this.db.$client.query(`
+          INSERT INTO current_buffs (buff_source, buff_type, buff_value)
+          VALUES (?1, 'cooldown', 30)
+        `).run(TWO_DAY_EVENT_BUFF_SOURCE);
+      }
+    });
+    transaction();
   }
 
   getLocationState(now = new Date()): LocationState {

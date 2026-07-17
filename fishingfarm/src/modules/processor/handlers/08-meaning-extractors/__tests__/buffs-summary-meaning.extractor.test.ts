@@ -1,0 +1,18 @@
+import { describe, expect, test } from 'bun:test';
+import { extractBuffsSummaryMeaning } from '../buffs-summary-meaning.extractor.js';
+import type { PlayerBuffsState } from '../../../../../shared/protocol/current-buffs.js';
+
+describe('buffs summary meaning', () => {
+  test('parses effective multi-source and stacked buffs', () => {
+    const message = 'бафи: 🎣+30%улов +13%рідк | 🥾-26%кд | 💍+13%рідк,+17%хутро,-8%кд | ⛵+34%хутро,-30%кд,+4%рідк | ★★★+12%хутро,+12%XP,+2%рідк,-4%кд | 🧪Зілля швидкості x3 -45%кд (3г01хв) | 🧪Рідкісний еліксир x2 +40%рідк (4г36хв)';
+    const meaning = extractBuffsSummaryMeaning(message, '2026-07-17T10:00:00.000Z');
+    const state = meaning?.state as PlayerBuffsState;
+
+    expect(state.effects.find((effect) => effect.source === 'equipment:boots' && effect.type === 'cooldown')?.value).toBe(26);
+    expect(state.effects.find((effect) => effect.source === 'equipment:ring' && effect.type === 'cooldown')?.value).toBe(8);
+    const potion = state.effects.find((effect) => effect.source === 'consumable:speed-potion');
+    expect(potion).toMatchObject({ value: 45, perStackValue: 15, stackCount: 3, usableForCooldown: true });
+    const elixir = state.effects.find((effect) => effect.source === 'consumable:rare-elixir');
+    expect(elixir).toMatchObject({ value: 40, perStackValue: 20, stackCount: 2 });
+  });
+});

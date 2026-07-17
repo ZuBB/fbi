@@ -5,11 +5,13 @@ import {
   type LoggerInstance,
 } from '../../shared/index.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
-import { readOptionalNumber } from '../../shared/config/env.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands, OthersCommands } from '../../shared/protocol/commands/others.js';
+import { commands as profileCommands, ProfileCommands } from '../../shared/protocol/commands/profile.js';
 import { withCommandSendingPolicy } from './command-sending-policy.js';
 import type { MessageScheduler } from '../scheduler/index.js';
+import type { CurrentBuffRow } from '../../infra/db/schema.js';
+import { calculateDynamicFishingCooldownMs } from './fishing-cooldown.js';
 
 const HOURLY_COMMAND_MINUTE = 0;
 const HOURLY_COMMAND_SECOND = 1;
@@ -78,22 +80,17 @@ export const shouldIssueWeatherOnStart = (now = new Date()) => {
   return !isBeforeHourlySlot && !isAtHourlySlot;
 };
 
-/**
- * TODO: Restore a StatesRepository dependency when bot-response cooldown state is persisted.
- */
 export const calculateCommandRepeatIntervalMs = (
   command: Pick<CommandDefinition, 'id' | 'text' | 'cooldownSeconds'>,
-  env: NodeJS.ProcessEnv = process.env,
+  buffs: CurrentBuffRow[] = [],
 ) => {
-  const cooldownSeconds = command.id === FishingCommands.FISHING
-    ? readOptionalNumber(
-      'FISHING_COMMAND_COOLDOWN',
-      command.cooldownSeconds,
-      { integer: true, min: 1 },
-      env,
-    )
-    : command.cooldownSeconds;
-  const intervalMs = cooldownSeconds * 1000;
+  if (command.id === FishingCommands.FISHING) {
+    return calculateDynamicFishingCooldownMs({
+      baseCooldownMs: command.cooldownSeconds * 1000,
+      buffs,
+    });
+  }
+  const intervalMs = command.cooldownSeconds * 1000;
 
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
     throw new Error(`Invalid repeat interval for command ${command.text}`);
@@ -170,4 +167,13 @@ export const issuePermanentCommandsDueOnStart = async ({
     hour: hourKey,
   });
   return true;
+};
+
+export const issueBuffsCommandOnStart = async ({
+  enqueueOutgoingMessage,
+  logger,
+}: StartupPermanentCommandsOptions) => {
+  const command = withCommandSendingPolicy(profileCommands[ProfileCommands.BUFFS_ALL]);
+  await enqueueOutgoingMessage(command.text, { skipCommandSending: command.skipCommandSending });
+  logger.info('Issued startup buffs command', command.text);
 };

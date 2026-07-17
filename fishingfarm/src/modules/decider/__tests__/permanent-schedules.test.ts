@@ -73,21 +73,13 @@ describe('permanent schedules', () => {
 
   test('uses the command fishing repeat interval by default', () => {
     expect(
-      calculateCommandRepeatIntervalMs(fishingCommands[FishingCommands.FISHING], {}),
+      calculateCommandRepeatIntervalMs(fishingCommands[FishingCommands.FISHING]),
     ).toBe(5 * 60 * 1000);
   });
 
-  test('allows overriding the fishing cooldown in seconds', () => {
-    expect(calculateCommandRepeatIntervalMs(
-      fishingCommands[FishingCommands.FISHING],
-      { FISHING_COMMAND_COOLDOWN: '210' },
-    )).toBe(210_000);
-  });
-
-  test('does not apply the fishing override to other commands', () => {
+  test('uses the command repeat interval for other commands', () => {
     expect(calculateCommandRepeatIntervalMs(
       socialCommands[SocialCommands.SCOUT],
-      { FISHING_COMMAND_COOLDOWN: '210' },
     )).toBe(300_000);
   });
 });

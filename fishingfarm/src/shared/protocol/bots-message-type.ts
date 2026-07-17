@@ -60,6 +60,7 @@ export enum BotsMessageType {
   GOODS_AVAILABILITY = 'goods-availability',
   GOODS_SOLD = 'sold-goods',
   GOODS_BOUGHT = 'goods-bought',
+  EQUIPMENT_BOUGHT = 'equipment-bought',
 
   // CRAFTING
   COOK_MEAL = 'cook-meal',

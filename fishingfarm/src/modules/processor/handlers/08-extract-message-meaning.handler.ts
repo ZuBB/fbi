@@ -8,6 +8,12 @@ import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meani
 import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
 import { extractWeatherMeaning } from './08-meaning-extractors/weather-meaning.extractor.js';
 import { extractLocationBuffMeaning } from './08-meaning-extractors/location-buff-meaning.extractor.js';
+import { extractBuffsSummaryMeaning } from './08-meaning-extractors/buffs-summary-meaning.extractor.js';
+import { extractTwoDayEventMeaning } from './08-meaning-extractors/two-day-event-meaning.extractor.js';
+import { extractProfileMeaning } from './08-meaning-extractors/profile-meaning.extractor.js';
+import { extractBoatMeaning } from './08-meaning-extractors/boat-meaning.extractor.js';
+import { extractCookedBuffMeaning } from './08-meaning-extractors/cooked-buff-meaning.extractor.js';
+import { extractEquipmentBoughtMeaning } from './08-meaning-extractors/equipment-bought-meaning.extractor.js';
 import {
   createGoodsCandidateKey,
   type GoodsCatalogEntry,
@@ -114,6 +120,21 @@ export function createExtractMessageMeaningHandler({
       if (!isFishingBotName(author)) return data;
 
       switch (messageType) {
+        case BotsMessageType.BUFFS_SUMMARY:
+          return appendMeaning(data, extractBuffsSummaryMeaning(message, occuredAt));
+        case BotsMessageType.TWO_DAY_EVENT:
+          return appendMeaning(data, extractTwoDayEventMeaning(message, occuredAt));
+        case BotsMessageType.PROFILE:
+          return appendMeaning(data, extractProfileMeaning(message));
+        case BotsMessageType.EQUIPMENT_BOUGHT:
+          return appendMeaning(data, extractEquipmentBoughtMeaning(message, occuredAt));
+        case BotsMessageType.BOAT_DETAILS:
+          return appendMeaning(data, extractBoatMeaning(message, occuredAt));
+        case BotsMessageType.MEAL_COOKED:
+        case BotsMessageType.COOK_POTION:
+        case BotsMessageType.GREEN_SALAD_PREPARED:
+        case BotsMessageType.SPICY_SNACK_PREPARED:
+          return appendMeaning(data, extractCookedBuffMeaning(message, occuredAt));
         case BotsMessageType.INTELLIGENCE_RESULT:
           return appendMeaning(data, extractLocationBuffMeaning(message, messageType));
         case BotsMessageType.REPOSITION:

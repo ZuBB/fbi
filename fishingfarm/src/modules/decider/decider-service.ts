@@ -5,9 +5,20 @@ import {
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import {
   FishingPoliceQuestionsRepository,
+  BuffsRepository,
   StatesRepository,
 } from '../../infra/db/index.js';
 import type { StatesTable } from '../../infra/db/schema.js';
+import {
+  PLAYER_BUFFS_STATE,
+  TWO_DAY_EVENT_STATE,
+  BOAT_STATE,
+  SOURCE_BUFFS_STATE_PREFIX,
+  isPlayerBuffsState,
+  isSourceBuffsState,
+  isTwoDayEventState,
+  type SourceBuffsState,
+} from '../../shared/protocol/current-buffs.js';
 import type { ServiceDependencies } from '../../shared/types/service-dependencies.js';
 import {
   createCommandResponseScheduleMemory,
@@ -17,6 +28,7 @@ import {
 import {
   getNextHourlyWeatherRunAtMs,
   issuePermanentCommandsDueOnStart,
+  issueBuffsCommandOnStart,
   PERMANENT_SCHEDULE_IDS,
   schedulePermanentMessageSchedules,
 } from './permanent-schedules.js';
@@ -31,7 +43,17 @@ import {
 
 const pollInterval = runtimeConfig.decider.pollIntervalMs;
 
+const parseStoredState = (row: StatesTable | undefined) => {
+  if (!row) return null;
+  try {
+    return JSON.parse(row.state) as unknown;
+  } catch {
+    return null;
+  }
+};
+
 type DeciderStateContext = {
+  buffs: ReturnType<BuffsRepository['findAllCurrent']>;
   commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
   logger: ServiceDependencies['logger'];
   states: StatesTable[];
@@ -45,6 +67,7 @@ const decideSchedulesFromStates = async (context: DeciderStateContext) => {
     memory: context.commandResponseScheduleMemory,
     scheduler: context.scheduler,
     states: context.states,
+    buffs: context.buffs,
     statesRepository: context.statesRepository,
   });
 
@@ -59,6 +82,7 @@ export function createDeciderService({
 }: ServiceDependencies & { scheduler: MessageScheduler }) {
   const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
   const statesRepository = new StatesRepository(db);
+  const buffsRepository = new BuffsRepository(db);
   const ollamaQuestionQueue = createOllamaQuestionQueue();
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let ollamaQuestionWorker: ReturnType<typeof createOllamaQuestionWorker> | null = null;
@@ -135,6 +159,7 @@ export function createDeciderService({
 
   return {
     async start() {
+      await issueBuffsCommandOnStart({ enqueueOutgoingMessage, logger });
       const weatherSeriesActive = schedulePermanentMessageSchedules({
         scheduler: messageScheduler,
         logger,
@@ -187,8 +212,38 @@ export function createDeciderService({
           }
 
           const states = await statesRepository.findCurrentStates();
+          const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+          const playerBuffs = parseStoredState(states.find((row) =>
+            row.object_type === PLAYER_BUFFS_STATE && row.player?.toLowerCase() === targetPlayer,
+          ));
+          const event = parseStoredState(states.find((row) => row.object_type === TWO_DAY_EVENT_STATE));
+          buffsRepository.replacePlayerProjection(
+            isPlayerBuffsState(playerBuffs) ? playerBuffs.effects : [],
+          );
+          const sourceEffects = new Map<string, SourceBuffsState['effects']>();
+          for (const row of states) {
+            if (!row.object_type.startsWith(SOURCE_BUFFS_STATE_PREFIX)) continue;
+            const sourceState = parseStoredState(row);
+            if (!isSourceBuffsState(sourceState)) continue;
+            sourceEffects.set(
+              sourceState.source,
+              [...(sourceEffects.get(sourceState.source) ?? []), ...sourceState.effects],
+            );
+          }
+          const boat = parseStoredState(states.find((row) => row.object_type === BOAT_STATE));
+          if (boat && typeof boat === 'object' && Array.isArray((boat as { effects?: unknown }).effects)) {
+            sourceEffects.set('boat', (boat as { effects: SourceBuffsState['effects'] }).effects);
+          }
+          for (const [source, effects] of sourceEffects) {
+            buffsRepository.replaceSourceProjection(source, effects);
+          }
+          buffsRepository.replaceTwoDayEventProjection(
+            isTwoDayEventState(event) && event.name === 'Штиль',
+          );
+          const buffs = buffsRepository.findAllCurrent();
 
           await decideSchedulesFromStates({
+            buffs,
             commandResponseScheduleMemory,
             logger,
             states,

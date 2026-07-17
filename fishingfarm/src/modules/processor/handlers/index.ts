@@ -29,6 +29,8 @@ import { createSaveStateHandler } from './91-save-state.handler.js';
 import { createControlMessageSchedulerHandler } from './91-control-message-scheduler.handler.js';
 import { createHandleLocationBuffsHandler } from './91-handle-location-buffs.handler.js';
 import { createHandleWeatherHandler } from './91-handle-weather.handler.js';
+import { createProjectCurrentBuffsHandler } from './91-project-current-buffs.handler.js';
+import { createEnqueueStateRefreshHandler } from './91-enqueue-state-refresh.handler.js';
 import {
   HandlersDispatcher,
   type HandlersDispatcherHooks,
@@ -104,6 +106,8 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     createSaveInventoryGoodsHandler({ goodsRepository, logger }),
     createHandleLocationBuffsHandler({ buffsRepository, scheduler, logger }),
     createHandleWeatherHandler(weatherRepository),
+    createProjectCurrentBuffsHandler(buffsRepository),
+    createEnqueueStateRefreshHandler({ scheduler, logger }),
     createSaveCommandResponseStateHandler({ statesRepository }),
     createSaveStateHandler({ statesRepository }),
   ];

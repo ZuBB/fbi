@@ -62,10 +62,12 @@ import { detectCaughtFishEpicDetector } from './detect-caught-fish-epic.detector
 import { detectCaughtFishRareDetector } from './detect-caught-fish-rare.detector.js';
 import { detectCaughtFishRegularDetector } from './detect-caught-fish-regular.detector.js';
 import { detectCaughtTrashDetector } from './detect-caught-fish-trash.detector.js';
+import { detectEquipmentBoughtDetector } from './detect-equipment-bought.detector.js';
 
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
   detectGoodsAvailabilityDetector,
+  detectEquipmentBoughtDetector,
   detectByMessagePrefixDetector,
   detectProfileResponseDetector,
   // new detectors should not be added before this comment unless you 1000% sure about it

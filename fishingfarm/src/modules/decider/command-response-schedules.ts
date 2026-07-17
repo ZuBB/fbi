@@ -1,4 +1,4 @@
-import type { StatesTable } from '../../infra/db/schema.js';
+import type { CurrentBuffRow, StatesTable } from '../../infra/db/schema.js';
 import type { StatesRepository } from '../../infra/db/index.js';
 import { formatLocalTimestamp, runtimeConfig, type LoggerInstance } from '../../shared/index.js';
 import {
@@ -33,6 +33,7 @@ type SyncMessageSchedulerCommandResponsesOptions = {
   nowMs?: number;
   scheduler: MessageScheduler;
   states: StatesTable[];
+  buffs?: CurrentBuffRow[];
   statesRepository: StatesRepository;
 };
 
@@ -92,8 +93,9 @@ const findCommandResponseState = (
   }
 };
 
-const getScheduleKey = (lastResponseAt: string | null) => {
-  return lastResponseAt ?? 'missing-response';
+const getScheduleKey = (lastResponseAt: string | null, cooldownMs: number) => {
+  const responseKey = lastResponseAt ?? 'missing-response';
+  return cooldownMs === 300_000 ? responseKey : `${responseKey}:${cooldownMs}`;
 };
 
 const getNextMorningCutoffAtMs = (nowMs: number) => {
@@ -112,8 +114,8 @@ const getNextRunAtMs = async (
   rule: CommandResponseScheduleRule,
   lastResponseAt: string | null,
   nowMs: number,
+  cooldownMs: number,
 ) => {
-  const cooldownMs = calculateCommandRepeatIntervalMs(rule.command);
   const offsetMs = rule.firstRunOffsetMs ?? 0;
 
   if (!lastResponseAt) {
@@ -137,10 +139,12 @@ export const syncMessageSchedulerCommandResponses = async ({
   nowMs = Date.now(),
   scheduler,
   states,
+  buffs = [],
 }: SyncMessageSchedulerCommandResponsesOptions) => {
   for (const rule of rules) {
     const responseState = findCommandResponseState(states, rule.command.id);
-    const scheduleKey = getScheduleKey(responseState?.lastResponseAt ?? null);
+    const cooldownMs = calculateCommandRepeatIntervalMs(rule.command, buffs);
+    const scheduleKey = getScheduleKey(responseState?.lastResponseAt ?? null, cooldownMs);
     if (memory.issuedKeys.get(rule.scheduleId) === scheduleKey) continue;
     if (memory.pendingKeys.get(rule.scheduleId) === scheduleKey) continue;
 
@@ -148,6 +152,7 @@ export const syncMessageSchedulerCommandResponses = async ({
       rule,
       responseState?.lastResponseAt ?? null,
       nowMs,
+      cooldownMs,
     );
     if (nextRunAtMs === null || nextRunAtMs > getNextMorningCutoffAtMs(nowMs)) {
       await scheduler.remove(rule.scheduleId);
