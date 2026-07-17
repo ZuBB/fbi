@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import { FishingPoliceAnswerService } from '../../../decider/fishing-police-answer-service.js';
+import { FishingPoliceAnswerService } from '../../../decider/police-question/fishing-police-answer-service.js';
 import { createEnqueueOllamaQuestionHandler } from '../80-fishing-police/enqueue-question.case.js';
 
 const createEnvelope = (message: string): MessageEventEnvelope => ({

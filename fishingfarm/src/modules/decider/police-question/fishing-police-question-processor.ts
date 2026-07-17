@@ -1,8 +1,8 @@
 import type { JobsOptions } from 'bullmq';
 
-import type { FishingPoliceQuestionsRepository } from '../../infra/db/index.js';
-import { runtimeConfig } from '../../shared/config/runtime.js';
-import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
+import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
+import { runtimeConfig } from '../../../shared/config/runtime.js';
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import {
   FISHING_POLICE_CONFIRMATION_DELAY_MS,
   FISHING_POLICE_CONFIRMATION_JOB_NAME,
@@ -11,8 +11,8 @@ import {
   type FishingPoliceConfirmationJobData,
   type FishingPoliceQuestionJobData,
   type OllamaQuestionJobData,
-} from '../../shared/protocol/fishing-police-challenge.js';
-import type { LoggerInstance } from '../../shared/services/logger.js';
+} from '../../../shared/protocol/fishing-police-challenge.js';
+import type { LoggerInstance } from '../../../shared/services/logger.js';
 import type { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
 import type { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
 

@@ -16,7 +16,7 @@ import {
   getFishingPoliceRetryDelayMs,
   type OllamaQuestionJobData,
 } from '../../../shared/protocol/fishing-police-challenge.js';
-import { createFishingPoliceQuestionProcessor } from '../fishing-police-question-processor.js';
+import { createFishingPoliceQuestionProcessor } from '../police-question/fishing-police-question-processor.js';
 
 const logger = {
   info(): void {},

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { FishingPoliceDeterministicAnswerService } from '../fishing-police-deterministic-answer-service.js';
+import { FishingPoliceDeterministicAnswerService } from '../police-question/fishing-police-deterministic-answer-service.js';
 
 describe('FishingPoliceDeterministicAnswerService', (): void => {
   test('counts fish only in the requested puzzle subject', async (): Promise<void> => {

@@ -32,15 +32,25 @@ import {
   PERMANENT_SCHEDULE_IDS,
   schedulePermanentMessageSchedules,
 } from './permanent-schedules.js';
-import { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
-import { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
-import { createFishingPoliceQuestionProcessor } from './fishing-police-question-processor.js';
+import { FishingPoliceDeterministicAnswerService } from './police-question/fishing-police-deterministic-answer-service.js';
+import { FishingPoliceAnswerService } from './police-question/fishing-police-answer-service.js';
+import { createFishingPoliceQuestionProcessor } from './police-question/fishing-police-question-processor.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import {
   FISHING_POLICE_CONFIRMATION_DELAY_MS,
   FISHING_POLICE_CONFIRMATION_JOB_NAME,
 } from '../../shared/protocol/fishing-police-challenge.js';
 import { syncLocationMovementDecision } from './location-movement-decision.js';
+
+type DeciderStateContext = {
+  buffs: ReturnType<BuffsRepository['findAllCurrent']>;
+  buffsRepository: BuffsRepository;
+  commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
+  logger: ServiceDependencies['logger'];
+  states: StatesTable[];
+  scheduler: MessageScheduler;
+  statesRepository: StatesRepository;
+};
 
 const pollInterval = runtimeConfig.decider.pollIntervalMs;
 
@@ -51,16 +61,6 @@ const parseStoredState = (row: StatesTable | undefined): unknown => {
   } catch {
     return null;
   }
-};
-
-type DeciderStateContext = {
-  buffs: ReturnType<BuffsRepository['findAllCurrent']>;
-  buffsRepository: BuffsRepository;
-  commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
-  logger: ServiceDependencies['logger'];
-  states: StatesTable[];
-  scheduler: MessageScheduler;
-  statesRepository: StatesRepository;
 };
 
 const decideSchedulesFromStates = async (context: DeciderStateContext): Promise<void> => {
@@ -206,9 +206,7 @@ export function createDeciderService({
 
       // oxlint-disable-next-line complexity
       const pollStates = async (): Promise<void> => {
-        if (polling) {
-          return;
-        }
+        if (polling) return;
 
         polling = true;
 
