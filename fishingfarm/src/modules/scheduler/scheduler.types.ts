@@ -54,20 +54,21 @@ export type TimedEntry = {
   occurrenceId: string;
 };
 
-export type PersistentMessageRow = {
-  id: number;
-  backend: PersistentBackend;
-  channel: string;
-  message: string;
-  skip_command_sending: number;
-  priority: number;
-  queue_position: number;
-  origin_occurrence_id: string | null;
-  origin_series_id: string | null;
-  status: string;
-  attempt_count: number;
-  next_attempt_at: string | null;
-};
+export type PersistentMessageRow = Pick<
+  OutgoingMessagesTable,
+  | 'id'
+  | 'backend'
+  | 'channel'
+  | 'message'
+  | 'skip_command_sending'
+  | 'priority'
+  | 'queue_position'
+  | 'origin_occurrence_id'
+  | 'origin_series_id'
+  | 'status'
+  | 'attempt_count'
+  | 'next_attempt_at'
+>;
 
 export type ClaimedSchedulerMessage = {
   id: SchedulerId;
@@ -103,3 +104,4 @@ export type SchedulerInspection = {
   timed: SchedulerInspectionEntry[];
   ordinal: SchedulerInspectionEntry[];
 };
+import type { OutgoingMessagesTable } from '../../infra/db/schema.js';

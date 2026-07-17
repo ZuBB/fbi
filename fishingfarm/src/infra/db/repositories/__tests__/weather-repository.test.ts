@@ -106,4 +106,22 @@ describe('WeatherRepository', () => {
     expect(repository.record(timestamp, state('rain', { rareness: 19 }))).toBe(false);
     expect(db.$client.query<{ count: number }, []>('SELECT SUM(occurred) count FROM weather_condition_stats').get()?.count).toBe(1);
   });
+
+  test('rolls back a weather observation when statistics cannot be updated', () => {
+    db = createInMemoryDatabase();
+    db.$client.run(`
+      CREATE TRIGGER reject_weather_stats BEFORE INSERT ON weather_condition_stats
+      BEGIN SELECT RAISE(ABORT, 'forced statistics failure'); END
+    `);
+    const repository = new WeatherRepository(db);
+
+    expect(() => repository.record(
+      '2026-01-01T10:00:00.000Z',
+      state('rain', { rareness: 19 }),
+    )).toThrow();
+
+    expect(db.$client.query<{ count: number }, []>(
+      'SELECT COUNT(*) AS count FROM weather_history',
+    ).get()?.count).toBe(0);
+  });
 });

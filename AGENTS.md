@@ -70,6 +70,14 @@ Prefer the narrowest useful verification. For backend-only TypeScript edits, `cd
 
 The processor pipeline is queue-driven. Worker filename prefixes are mostly documentation; actual order is controlled by queue handoffs in `processor-service.ts` and worker handlers.
 
+## Database Access
+
+- Use Drizzle's query builder for runtime database queries.
+- Use parameterized `sql` tagged fragments for expressions the query builder cannot express clearly.
+- Use `sql.raw()` only with compile-time-controlled input; never interpolate runtime values into it.
+- Direct `$client` access is limited to database initialization and migration compatibility code. Tests may use it for setup and assertions.
+- Run `cd fishingfarm && bun run db:check-access` to verify the boundary.
+
 ## Message Type Detectors
 
 Most detector work lives in:

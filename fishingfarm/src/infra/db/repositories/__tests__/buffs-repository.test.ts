@@ -54,4 +54,29 @@ describe('BuffsRepository', () => {
     expect(repository.getLocationState(new Date('2026-07-12T11:00:00.000Z')).kind).toBe('active');
     expect(repository.findCurrent().find((row) => row.buff_type === 'cooldown')?.buff_value).toBe(15);
   });
+
+  test('rolls back a projection replacement when an insert fails', () => {
+    db = createInMemoryDatabase();
+    const repository = new BuffsRepository(db);
+    repository.replacePlayerProjection([{
+      source: 'existing', sourceLabel: 'Existing', type: 'money', value: 10,
+      perStackValue: 10, stackCount: 1, validTill: null, rawSegment: 'existing',
+      usableForCooldown: false,
+    }]);
+
+    expect(() => repository.replacePlayerProjection([
+      { source: 'duplicate', sourceLabel: 'Duplicate', type: 'money', value: 20,
+        perStackValue: 20, stackCount: 1, validTill: null, rawSegment: 'first',
+        usableForCooldown: false },
+      { source: 'duplicate', sourceLabel: 'Duplicate', type: 'money', value: 30,
+        perStackValue: 30, stackCount: 1, validTill: null, rawSegment: 'second',
+        usableForCooldown: false },
+    ])).toThrow();
+
+    expect(repository.findAllCurrent().filter(
+      (row): boolean => row.buff_source === 'player-summary:existing',
+    )).toEqual([
+      expect.objectContaining({ buff_source: 'player-summary:existing', buff_value: 10 }),
+    ]);
+  });
 });

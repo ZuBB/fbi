@@ -1,4 +1,7 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+
 import type { AppDatabase } from '../../infra/db/client.js';
+import { messageSchedulerState, outgoingMessages } from '../../infra/db/schema.js';
 import type { LoggerInstance } from '../../shared/index.js';
 import type { UrgentQueue } from './queues/urgent-queue.js';
 import type { TimedQueue } from './queues/timed-queue.js';
@@ -20,19 +23,23 @@ export class SchedulerStore {
   ) {}
 
   recoverClaims(): void {
-    this.db.$client.run(`
-      UPDATE outgoing_messages SET status = 'pending', updated_at = CURRENT_TIMESTAMP
-      WHERE status = 'sending'
-    `);
+    this.db.update(outgoingMessages).set({
+      status: 'pending',
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(eq(outgoingMessages.status, 'sending')).run();
   }
 
   claimPersistent(row: PersistentMessageRow | null): ClaimedSchedulerMessage | null {
     if (!row) return null;
-    const result = this.db.$client.query<unknown, [number, string]>(`
-      UPDATE outgoing_messages SET status = 'sending', attempt_count = attempt_count + 1,
-        last_attempt_at = ?2, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?1 AND status = 'pending'
-    `).run(row.id, toIso(this.nowMs()));
+    const result = this.db.update(outgoingMessages).set({
+      status: 'sending',
+      attempt_count: sql`${outgoingMessages.attempt_count} + 1`,
+      last_attempt_at: toIso(this.nowMs()),
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(and(
+      eq(outgoingMessages.id, row.id),
+      eq(outgoingMessages.status, 'pending'),
+    )).run();
     if (result.changes === 0) return null;
     this.recordAttempt();
     return { id: `${OUTGOING_ID_PREFIX}${row.id}`, channel: row.channel, message: row.message,
@@ -50,22 +57,27 @@ export class SchedulerStore {
   }
 
   recordSkippedTimed(definition: TimedDefinition): void {
-    this.db.$client.query<unknown, [string, string, string, string]>(`
-      INSERT INTO outgoing_messages (
-        channel, message, skip_command_sending, backend, priority, queue_position,
-        origin_occurrence_id, origin_series_id, status
-      ) VALUES (?1, ?2, 1, 'ordinal', 5, 0, ?3, ?4, 'skipped')
-    `).run(definition.message.channel, definition.message.message,
-      this.timed.occurrenceId(definition), definition.id);
+    this.db.insert(outgoingMessages).values({
+      channel: definition.message.channel,
+      message: definition.message.message,
+      skip_command_sending: 1,
+      backend: 'ordinal',
+      priority: 5,
+      queue_position: 0,
+      origin_occurrence_id: this.timed.occurrenceId(definition),
+      origin_series_id: definition.id,
+      status: 'skipped',
+    }).run();
     this.timed.advance(definition);
   }
 
   isConsecutiveDuplicate(message: string): boolean {
-    const last = this.db.$client.query<{ message: string; sent_at: string }, []>(`
-      SELECT message, sent_at FROM outgoing_messages WHERE status = 'sent'
-      ORDER BY sent_at DESC, id DESC LIMIT 1
-    `).get();
-    if (last?.message !== message) return false;
+    const last = this.db.select({
+      message: outgoingMessages.message,
+      sent_at: outgoingMessages.sent_at,
+    }).from(outgoingMessages).where(eq(outgoingMessages.status, 'sent'))
+      .orderBy(desc(outgoingMessages.sent_at), desc(outgoingMessages.id)).limit(1).get();
+    if (last?.message !== message || last.sent_at === null) return false;
     const sentAtMs = Date.parse(last.sent_at);
     return Number.isFinite(sentAtMs) && this.nowMs() - sentAtMs < DUPLICATE_INTERVAL_MS;
   }
@@ -104,22 +116,29 @@ export class SchedulerStore {
 
   releaseClaim(message: ClaimedSchedulerMessage, reason: string): void {
     const rowId = parseOutgoingId(message.id);
-    if (rowId) this.db.$client.query<unknown, [number, string]>(`
-      UPDATE outgoing_messages SET status = 'pending', attempt_count = MAX(0, attempt_count - 1),
-        last_error = ?2, next_attempt_at = NULL, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?1 AND status = 'sending'
-    `).run(rowId, reason);
+    if (rowId) this.db.update(outgoingMessages).set({
+      status: 'pending',
+      attempt_count: sql`max(0, ${outgoingMessages.attempt_count} - 1)`,
+      last_error: reason,
+      next_attempt_at: null,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(and(
+      eq(outgoingMessages.id, rowId),
+      eq(outgoingMessages.status, 'sending'),
+    )).run();
     this.changed();
   }
 
   retryDeliveryUnknown(id: string): boolean {
     const rowId = parseOutgoingId(id);
     if (!rowId) return false;
-    const result = this.db.$client.query<unknown, [number]>(`
-      UPDATE outgoing_messages SET status = 'pending', attempt_count = 0,
-        next_attempt_at = NULL, last_error = NULL, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?1 AND status = 'delivery_unknown'
-    `).run(rowId);
+    const result = this.db.update(outgoingMessages).set({
+      status: 'pending', attempt_count: 0, next_attempt_at: null, last_error: null,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(and(
+      eq(outgoingMessages.id, rowId),
+      eq(outgoingMessages.status, 'delivery_unknown'),
+    )).run();
     if (result.changes > 0) this.changed();
     return result.changes > 0;
   }
@@ -127,43 +146,42 @@ export class SchedulerStore {
   removePersistent(id: string): 'removed' | 'conflict' | null {
     const rowId = parseOutgoingId(id);
     if (!rowId) return null;
-    const result = this.db.$client.query<unknown, [number]>(`
-      UPDATE outgoing_messages SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?1 AND status = 'pending'
-    `).run(rowId);
+    const result = this.db.update(outgoingMessages).set({
+      status: 'cancelled', updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(and(
+      eq(outgoingMessages.id, rowId), eq(outgoingMessages.status, 'pending'),
+    )).run();
     this.changed();
     return result.changes > 0 ? 'removed' : 'conflict';
   }
 
   getState(key: string): string | null {
-    return this.db.$client.query<{ value: string }, [string]>(`
-      SELECT value FROM message_scheduler_state WHERE key = ?1
-    `).get(key)?.value ?? null;
+    return this.db.select({ value: messageSchedulerState.value }).from(messageSchedulerState)
+      .where(eq(messageSchedulerState.key, key)).limit(1).get()?.value ?? null;
   }
 
   setState(key: string, value: string): void {
-    this.db.$client.query<unknown, [string, string]>(`
-      INSERT INTO message_scheduler_state (key, value, updated_at) VALUES (?1, ?2, CURRENT_TIMESTAMP)
-      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
-    `).run(key, value);
+    this.db.insert(messageSchedulerState).values({ key, value }).onConflictDoUpdate({
+      target: messageSchedulerState.key,
+      set: { value: sql`excluded.value`, updated_at: sql`CURRENT_TIMESTAMP` },
+    }).run();
   }
 
   deleteState(key: string): void {
-    this.db.$client.query<unknown, [string]>('DELETE FROM message_scheduler_state WHERE key = ?1').run(key);
+    this.db.delete(messageSchedulerState).where(eq(messageSchedulerState.key, key)).run();
   }
 
   private recordAttempt(): void { this.setState('last_attempt_at', toIso(this.nowMs())); }
   private rejectPersistent(id: number, reason: string): void {
-    this.db.$client.query<unknown, [number, string]>(`
-      UPDATE outgoing_messages SET status = 'rejected', rejection_reason = ?2,
-        updated_at = CURRENT_TIMESTAMP WHERE id = ?1
-    `).run(id, reason);
+    this.db.update(outgoingMessages).set({
+      status: 'rejected', rejection_reason: reason, updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(eq(outgoingMessages.id, id)).run();
   }
   private markPersistentSent(id: number): void {
-    this.db.$client.query<unknown, [number, string]>(`
-      UPDATE outgoing_messages SET status = 'sent', sent_at = ?2,
-        last_error = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?1
-    `).run(id, toIso(this.nowMs()));
+    this.db.update(outgoingMessages).set({
+      status: 'sent', sent_at: toIso(this.nowMs()), last_error: null,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(eq(outgoingMessages.id, id)).run();
   }
   private markTimedSent(message: ClaimedSchedulerMessage): void {
     const definition = this.timed.findForMessage(message.id, message.originSeriesId);
@@ -171,14 +189,14 @@ export class SchedulerStore {
     this.insertTimedOutcome(message, 'sent', null);
   }
   private failPersistent(id: number, attempts: number, error: string): void {
-    if (attempts >= 3) this.db.$client.query<unknown, [number, string]>(`
-      UPDATE outgoing_messages SET status = 'failed', last_error = ?2,
-        updated_at = CURRENT_TIMESTAMP WHERE id = ?1
-    `).run(id, error);
-    else this.db.$client.query<unknown, [number, string, string]>(`
-      UPDATE outgoing_messages SET status = 'pending', last_error = ?2,
-        next_attempt_at = ?3, updated_at = CURRENT_TIMESTAMP WHERE id = ?1
-    `).run(id, error, toIso(this.nowMs() + (attempts === 1 ? 1_000 : 2_000)));
+    if (attempts >= 3) this.db.update(outgoingMessages).set({
+      status: 'failed', last_error: error, updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(eq(outgoingMessages.id, id)).run();
+    else this.db.update(outgoingMessages).set({
+      status: 'pending', last_error: error,
+      next_attempt_at: toIso(this.nowMs() + (attempts === 1 ? 1_000 : 2_000)),
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(eq(outgoingMessages.id, id)).run();
   }
   private failTimed(message: ClaimedSchedulerMessage): void {
     const definition = this.timed.findForMessage(message.id, message.originSeriesId);
@@ -186,31 +204,40 @@ export class SchedulerStore {
     const retryId = this.urgent.appendMessage({ ...definition.message,
       originOccurrenceId: message.originOccurrenceId, originSeriesId: message.originSeriesId });
     const rowId = parseOutgoingId(retryId);
-    if (rowId) this.db.$client.query<unknown, [number, string]>(`
-      UPDATE outgoing_messages SET attempt_count = 1, next_attempt_at = ?2 WHERE id = ?1
-    `).run(rowId, toIso(this.nowMs() + 1_000));
+    if (rowId) this.db.update(outgoingMessages).set({
+      attempt_count: 1, next_attempt_at: toIso(this.nowMs() + 1_000),
+    }).where(eq(outgoingMessages.id, rowId)).run();
     this.timed.advance(definition);
   }
   private unknownPersistent(id: number, error: string): void {
-    this.db.$client.query<unknown, [number, string]>(`
-      UPDATE outgoing_messages SET status = 'delivery_unknown', last_error = ?2,
-        updated_at = CURRENT_TIMESTAMP WHERE id = ?1 AND status = 'sending'
-    `).run(id, error);
+    this.db.update(outgoingMessages).set({
+      status: 'delivery_unknown', last_error: error, updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(and(
+      eq(outgoingMessages.id, id), eq(outgoingMessages.status, 'sending'),
+    )).run();
   }
   private unknownTimed(message: ClaimedSchedulerMessage, error: string): void {
     const definition = this.timed.findForMessage(message.id, message.originSeriesId);
     this.insertTimedOutcome(message, 'delivery_unknown', error);
     if (definition) this.timed.advance(definition);
   }
-  private insertTimedOutcome(message: ClaimedSchedulerMessage, status: string, error: string | null): void {
+  private insertTimedOutcome(message: ClaimedSchedulerMessage,
+    status: 'sent' | 'delivery_unknown', error: string | null): void {
     const now = toIso(this.nowMs());
-    this.db.$client.query<unknown, [string, string, string | null, string | null, string, string, string | null]>(`
-      INSERT INTO outgoing_messages (channel, message, skip_command_sending, backend, priority,
-        queue_position, origin_occurrence_id, origin_series_id, status, attempt_count,
-        last_attempt_at, sent_at, last_error)
-      VALUES (?1, ?2, 0, 'ordinal', 5, 0, ?3, ?4, ?5, 1, ?6,
-        CASE WHEN ?5 = 'sent' THEN ?6 ELSE NULL END, ?7)
-    `).run(message.channel, message.message, message.originOccurrenceId ?? null,
-      message.originSeriesId ?? null, status, now, error);
+    this.db.insert(outgoingMessages).values({
+      channel: message.channel,
+      message: message.message,
+      skip_command_sending: 0,
+      backend: 'ordinal',
+      priority: 5,
+      queue_position: 0,
+      origin_occurrence_id: message.originOccurrenceId ?? null,
+      origin_series_id: message.originSeriesId ?? null,
+      status,
+      attempt_count: 1,
+      last_attempt_at: now,
+      sent_at: status === 'sent' ? now : null,
+      last_error: error,
+    }).run();
   }
 }

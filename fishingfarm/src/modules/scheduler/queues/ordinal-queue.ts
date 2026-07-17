@@ -1,4 +1,7 @@
+import { and, eq, sql } from 'drizzle-orm';
+
 import type { AppDatabase } from '../../../infra/db/client.js';
+import { outgoingMessages } from '../../../infra/db/schema.js';
 import type { OrdinalPriority, SchedulerId, SchedulerMessageInput } from '../scheduler.types.js';
 import { DEFAULT_PRIORITY, parseOutgoingId, validatePriority } from '../scheduler.utils.js';
 import { PersistentQueue } from './persistent-queue.js';
@@ -15,10 +18,14 @@ export class OrdinalQueue extends PersistentQueue {
     validatePriority(priority);
     const rowId = parseOutgoingId(id);
     if (!rowId) return false;
-    const result = this.db.$client.query<unknown, [number, number]>(`
-      UPDATE outgoing_messages SET priority = ?2, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?1 AND backend = 'ordinal' AND status = 'pending'
-    `).run(rowId, priority);
+    const result = this.db.update(outgoingMessages).set({
+      priority,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(and(
+      eq(outgoingMessages.id, rowId),
+      eq(outgoingMessages.backend, 'ordinal'),
+      eq(outgoingMessages.status, 'pending'),
+    )).run();
     this.notifyChanged();
     return result.changes > 0;
   }

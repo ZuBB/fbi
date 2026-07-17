@@ -1,4 +1,13 @@
+import { and, asc, eq, gte, lt, sql } from 'drizzle-orm';
+
 import type { AppDatabase } from '../client.js';
+import {
+  currentBuffs,
+  states,
+  weatherBuffStats,
+  weatherConditionStats,
+  weatherHistory,
+} from '../schema.js';
 import {
   WEATHER_BUFF_SOURCE,
   WEATHER_BUFF_TYPES,
@@ -14,6 +23,8 @@ const WARSAW_HOUR = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
   timeZone: 'Europe/Warsaw',
 });
+type DbTransaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0];
+type DbExecutor = AppDatabase | DbTransaction;
 
 const LEGACY_CONDITIONS: Record<string, WeatherCondition> = {
   'Ясно': 'clear',
@@ -94,15 +105,12 @@ export class WeatherRepository {
     const observation = normalizeState(timestamp, state);
     if (!observation) return false;
     if (this.wasPreviouslyStored(observation.interval)) return false;
-    return this.db.$client.transaction((): boolean => this.insertObservation(observation))();
+    return this.db.transaction((tx): boolean => this.insertObservation(observation, tx));
   }
 
   rebuildFromStates(): void {
-    const rows = this.db.$client.query<{ changed_at: string; state: string }, []>(`
-      SELECT changed_at, state FROM states
-      WHERE object_type = 'weather'
-      ORDER BY changed_at
-    `).all();
+    const rows = this.db.select({ changed_at: states.changed_at, state: states.state })
+      .from(states).where(eq(states.object_type, 'weather')).orderBy(asc(states.changed_at)).all();
     const observations = new Map<string, Observation>();
     for (const row of rows) {
       try {
@@ -115,99 +123,116 @@ export class WeatherRepository {
       }
     }
 
-    this.db.$client.transaction((): void => {
-      this.db.$client.run('DELETE FROM weather_history');
-      this.db.$client.run('DELETE FROM weather_condition_stats');
-      this.db.$client.run('DELETE FROM weather_buff_stats');
-      this.db.$client.query(`DELETE FROM current_buffs WHERE buff_source = ?1`).run(WEATHER_BUFF_SOURCE);
-      for (const observation of observations.values()) this.insertObservation(observation);
-    })();
+    this.db.transaction((tx): void => {
+      tx.delete(weatherHistory).run();
+      tx.delete(weatherConditionStats).run();
+      tx.delete(weatherBuffStats).run();
+      tx.delete(currentBuffs).where(eq(currentBuffs.buff_source, WEATHER_BUFF_SOURCE)).run();
+      for (const observation of observations.values()) this.insertObservation(observation, tx);
+    });
   }
 
   findConditionStats(): WeatherConditionStat[] {
-    return this.db.$client.query<WeatherConditionStat, []>(`
-      SELECT hour, condition, occurred,
-        occurred * 100.0 / SUM(occurred) OVER (PARTITION BY hour) AS occurredPercentage,
-        blanks,
-        blanks * 100.0 / occurred AS blankPercentage
-      FROM weather_condition_stats ORDER BY hour, condition
-    `).all();
+    return this.db.select({
+      hour: weatherConditionStats.hour,
+      condition: weatherConditionStats.condition,
+      occurred: weatherConditionStats.occurred,
+      occurredPercentage: sql<number>`${weatherConditionStats.occurred} * 100.0 /
+        sum(${weatherConditionStats.occurred}) over (partition by ${weatherConditionStats.hour})`,
+      blanks: weatherConditionStats.blanks,
+      blankPercentage: sql<number>`${weatherConditionStats.blanks} * 100.0 /
+        ${weatherConditionStats.occurred}`,
+    }).from(weatherConditionStats)
+      .orderBy(asc(weatherConditionStats.hour), asc(weatherConditionStats.condition)).all();
   }
 
   findBuffStats(): WeatherBuffStat[] {
-    return this.db.$client.query<WeatherBuffStat, []>(`
-      SELECT hour, buff_type AS buffType, occurred, blanks,
-        CASE WHEN occurred = 0 THEN NULL ELSE buff_value_sum * 1.0 / occurred END AS avgBuffValue,
-        min_buff_value AS minBuffValue, max_buff_value AS maxBuffValue
-      FROM weather_buff_stats ORDER BY hour, buff_type
-    `).all();
+    return this.db.select({
+      hour: weatherBuffStats.hour,
+      buffType: weatherBuffStats.buff_type,
+      occurred: weatherBuffStats.occurred,
+      blanks: weatherBuffStats.blanks,
+      avgBuffValue: sql<number | null>`case when ${weatherBuffStats.occurred} = 0 then null
+        else ${weatherBuffStats.buff_value_sum} * 1.0 / ${weatherBuffStats.occurred} end`,
+      minBuffValue: weatherBuffStats.min_buff_value,
+      maxBuffValue: weatherBuffStats.max_buff_value,
+    }).from(weatherBuffStats)
+      .orderBy(asc(weatherBuffStats.hour), asc(weatherBuffStats.buff_type)).all();
   }
 
-  private insertObservation(observation: Observation): boolean {
+  private insertObservation(observation: Observation, db: DbExecutor = this.db): boolean {
     const isBlank = Object.keys(observation.buffs).length === 0;
-    const result = this.db.$client.query(`
-      INSERT OR IGNORE INTO weather_history (interval, details, is_blank) VALUES (?1, ?2, ?3)
-    `).run(
-      observation.interval,
-      JSON.stringify({ condition: observation.condition, buffs: observation.buffs }),
-      Number(isBlank),
-    );
+    const result = db.insert(weatherHistory).values({
+      interval: observation.interval,
+      details: JSON.stringify({ condition: observation.condition, buffs: observation.buffs }),
+      is_blank: isBlank,
+    }).onConflictDoNothing().run();
     if (result.changes === 0) return false;
 
     const hour = Number(WARSAW_HOUR.format(new Date(observation.interval)));
-    this.db.$client.query(`
-      INSERT INTO weather_condition_stats (hour, condition, occurred, blanks)
-      VALUES (?1, ?2, 1, ?3)
-      ON CONFLICT (hour, condition) DO UPDATE SET
-        occurred = occurred + 1,
-        blanks = blanks + excluded.blanks
-    `).run(hour, observation.condition, Number(isBlank));
+    db.insert(weatherConditionStats).values({
+      hour, condition: observation.condition, occurred: 1, blanks: Number(isBlank),
+    }).onConflictDoUpdate({
+      target: [weatherConditionStats.hour, weatherConditionStats.condition],
+      set: {
+        occurred: sql`${weatherConditionStats.occurred} + 1`,
+        blanks: sql`${weatherConditionStats.blanks} + excluded.blanks`,
+      },
+    }).run();
 
     for (const type of WEATHER_BUFF_TYPES) {
       const value = observation.buffs[type];
       if (value === undefined) {
-        this.db.$client.query(`
-          INSERT INTO weather_buff_stats (hour, buff_type, occurred, blanks)
-          VALUES (?1, ?2, 0, 1)
-          ON CONFLICT (hour, buff_type) DO UPDATE SET blanks = blanks + 1
-        `).run(hour, type);
+        db.insert(weatherBuffStats).values({
+          hour, buff_type: type, occurred: 0, blanks: 1,
+        }).onConflictDoUpdate({
+          target: [weatherBuffStats.hour, weatherBuffStats.buff_type],
+          set: { blanks: sql`${weatherBuffStats.blanks} + 1` },
+        }).run();
       } else {
-        this.db.$client.query(`
-          INSERT INTO weather_buff_stats
-            (hour, buff_type, occurred, blanks, buff_value_sum, min_buff_value, max_buff_value)
-          VALUES (?1, ?2, 1, 0, ?3, ?3, ?3)
-          ON CONFLICT (hour, buff_type) DO UPDATE SET
-            occurred = occurred + 1,
-            buff_value_sum = buff_value_sum + excluded.buff_value_sum,
-            min_buff_value = CASE WHEN min_buff_value IS NULL THEN excluded.min_buff_value
-              ELSE MIN(min_buff_value, excluded.min_buff_value) END,
-            max_buff_value = CASE WHEN max_buff_value IS NULL THEN excluded.max_buff_value
-              ELSE MAX(max_buff_value, excluded.max_buff_value) END
-        `).run(hour, type, value);
+        db.insert(weatherBuffStats).values({
+          hour, buff_type: type, occurred: 1, blanks: 0, buff_value_sum: value,
+          min_buff_value: value, max_buff_value: value,
+        }).onConflictDoUpdate({
+          target: [weatherBuffStats.hour, weatherBuffStats.buff_type],
+          set: {
+            occurred: sql`${weatherBuffStats.occurred} + 1`,
+            buff_value_sum: sql`${weatherBuffStats.buff_value_sum} + excluded.buff_value_sum`,
+            min_buff_value: sql`case when ${weatherBuffStats.min_buff_value} is null
+              then excluded.min_buff_value
+              else min(${weatherBuffStats.min_buff_value}, excluded.min_buff_value) end`,
+            max_buff_value: sql`case when ${weatherBuffStats.max_buff_value} is null
+              then excluded.max_buff_value
+              else max(${weatherBuffStats.max_buff_value}, excluded.max_buff_value) end`,
+          },
+        }).run();
       }
     }
 
-    this.syncCurrent(observation.buffs);
+    this.syncCurrent(observation.buffs, db);
     return true;
   }
 
   private wasPreviouslyStored(interval: string): boolean {
     const nextInterval = new Date(Date.parse(interval) + 60 * 60 * 1000).toISOString();
-    return this.db.$client.query<{ found: number }, [string, string]>(`
-      SELECT 1 AS found FROM states
-      WHERE object_type = 'weather' AND changed_at >= ?1 AND changed_at < ?2
-      LIMIT 1
-    `).get(interval, nextInterval) !== null;
+    return this.db.select({ found: sql<number>`1` }).from(states).where(and(
+      eq(states.object_type, 'weather'),
+      gte(states.changed_at, interval),
+      lt(states.changed_at, nextInterval),
+    )).limit(1).get() !== undefined;
   }
 
-  private syncCurrent(buffs: WeatherBuffs): void {
-    this.db.$client.query(`UPDATE current_buffs SET buff_value = 0 WHERE buff_source = ?1`)
-      .run(WEATHER_BUFF_SOURCE);
-    const upsert = this.db.$client.prepare(`
-      INSERT INTO current_buffs (buff_source, buff_type, buff_value) VALUES (?1, ?2, ?3)
-      ON CONFLICT (buff_source, buff_type) DO UPDATE SET buff_value = excluded.buff_value
-    `);
-    for (const type of WEATHER_BUFF_TYPES) upsert.run(WEATHER_BUFF_SOURCE, type, buffs[type] ?? 0);
+  private syncCurrent(buffs: WeatherBuffs, db: DbExecutor = this.db): void {
+    db.update(currentBuffs).set({ buff_value: 0 })
+      .where(eq(currentBuffs.buff_source, WEATHER_BUFF_SOURCE)).run();
+    for (const type of WEATHER_BUFF_TYPES) db.insert(currentBuffs).values({
+      buff_source: WEATHER_BUFF_SOURCE,
+      buff_type: type,
+      buff_value: buffs[type] ?? 0,
+    }).onConflictDoUpdate({
+      target: [currentBuffs.buff_source, currentBuffs.buff_type],
+      set: { buff_value: buffs[type] ?? 0 },
+    }).run();
   }
 
 }
