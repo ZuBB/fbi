@@ -16,7 +16,7 @@
       }
     ],
     "max-lines": [
-      "warn",
+      "error",
       {
         "max": 300,
         "skipBlankLines": true,
@@ -49,6 +49,12 @@
         "typescript/await-thenable": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/require-await": "off"
+      }
+    },
+    {
+      "files": ["src/infra/db/migrate.ts", "src/infra/db/schema.ts"],
+      "rules": {
+        "max-lines": "off"
       }
     }
   ]
