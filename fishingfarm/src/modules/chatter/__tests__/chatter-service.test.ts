@@ -3,14 +3,13 @@ import { describe, expect, test } from 'bun:test';
 import { Channel } from '@tmi.js/chat';
 import { CommandTimeoutError, ConnectionClosedError } from '@tmi.js/chat';
 
-import {
-  shouldRecoverAfterSendFailure,
-  isCurrentSendAttempt,
-  calculateTimerGap,
-  getSocketErrorMetadata,
-  toChatterConnectionState,
-  toIncomingIrcMessage,
-} from '../chatter-service.js';
+import { shouldRecoverAfterSendFailure } from '../decisions/send-failure-recovery.decision.js';
+import { isCurrentSendAttempt } from '../decisions/current-send-attempt.decision.js';
+import { calculateTimerGap } from '../monitoring/timer-gap.js';
+import { getSocketErrorMetadata } from '../connection/connection-diagnostics.js';
+import { toChatterConnectionState } from '../decisions/connection-state.decision.js';
+import { toIncomingIrcMessage as mapIncomingIrcMessage } from '../incoming/incoming-message.mapper.js';
+import { chatterConfig } from '../chatter-config.js';
 import { toMessageJobData } from '../../processor/processor-ingress.js';
 
 const createMessageEvent = (overrides: {
@@ -35,6 +34,11 @@ const createMessageEvent = (overrides: {
     display: overrides.display ?? 'Viewer',
   },
 });
+
+const toIncomingIrcMessage = (
+  event: ReturnType<typeof createMessageEvent>,
+): ReturnType<typeof mapIncomingIrcMessage> =>
+  mapIncomingIrcMessage(event, chatterConfig.senderUsername);
 
 describe('isCurrentSendAttempt', (): void => {
   test('requires the same client, generation, and ready state', (): void => {
