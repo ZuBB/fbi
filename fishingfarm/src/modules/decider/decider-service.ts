@@ -77,7 +77,7 @@ export function createDeciderService({
   };
 
   const scheduleFishingPoliceAnswer = async (message: string) => {
-    const delaySeconds = Math.floor(Math.random() * 5) + 3;
+    const delaySeconds = Math.floor(Math.random() * 4) + 2;
     const scheduledMessage = {
       channel: runtimeConfig.chatter.channelUsername,
       message,
