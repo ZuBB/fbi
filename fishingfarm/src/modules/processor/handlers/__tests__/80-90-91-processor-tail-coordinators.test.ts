@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import {
+  ChatRepository,
+  type FishingPoliceQuestionsRepository,
+} from '../../../../infra/db/index.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../../../infra/db/test-utils.js';
+import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import type { MessageScheduler } from '../../../scheduler/index.js';
+import { createFishingPoliceHandler } from '../80-handle-fishing-police.handler.js';
+import { createPersistMessageHandler } from '../90-persist-message.handler.js';
+import { createEnqueueingHandler } from '../91-enqueue-message-effects.handler.js';
+
+const databases = new Set<ReturnType<typeof createInMemoryDatabase>>();
+
+afterEach(() => {
+  for (const db of databases) closeInMemoryDatabase(db);
+  databases.clear();
+});
+
+const createEvent = (
+  messageType: BotsMessageType | null = null,
+): MessageEventEnvelope => ({
+  messageId: 'message-1',
+  occuredAt: '2026-07-17T10:00:00.000Z',
+  originalEvent: {} as MessageEventEnvelope['originalEvent'],
+  transformedEvent: {
+    addressee: '@gazdazubb',
+    author: 'fishbot',
+    meaning: null,
+    message: 'message',
+    messageType,
+    messageTypeString: null,
+  },
+});
+
+describe('80/90/91 processor tail coordinators', () => {
+  test('persistence runs matching cases without inserting generic chat rows', async () => {
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    const event = createEvent();
+
+    expect(await createPersistMessageHandler({ db }).handle(event)).toBe(event);
+    expect(await new ChatRepository(db).findChatMessagesAfterId(0)).toEqual([]);
+  });
+
+  test('fishing-police coordinator propagates queue failures', async () => {
+    const event = createEvent(BotsMessageType.FISHING_POLICE);
+    const failure = new Error('queue unavailable');
+    const handler = createFishingPoliceHandler({
+      fishingPoliceQuestionsRepository: {} as FishingPoliceQuestionsRepository,
+      ollamaQuestionQueue: {
+        add: () => Promise.reject(failure),
+      },
+    });
+
+    expect(handler.handle(event)).rejects.toBe(failure);
+  });
+
+  test('enqueueing coordinator passes unmatched messages through unchanged', async () => {
+    const event = createEvent();
+    const handler = createEnqueueingHandler({
+      scheduler: {} as MessageScheduler,
+    });
+
+    expect(await handler.handle(event)).toBe(event);
+  });
+});

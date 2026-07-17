@@ -6,7 +6,7 @@ import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import {
   createEnqueueFullBoatDumpCommandsHandler,
   parseBoatLoad,
-} from '../91-enqueue-full-boat-dump-commands.handler.js';
+} from '../91-enqueueing/enqueue-full-boat-dump-commands.case.js';
 import { commands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;

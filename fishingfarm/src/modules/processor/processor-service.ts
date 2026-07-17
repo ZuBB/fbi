@@ -1,8 +1,6 @@
 import {
-  ChatRepository,
   FishingPoliceQuestionsRepository,
   GoodsRepository,
-  StatesRepository,
   BuffsRepository,
   WeatherRepository,
 } from '../../infra/db/index.js';
@@ -25,10 +23,8 @@ export function createProcessorService({
   logger,
   scheduler,
 }: ServiceDependencies & { scheduler: MessageScheduler }): { start(): Promise<void>; stop(): Promise<void>; } {
-  const chatRepository = new ChatRepository(db);
   const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
   const goodsRepository = new GoodsRepository(db);
-  const statesRepository = new StatesRepository(db);
   const buffsRepository = new BuffsRepository(db);
   const weatherRepository = new WeatherRepository(db);
   weatherRepository.rebuildFromStates();
@@ -37,15 +33,12 @@ export function createProcessorService({
   const stats = new StatsDispatcher({ fields: STATS_FIELDS, logger, interval: STATS_LOG_INTERVAL });
   const dispatcher = createHandlersDispatcher({
     logger,
+    db,
     ollamaQuestionQueue,
     scheduler,
     repositories: {
-      chatRepository,
       fishingPoliceQuestionsRepository,
       goodsRepository,
-      statesRepository,
-      buffsRepository,
-      weatherRepository,
     },
     hooks: {
       onReceived: (): void => {

@@ -1,0 +1,72 @@
+import type { BuffsRepository, StatesRepository } from '../../../../infra/db/index.js';
+import { runtimeConfig } from '../../../../shared/config/runtime.js';
+import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import {
+  LOCATION_SCOUT_CANDIDATE_STATE,
+  type LocationBuffMeaningState,
+} from '../../../../shared/protocol/location-buffs.js';
+import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+
+const SCOUT_CANDIDATE_TTL_MS = 3 * 60 * 1000;
+
+const isConfiguredPlayer = (addressee: string | null): boolean =>
+  addressee?.toLowerCase() === `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+
+const asLocationMeaning = (data: MessageEventEnvelope): LocationBuffMeaningState | undefined =>
+  data.transformedEvent.meaning?.state as LocationBuffMeaningState | undefined;
+
+export function createHandleLocationBuffsPersistenceCase({
+  buffsRepository,
+  logger,
+  statesRepository,
+}: {
+  buffsRepository: BuffsRepository;
+  logger?: LoggerInstance;
+  statesRepository: StatesRepository;
+}): MessageHandler {
+  return {
+    name: 'persist-location-buffs',
+    async handle(data): Promise<MessageHandlerResult> {
+      const { messageType, addressee } = data.transformedEvent;
+      if (!isConfiguredPlayer(addressee)) return data;
+
+      if (messageType === BotsMessageType.PUSHED_TO_SHORE) {
+        buffsRepository.endLocation(data.occuredAt);
+        logger?.info('Ended location buffs after boat reached shore');
+        return data;
+      }
+
+      const meaning = asLocationMeaning(data);
+      if (!meaning) return data;
+
+      if (messageType === BotsMessageType.REPOSITION) {
+        buffsRepository.confirmArrival(meaning.spotName, meaning.buffs, data.occuredAt);
+        logger?.info('Confirmed location buffs', { spotName: meaning.spotName, buffs: meaning.buffs });
+      } else if (messageType === BotsMessageType.INTELLIGENCE_RESULT) {
+        const validTill = new Date(
+          Date.parse(data.occuredAt) + SCOUT_CANDIDATE_TTL_MS,
+        ).toISOString();
+        await statesRepository.upsertPlayerState({
+          changedAt: data.occuredAt,
+          objectType: LOCATION_SCOUT_CANDIDATE_STATE,
+          player: addressee!,
+          validTill,
+          state: JSON.stringify({
+            ...meaning,
+            handledAt: null,
+            observedAt: data.occuredAt,
+            relocationQueuedAt: null,
+          }),
+        });
+        logger?.info('Persisted scouted location candidate', {
+          spotName: meaning.spotName,
+          validTill,
+        });
+      }
+
+      return data;
+    },
+  };
+}

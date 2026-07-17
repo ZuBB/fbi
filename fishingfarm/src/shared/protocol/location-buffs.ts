@@ -1,4 +1,5 @@
 export const LOCATION_BUFF_SOURCE = 'location' as const;
+export const LOCATION_SCOUT_CANDIDATE_STATE = 'location-scout-candidate' as const;
 
 export type LocationBuffType = 'rareness' | 'cooldown' | 'money';
 
@@ -12,4 +13,25 @@ export type LocationBuffMeaningState = {
   spotEmoji: string | null;
   buffs: LocationBuff[];
   seed: string | null;
+};
+
+export type LocationScoutCandidateState = LocationBuffMeaningState & {
+  handledAt: string | null;
+  observedAt: string;
+  relocationQueuedAt: string | null;
+};
+
+export const isLocationScoutCandidateState = (
+  value: unknown,
+): value is LocationScoutCandidateState => {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<LocationScoutCandidateState>;
+
+  return (
+    typeof candidate.spotName === 'string' &&
+    Array.isArray(candidate.buffs) &&
+    (candidate.handledAt === null || typeof candidate.handledAt === 'string') &&
+    typeof candidate.observedAt === 'string' &&
+    (candidate.relocationQueuedAt === null || typeof candidate.relocationQueuedAt === 'string')
+  );
 };

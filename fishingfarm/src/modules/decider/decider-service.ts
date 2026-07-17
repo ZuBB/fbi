@@ -40,6 +40,7 @@ import {
   FISHING_POLICE_CONFIRMATION_DELAY_MS,
   FISHING_POLICE_CONFIRMATION_JOB_NAME,
 } from '../../shared/protocol/fishing-police-challenge.js';
+import { syncLocationMovementDecision } from './location-movement-decision.js';
 
 const pollInterval = runtimeConfig.decider.pollIntervalMs;
 
@@ -54,6 +55,7 @@ const parseStoredState = (row: StatesTable | undefined): unknown => {
 
 type DeciderStateContext = {
   buffs: ReturnType<BuffsRepository['findAllCurrent']>;
+  buffsRepository: BuffsRepository;
   commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
   logger: ServiceDependencies['logger'];
   states: StatesTable[];
@@ -68,6 +70,14 @@ const decideSchedulesFromStates = async (context: DeciderStateContext): Promise<
     scheduler: context.scheduler,
     states: context.states,
     buffs: context.buffs,
+    statesRepository: context.statesRepository,
+  });
+
+  await syncLocationMovementDecision({
+    buffsRepository: context.buffsRepository,
+    logger: context.logger,
+    scheduler: context.scheduler,
+    states: context.states,
     statesRepository: context.statesRepository,
   });
 
@@ -245,6 +255,7 @@ export function createDeciderService({
 
           await decideSchedulesFromStates({
             buffs,
+            buffsRepository,
             commandResponseScheduleMemory,
             logger,
             states,

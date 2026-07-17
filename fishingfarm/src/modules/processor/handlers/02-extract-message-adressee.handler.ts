@@ -16,7 +16,7 @@ const extractAddressee = (message: string): AddresseeMatch | null => {
     return null;
   }
 
-  const addressee = match[0];
+  const addressee = match[0].toLowerCase();
   const messageWithoutAddressee = message.startsWith(addressee)
     ? message.slice(addressee.length).trim()
     : message;

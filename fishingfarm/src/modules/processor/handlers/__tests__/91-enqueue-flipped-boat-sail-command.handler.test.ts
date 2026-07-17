@@ -4,7 +4,7 @@ import type { MessageScheduler } from '../../../scheduler/index.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import { createEnqueueFlippedBoatSailCommandHandler } from '../91-enqueue-flipped-boat-sail-command.handler.js';
+import { createEnqueueFlippedBoatSailCommandHandler } from '../91-enqueueing/enqueue-flipped-boat-sail-command.case.js';
 import { commands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;

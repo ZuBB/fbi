@@ -1,0 +1,26 @@
+import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
+import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { MessageHandler } from './_handler.interface.js';
+import {
+  createFishingPoliceCases,
+  type OllamaQuestionQueue,
+} from './80-fishing-police/index.js';
+
+export function createFishingPoliceHandler(options: {
+  fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
+  logger?: LoggerInstance;
+  ollamaQuestionQueue: OllamaQuestionQueue;
+}): MessageHandler {
+  const cases = createFishingPoliceCases(options);
+
+  return {
+    name: 'fishing-police',
+    async handle(data) {
+      for (const handler of cases) {
+        await handler.handle(data);
+      }
+
+      return data;
+    },
+  };
+}

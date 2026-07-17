@@ -1,30 +1,27 @@
-import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
-import { ChatRepository } from '../../../infra/db/index.js';
-import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
+import type { AppDatabase } from '../../../infra/db/index.js';
+import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { MessageHandler } from './_handler.interface.js';
+import { createPersistenceCases } from './90-persistence/index.js';
 
 type CreatePersistMessageHandlerOptions = {
-  chatRepository: ChatRepository;
+  db: AppDatabase;
+  logger?: LoggerInstance;
 };
 
 const HANDLER_NAME = 'persist';
 
 export function createPersistMessageHandler({
-  chatRepository,
+  db,
+  logger,
 }: CreatePersistMessageHandlerOptions): MessageHandler {
+  const cases = createPersistenceCases({ db, logger });
+
   return {
     name: HANDLER_NAME,
-    async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
-      const { messageId, occuredAt, transformedEvent } = data;
-      const { messageType, author, addressee, message } = transformedEvent;
-
-      await chatRepository.insertChatMessage({
-        message_id: messageId,
-        occured_at: occuredAt,
-        message_type: messageType ?? null,
-        author,
-        addressee,
-        message,
-      });
+    async handle(data) {
+      for (const handler of cases) {
+        await handler.handle(data);
+      }
 
       return data;
     },
