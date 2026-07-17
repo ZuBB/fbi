@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { AppDatabase } from '../../../infra/db/client.js';
 import { closeInMemoryDatabase, createInMemoryDatabase } from '../../../infra/db/test-utils.js';
-import type { StatesRepository } from '../../../infra/db/index.js';
 import type { LoggerInstance } from '../../../shared/index.js';
 import { MessageScheduler } from '../../scheduler/index.js';
 import {
@@ -12,7 +11,6 @@ import {
 import { PERMANENT_SCHEDULE_IDS } from '../permanent-schedules.js';
 
 const logger: LoggerInstance = { info() {}, warn() {}, error() {} };
-const statesRepository = {} as StatesRepository;
 
 describe('syncMessageSchedulerCommandResponses', () => {
   let db: AppDatabase;
@@ -33,7 +31,6 @@ describe('syncMessageSchedulerCommandResponses', () => {
       nowMs,
       scheduler,
       states: [],
-      statesRepository,
     });
 
     expect(scheduler.timed.list()).toEqual([
@@ -52,7 +49,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
     const nowMs = new Date(2026, 6, 7, 5, 30, 0, 0).getTime();
     const scheduler = new MessageScheduler(db, logger, () => nowMs);
     const memory = createCommandResponseScheduleMemory();
-    const options = { logger, memory, nowMs, scheduler, states: [], statesRepository };
+    const options = { logger, memory, nowMs, scheduler, states: [] };
 
     await syncMessageSchedulerCommandResponses(options);
     await syncMessageSchedulerCommandResponses(options);
@@ -75,7 +72,6 @@ describe('syncMessageSchedulerCommandResponses', () => {
       nowMs,
       scheduler,
       states: [],
-      statesRepository,
     });
 
     expect(scheduler.timed.list()).toEqual([

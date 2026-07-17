@@ -10,7 +10,7 @@
     "max-lines-per-function": [
       "warn",
       {
-        "max": 30,
+        "max": 50,
         "skipBlankLines": true,
         "skipComments": true
       }
@@ -55,6 +55,19 @@
       "files": ["src/infra/db/migrate.ts", "src/infra/db/schema.ts"],
       "rules": {
         "max-lines": "off"
+      }
+    },
+    {
+      "files": ["src/infra/db/migrate.ts"],
+      "rules": {
+        "max-lines-per-function": "off"
+      }
+    },
+    {
+      // temporary disable for logger.ts
+      "files": ["src/shared/services/logger.ts"],
+      "rules": {
+        "max-lines-per-function": "off"
       }
     }
   ]

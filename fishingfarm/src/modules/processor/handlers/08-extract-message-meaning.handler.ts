@@ -54,113 +54,99 @@ const toGoodsCatalogEntry = (row: {
   externalName: row.external_name,
 });
 
+const createGoodsCatalogProvider = (
+  repository: GoodsRepository,
+  ttlMs: number,
+): (() => Promise<GoodsCatalogEntry[]>) => {
+  let cached: GoodsCatalogEntry[] | null = null;
+  let cachedAt = 0;
+  return async (): Promise<GoodsCatalogEntry[]> => {
+    const now = Date.now();
+    if (cached && now - cachedAt <= ttlMs) return cached;
+    cached = (await repository.findGoodsCatalog()).map(toGoodsCatalogEntry);
+    cachedAt = now;
+    return cached;
+  };
+};
+
+const createUnknownGoodsRecorder = (
+  repository: GoodsRepository,
+  logger?: LoggerInstance,
+) => async (
+  messageType: BotsMessageType,
+  observedAt: string,
+  messageId: string,
+  candidates: UnknownGoodsCatalogCandidate[],
+): Promise<void> => {
+  if (candidates.length === 0) return;
+  await repository.recordGoodsCatalogCandidates(candidates.map((candidate) => ({
+    candidate_key: createGoodsCandidateKey(messageType, candidate),
+    icon: candidate.icon,
+    external_name: candidate.externalName,
+    raw_segment: candidate.rawSegment,
+    message_type: messageType,
+    first_seen_at: observedAt,
+    first_seen_in: messageId,
+    last_seen_at: observedAt,
+  })));
+  logger?.warn('Recorded unknown goods catalog candidates', { messageType, candidates });
+};
+
+const extractSimpleMeaning = (
+  messageType: BotsMessageType,
+  message: string,
+  occuredAt: string,
+): StateMeaning | null => {
+  switch (messageType) {
+    case BotsMessageType.BUFFS_SUMMARY: return extractBuffsSummaryMeaning(message, occuredAt);
+    case BotsMessageType.TWO_DAY_EVENT: return extractTwoDayEventMeaning(message, occuredAt);
+    case BotsMessageType.PROFILE: return extractProfileMeaning(message);
+    case BotsMessageType.EQUIPMENT_BOUGHT: return extractEquipmentBoughtMeaning(message, occuredAt);
+    case BotsMessageType.BOAT_DETAILS: return extractBoatMeaning(message, occuredAt);
+    case BotsMessageType.MEAL_COOKED:
+    case BotsMessageType.POTION_COOKED: return extractCookedBuffMeaning(message, occuredAt);
+    case BotsMessageType.INTELLIGENCE_RESULT:
+    case BotsMessageType.REPOSITION: return extractLocationBuffMeaning(message, messageType);
+    case BotsMessageType.WEATHER: return extractWeatherMeaning(message);
+    default: return null;
+  }
+};
+
+const isCatalogBackedType = (messageType: BotsMessageType): boolean => {
+  return messageType === BotsMessageType.INVENTORY ||
+    messageType === BotsMessageType.GOODS_AVAILABILITY;
+};
+
 export function createExtractMessageMeaningHandler({
   goodsRepository,
   goodsCatalogCacheTtlMs = DEFAULT_GOODS_CATALOG_CACHE_TTL_MS,
   logger,
 }: CreateExtractMessageMeaningHandlerOptions): MessageHandler {
-  let cachedGoodsCatalog: GoodsCatalogEntry[] | null = null;
-  let cachedGoodsCatalogAt = 0;
-
-  const getGoodsCatalog = async (): Promise<GoodsCatalogEntry[]> => {
-    const now = Date.now();
-
-    if (
-      cachedGoodsCatalog &&
-      now - cachedGoodsCatalogAt <= goodsCatalogCacheTtlMs
-    ) {
-      return cachedGoodsCatalog;
-    }
-
-    cachedGoodsCatalog = (await goodsRepository.findGoodsCatalog()).map(
-      toGoodsCatalogEntry,
-    );
-    cachedGoodsCatalogAt = now;
-
-    return cachedGoodsCatalog;
-  };
-
-  const recordUnknownGoods = async (
-    messageType: BotsMessageType,
-    observedAt: string,
-    messageId: string,
-    candidates: UnknownGoodsCatalogCandidate[],
-  ): Promise<void> => {
-    if (candidates.length === 0) {
-      return;
-    }
-
-    await goodsRepository.recordGoodsCatalogCandidates(
-      candidates.map((candidate): { candidate_key: string; icon: string | null; external_name: string | null; raw_segment: string; message_type: BotsMessageType; first_seen_at: string; first_seen_in: string; last_seen_at: string; } => ({
-        candidate_key: createGoodsCandidateKey(messageType, candidate),
-        icon: candidate.icon,
-        external_name: candidate.externalName,
-        raw_segment: candidate.rawSegment,
-        message_type: messageType,
-        first_seen_at: observedAt,
-        first_seen_in: messageId,
-        last_seen_at: observedAt,
-      })),
-    );
-
-    logger?.warn('Recorded unknown goods catalog candidates', {
-      messageType,
-      candidates,
-    });
-  };
+  const getGoodsCatalog = createGoodsCatalogProvider(goodsRepository, goodsCatalogCacheTtlMs);
+  const recordUnknownGoods = createUnknownGoodsRecorder(goodsRepository, logger);
 
   return {
     name: HANDLER_NAME,
-    // oxlint-disable-next-line complexity
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
       const { occuredAt, transformedEvent } = data;
       const { message, messageType, author } = transformedEvent;
 
       if (!isFishingBotName(author)) return data;
+      if (!messageType) return data;
 
-      switch (messageType) {
-        case BotsMessageType.BUFFS_SUMMARY:
-          return appendMeaning(data, extractBuffsSummaryMeaning(message, occuredAt));
-        case BotsMessageType.TWO_DAY_EVENT:
-          return appendMeaning(data, extractTwoDayEventMeaning(message, occuredAt));
-        case BotsMessageType.PROFILE:
-          return appendMeaning(data, extractProfileMeaning(message));
-        case BotsMessageType.EQUIPMENT_BOUGHT:
-          return appendMeaning(data, extractEquipmentBoughtMeaning(message, occuredAt));
-        case BotsMessageType.BOAT_DETAILS:
-          return appendMeaning(data, extractBoatMeaning(message, occuredAt));
-        case BotsMessageType.MEAL_COOKED:
-        case BotsMessageType.POTION_COOKED:
-          return appendMeaning(data, extractCookedBuffMeaning(message, occuredAt));
-        case BotsMessageType.INTELLIGENCE_RESULT:
-          return appendMeaning(data, extractLocationBuffMeaning(message, messageType));
-        case BotsMessageType.REPOSITION:
-          return appendMeaning(data, extractLocationBuffMeaning(message, messageType));
-        case BotsMessageType.WEATHER:
-          return appendMeaning(data, extractWeatherMeaning(message));
-        case BotsMessageType.INVENTORY: {
+      if (isCatalogBackedType(messageType)) {
           const candidates: UnknownGoodsCatalogCandidate[] = [];
-          const meaning = extractInventoryMeaning(message, {
+          const extractor = messageType === BotsMessageType.INVENTORY
+            ? extractInventoryMeaning
+            : extractMarketMeaning;
+          const meaning = extractor(message, {
             goodsCatalog: await getGoodsCatalog(),
             onUnknownGoods: (candidate): number => candidates.push(candidate),
           });
           await recordUnknownGoods(messageType, occuredAt, data.messageId, candidates);
-
           return appendMeaning(data, meaning);
-        }
-        case BotsMessageType.GOODS_AVAILABILITY: {
-          const candidates: UnknownGoodsCatalogCandidate[] = [];
-          const meaning = extractMarketMeaning(message, {
-            goodsCatalog: await getGoodsCatalog(),
-            onUnknownGoods: (candidate): number => candidates.push(candidate),
-          });
-          await recordUnknownGoods(messageType, occuredAt, data.messageId, candidates);
-
-          return appendMeaning(data, meaning);
-        }
-        default:
-          return data;
       }
+      return appendMeaning(data, extractSimpleMeaning(messageType, message, occuredAt));
     },
   };
 }

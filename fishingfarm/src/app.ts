@@ -77,10 +77,9 @@ const stopServices = async (services: RuntimeService[]): Promise<void> => {
   }
 };
 
-export async function bootstrapUnifiedRuntime(): Promise<void> {
+const prepareDatabase = async (): Promise<AppDatabase> => {
   logger.info('Using sqlite db', runtimeConfig.sqlite.relpath);
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
-
   const db = createDatabase();
   if (runtimeConfig.sqlite.applyMigrations) {
     logger.info('Applying sqlite migrations');
@@ -88,51 +87,73 @@ export async function bootstrapUnifiedRuntime(): Promise<void> {
   } else {
     logger.info('Skipping sqlite migrations; run bun run db:migrate to apply manually');
   }
+  return db;
+};
 
-  const startedServices: RuntimeService[] = [];
-  const scheduler = new MessageScheduler(db, createLogger('SCHEDULER'));
-  let shuttingDown = false;
-
-  const shutdown = async (signal: string, exitCode = 0): Promise<void> => {
-    if (shuttingDown) {
-      return;
+const startService = async (
+  factory: RuntimeServiceFactory,
+  db: AppDatabase,
+  scheduler: MessageScheduler,
+): Promise<RuntimeService> => {
+  logger.info(`Starting service: ${factory.name}`);
+  const service = factory.create(db, scheduler);
+  try {
+    await service.start();
+  } catch (error) {
+    logger.error(`Service startup failed: ${factory.name}`, error);
+    try {
+      await service.stop();
+    } catch (stopError) {
+      logger.error('Failed to stop service after startup failure', {
+        service: factory.name, error: stopError,
+      });
     }
+    throw error;
+  }
+  logger.info(`Started service: ${factory.name}`);
+  return { name: factory.name, service };
+};
 
+export const createShutdown = (options: {
+  close(): void;
+  exit(code?: number): unknown;
+  services: RuntimeService[];
+}): ((signal: string, exitCode?: number) => Promise<void>) => {
+  let shuttingDown = false;
+  return async (signal, exitCode = 0): Promise<void> => {
+    if (shuttingDown) return;
     shuttingDown = true;
     logger.info(`Shutting down unified runtime: ${signal}`);
-
     try {
-      await stopServices(startedServices);
+      await stopServices(options.services);
     } finally {
-      closeDatabase(db);
-      process.exit(exitCode);
+      options.close();
+      options.exit(exitCode);
     }
   };
+};
+
+const registerShutdownSignals = (
+  shutdown: (signal: string) => Promise<void>,
+): void => {
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGUSR2'] as const) {
+    process.once(signal, (): void => { void shutdown(signal); });
+  }
+};
+
+export async function bootstrapUnifiedRuntime(): Promise<void> {
+  const db = await prepareDatabase();
+  const startedServices: RuntimeService[] = [];
+  const scheduler = new MessageScheduler(db, createLogger('SCHEDULER'));
+  const shutdown = createShutdown({
+    close: (): void => closeDatabase(db),
+    exit: (code): never => process.exit(code),
+    services: startedServices,
+  });
 
   try {
     for (const factory of createServiceFactories()) {
-      logger.info(`Starting service: ${factory.name}`);
-      const service = factory.create(db, scheduler);
-
-      try {
-        await service.start();
-      } catch (error) {
-        logger.error(`Service startup failed: ${factory.name}`, error);
-
-        try {
-          await service.stop();
-        } catch (stopError) {
-          logger.error('Failed to stop service after startup failure', {
-            service: factory.name,
-            error: stopError,
-          });
-        }
-
-        throw error;
-      }
-
-      startedServices.push({ name: factory.name, service });
-      logger.info(`Started service: ${factory.name}`);
+      startedServices.push(await startService(factory, db, scheduler));
     }
   } catch (error) {
     logger.error('Unified runtime startup failed', error);
@@ -140,10 +161,6 @@ export async function bootstrapUnifiedRuntime(): Promise<void> {
     return;
   }
 
-  process.once('SIGINT', (): undefined => void shutdown('SIGINT'));
-  process.once('SIGTERM', (): undefined => void shutdown('SIGTERM'));
-  process.once('SIGHUP', (): undefined => void shutdown('SIGHUP'));
-  process.once('SIGUSR2', (): undefined => void shutdown('SIGUSR2'));
-
+  registerShutdownSignals(shutdown);
   logger.info('Unified fishingfarm runtime started');
 }

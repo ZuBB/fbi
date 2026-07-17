@@ -20,6 +20,42 @@ const stripAddresseePrefix = (addressee: string): string => {
   return addressee.startsWith('@') ? addressee.slice(1) : addressee;
 };
 
+type InventorySnapshot = {
+  items: InventoryState['items'];
+  malformedSegments: InventoryState['malformedSegments'];
+  ownedBy: string;
+};
+
+const parseInventorySnapshot = (
+  data: MessageEventEnvelope,
+  logger?: LoggerInstance,
+): InventorySnapshot | null => {
+  const { addressee, message, meaning } = data.transformedEvent;
+  if (!addressee) {
+    logger?.warn('Skipped inventory goods snapshot without addressee', { message });
+    return null;
+  }
+  if (!meaning || !isInventoryState(meaning.state)) {
+    logger?.warn('Skipped inventory goods snapshot with unexpected state shape', {
+      addressee, message, state: meaning?.state,
+    });
+    return null;
+  }
+  return {
+    items: meaning.state.items,
+    malformedSegments: meaning.state.malformedSegments,
+    ownedBy: stripAddresseePrefix(addressee),
+  };
+};
+
+const toGoodsSnapshotItems = (
+  items: InventoryState['items'],
+): { internal_name: string; quantity: number; price: null }[] => items.map((item) => ({
+  internal_name: item.internalName,
+  quantity: item.quantity,
+  price: null,
+}));
+
 export function createSaveInventoryGoodsHandler({
   goodsRepository,
   logger,
@@ -33,25 +69,9 @@ export function createSaveInventoryGoodsHandler({
         return data;
       }
 
-      if (!addressee) {
-        logger?.warn('Skipped inventory goods snapshot without addressee', {
-          message,
-        });
-        return data;
-      }
-
-      const ownedBy = stripAddresseePrefix(addressee);
-
-      if (!isInventoryState(meaning.state)) {
-        logger?.warn('Skipped inventory goods snapshot with unexpected state shape', {
-          addressee,
-          message,
-          state: meaning.state,
-        });
-        return data;
-      }
-
-      const { items, malformedSegments } = meaning.state;
+      const snapshot = parseInventorySnapshot(data, logger);
+      if (!snapshot) return data;
+      const { items, malformedSegments, ownedBy } = snapshot;
 
       if (malformedSegments.length > 0) {
         logger?.warn('Skipped malformed inventory goods segments', {
@@ -73,11 +93,7 @@ export function createSaveInventoryGoodsHandler({
       await goodsRepository.saveGoodsSnapshot({
         ownedBy,
         observedAt: data.occuredAt,
-        items: items.map((item): { internal_name: string; quantity: number; price: null; } => ({
-          internal_name: item.internalName,
-          quantity: item.quantity,
-          price: null,
-        })),
+        items: toGoodsSnapshotItems(items),
       });
 
       return data;

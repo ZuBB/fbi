@@ -1,5 +1,4 @@
 import type { CurrentBuffRow, StatesTable } from '../../infra/db/schema.js';
-import type { StatesRepository } from '../../infra/db/index.js';
 import { formatLocalTimestamp, runtimeConfig, type LoggerInstance } from '../../shared/index.js';
 import {
   getCommandResponseStateObjectType,
@@ -35,7 +34,6 @@ type SyncMessageSchedulerCommandResponsesOptions = {
   scheduler: MessageScheduler;
   states: StatesTable[];
   buffs?: CurrentBuffRow[];
-  statesRepository: StatesRepository;
 };
 
 const rules: CommandResponseScheduleRule[] = [
@@ -134,7 +132,79 @@ const getNextRunAtMs = async (
   return dueAtMs <= nowMs ? nowMs + SCHEDULE_SOON_MS + offsetMs : dueAtMs;
 };
 
-// oxlint-disable-next-line complexity
+type SchedulePlan =
+  | { type: 'unchanged' }
+  | { type: 'remove'; scheduleId: string }
+  | { type: 'upsert'; key: string; rule: CommandResponseScheduleRule; runAtMs: number };
+
+const planCommandResponseSchedule = async (options: {
+  buffs: CurrentBuffRow[];
+  memory: CommandResponseScheduleMemory;
+  nowMs: number;
+  rule: CommandResponseScheduleRule;
+  states: StatesTable[];
+}): Promise<SchedulePlan> => {
+  const response = findCommandResponseState(options.states, options.rule.command.id);
+  const cooldownMs = calculateCommandRepeatIntervalMs(options.rule.command, options.buffs);
+  const key = getScheduleKey(response?.lastResponseAt ?? null, cooldownMs);
+  if (options.memory.issuedKeys.get(options.rule.scheduleId) === key) return { type: 'unchanged' };
+  if (options.memory.pendingKeys.get(options.rule.scheduleId) === key) return { type: 'unchanged' };
+  const nextRunAtMs = await getNextRunAtMs(
+    options.rule, response?.lastResponseAt ?? null, options.nowMs, cooldownMs,
+  );
+  if (nextRunAtMs === null || nextRunAtMs > getNextMorningCutoffAtMs(options.nowMs)) {
+    return { type: 'remove', scheduleId: options.rule.scheduleId };
+  }
+  return {
+    type: 'upsert', key, rule: options.rule,
+    runAtMs: Math.max(nextRunAtMs, options.nowMs + SCHEDULE_SOON_MS),
+  };
+};
+
+const applySchedulePlan = async (
+  plan: SchedulePlan,
+  options: SyncMessageSchedulerCommandResponsesOptions,
+): Promise<void> => {
+  if (plan.type === 'unchanged') return;
+  if (plan.type === 'remove') {
+    await options.scheduler.remove(plan.scheduleId);
+    options.memory.pendingKeys.delete(plan.scheduleId);
+    return;
+  }
+  const { rule, runAtMs } = plan;
+  const current = options.scheduler.timed.list().find((entry): boolean => entry.id === rule.scheduleId);
+  if (current) {
+    options.scheduler.timed.reschedule(rule.scheduleId, { type: 'once', at: new Date(runAtMs) });
+  } else {
+    scheduleCommandResponse(rule, runAtMs, options.scheduler);
+  }
+  options.memory.pendingKeys.set(rule.scheduleId, plan.key);
+  options.logger.info('Scheduled command response message', {
+    scheduleId: rule.scheduleId, command: rule.command.text,
+    nextRunAt: formatLocalTimestamp(new Date(runAtMs)),
+  });
+};
+
+const scheduleCommandResponse = (
+  rule: CommandResponseScheduleRule,
+  runAtMs: number,
+  scheduler: MessageScheduler,
+): void => {
+  const command = withCommandSendingPolicy(rule.command);
+  scheduler.timed.scheduleMessage(
+    { message: command.text, skipCommandSending: command.skipCommandSending },
+    { id: rule.scheduleId, schedule: { type: 'once', at: new Date(runAtMs) } },
+    ({ occurrenceId }): void => {
+      scheduler.urgent.appendMessage({
+        message: command.text,
+        skipCommandSending: command.skipCommandSending,
+        originOccurrenceId: occurrenceId,
+        originSeriesId: rule.scheduleId,
+      });
+    },
+  );
+};
+
 export const syncMessageSchedulerCommandResponses = async ({
   logger,
   memory,
@@ -143,49 +213,9 @@ export const syncMessageSchedulerCommandResponses = async ({
   states,
   buffs = [],
 }: SyncMessageSchedulerCommandResponsesOptions): Promise<void> => {
+  const options = { logger, memory, nowMs, scheduler, states, buffs };
   for (const rule of rules) {
-    const responseState = findCommandResponseState(states, rule.command.id);
-    const cooldownMs = calculateCommandRepeatIntervalMs(rule.command, buffs);
-    const scheduleKey = getScheduleKey(responseState?.lastResponseAt ?? null, cooldownMs);
-    if (memory.issuedKeys.get(rule.scheduleId) === scheduleKey) continue;
-    if (memory.pendingKeys.get(rule.scheduleId) === scheduleKey) continue;
-
-    const nextRunAtMs = await getNextRunAtMs(
-      rule,
-      responseState?.lastResponseAt ?? null,
-      nowMs,
-      cooldownMs,
-    );
-    if (nextRunAtMs === null || nextRunAtMs > getNextMorningCutoffAtMs(nowMs)) {
-      await scheduler.remove(rule.scheduleId);
-      memory.pendingKeys.delete(rule.scheduleId);
-      continue;
-    }
-
-    const runAtMs = Math.max(nextRunAtMs, nowMs + SCHEDULE_SOON_MS);
-    const current = scheduler.timed.list().find((entry): boolean => entry.id === rule.scheduleId);
-    if (current) {
-      scheduler.timed.reschedule(rule.scheduleId, { type: 'once', at: new Date(runAtMs) });
-    } else {
-      const command = withCommandSendingPolicy(rule.command);
-      scheduler.timed.scheduleMessage(
-        { message: command.text, skipCommandSending: command.skipCommandSending },
-        { id: rule.scheduleId, schedule: { type: 'once', at: new Date(runAtMs) } },
-        ({ occurrenceId }): void => {
-          scheduler.urgent.appendMessage({
-            message: command.text,
-            skipCommandSending: command.skipCommandSending,
-            originOccurrenceId: occurrenceId,
-            originSeriesId: rule.scheduleId,
-          });
-        },
-      );
-    }
-    memory.pendingKeys.set(rule.scheduleId, scheduleKey);
-    logger.info('Scheduled command response message', {
-      scheduleId: rule.scheduleId,
-      command: rule.command.text,
-      nextRunAt: formatLocalTimestamp(new Date(runAtMs)),
-    });
+    const plan = await planCommandResponseSchedule({ buffs, memory, nowMs, rule, states });
+    await applySchedulePlan(plan, options);
   }
 };
