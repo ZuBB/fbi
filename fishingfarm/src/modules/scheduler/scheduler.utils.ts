@@ -1,0 +1,52 @@
+import { runtimeConfig } from '../../shared/index.js';
+import type {
+  OrdinalPriority, ResolvedMessage, SchedulerId, SchedulerMessageInput, TimedSchedule,
+} from './scheduler.types.js';
+
+export const OUTGOING_ID_PREFIX = 'out:';
+export const DEFAULT_PRIORITY: OrdinalPriority = 5;
+export const MIN_SEND_INTERVAL_MS = 2_000;
+export const DUPLICATE_INTERVAL_MS = 30_000;
+export const RECONSIDERATION_HORIZON_MS = 15 * 60 * 1_000;
+
+export const toIso = (timeMs: number): string => new Date(timeMs).toISOString();
+
+export const parseOutgoingId = (id: SchedulerId): number | null => {
+  if (!id.startsWith(OUTGOING_ID_PREFIX)) return null;
+  const value = Number(id.slice(OUTGOING_ID_PREFIX.length));
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+};
+
+export const resolveMessage = (input: SchedulerMessageInput): ResolvedMessage => {
+  if (typeof input === 'string') {
+    return { channel: runtimeConfig.chatter.channelUsername, message: input, skipCommandSending: false };
+  }
+  return {
+    channel: input.channel ?? runtimeConfig.chatter.channelUsername,
+    message: input.message,
+    skipCommandSending: input.skipCommandSending === true,
+    originOccurrenceId: input.originOccurrenceId,
+    originSeriesId: input.originSeriesId,
+  };
+};
+
+export function validatePriority(priority: number): asserts priority is OrdinalPriority {
+  if (!Number.isInteger(priority) || priority < 0 || priority > 9) {
+    throw new Error('Ordinal priority must be an integer from 0 through 9.');
+  }
+}
+
+export const validateDate = (date: Date, label: string): void => {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
+    throw new Error(`${label} must be a valid Date.`);
+  }
+};
+
+export const validateSchedule = (schedule: TimedSchedule): void => {
+  if (schedule.type === 'once') return validateDate(schedule.at, 'Timed schedule date');
+  if (!Number.isInteger(schedule.everySeconds) || schedule.everySeconds < 1) {
+    throw new Error('Series everySeconds must be an integer of at least 1.');
+  }
+  if (schedule.startAt) validateDate(schedule.startAt, 'Series startAt');
+  if (schedule.endAt) validateDate(schedule.endAt, 'Series endAt');
+};
