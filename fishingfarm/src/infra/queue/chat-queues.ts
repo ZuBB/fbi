@@ -15,7 +15,7 @@ const connection: ConnectionOptions = {
   maxRetriesPerRequest: runtimeConfig.redis.maxRetriesPerRequest,
 };
 
-export function createChatterIncomingQueue() {
+export function createChatterIncomingQueue(): Queue<IncomingIrcMessageJobData, unknown, string, IncomingIrcMessageJobData, unknown, string> {
   return new Queue<IncomingIrcMessageJobData, unknown>(
     runtimeConfig.queue.chatterIncoming,
     {
@@ -27,7 +27,7 @@ export function createChatterIncomingQueue() {
 
 export function createChatterIncomingWorker(
   processor: ConstructorParameters<typeof Worker<IncomingIrcMessageJobData, unknown, string>>[1],
-) {
+): Worker<IncomingIrcMessageJobData, unknown> {
   return new Worker<IncomingIrcMessageJobData, unknown>(
     runtimeConfig.queue.chatterIncoming,
     processor,

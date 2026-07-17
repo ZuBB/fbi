@@ -6,7 +6,7 @@ import { chatMessages, type NewChatMessageRow } from '../schema.js';
 export class ChatRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async insertChatMessage(row: NewChatMessageRow) {
+  async insertChatMessage(row: NewChatMessageRow): Promise<void> {
     await this.db
       .insert(chatMessages)
       .values({
@@ -20,7 +20,7 @@ export class ChatRepository {
       .onConflictDoNothing();
   }
 
-  async findChatMessagesAfterId(id: number, limit = 100) {
+  async findChatMessagesAfterId(id: number, limit = 100): Promise<{ id: number; message_id: string | null; occured_at: string; message_type: string | null; author: string; addressee: string | null; message: string; }[]> {
     return this.db
       .select()
       .from(chatMessages)

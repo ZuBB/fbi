@@ -14,7 +14,7 @@ export function createDrizzleDatabase(sqlite: Database): AppDatabase {
   return drizzle({ client: sqlite });
 }
 
-export function createDatabase() {
+export function createDatabase(): AppDatabase {
   const sqlite = new Database(filePath, options);
 
   sqlite.run('PRAGMA journal_mode = WAL;');
@@ -24,6 +24,6 @@ export function createDatabase() {
   return createDrizzleDatabase(sqlite);
 }
 
-export function closeDatabase(db: AppDatabase) {
+export function closeDatabase(db: AppDatabase): void {
   db.$client.close();
 }

@@ -6,7 +6,7 @@ import type { MessageHandler, MessageHandlerResult } from './_handler.interface.
 
 const HANDLER_NAME = 'message-type';
 
-const writeUnknownTypeLog = async (event: MessageEventEnvelope) => {
+const writeUnknownTypeLog = async (event: MessageEventEnvelope): Promise<void> => {
   await writeWorkerLog(HANDLER_NAME, event);
 };
 

@@ -29,12 +29,12 @@ export class MissingTwitchCredentialError extends Error {
   }
 }
 
-const getErrorMessage = (error: unknown) =>
+const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-const addMs = (date: Date, ms: number) => new Date(date.getTime() + ms);
+const addMs = (date: Date, ms: number): Date => new Date(date.getTime() + ms);
 
-const parseScopes = (credential: AuthCredentialRow | undefined) => {
+const parseScopes = (credential: AuthCredentialRow | undefined): any[] => {
   if (!credential) {
     return [];
   }
@@ -42,7 +42,7 @@ const parseScopes = (credential: AuthCredentialRow | undefined) => {
   try {
     const parsed = JSON.parse(credential.scopes);
 
-    return Array.isArray(parsed) ? parsed.filter((scope) => typeof scope === 'string') : [];
+    return Array.isArray(parsed) ? parsed.filter((scope): boolean => typeof scope === 'string') : [];
   } catch {
     return [];
   }
@@ -93,7 +93,7 @@ export class TwitchTokenService {
     return credential;
   }
 
-  private async refreshAndStore({ refreshToken, existingCredential }: RefreshTokenOptions) {
+  private async refreshAndStore({ refreshToken, existingCredential }: RefreshTokenOptions): Promise<{ id: number; provider: string; purpose: string; username: string; user_id: string; access_token: string; refresh_token: string; expires_at: string; scopes: string; created_at: string; updated_at: string; }> {
     if (!runtimeConfig.tokenManager.clientId || !runtimeConfig.tokenManager.clientSecret) {
       throw new Error('TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET are required');
     }
@@ -134,7 +134,7 @@ export class TwitchTokenService {
     return credential;
   }
 
-  async safeEnsureFreshCredential() {
+  async safeEnsureFreshCredential(): Promise<{ id: number; provider: string; purpose: string; username: string; user_id: string; access_token: string; refresh_token: string; expires_at: string; scopes: string; created_at: string; updated_at: string; }> {
     try {
       return await this.ensureFreshCredential();
     } catch (error) {

@@ -12,11 +12,11 @@ type FishingPoliceAnswerServiceOptions = {
   model?: string;
 };
 
-const stripAnswerPrefix = (answer: string) => {
+const stripAnswerPrefix = (answer: string): string => {
   return answer.trim().replace(/^!+/, '').trim();
 };
 
-const parseAnswer = (content: string) => {
+const parseAnswer = (content: string): string | null => {
   try {
     const parsed = JSON.parse(content) as unknown;
 
@@ -47,19 +47,19 @@ const parseAnswer = (content: string) => {
   return answer || null;
 };
 
-const normalizeRejectedAnswer = (answer: string) => {
+const normalizeRejectedAnswer = (answer: string): string => {
   return stripAnswerPrefix(answer);
 };
 
-const requiresWordAnswer = (question: string) => {
+const requiresWordAnswer = (question: string): boolean => {
   return /!\s*<\s*(слово|word)\s*>/iu.test(question);
 };
 
-const isNumericAnswer = (answer: string) => {
+const isNumericAnswer = (answer: string): boolean => {
   return /^\d+$/u.test(answer);
 };
 
-const createRetryPromptSection = (rejectedAnswers: string[]) => {
+const createRetryPromptSection = (rejectedAnswers: string[]): string => {
   const normalizedAnswers = rejectedAnswers
     .map(normalizeRejectedAnswer)
     .filter(Boolean);
@@ -71,7 +71,7 @@ const createRetryPromptSection = (rejectedAnswers: string[]) => {
   return [
     'Previous attempts:',
     'The game did not confirm these answers:',
-    ...normalizedAnswers.map((answer) => `- ${answer}`),
+    ...normalizedAnswers.map((answer): string => `- ${answer}`),
     'Do not return any answer from this list. Re-check the puzzle and choose another valid answer.',
   ].join('\n');
 };
@@ -89,7 +89,7 @@ export class FishingPoliceAnswerService {
     this.model = options.model ?? runtimeConfig.ollama.fishingPoliceModel;
   }
 
-  async answer(question: string, rejectedAnswers: string[] = []) {
+  async answer(question: string, rejectedAnswers: string[] = []): Promise<string> {
     const retryHint = createRetryPromptSection(rejectedAnswers);
 
     const response = await this.client.chat({

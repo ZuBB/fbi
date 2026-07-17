@@ -24,7 +24,7 @@ type CreateRetryFishingPoliceQuestionHandlerOptions = {
 };
 
 const HANDLER_NAME = 'retry-fishing-police-question';
-const safeJobIdPart = (value: string) => value.replace(/[^A-Za-z0-9_-]/g, '-');
+const safeJobIdPart = (value: string): string => value.replace(/[^A-Za-z0-9_-]/g, '-');
 
 export function createRetryFishingPoliceQuestionHandler({
   fishingPoliceQuestionsRepository,
@@ -56,7 +56,7 @@ export function createRetryFishingPoliceQuestionHandler({
 
       const rejectedAnswerCount = fishingPoliceQuestionsRepository
         .parseAnswers(question)
-        .filter((answer) => answer.status === 'rejected')
+        .filter((answer): boolean => answer.status === 'rejected')
         .length + 1;
       const retryDelayMs = getFishingPoliceRetryDelayMs(rejectedAnswerCount);
       const jobId = [

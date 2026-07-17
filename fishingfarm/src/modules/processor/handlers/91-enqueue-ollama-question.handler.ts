@@ -25,13 +25,13 @@ const HANDLER_NAME = 'enqueue-ollama-question';
 const MINUTE_MS = 60 * 1000;
 const DEADLINE_SUFFIX_REGEX = /\s*\((\d+)\s*хв\)\s*$/u;
 
-const getDeadlineAt = (occuredAt: string, deadlineMs: number) => {
+const getDeadlineAt = (occuredAt: string, deadlineMs: number): string => {
   return new Date(
     new Date(occuredAt).getTime() + deadlineMs,
   ).toISOString();
 };
 
-export const normalizeFishingPoliceQuestion = (message: string) => {
+export const normalizeFishingPoliceQuestion = (message: string): { deadlineMs: number; question: string; } => {
   const deadlineMatch = message.match(DEADLINE_SUFFIX_REGEX);
   const deadlineMs = deadlineMatch
     ? Number(deadlineMatch[1]) * MINUTE_MS

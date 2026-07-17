@@ -3,13 +3,13 @@ import { runtimeConfig } from '../../shared/config/runtime.js';
 import type { ServiceDependencies } from '../../shared/types/service-dependencies.js';
 import { TwitchTokenService } from './twitch-token-service.js';
 
-export function createTokenManagerService({ db, logger }: ServiceDependencies) {
+export function createTokenManagerService({ db, logger }: ServiceDependencies): { start(): Promise<void>; stop(): Promise<void>; } {
   const repository = new AuthCredentialsRepository(db);
   const tokenService = new TwitchTokenService({ repository, logger });
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let refreshing = false;
 
-  const refresh = async () => {
+  const refresh = async (): Promise<void> => {
     if (refreshing) {
       return;
     }
@@ -24,19 +24,19 @@ export function createTokenManagerService({ db, logger }: ServiceDependencies) {
   };
 
   return {
-    async start() {
+    async start(): Promise<void> {
       await refresh();
       const pollIntervalMs = runtimeConfig.tokenManager.pollIntervalMs;
 
-      pollTimer = setInterval(() => {
-        void refresh().catch((error) => {
+      pollTimer = setInterval((): void => {
+        void refresh().catch((error): void => {
           logger.error('Scheduled Twitch credential refresh failed', error);
         });
       }, pollIntervalMs);
 
       logger.info(`Token manager service started, polling every ${pollIntervalMs}ms`);
     },
-    async stop() {
+    async stop(): Promise<void> {
       if (pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;

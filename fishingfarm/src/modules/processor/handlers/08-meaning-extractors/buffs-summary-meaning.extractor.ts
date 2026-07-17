@@ -26,22 +26,23 @@ const SOURCE_BY_ICON: Record<string, string> = {
   '⛏️': 'tool:mine', '🌿': 'tool:gathering', '🧪': 'consumable', '🥗': 'consumable', '🗺️': 'location',
 };
 
-const sourceFor = (segment: string, index: number) => {
+const sourceFor = (segment: string, index: number): string => {
   if (segment.includes('Зілля швидкості')) return 'consumable:speed-potion';
   if (segment.includes('Овочевий салат')) return 'consumable:vegetable-salad';
   if (segment.includes('Рідкісний еліксир')) return 'consumable:rare-elixir';
   if (/^★+/u.test(segment)) return 'prestige';
-  const icon = Object.keys(SOURCE_BY_ICON).find((candidate) => segment.startsWith(candidate));
+  const icon = Object.keys(SOURCE_BY_ICON).find((candidate): boolean => segment.startsWith(candidate));
   return icon ? SOURCE_BY_ICON[icon] : `unknown:${index}`;
 };
 
-const parseDuration = (segment: string, observedAt: string) => {
+const parseDuration = (segment: string, observedAt: string): string | null => {
   const match = segment.match(/\((?:(\d+)г)?\s*(?:(\d+)хв)?\)/u);
   if (!match) return null;
   const durationMs = (Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0)) * 60_000;
   return durationMs > 0 ? new Date(Date.parse(observedAt) + durationMs).toISOString() : null;
 };
 
+// oxlint-disable-next-line complexity
 export const extractBuffsSummaryMeaning = (
   message: string,
   observedAt: string,

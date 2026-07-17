@@ -19,7 +19,7 @@ const connection: ConnectionOptions = {
   maxRetriesPerRequest: runtimeConfig.redis.maxRetriesPerRequest,
 };
 
-export function createOllamaQuestionQueue() {
+export function createOllamaQuestionQueue(): Queue<OllamaQuestionJobData, unknown, string, OllamaQuestionJobData, unknown, string> {
   return new Queue<OllamaQuestionJobData, unknown>(
     runtimeConfig.queue.ollamaQuestions,
     {
@@ -31,7 +31,7 @@ export function createOllamaQuestionQueue() {
 
 export function createOllamaQuestionWorker(
   processor: ConstructorParameters<typeof Worker<OllamaQuestionJobData, unknown, string>>[1],
-) {
+): Worker<OllamaQuestionJobData, unknown> {
   return new Worker<OllamaQuestionJobData, unknown>(
     runtimeConfig.queue.ollamaQuestions,
     processor,

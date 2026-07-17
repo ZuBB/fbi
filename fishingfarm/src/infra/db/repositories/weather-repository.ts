@@ -49,7 +49,7 @@ export type WeatherBuffStat = {
   maxBuffValue: number | null;
 };
 
-const toInterval = (timestamp: string) => {
+const toInterval = (timestamp: string): string | null => {
   const date = new Date(timestamp);
   if (!Number.isFinite(date.getTime())) return null;
   date.setUTCMinutes(0, 0, 0);
@@ -59,7 +59,7 @@ const toInterval = (timestamp: string) => {
 const isCondition = (value: unknown): value is WeatherCondition =>
   typeof value === 'string' && WEATHER_CONDITIONS.includes(value as WeatherCondition);
 
-const normalizeCondition = (raw: Record<string, unknown>) => {
+const normalizeCondition = (raw: Record<string, unknown>): "clear" | "rain" | "cloudy" | "fog" | "snow" | "storm" | undefined => {
   if (isCondition(raw.condition)) return raw.condition;
   const legacyName = raw.weatherBriefly ?? raw.weartherBriefly;
   return typeof legacyName === 'string' ? LEGACY_CONDITIONS[legacyName] : undefined;
@@ -90,14 +90,14 @@ const normalizeState = (timestamp: string, state: unknown): Observation | null =
 export class WeatherRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  record(timestamp: string, state: WeatherMeaningState) {
+  record(timestamp: string, state: WeatherMeaningState): boolean {
     const observation = normalizeState(timestamp, state);
     if (!observation) return false;
     if (this.wasPreviouslyStored(observation.interval)) return false;
-    return this.db.$client.transaction(() => this.insertObservation(observation))();
+    return this.db.$client.transaction((): boolean => this.insertObservation(observation))();
   }
 
-  rebuildFromStates() {
+  rebuildFromStates(): void {
     const rows = this.db.$client.query<{ changed_at: string; state: string }, []>(`
       SELECT changed_at, state FROM states
       WHERE object_type = 'weather'
@@ -115,7 +115,7 @@ export class WeatherRepository {
       }
     }
 
-    this.db.$client.transaction(() => {
+    this.db.$client.transaction((): void => {
       this.db.$client.run('DELETE FROM weather_history');
       this.db.$client.run('DELETE FROM weather_condition_stats');
       this.db.$client.run('DELETE FROM weather_buff_stats');
@@ -143,7 +143,7 @@ export class WeatherRepository {
     `).all();
   }
 
-  private insertObservation(observation: Observation) {
+  private insertObservation(observation: Observation): boolean {
     const isBlank = Object.keys(observation.buffs).length === 0;
     const result = this.db.$client.query(`
       INSERT OR IGNORE INTO weather_history (interval, details, is_blank) VALUES (?1, ?2, ?3)
@@ -191,7 +191,7 @@ export class WeatherRepository {
     return true;
   }
 
-  private wasPreviouslyStored(interval: string) {
+  private wasPreviouslyStored(interval: string): boolean {
     const nextInterval = new Date(Date.parse(interval) + 60 * 60 * 1000).toISOString();
     return this.db.$client.query<{ found: number }, [string, string]>(`
       SELECT 1 AS found FROM states
@@ -200,7 +200,7 @@ export class WeatherRepository {
     `).get(interval, nextInterval) !== null;
   }
 
-  private syncCurrent(buffs: WeatherBuffs) {
+  private syncCurrent(buffs: WeatherBuffs): void {
     this.db.$client.query(`UPDATE current_buffs SET buff_value = 0 WHERE buff_source = ?1`)
       .run(WEATHER_BUFF_SOURCE);
     const upsert = this.db.$client.prepare(`

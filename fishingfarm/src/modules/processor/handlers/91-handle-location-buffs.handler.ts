@@ -9,10 +9,10 @@ import type { MessageScheduler } from '../../scheduler/index.js';
 import { decideLocationMovement } from '../location-movement-policy.js';
 import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
 
-const isConfiguredPlayer = (addressee: string | null) =>
+const isConfiguredPlayer = (addressee: string | null): boolean =>
   addressee?.toLowerCase() === `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 
-const asLocationMeaning = (data: MessageEventEnvelope) =>
+const asLocationMeaning = (data: MessageEventEnvelope): LocationBuffMeaningState | undefined =>
   data.transformedEvent.meaning?.state as LocationBuffMeaningState | undefined;
 
 export function createHandleLocationBuffsHandler({

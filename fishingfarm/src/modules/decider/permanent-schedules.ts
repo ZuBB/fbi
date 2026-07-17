@@ -1,7 +1,6 @@
 import {
   formatLocalHourKey,
   formatLocalTimestamp,
-  runtimeConfig,
   type LoggerInstance,
 } from '../../shared/index.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
@@ -32,7 +31,7 @@ type StartupPermanentCommandsOptions = {
   now?: Date;
 };
 
-export const getNextHourlyCommandRunAtMs = (now = new Date()) => {
+export const getNextHourlyCommandRunAtMs = (now = new Date()): number => {
   const next = new Date(now);
 
   next.setMinutes(HOURLY_COMMAND_MINUTE, HOURLY_COMMAND_SECOND, 0);
@@ -44,7 +43,7 @@ export const getNextHourlyCommandRunAtMs = (now = new Date()) => {
   return next.getTime();
 };
 
-export const getNextHourlyWeatherRunAtMs = (now = new Date()) => {
+export const getNextHourlyWeatherRunAtMs = (now = new Date()): number => {
   const next = new Date(now);
 
   next.setMinutes(HOURLY_COMMAND_MINUTE, WEATHER_COMMAND_SECOND, 0);
@@ -56,7 +55,7 @@ export const getNextHourlyWeatherRunAtMs = (now = new Date()) => {
   return next.getTime();
 };
 
-export const getInitialHourlyWeatherRunAtMs = (now = new Date()) => {
+export const getInitialHourlyWeatherRunAtMs = (now = new Date()): number => {
   const next = new Date(now);
   next.setMinutes(HOURLY_COMMAND_MINUTE, WEATHER_COMMAND_SECOND, 0);
 
@@ -69,7 +68,7 @@ export const getInitialHourlyWeatherRunAtMs = (now = new Date()) => {
   return next.getTime();
 };
 
-export const shouldIssueWeatherOnStart = (now = new Date()) => {
+export const shouldIssueWeatherOnStart = (now = new Date()): boolean => {
   const minute = now.getMinutes();
   const second = now.getSeconds();
   const isBeforeHourlySlot = minute >= 56 || (
@@ -83,7 +82,7 @@ export const shouldIssueWeatherOnStart = (now = new Date()) => {
 export const calculateCommandRepeatIntervalMs = (
   command: Pick<CommandDefinition, 'id' | 'text' | 'cooldownSeconds'>,
   buffs: CurrentBuffRow[] = [],
-) => {
+): number => {
   if (command.id === FishingCommands.FISHING) {
     return calculateDynamicFishingCooldownMs({
       baseCooldownMs: command.cooldownSeconds * 1000,
@@ -105,7 +104,7 @@ export const schedulePermanentMessageSchedules = ({
 }: {
   scheduler: MessageScheduler;
   logger: LoggerInstance;
-}) => {
+}): boolean => {
   const command = withCommandSendingPolicy(commands[OthersCommands.WEATHER]);
   try {
     const schedule = scheduler.timed.scheduleMessage(
@@ -121,7 +120,7 @@ export const schedulePermanentMessageSchedules = ({
           startAt: new Date(getInitialHourlyWeatherRunAtMs()),
         },
       },
-      ({ occurrenceId, seriesId }) => {
+      ({ occurrenceId, seriesId }): void => {
         scheduler.urgent.appendMessage({
           message: command.text,
           skipCommandSending: command.skipCommandSending,
@@ -149,7 +148,7 @@ export const issuePermanentCommandsDueOnStart = async ({
   enqueueOutgoingMessage,
   logger,
   now = new Date(),
-}: StartupPermanentCommandsOptions) => {
+}: StartupPermanentCommandsOptions): Promise<boolean> => {
   if (!shouldIssueWeatherOnStart(now)) {
     return false;
   }
@@ -172,7 +171,7 @@ export const issuePermanentCommandsDueOnStart = async ({
 export const issueBuffsCommandOnStart = async ({
   enqueueOutgoingMessage,
   logger,
-}: StartupPermanentCommandsOptions) => {
+}: StartupPermanentCommandsOptions): Promise<void> => {
   const command = withCommandSendingPolicy(profileCommands[ProfileCommands.BUFFS_ALL]);
   await enqueueOutgoingMessage(command.text, { skipCommandSending: command.skipCommandSending });
   logger.info('Issued startup buffs command', command.text);

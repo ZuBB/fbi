@@ -114,28 +114,28 @@ const FISHING_WORDS = new Set([
   'fish',
 ]);
 
-const stripAnswerPrefix = (answer: string) => {
+const stripAnswerPrefix = (answer: string): string => {
   return answer.trim().replace(/^!+/, '').trim();
 };
 
-const toSendableAnswer = (answer: string) => {
+const toSendableAnswer = (answer: string): string => {
   return `!${stripAnswerPrefix(answer)}`;
 };
 
-const sortedLetters = (value: string) => {
+const sortedLetters = (value: string): string => {
   return Array.from(value.toLocaleLowerCase('uk-UA')).toSorted().join('');
 };
 
-const parseOptions = (question: string) => {
-  return [...question.matchAll(OPTION_REGEX)].map((match) => {
+const parseOptions = (question: string): { index: string; value: string; }[] => {
+  return [...question.matchAll(OPTION_REGEX)].map((match): { index: string; value: string; } => {
     return {
       index: match[1] ?? '',
       value: (match[2] ?? '').trim(),
     };
-  }).filter((option) => option.index && option.value);
+  }).filter((option): string => option.index && option.value);
 };
 
-const normalizeOptionValue = (value: string) => {
+const normalizeOptionValue = (value: string): string => {
   return value.toLocaleLowerCase('uk-UA').replace(/[^\p{L}]/gu, '');
 };
 
@@ -145,56 +145,56 @@ const exactArithmeticPatterns: Array<{
 }> = [
   {
     regex: /\((\d+)\s+плюс\s+(\d+)\)\s+помножити\s+на\s+(\d+)/iu,
-    solve: (match) => (Number(match[1]) + Number(match[2])) * Number(match[3]),
+    solve: (match): number => (Number(match[1]) + Number(match[2])) * Number(match[3]),
   },
   {
     regex: /(\d+)\s+помножити\s+на\s+(\d+),?\s+і\s+відняти\s+(\d+)/iu,
-    solve: (match) => Number(match[1]) * Number(match[2]) - Number(match[3]),
+    solve: (match): number => Number(match[1]) * Number(match[2]) - Number(match[3]),
   },
   {
     regex: /(\d+)\s+додати\s+(\d+),?\s+і\s+помножити\s+на\s+(\d+)/iu,
-    solve: (match) => (Number(match[1]) + Number(match[2])) * Number(match[3]),
+    solve: (match): number => (Number(match[1]) + Number(match[2])) * Number(match[3]),
   },
   {
     regex: /яке\s+добуток\s+(\d+)\s+і\s+(\d+)/iu,
-    solve: (match) => Number(match[1]) * Number(match[2]),
+    solve: (match): number => Number(match[1]) * Number(match[2]),
   },
   {
     regex: /скільки\s+буде\s+(\d+)\s+помножити\s+на\s+(\d+)/iu,
-    solve: (match) => Number(match[1]) * Number(match[2]),
+    solve: (match): number => Number(match[1]) * Number(match[2]),
   },
   {
     regex: /помножте\s+(\d+)\s+на\s+(\d+)/iu,
-    solve: (match) => Number(match[1]) * Number(match[2]),
+    solve: (match): number => Number(match[1]) * Number(match[2]),
   },
   {
     regex: /(\d+)\s+разів\s+по\s+(\d+)/iu,
-    solve: (match) => Number(match[1]) * Number(match[2]),
+    solve: (match): number => Number(match[1]) * Number(match[2]),
   },
   {
     regex: /додайте\s+(\d+)\s+до\s+(\d+)/iu,
-    solve: (match) => Number(match[2]) + Number(match[1]),
+    solve: (match): number => Number(match[2]) + Number(match[1]),
   },
   {
     regex: /яка\s+сума\s+(\d+)\s+і\s+(\d+)/iu,
-    solve: (match) => Number(match[1]) + Number(match[2]),
+    solve: (match): number => Number(match[1]) + Number(match[2]),
   },
   {
     regex: /скільки\s+буде\s+(\d+)\s+додати\s+(\d+)/iu,
-    solve: (match) => Number(match[1]) + Number(match[2]),
+    solve: (match): number => Number(match[1]) + Number(match[2]),
   },
   {
     regex: /(\d+)\s+плюс\s+(\d+)/iu,
-    solve: (match) => Number(match[1]) + Number(match[2]),
+    solve: (match): number => Number(match[1]) + Number(match[2]),
   },
 ];
 
 const fishCountResolver: FishingPoliceResolver = {
   puzzleType: 'fish-count',
-  resolve(question) {
+  resolve(question): { answer: null; puzzleType: string; } | { answer: string; puzzleType: string; } {
     const match = FISH_COUNT_REGEXES
-      .map((regex) => question.match(regex))
-      .find((value) => value !== null);
+      .map((regex): RegExpMatchArray | null => question.match(regex))
+      .find((value): boolean => value !== null);
 
     if (!match) {
       return { answer: null, puzzleType: this.puzzleType };
@@ -212,7 +212,7 @@ const fishCountResolver: FishingPoliceResolver = {
 
 const missingLetterResolver: FishingPoliceResolver = {
   puzzleType: 'missing-letter',
-  resolve(question) {
+  resolve(question): { answer: string | null; puzzleType: string; } {
     if (!/яка буква пропущена/iu.test(question)) {
       return { answer: null, puzzleType: this.puzzleType };
     }
@@ -231,7 +231,7 @@ const missingLetterResolver: FishingPoliceResolver = {
       return { answer: null, puzzleType: this.puzzleType };
     }
 
-    const option = parseOptions(question).find((candidate) => {
+    const option = parseOptions(question).find((candidate): boolean => {
       return normalizeOptionValue(candidate.value) === missingLetter;
     });
 
@@ -244,7 +244,7 @@ const missingLetterResolver: FishingPoliceResolver = {
 
 const unscrambleResolver: FishingPoliceResolver = {
   puzzleType: 'unscramble',
-  resolve(question) {
+  resolve(question): { answer: string | null; puzzleType: string; } {
     if (!/розбери слово|unscramble the letters/iu.test(question)) {
       return { answer: null, puzzleType: this.puzzleType };
     }
@@ -256,7 +256,7 @@ const unscrambleResolver: FishingPoliceResolver = {
     }
 
     const target = sortedLetters(scrambled);
-    const word = UNSCRAMBLE_WORDS.find((candidate) => sortedLetters(candidate) === target);
+    const word = UNSCRAMBLE_WORDS.find((candidate): boolean => sortedLetters(candidate) === target);
 
     return {
       answer: word ?? null,
@@ -267,15 +267,15 @@ const unscrambleResolver: FishingPoliceResolver = {
 
 const arithmeticResolver: FishingPoliceResolver = {
   puzzleType: 'arithmetic',
-  resolve(question) {
+  resolve(question): { answer: null; puzzleType: string; } | { answer: string; puzzleType: string; } {
     const pattern = exactArithmeticPatterns
-      .map((candidate) => {
+      .map((candidate): { candidate: { regex: RegExp; solve(match: RegExpMatchArray): number; }; match: RegExpMatchArray | null; } => {
         return {
           candidate,
           match: question.match(candidate.regex),
         };
       })
-      .find((candidate) => candidate.match !== null);
+      .find((candidate): boolean => candidate.match !== null);
 
     if (!pattern?.match) {
       return { answer: null, puzzleType: this.puzzleType };
@@ -290,20 +290,20 @@ const arithmeticResolver: FishingPoliceResolver = {
 
 const categoryExclusionResolver: FishingPoliceResolver = {
   puzzleType: 'category-exclusion',
-  resolve(question) {
+  resolve(question): { answer: string | null; puzzleType: string; } {
     if (!/що[^:?!]*\sне(?:\s|:)|what is not/iu.test(question)) {
       return { answer: null, puzzleType: this.puzzleType };
     }
 
     const normalizedQuestion = question.toLocaleLowerCase('uk-UA');
-    const categoryExclusion = [...CATEGORY_EXCLUSION_WORDS_BY_HEADING].find(([heading]) => {
+    const categoryExclusion = [...CATEGORY_EXCLUSION_WORDS_BY_HEADING].find(([heading]): boolean => {
       return normalizedQuestion.includes(heading);
     })?.[1];
     const options = parseOptions(question);
     const categoryOption = categoryExclusion
-      ? options.find((candidate) => normalizeOptionValue(candidate.value) === categoryExclusion)
+      ? options.find((candidate): boolean => normalizeOptionValue(candidate.value) === categoryExclusion)
       : null;
-    const option = categoryOption ?? options.find((candidate) => {
+    const option = categoryOption ?? options.find((candidate): boolean => {
       return CATEGORY_EXCLUSION_WORDS.has(normalizeOptionValue(candidate.value));
     });
 
@@ -316,14 +316,14 @@ const categoryExclusionResolver: FishingPoliceResolver = {
 
 const genericMultipleChoiceResolver: FishingPoliceResolver = {
   puzzleType: 'generic-multiple-choice',
-  resolve(question) {
+  resolve(question): { answer: string | null; puzzleType: string; } {
     const options = parseOptions(question);
 
     if (options.length < 2 || !/риба|риб|fish/iu.test(question)) {
       return { answer: null, puzzleType: this.puzzleType };
     }
 
-    const fishingOptions = options.filter((candidate) => {
+    const fishingOptions = options.filter((candidate): boolean => {
       return FISHING_WORDS.has(normalizeOptionValue(candidate.value));
     });
 
@@ -343,14 +343,14 @@ const defaultResolvers = [
   genericMultipleChoiceResolver,
 ];
 
-const isRejected = (answer: string, rejectedAnswers: string[]) => {
+const isRejected = (answer: string, rejectedAnswers: string[]): boolean => {
   const normalizedAnswer = stripAnswerPrefix(answer);
   const normalizedRejected = new Set(rejectedAnswers.map(stripAnswerPrefix));
 
   return normalizedRejected.has(normalizedAnswer);
 };
 
-const chooseMostPopularAnswer = (candidates: CandidateAnswer[]) => {
+const chooseMostPopularAnswer = (candidates: CandidateAnswer[]): { answer: string; puzzleType: string; } | null => {
   if (candidates.length === 0) {
     return null;
   }
@@ -373,7 +373,7 @@ const chooseMostPopularAnswer = (candidates: CandidateAnswer[]) => {
     current.firstIndex = Math.min(current.firstIndex, candidate.index);
   }
 
-  const winner = [...byAnswer.entries()].toSorted((left, right) => {
+  const winner = [...byAnswer.entries()].toSorted((left, right): number => {
     const byCount = right[1].count - left[1].count;
 
     if (byCount !== 0) {
@@ -401,7 +401,7 @@ export class FishingPoliceDeterministicAnswerService {
     rejectedAnswers: string[] = [],
   ): Promise<DeterministicFishingPoliceAnswer | null> {
     const results = await Promise.all(
-      this.resolvers.map(async (resolver, index) => {
+      this.resolvers.map(async (resolver, index): Promise<{ index: number; result: FishingPoliceResolverResult; }> => {
         const result = await resolver.resolve(question);
 
         return {
@@ -410,7 +410,7 @@ export class FishingPoliceDeterministicAnswerService {
         };
       }),
     );
-    const candidates = results.flatMap<CandidateAnswer>(({ index, result }) => {
+    const candidates = results.flatMap<CandidateAnswer>(({ index, result }): { answer: string; index: number; puzzleType: string; }[] => {
       const answer = result.answer ? stripAnswerPrefix(result.answer) : '';
 
       if (!answer || isRejected(answer, rejectedAnswers)) {

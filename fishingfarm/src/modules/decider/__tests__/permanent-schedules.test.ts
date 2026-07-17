@@ -13,34 +13,34 @@ import { commands as fishingCommands, FishingCommands } from '../../../shared/pr
 import { commands as socialCommands, SocialCommands } from '../../../shared/protocol/commands/social.js';
 
 const logger: LoggerInstance = {
-  info() {},
-  warn() {},
-  error() {},
+  info(): void {},
+  warn(): void {},
+  error(): void {},
 };
 
-describe('permanent schedules', () => {
-  test('generic hourly commands run at the first second of the hour', () => {
+describe('permanent schedules', (): void => {
+  test('generic hourly commands run at the first second of the hour', (): void => {
     const runAtMs = getNextHourlyCommandRunAtMs(new Date(2026, 6, 7, 10, 30, 0, 0));
 
     expect(runAtMs).toBe(new Date(2026, 6, 7, 11, 0, 1, 0).getTime());
   });
 
-  test('weather runs at second 20 of the hour', () => {
+  test('weather runs at second 20 of the hour', (): void => {
     const runAtMs = getNextHourlyWeatherRunAtMs(new Date(2026, 6, 7, 10, 30, 0, 0));
 
     expect(runAtMs).toBe(new Date(2026, 6, 7, 11, 0, 20, 0).getTime());
   });
 
-  test('weather registration includes the current exact hourly slot', () => {
+  test('weather registration includes the current exact hourly slot', (): void => {
     expect(getInitialHourlyWeatherRunAtMs(new Date(2026, 6, 7, 11, 0, 20, 500)))
       .toBe(new Date(2026, 6, 7, 11, 0, 20, 0).getTime());
     expect(getInitialHourlyWeatherRunAtMs(new Date(2026, 6, 7, 11, 0, 21, 0)))
       .toBe(new Date(2026, 6, 7, 12, 0, 20, 0).getTime());
   });
 
-  test('weather startup issue excludes the five minutes before the hourly slot', async () => {
+  test('weather startup issue excludes the five minutes before the hourly slot', async (): Promise<void> => {
     const messages: string[] = [];
-    const enqueueOutgoingMessage = async (message: string) => {
+    const enqueueOutgoingMessage = async (message: string): Promise<void> => {
       messages.push(message);
     };
 
@@ -71,13 +71,13 @@ describe('permanent schedules', () => {
     expect(shouldIssueWeatherOnStart(new Date(2026, 6, 7, 11, 0, 21, 0))).toBe(true);
   });
 
-  test('uses the command fishing repeat interval by default', () => {
+  test('uses the command fishing repeat interval by default', (): void => {
     expect(
       calculateCommandRepeatIntervalMs(fishingCommands[FishingCommands.FISHING]),
     ).toBe(5 * 60 * 1000);
   });
 
-  test('uses the command repeat interval for other commands', () => {
+  test('uses the command repeat interval for other commands', (): void => {
     expect(calculateCommandRepeatIntervalMs(
       socialCommands[SocialCommands.SCOUT],
     )).toBe(300_000);

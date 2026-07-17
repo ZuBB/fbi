@@ -6,7 +6,7 @@ export const FISHING_POLICE_ANSWER_PREFIX = '!';
 export const FISHING_POLICE_CONFIRMATION_JOB_NAME = 'fishing-police-confirmation';
 export const FISHING_POLICE_QUESTION_JOB_NAME = 'fishing-police-question';
 
-export const getFishingPoliceRetryDelayMs = (_rejectedAnswerCount: number) => 0;
+export const getFishingPoliceRetryDelayMs = (_rejectedAnswerCount: number): number => 0;
 
 export type FishingPoliceQuestionJobData = {
   addressee: string | null;

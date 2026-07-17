@@ -19,7 +19,7 @@ const DUMP_COMMANDS = [
   commands[FishingCommands.SAIL].text,
 ] as const;
 
-export const parseBoatLoad = (message: string) => {
+export const parseBoatLoad = (message: string): { current: number; max: number; } | null => {
   const match = message.match(BOAT_LOAD_REGEX);
 
   if (!match) {
@@ -32,7 +32,7 @@ export const parseBoatLoad = (message: string) => {
   };
 };
 
-const isCatchForConfiguredPlayer = (event: MessageEventEnvelope) => {
+const isCatchForConfiguredPlayer = (event: MessageEventEnvelope): boolean => {
   const { addressee, message } = event.transformedEvent;
   const configuredAddressee = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 

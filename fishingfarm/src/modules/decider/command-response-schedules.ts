@@ -4,6 +4,7 @@ import { formatLocalTimestamp, runtimeConfig, type LoggerInstance } from '../../
 import {
   getCommandResponseStateObjectType,
   isCommandResponseState,
+  type CommandResponseState,
 } from '../../shared/protocol/command-response-state.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
@@ -57,7 +58,7 @@ export const createCommandResponseScheduleMemory = (): CommandResponseScheduleMe
 export const markIssuedCommandResponseSchedule = (
   memory: CommandResponseScheduleMemory,
   scheduleId: string,
-) => {
+): void => {
   const pendingKey = memory.pendingKeys.get(scheduleId);
 
   if (pendingKey) {
@@ -65,15 +66,15 @@ export const markIssuedCommandResponseSchedule = (
   }
 };
 
-const getTargetPlayer = () => `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+const getTargetPlayer = (): string => `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 
 const findCommandResponseState = (
   states: StatesTable[],
   commandId: string,
-) => {
+): CommandResponseState | null => {
   const objectType = getCommandResponseStateObjectType(commandId);
   const targetPlayer = getTargetPlayer();
-  const row = states.find((state) => {
+  const row = states.find((state): boolean => {
     return (
       state.object_type === objectType &&
       state.player?.toLowerCase() === targetPlayer
@@ -93,12 +94,12 @@ const findCommandResponseState = (
   }
 };
 
-const getScheduleKey = (lastResponseAt: string | null, cooldownMs: number) => {
+const getScheduleKey = (lastResponseAt: string | null, cooldownMs: number): string => {
   const responseKey = lastResponseAt ?? 'missing-response';
   return cooldownMs === 300_000 ? responseKey : `${responseKey}:${cooldownMs}`;
 };
 
-const getNextMorningCutoffAtMs = (nowMs: number) => {
+const getNextMorningCutoffAtMs = (nowMs: number): number => {
   const cutoff = new Date(nowMs);
 
   cutoff.setHours(MORNING_CUTOFF_HOUR, 0, 0, 0);
@@ -115,7 +116,7 @@ const getNextRunAtMs = async (
   lastResponseAt: string | null,
   nowMs: number,
   cooldownMs: number,
-) => {
+): Promise<number | null> => {
   const offsetMs = rule.firstRunOffsetMs ?? 0;
 
   if (!lastResponseAt) {
@@ -133,6 +134,7 @@ const getNextRunAtMs = async (
   return dueAtMs <= nowMs ? nowMs + SCHEDULE_SOON_MS + offsetMs : dueAtMs;
 };
 
+// oxlint-disable-next-line complexity
 export const syncMessageSchedulerCommandResponses = async ({
   logger,
   memory,
@@ -140,7 +142,7 @@ export const syncMessageSchedulerCommandResponses = async ({
   scheduler,
   states,
   buffs = [],
-}: SyncMessageSchedulerCommandResponsesOptions) => {
+}: SyncMessageSchedulerCommandResponsesOptions): Promise<void> => {
   for (const rule of rules) {
     const responseState = findCommandResponseState(states, rule.command.id);
     const cooldownMs = calculateCommandRepeatIntervalMs(rule.command, buffs);
@@ -161,7 +163,7 @@ export const syncMessageSchedulerCommandResponses = async ({
     }
 
     const runAtMs = Math.max(nextRunAtMs, nowMs + SCHEDULE_SOON_MS);
-    const current = scheduler.timed.list().find((entry) => entry.id === rule.scheduleId);
+    const current = scheduler.timed.list().find((entry): boolean => entry.id === rule.scheduleId);
     if (current) {
       scheduler.timed.reschedule(rule.scheduleId, { type: 'once', at: new Date(runAtMs) });
     } else {
@@ -169,7 +171,7 @@ export const syncMessageSchedulerCommandResponses = async ({
       scheduler.timed.scheduleMessage(
         { message: command.text, skipCommandSending: command.skipCommandSending },
         { id: rule.scheduleId, schedule: { type: 'once', at: new Date(runAtMs) } },
-        ({ occurrenceId }) => {
+        ({ occurrenceId }): void => {
           scheduler.urgent.appendMessage({
             message: command.text,
             skipCommandSending: command.skipCommandSending,

@@ -3,7 +3,7 @@ export type CommandResponseState = {
   lastResponseAt: string;
 };
 
-export const getCommandResponseStateObjectType = (commandId: string) =>
+export const getCommandResponseStateObjectType = (commandId: string): string =>
   `command-response:${commandId}`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {

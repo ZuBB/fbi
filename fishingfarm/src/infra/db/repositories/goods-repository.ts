@@ -24,18 +24,18 @@ type SaveGoodsSnapshotOptions = {
 export class GoodsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async saveGoodsSnapshot({ ownedBy, observedAt, items }: SaveGoodsSnapshotOptions) {
+  async saveGoodsSnapshot({ ownedBy, observedAt, items }: SaveGoodsSnapshotOptions): Promise<void> {
     if (items.length === 0) {
       return;
     }
 
     const itemsByInternalName = new Map(
-      items.map((item) => [item.internal_name, item]),
+      items.map((item): [string, GoodsSnapshotItem] => [item.internal_name, item]),
     );
     const uniqueItems = [...itemsByInternalName.values()];
-    const internalNames = uniqueItems.map((item) => item.internal_name);
+    const internalNames = uniqueItems.map((item): string => item.internal_name);
 
-    this.db.transaction((tx) => {
+    this.db.transaction((tx): void => {
       for (const item of uniqueItems) {
         tx
           .insert(goods)
@@ -69,7 +69,7 @@ export class GoodsRepository {
     });
   }
 
-  async saveMarketSnapshot(snapshot: SaveGoodsSnapshotOptions) {
+  async saveMarketSnapshot(snapshot: SaveGoodsSnapshotOptions): Promise<void> {
     await this.saveGoodsSnapshot(snapshot);
   }
 
@@ -88,16 +88,16 @@ export class GoodsRepository {
       .orderBy(asc(goodsCatalog.id));
   }
 
-  async recordGoodsCatalogCandidates(candidates: NewGoodsCatalogCandidateRow[]) {
+  async recordGoodsCatalogCandidates(candidates: NewGoodsCatalogCandidateRow[]): Promise<void> {
     if (candidates.length === 0) {
       return;
     }
 
     const uniqueCandidates = [
-      ...new Map(candidates.map((candidate) => [candidate.candidate_key, candidate])).values(),
+      ...new Map(candidates.map((candidate): [string, NewGoodsCatalogCandidateRow] => [candidate.candidate_key, candidate])).values(),
     ];
 
-    this.db.transaction((tx) => {
+    this.db.transaction((tx): void => {
       for (const candidate of uniqueCandidates) {
         tx
           .insert(goodsCatalogCandidates)

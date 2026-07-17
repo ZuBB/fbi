@@ -4,7 +4,7 @@ import type { MessageHandler, MessageHandlerResult } from './_handler.interface.
 
 const HANDLER_NAME = 'author';
 
-const writeDiscardLog = async (event: MessageEventEnvelope) => {
+const writeDiscardLog = async (event: MessageEventEnvelope): Promise<void> => {
   await writeWorkerLog(HANDLER_NAME, event);
 };
 

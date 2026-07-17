@@ -66,7 +66,9 @@ export const isPlayerBuffsState = (value: unknown): value is PlayerBuffsState =>
   const candidate = value as Partial<PlayerBuffsState>;
   return typeof candidate.observedAt === 'string' &&
     Array.isArray(candidate.effects) &&
-    candidate.effects.every((effect): effect is ParsedBuffEffect => {
+    candidate.effects.every(
+      // oxlint-disable-next-line complexity
+      (effect): effect is ParsedBuffEffect => {
       if (!effect || typeof effect !== 'object') return false;
       const item = effect as Partial<ParsedBuffEffect>;
       return typeof item.source === 'string' &&
@@ -78,14 +80,15 @@ export const isPlayerBuffsState = (value: unknown): value is PlayerBuffsState =>
         (item.validTill === null || typeof item.validTill === 'string') &&
         typeof item.rawSegment === 'string' &&
         typeof item.usableForCooldown === 'boolean';
-    });
+      },
+    );
 };
 
 export const isTwoDayEventState = (value: unknown): value is TwoDayEventState => {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<TwoDayEventState>;
   return typeof candidate.name === 'string' &&
-    TWO_DAY_EVENT_NAMES.includes(candidate.name as TwoDayEventName) &&
+    TWO_DAY_EVENT_NAMES.includes(candidate.name) &&
     typeof candidate.observedAt === 'string' &&
     typeof candidate.validTill === 'string';
 };

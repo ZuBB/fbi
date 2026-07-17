@@ -26,20 +26,20 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
   let app: ControlAppHandle | null = null;
   let tickTimer: ReturnType<typeof setInterval> | null = null;
 
-  const broadcast = (event: ControlEvent) => {
-    sockets.forEach((socket) => {
+  const broadcast = (event: ControlEvent): void => {
+    sockets.forEach((socket): void => {
       socket.send(event);
     });
   };
 
   return {
-    async start() {
+    async start(): Promise<void> {
       if (app) {
         return;
       }
 
       const nextApp = new Elysia()
-        .get('/health', () => ({
+        .get('/health', (): { ok: boolean; service: "main"; } => ({
           ok: true,
           service: runtimeConfig.main.name,
         }))
@@ -51,12 +51,12 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
             action: t.Optional(t.String()),
             payload: t.Optional(t.Any()),
           }),
-          open(ws) {
+          open(ws): void {
             sockets.add(ws as LiveSocket);
             ws.send(engine.currentState());
             logger.info(`Control websocket client connected: ${sockets.size}`);
           },
-          message(ws, message: ControlCommand) {
+          message(ws, message: ControlCommand): void {
             if (message.type === 'chat.command') {
               const command = message.command.trim();
               const id = scheduler.urgent.prependMessageToHead(command);
@@ -73,10 +73,10 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
 
             const events = engine.applyCommand(message);
 
-            events.forEach((event) => broadcast(event));
+            events.forEach((event): void => broadcast(event));
             ws.send(engine.currentState());
           },
-          close(ws) {
+          close(ws): void {
             sockets.delete(ws as LiveSocket);
             logger.info('Control websocket client disconnected', { clients: sockets.size });
           },
@@ -88,7 +88,7 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
       });
       app = nextApp;
 
-      tickTimer = setInterval(() => {
+      tickTimer = setInterval((): void => {
         const event = engine.tick();
 
         if (event) {
@@ -99,7 +99,7 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
       const address = runtimeConfig.host + ':' + runtimeConfig.main.port;
       logger.info(`Main control service listening at ${address}`);
     },
-    async stop() {
+    async stop(): Promise<void> {
       if (tickTimer) {
         clearInterval(tickTimer);
         tickTimer = null;

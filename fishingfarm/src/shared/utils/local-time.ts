@@ -1,4 +1,4 @@
-const pad = (value: number, length = 2) => String(value).padStart(length, '0');
+const pad = (value: number, length = 2): string => String(value).padStart(length, '0');
 const monthCodes = [
   'JAN',
   'FEB',
@@ -14,7 +14,7 @@ const monthCodes = [
   'DEC',
 ] as const;
 
-export const formatLocalTimestamp = (date = new Date()) => {
+export const formatLocalTimestamp = (date = new Date()): string => {
   return [
     monthCodes[date.getMonth()],
     pad(date.getDate()),
@@ -29,7 +29,7 @@ export const formatLocalTimestamp = (date = new Date()) => {
   ].join('');
 };
 
-export const formatLocalHourKey = (date = new Date()) => {
+export const formatLocalHourKey = (date = new Date()): string => {
   return [
     monthCodes[date.getMonth()],
     pad(date.getDate()),

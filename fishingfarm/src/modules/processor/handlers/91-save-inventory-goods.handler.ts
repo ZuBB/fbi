@@ -16,7 +16,7 @@ const isInventoryState = (value: Record<string, unknown>): value is InventorySta
   return Array.isArray(value.items) && Array.isArray(value.malformedSegments);
 };
 
-const stripAddresseePrefix = (addressee: string) => {
+const stripAddresseePrefix = (addressee: string): string => {
   return addressee.startsWith('@') ? addressee.slice(1) : addressee;
 };
 
@@ -73,7 +73,7 @@ export function createSaveInventoryGoodsHandler({
       await goodsRepository.saveGoodsSnapshot({
         ownedBy,
         observedAt: data.occuredAt,
-        items: items.map((item) => ({
+        items: items.map((item): { internal_name: string; quantity: number; price: null; } => ({
           internal_name: item.internalName,
           quantity: item.quantity,
           price: null,

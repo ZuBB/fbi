@@ -27,6 +27,7 @@
     "max-depth": ["error", 4],
 
     "typescript/await-thenable": "error",
+    "typescript/explicit-function-return-type": "error",
     "typescript/no-floating-promises": "error",
     "typescript/no-for-in-array": "error",
     "typescript/no-misused-promises": "error",

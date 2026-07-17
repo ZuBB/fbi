@@ -20,7 +20,7 @@ const CONDITIONS_MAP: Record<string, WeatherCondition> = {
   'Шторм': 'storm',
 };
 
-const parseDurationMinutes = (value: string | undefined) => {
+const parseDurationMinutes = (value: string | undefined): number => {
   if (!value) {
     return 0;
   }

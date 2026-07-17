@@ -79,8 +79,8 @@ type TableColumnRow = {
 
 const tableNames = Object.keys(currentSchema) as TableName[];
 
-const getExistingAppTables = (sqlite: Database) => {
-  const tablePlaceholders = tableNames.map(() => '?').join(', ');
+const getExistingAppTables = (sqlite: Database): string[] => {
+  const tablePlaceholders = tableNames.map((): string => '?').join(', ');
 
   return sqlite
     .query<SqliteMasterRow, string[]>(`
@@ -90,24 +90,24 @@ const getExistingAppTables = (sqlite: Database) => {
         AND name IN (${tablePlaceholders})
     `)
     .all(...tableNames)
-    .map((row) => row.name);
+    .map((row): string => row.name);
 };
 
-const getColumns = (sqlite: Database, tableName: TableName) => {
+const getColumns = (sqlite: Database, tableName: TableName): string[] => {
   return sqlite
     .query<TableColumnRow, []>(`PRAGMA table_info(${tableName})`)
     .all()
-    .map((row) => row.name);
+    .map((row): string => row.name);
 };
 
-const getTableColumns = (sqlite: Database, tableName: string) => {
+const getTableColumns = (sqlite: Database, tableName: string): string[] => {
   return sqlite
     .query<TableColumnRow, []>(`PRAGMA table_info(${tableName})`)
     .all()
-    .map((row) => row.name);
+    .map((row): string => row.name);
 };
 
-const getIndexes = (sqlite: Database) => {
+const getIndexes = (sqlite: Database): string[] => {
   return sqlite
     .query<SqliteMasterRow, []>(`
       SELECT name
@@ -115,10 +115,10 @@ const getIndexes = (sqlite: Database) => {
       WHERE type = 'index'
     `)
     .all()
-    .map((row) => row.name);
+    .map((row): string => row.name);
 };
 
-const hasTable = (sqlite: Database, tableName: string) => {
+const hasTable = (sqlite: Database, tableName: string): boolean => {
   return sqlite
     .query<SqliteMasterRow, [string]>(`
       SELECT name
@@ -129,7 +129,7 @@ const hasTable = (sqlite: Database, tableName: string) => {
     .get(tableName) !== null;
 };
 
-const addGoodsPriceColumnIfMissing = (sqlite: Database) => {
+const addGoodsPriceColumnIfMissing = (sqlite: Database): void => {
   if (!hasTable(sqlite, 'goods')) {
     return;
   }
@@ -170,7 +170,7 @@ const knownGoodsInternalNameMappings = [
   ['Полин', 'wormwood'],
 ] as const;
 
-const normalizeKnownGoodsInternalNames = (sqlite: Database) => {
+const normalizeKnownGoodsInternalNames = (sqlite: Database): void => {
   for (const [externalName, internalName] of knownGoodsInternalNameMappings) {
     sqlite
       .query<[], [string, string]>(`
@@ -188,7 +188,7 @@ const normalizeKnownGoodsInternalNames = (sqlite: Database) => {
   }
 };
 
-const repairGoodsIdentityColumn = (sqlite: Database) => {
+const repairGoodsIdentityColumn = (sqlite: Database): void => {
   if (!hasTable(sqlite, 'goods')) {
     return;
   }
@@ -210,7 +210,7 @@ const repairGoodsIdentityColumn = (sqlite: Database) => {
   }
 };
 
-const repairGoodsCatalogTables = (sqlite: Database) => {
+const repairGoodsCatalogTables = (sqlite: Database): void => {
   if (hasTable(sqlite, 'goods_catalog')) {
     const columns = new Set(getTableColumns(sqlite, 'goods_catalog'));
 
@@ -291,7 +291,7 @@ const repairGoodsCatalogTables = (sqlite: Database) => {
   }
 };
 
-const repairMessageSchedulerSchema = (sqlite: Database) => {
+const repairMessageSchedulerSchema = (sqlite: Database): void => {
   if (!hasTable(sqlite, 'outgoing_messages')) return;
   const columns = new Set(getTableColumns(sqlite, 'outgoing_messages'));
   const additions = [
@@ -321,14 +321,14 @@ const repairMessageSchedulerSchema = (sqlite: Database) => {
   `);
 };
 
-export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
+export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database): void {
   const existingTables = new Set(getExistingAppTables(sqlite));
 
   if (existingTables.size === 0) {
     return;
   }
 
-  const missingTables = tableNames.filter((tableName) => !existingTables.has(tableName));
+  const missingTables = tableNames.filter((tableName): boolean => !existingTables.has(tableName));
 
   if (missingTables.length > 0) {
     throw new Error(
@@ -338,12 +338,12 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
     );
   }
 
-  const missingColumns = tableNames.flatMap((tableName) => {
+  const missingColumns = tableNames.flatMap((tableName): string[] => {
     const columns = new Set(getColumns(sqlite, tableName));
 
     return currentSchema[tableName]
-      .filter((columnName) => !columns.has(columnName))
-      .map((columnName) => `${tableName}.${columnName}`);
+      .filter((columnName): boolean => !columns.has(columnName))
+      .map((columnName): string => `${tableName}.${columnName}`);
   });
 
   if (missingColumns.length > 0) {
@@ -355,7 +355,7 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
   }
 
   const indexes = new Set(getIndexes(sqlite));
-  const missingIndexes = currentIndexes.filter((indexName) => !indexes.has(indexName));
+  const missingIndexes = currentIndexes.filter((indexName): boolean => !indexes.has(indexName));
 
   if (missingIndexes.length > 0) {
     throw new Error(
@@ -366,7 +366,7 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database) {
   }
 }
 
-export function runDatabaseMigrations(db: AppDatabase) {
+export function runDatabaseMigrations(db: AppDatabase): void {
   addGoodsPriceColumnIfMissing(db.$client);
   repairGoodsIdentityColumn(db.$client);
   repairGoodsCatalogTables(db.$client);

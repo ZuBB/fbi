@@ -20,7 +20,7 @@ type HandlersDispatcherOptions = {
 export class HandlersDispatcher {
   constructor(private readonly options: HandlersDispatcherOptions) {}
 
-  async process(data: MessageEventEnvelope) {
+  async process(data: MessageEventEnvelope): Promise<void> {
     this.options.hooks?.onReceived?.();
 
     let current: MessageEventEnvelope | null = data;

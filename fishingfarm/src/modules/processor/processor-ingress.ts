@@ -4,13 +4,13 @@ import type { IncomingIrcMessageJobData } from '../../shared/protocol/chatter.js
 const getRawTagString = (
   tags: Record<string, unknown>,
   key: string,
-) => {
+): string | null => {
   const value = tags[key];
 
   return typeof value === 'string' && value.trim() ? value : null;
 };
 
-const getSentAt = (tags: Record<string, unknown>) => {
+const getSentAt = (tags: Record<string, unknown>): string => {
   const sentAt = getRawTagString(tags, 'tmi-sent-ts');
   const timestamp = sentAt ? Number(sentAt) : NaN;
 
@@ -19,7 +19,7 @@ const getSentAt = (tags: Record<string, unknown>) => {
     : new Date().toISOString();
 };
 
-const getAuthor = (tags: Record<string, unknown>) => {
+const getAuthor = (tags: Record<string, unknown>): string => {
   const displayName = getRawTagString(tags, 'display-name');
   const username = getRawTagString(tags, 'username');
   return displayName ?? username ?? '';

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { closeDatabase, createDrizzleDatabase, type AppDatabase } from '../client.js';
 import { runDatabaseMigrations } from '../migrate.js';
 
-const hasTable = (sqlite: Database, tableName: string) => {
+const hasTable = (sqlite: Database, tableName: string): boolean => {
   return sqlite
     .query<{ name: string }, [string]>(`
       SELECT name
@@ -15,24 +15,24 @@ const hasTable = (sqlite: Database, tableName: string) => {
     .get(tableName) !== null;
 };
 
-const getColumnNames = (sqlite: Database, tableName: string) => {
+const getColumnNames = (sqlite: Database, tableName: string): string[] => {
   return sqlite
     .query<{ name: string }, []>(`PRAGMA table_info(${tableName})`)
     .all()
-    .map((row) => row.name);
+    .map((row): string => row.name);
 };
 
-describe('runDatabaseMigrations', () => {
+describe('runDatabaseMigrations', (): void => {
   let db: AppDatabase | null = null;
 
-  afterEach(() => {
+  afterEach((): void => {
     if (db) {
       closeDatabase(db);
       db = null;
     }
   });
 
-  test('creates the current schema for a clean database', () => {
+  test('creates the current schema for a clean database', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
 
     runDatabaseMigrations(db);
@@ -74,7 +74,7 @@ describe('runDatabaseMigrations', () => {
     ).toBe('Затонулий корабель');
   });
 
-  test('preserves current-schema app tables and removes old schema_migrations', () => {
+  test('preserves current-schema app tables and removes old schema_migrations', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
     db.$client.run('DROP TABLE __drizzle_migrations');
@@ -92,7 +92,7 @@ describe('runDatabaseMigrations', () => {
     expect(hasTable(db.$client, 'schema_migrations')).toBe(false);
   });
 
-  test('repairs goods table created before price and internal_name existed', () => {
+  test('repairs goods table created before price and internal_name existed', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     db.$client.run(`
       CREATE TABLE goods (
@@ -125,7 +125,7 @@ describe('runDatabaseMigrations', () => {
     ).toEqual({ internal_name: 'mushroom' });
   });
 
-  test('seeds goods catalog and reviewed candidate rows', () => {
+  test('seeds goods catalog and reviewed candidate rows', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
 
     runDatabaseMigrations(db);
@@ -198,7 +198,7 @@ describe('runDatabaseMigrations', () => {
     ]);
   });
 
-  test('repairs goods catalog tables created before id and first_seen_in existed', () => {
+  test('repairs goods catalog tables created before id and first_seen_in existed', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     db.$client.run(`
       CREATE TABLE goods_catalog (
@@ -251,7 +251,7 @@ describe('runDatabaseMigrations', () => {
     });
   });
 
-  test('repairs outgoing messages created before skip_command_sending existed', () => {
+  test('repairs outgoing messages created before skip_command_sending existed', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
     db.$client.run('ALTER TABLE outgoing_messages DROP COLUMN skip_command_sending');
@@ -267,11 +267,11 @@ describe('runDatabaseMigrations', () => {
         []
       >('PRAGMA table_info(outgoing_messages)')
       .all()
-      .find(({ name }) => name === 'skip_command_sending');
+      .find(({ name }): boolean => name === 'skip_command_sending');
     expect(column).toMatchObject({ notnull: 1, dflt_value: '0' });
   });
 
-  test('rejects an older partial custom schema', () => {
+  test('rejects an older partial custom schema', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     db.$client.run(`
       CREATE TABLE states (
@@ -282,7 +282,7 @@ describe('runDatabaseMigrations', () => {
       )
     `);
 
-    expect(() => runDatabaseMigrations(db!)).toThrow(
+    expect((): void => runDatabaseMigrations(db!)).toThrow(
       /SQLite schema is older than the Drizzle baseline/,
     );
   });

@@ -16,7 +16,7 @@ export type UnknownGoodsCatalogCandidate = RawGoodsIdentity & {
 const LEADING_ICON_REGEX =
   /^(?<icon>(?:\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*)+)/u;
 
-export const normalizeGoodsText = (value: string) => {
+export const normalizeGoodsText = (value: string): string | null => {
   const normalized = value.trim().replace(/\s+/gu, ' ');
 
   return normalized.length > 0 ? normalized : null;
@@ -48,19 +48,19 @@ export const parseRawGoodsIdentity = (label: string): RawGoodsIdentity => {
   };
 };
 
-const matchesExternalName = (entry: GoodsCatalogEntry, externalName: string) => {
+const matchesExternalName = (entry: GoodsCatalogEntry, externalName: string): boolean => {
   return normalizeGoodsText(entry.externalName ?? '') === externalName;
 };
 
 export const resolveGoodsInternalName = (
   identity: RawGoodsIdentity,
   catalog: GoodsCatalogEntry[],
-) => {
+): string | null => {
   const { icon, externalName } = identity;
 
   if (icon && externalName) {
     const exactMatch = catalog.find(
-      (entry) =>
+      (entry): boolean =>
         entry.icon === icon && matchesExternalName(entry, externalName),
     );
 
@@ -70,7 +70,7 @@ export const resolveGoodsInternalName = (
   }
 
   if (externalName) {
-    const externalNameMatches = catalog.filter((entry) =>
+    const externalNameMatches = catalog.filter((entry): boolean =>
       matchesExternalName(entry, externalName),
     );
 
@@ -80,7 +80,7 @@ export const resolveGoodsInternalName = (
   }
 
   if (icon) {
-    const iconMatches = catalog.filter((entry) => entry.icon === icon);
+    const iconMatches = catalog.filter((entry): boolean => entry.icon === icon);
 
     if (iconMatches.length === 1) {
       return iconMatches[0].internalName;
@@ -98,7 +98,7 @@ export const resolveGoodsInternalName = (
 export const createGoodsCandidateKey = (
   messageType: string,
   candidate: UnknownGoodsCatalogCandidate,
-) => {
+): string => {
   const normalizedRawSegment = normalizeGoodsText(candidate.rawSegment) ?? '';
   const hasParsedIdentity = Boolean(candidate.icon || candidate.externalName);
   const candidateKey = hasParsedIdentity

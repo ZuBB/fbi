@@ -111,8 +111,8 @@ const MIN_SEND_INTERVAL_MS = 2_000;
 const CONSECUTIVE_DUPLICATE_INTERVAL_MS = 30_000;
 const RECONSIDERATION_HORIZON_MS = 15 * 60 * 1_000;
 
-const toIso = (timeMs: number) => new Date(timeMs).toISOString();
-const parseOutgoingId = (id: SchedulerId) => {
+const toIso = (timeMs: number): string => new Date(timeMs).toISOString();
+const parseOutgoingId = (id: SchedulerId): number | null => {
   if (!id.startsWith(OUTGOING_ID_PREFIX)) {
     return null;
   }
@@ -145,7 +145,7 @@ function validatePriority(priority: number): asserts priority is OrdinalPriority
   }
 }
 
-const validateDate = (date: Date, label: string) => {
+const validateDate = (date: Date, label: string): void => {
   if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
     throw new Error(`${label} must be a valid Date.`);
   }
@@ -159,24 +159,24 @@ export class MessageScheduler {
   private nextTimedSequence = 1;
 
   readonly urgent = {
-    prependMessageToHead: (message: SchedulerMessageInput) =>
+    prependMessageToHead: (message: SchedulerMessageInput): string =>
       this.enqueueDurable('urgent', message, DEFAULT_PRIORITY, 'head'),
-    appendMessage: (message: SchedulerMessageInput) =>
+    appendMessage: (message: SchedulerMessageInput): string =>
       this.enqueueDurable('urgent', message, DEFAULT_PRIORITY, 'tail'),
-    list: () => this.listDurable('urgent'),
+    list: (): DurableRow[] => this.listDurable('urgent'),
   };
 
   readonly ordinal = {
     appendMessage: (
       message: SchedulerMessageInput,
       priority: OrdinalPriority = DEFAULT_PRIORITY,
-    ) => {
+    ): string => {
       validatePriority(priority);
       return this.enqueueDurable('ordinal', message, priority, 'tail');
     },
-    reprioritize: (id: SchedulerId, priority: OrdinalPriority) =>
+    reprioritize: (id: SchedulerId, priority: OrdinalPriority): boolean =>
       this.reprioritize(id, priority),
-    list: () => this.listDurable('ordinal'),
+    list: (): DurableRow[] => this.listDurable('ordinal'),
   };
 
   readonly timed = {
@@ -184,12 +184,12 @@ export class MessageScheduler {
       message: SchedulerMessageInput,
       options: TimedMessageOptions,
       reconsider: ReconsiderHandler,
-    ) => this.scheduleTimedMessage(message, options, reconsider),
+    ): { id: string; message: ResolvedMessage; schedule: TimedSchedule; nextAt: Date; occurrenceId: string; } => this.scheduleTimedMessage(message, options, reconsider),
     scheduleMessageAfterSeconds: (
       message: SchedulerMessageInput,
       seconds: number,
       reconsider: ReconsiderHandler,
-    ) => {
+    ): { id: string; message: ResolvedMessage; schedule: TimedSchedule; nextAt: Date; occurrenceId: string; } => {
       if (!Number.isInteger(seconds) || seconds < 0) {
         throw new Error('Timed schedule delay must be a non-negative integer number of seconds.');
       }
@@ -199,11 +199,11 @@ export class MessageScheduler {
         reconsider,
       );
     },
-    reschedule: (id: SchedulerId, schedule: TimedSchedule) => this.reschedule(id, schedule),
-    cancelSeries: (seriesId: SchedulerId) => this.cancelSeries(seriesId),
-    cancelSeriesByOccurrenceId: (occurrenceId: SchedulerId) =>
+    reschedule: (id: SchedulerId, schedule: TimedSchedule): boolean => this.reschedule(id, schedule),
+    cancelSeries: (seriesId: SchedulerId): RemoveResult => this.cancelSeries(seriesId),
+    cancelSeriesByOccurrenceId: (occurrenceId: SchedulerId): RemoveResult =>
       this.cancelSeriesByOccurrenceId(occurrenceId),
-    list: () => this.listTimed(),
+    list: (): { id: string; message: ResolvedMessage; schedule: TimedSchedule; nextAt: Date; occurrenceId: string; }[] => this.listTimed(),
   };
 
   constructor(
@@ -227,17 +227,17 @@ export class MessageScheduler {
     }
   }
 
-  onChange(listener: () => void) {
+  onChange(listener: () => void): () => boolean {
     this.changeListeners.add(listener);
-    return () => this.changeListeners.delete(listener);
+    return (): boolean => this.changeListeners.delete(listener);
   }
 
-  onSent(listener: (message: ClaimedSchedulerMessage) => void) {
+  onSent(listener: (message: ClaimedSchedulerMessage) => void): () => boolean {
     this.sentListeners.add(listener);
-    return () => this.sentListeners.delete(listener);
+    return (): boolean => this.sentListeners.delete(listener);
   }
 
-  private notifyChange() {
+  private notifyChange(): void {
     for (const listener of this.changeListeners) {
       listener();
     }
@@ -248,7 +248,7 @@ export class MessageScheduler {
     input: SchedulerMessageInput,
     priority: OrdinalPriority,
     position: 'head' | 'tail',
-  ) {
+  ): string {
     const message = resolveMessage(input);
     const status = message.skipCommandSending ? 'skipped' : 'pending';
     const aggregate = this.db.$client
@@ -288,7 +288,7 @@ export class MessageScheduler {
     return `${OUTGOING_ID_PREFIX}${result.id}`;
   }
 
-  private listDurable(backend: 'urgent' | 'ordinal') {
+  private listDurable(backend: 'urgent' | 'ordinal'): DurableRow[] {
     const ordering = backend === 'urgent'
       ? 'queue_position ASC'
       : 'priority ASC, queue_position ASC';
@@ -301,7 +301,7 @@ export class MessageScheduler {
       .all(backend);
   }
 
-  private validateTimedSchedule(id: string, schedule: TimedSchedule) {
+  private validateTimedSchedule(id: string, schedule: TimedSchedule): void {
     if (schedule.type === 'once') {
       validateDate(schedule.at, 'Timed schedule date');
       return;
@@ -321,7 +321,7 @@ export class MessageScheduler {
     input: SchedulerMessageInput,
     options: TimedMessageOptions,
     reconsider: ReconsiderHandler,
-  ) {
+  ): { id: string; message: ResolvedMessage; schedule: TimedSchedule; nextAt: Date; occurrenceId: string; } {
     const schedule = options.schedule;
     const id = options.id ?? `timed:${crypto.randomUUID()}`;
     if (id.startsWith(OUTGOING_ID_PREFIX) || id.startsWith('occ:')) {
@@ -356,7 +356,7 @@ export class MessageScheduler {
     return this.snapshotTimed(definition);
   }
 
-  private snapshotTimed(definition: TimedDefinition) {
+  private snapshotTimed(definition: TimedDefinition): { id: string; message: ResolvedMessage; schedule: TimedSchedule; nextAt: Date; occurrenceId: string; } {
     return {
       id: definition.id,
       message: definition.message,
@@ -366,13 +366,13 @@ export class MessageScheduler {
     };
   }
 
-  private listTimed() {
+  private listTimed(): { id: string; message: ResolvedMessage; schedule: TimedSchedule; nextAt: Date; occurrenceId: string; }[] {
     return [...this.timedDefinitions.values()]
-      .toSorted((a, b) => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence)
-      .map((definition) => this.snapshotTimed(definition));
+      .toSorted((a, b): number => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence)
+      .map((definition): { id: string; message: ResolvedMessage; schedule: TimedSchedule; nextAt: Date; occurrenceId: string; } => this.snapshotTimed(definition));
   }
 
-  private reschedule(id: SchedulerId, schedule: TimedSchedule) {
+  private reschedule(id: SchedulerId, schedule: TimedSchedule): boolean {
     const definition = this.timedDefinitions.get(id);
     if (!definition) return false;
     if (schedule.type === 'once') validateDate(schedule.at, 'Timed schedule date');
@@ -395,17 +395,17 @@ export class MessageScheduler {
     return true;
   }
 
-  private occurrenceId(definition: TimedDefinition) {
+  private occurrenceId(definition: TimedDefinition): string {
     return `occ:${definition.id}:${definition.nextAtMs}`;
   }
 
-  private seriesIdFromOccurrence(occurrenceId: string) {
+  private seriesIdFromOccurrence(occurrenceId: string): string | null {
     if (!occurrenceId.startsWith('occ:')) return null;
     const lastSeparator = occurrenceId.lastIndexOf(':');
     return lastSeparator > 4 ? occurrenceId.slice(4, lastSeparator) : null;
   }
 
-  private isSeriesCancelled(id: string) {
+  private isSeriesCancelled(id: string): boolean {
     const row = this.db.$client
       .query<{ cancelled_at: string | null }, [string]>(`
         SELECT cancelled_at FROM timed_series_state WHERE series_id = ?1
@@ -414,7 +414,7 @@ export class MessageScheduler {
     return row?.cancelled_at != null;
   }
 
-  private getSeriesCursor(id: string) {
+  private getSeriesCursor(id: string): number | null {
     const value = this.db.$client
       .query<{ last_processed_at: string | null }, [string]>(`
         SELECT last_processed_at FROM timed_series_state WHERE series_id = ?1
@@ -425,7 +425,7 @@ export class MessageScheduler {
     return Number.isFinite(timeMs) ? timeMs : null;
   }
 
-  private setSeriesCursor(id: string, timeMs: number) {
+  private setSeriesCursor(id: string, timeMs: number): void {
     this.db.$client.query<unknown, [string, string]>(`
       INSERT INTO timed_series_state (series_id, last_processed_at, updated_at)
       VALUES (?1, ?2, CURRENT_TIMESTAMP)
@@ -447,7 +447,7 @@ export class MessageScheduler {
       .get(seriesId);
     if (!definition && !persisted) return 'not-found';
     const now = toIso(this.nowMs());
-    this.db.$client.transaction(() => {
+    this.db.$client.transaction((): void => {
       this.db.$client.query<unknown, [string, string]>(`
         INSERT INTO timed_series_state (series_id, cancelled_at, updated_at)
         VALUES (?1, ?2, CURRENT_TIMESTAMP)
@@ -467,7 +467,7 @@ export class MessageScheduler {
     return 'removed';
   }
 
-  private cancelSeriesByOccurrenceId(occurrenceId: string) {
+  private cancelSeriesByOccurrenceId(occurrenceId: string): RemoveResult {
     const row = this.db.$client
       .query<{ origin_series_id: string | null }, [string]>(`
         SELECT origin_series_id FROM outgoing_messages WHERE origin_occurrence_id = ?1 LIMIT 1
@@ -505,7 +505,7 @@ export class MessageScheduler {
     return 'not-found';
   }
 
-  private reprioritize(id: SchedulerId, priority: OrdinalPriority) {
+  private reprioritize(id: SchedulerId, priority: OrdinalPriority): boolean {
     validatePriority(priority);
     const outgoingId = parseOutgoingId(id);
     if (!outgoingId) return false;
@@ -517,12 +517,12 @@ export class MessageScheduler {
     return result.changes > 0;
   }
 
-  pause(reason: string) {
+  pause(reason: string): void {
     this.pausedReasons.set(reason, null);
     this.notifyChange();
   }
 
-  async pauseUntil(reason: string, until: Date) {
+  async pauseUntil(reason: string, until: Date): Promise<void> {
     validateDate(until, 'Pause deadline');
     this.pausedReasons.set(reason, until.getTime());
     if (reason === 'ban') this.setState('ban_until', until.toISOString());
@@ -530,7 +530,7 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
-  async resume(reason: string) {
+  async resume(reason: string): Promise<void> {
     const blockedUntil = this.pausedReasons.get(reason);
     await this.reconsiderDue(reason === 'maintenance' ? 'maintenance' : 'ban', blockedUntil ?? undefined);
     this.pausedReasons.delete(reason);
@@ -538,14 +538,14 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
-  getPauseState() {
-    return [...this.pausedReasons.entries()].map(([reason, deadline]) => ({
+  getPauseState(): { reason: string; until: Date | null; }[] {
+    return [...this.pausedReasons.entries()].map(([reason, deadline]): { reason: string; until: Date | null; } => ({
       reason,
       until: deadline === null ? null : new Date(deadline),
     }));
   }
 
-  private async resumeExpiredPauses() {
+  private async resumeExpiredPauses(): Promise<void> {
     const now = this.nowMs();
     for (const [reason, deadline] of this.pausedReasons) {
       if (deadline !== null && deadline <= now) {
@@ -556,7 +556,7 @@ export class MessageScheduler {
     }
   }
 
-  private isPaused() {
+  private isPaused(): boolean {
     return this.pausedReasons.size > 0;
   }
 
@@ -592,7 +592,7 @@ export class MessageScheduler {
     throw new Error('Scheduler duplicate rejection guard exceeded.');
   }
 
-  millisecondsUntilNextAttempt() {
+  millisecondsUntilNextAttempt(): number {
     const lastAttemptAt = this.getState('last_attempt_at');
     if (!lastAttemptAt) return 0;
     const parsed = Date.parse(lastAttemptAt);
@@ -601,18 +601,18 @@ export class MessageScheduler {
       : 0;
   }
 
-  nextTimedDelayMs() {
+  nextTimedDelayMs(): number | null {
     const next = this.listTimed()[0]?.nextAt.getTime();
     return next === undefined ? null : Math.max(0, next - this.nowMs());
   }
 
-  private getDueTimed(now: number) {
+  private getDueTimed(now: number): TimedDefinition {
     return [...this.timedDefinitions.values()]
-      .filter((definition) => definition.nextAtMs <= now)
-      .toSorted((a, b) => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence)[0] ?? null;
+      .filter((definition): boolean => definition.nextAtMs <= now)
+      .toSorted((a, b): number => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence)[0] ?? null;
   }
 
-  private async processOlderMissed(now: number) {
+  private async processOlderMissed(now: number): Promise<void> {
     const definitions = [...this.timedDefinitions.values()];
     for (const definition of definitions) {
       if (definition.schedule.type !== 'series') continue;
@@ -631,7 +631,7 @@ export class MessageScheduler {
     }
   }
 
-  private async reconsiderDue(reason: ReconsiderContext['reason'], blockedUntil?: number) {
+  private async reconsiderDue(reason: ReconsiderContext['reason'], blockedUntil?: number): Promise<void> {
     const now = this.nowMs();
     while (true) {
       const definition = this.getDueTimed(now);
@@ -649,9 +649,9 @@ export class MessageScheduler {
     }
   }
 
-  private async reconsiderAll(reason: ReconsiderContext['reason'], blockedUntil?: number) {
+  private async reconsiderAll(reason: ReconsiderContext['reason'], blockedUntil?: number): Promise<void> {
     const definitions = [...this.timedDefinitions.values()]
-      .toSorted((a, b) => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence);
+      .toSorted((a, b): number => a.nextAtMs - b.nextAtMs || a.createdSequence - b.createdSequence);
     for (const definition of definitions) {
       await this.reconsiderTimed(definition, reason, blockedUntil);
     }
@@ -661,7 +661,7 @@ export class MessageScheduler {
     definition: TimedDefinition,
     reason: ReconsiderContext['reason'],
     blockedUntil?: number,
-  ) {
+  ): Promise<void> {
     const scheduledAtMs = definition.nextAtMs;
     const occurrenceId = this.occurrenceId(definition);
     await definition.reconsider({
@@ -679,7 +679,7 @@ export class MessageScheduler {
     }
   }
 
-  private findDurableCandidate(backend: 'urgent' | 'ordinal', now: number) {
+  private findDurableCandidate(backend: 'urgent' | 'ordinal', now: number): DurableRow | null {
     const ordering = backend === 'urgent'
       ? 'queue_position ASC'
       : 'priority ASC, queue_position ASC';
@@ -728,11 +728,11 @@ export class MessageScheduler {
     };
   }
 
-  private recordAttempt() {
+  private recordAttempt(): void {
     this.setState('last_attempt_at', toIso(this.nowMs()));
   }
 
-  private recordSkippedTimed(definition: TimedDefinition) {
+  private recordSkippedTimed(definition: TimedDefinition): void {
     const occurrenceId = this.occurrenceId(definition);
     this.db.$client.query<unknown, [string, string, string, string]>(`
       INSERT INTO outgoing_messages (
@@ -743,7 +743,7 @@ export class MessageScheduler {
     this.advanceTimed(definition);
   }
 
-  private isConsecutiveDuplicate(message: string) {
+  private isConsecutiveDuplicate(message: string): boolean {
     const last = this.db.$client.query<{ message: string; sent_at: string }, []>(`
       SELECT message, sent_at FROM outgoing_messages
       WHERE status = 'sent'
@@ -755,7 +755,7 @@ export class MessageScheduler {
       && this.nowMs() - sentAtMs < CONSECUTIVE_DUPLICATE_INTERVAL_MS;
   }
 
-  private rejectClaim(message: ClaimedSchedulerMessage, reason: string) {
+  private rejectClaim(message: ClaimedSchedulerMessage, reason: string): void {
     const outgoingId = parseOutgoingId(message.id);
     if (outgoingId) {
       this.db.$client.query<unknown, [number, string]>(`
@@ -766,13 +766,13 @@ export class MessageScheduler {
       const seriesId = message.originSeriesId;
       const definition = seriesId
         ? this.timedDefinitions.get(seriesId)
-        : [...this.timedDefinitions.values()].find((value) => this.occurrenceId(value) === message.id);
+        : [...this.timedDefinitions.values()].find((value): boolean => this.occurrenceId(value) === message.id);
       if (definition) this.advanceTimed(definition);
     }
     this.logger.warn('Rejected outgoing scheduler message', { id: message.id, reason });
   }
 
-  markSent(message: ClaimedSchedulerMessage) {
+  markSent(message: ClaimedSchedulerMessage): void {
     const outgoingId = parseOutgoingId(message.id);
     if (outgoingId) {
       this.db.$client.query<unknown, [number, string]>(`
@@ -782,7 +782,7 @@ export class MessageScheduler {
     } else {
       const definition = message.originSeriesId
         ? this.timedDefinitions.get(message.originSeriesId)
-        : [...this.timedDefinitions.values()].find((value) => this.occurrenceId(value) === message.id);
+        : [...this.timedDefinitions.values()].find((value): boolean => this.occurrenceId(value) === message.id);
       if (definition) this.advanceTimed(definition);
       this.db.$client.query<unknown, [string, string, number, number, string | null, string | null, string]>(`
         INSERT INTO outgoing_messages (
@@ -804,7 +804,7 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
-  markFailed(message: ClaimedSchedulerMessage, error: string) {
+  markFailed(message: ClaimedSchedulerMessage, error: string): void {
     const outgoingId = parseOutgoingId(message.id);
     if (outgoingId) {
       if (message.attemptCount >= 3) {
@@ -822,7 +822,7 @@ export class MessageScheduler {
     } else {
       const definition = message.originSeriesId
         ? this.timedDefinitions.get(message.originSeriesId)
-        : [...this.timedDefinitions.values()].find((value) => this.occurrenceId(value) === message.id);
+        : [...this.timedDefinitions.values()].find((value): boolean => this.occurrenceId(value) === message.id);
       if (definition) {
         const retryId = this.urgent.appendMessage({
           ...definition.message,
@@ -843,7 +843,7 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
-  markDeliveryUnknown(message: ClaimedSchedulerMessage, error: string) {
+  markDeliveryUnknown(message: ClaimedSchedulerMessage, error: string): void {
     const outgoingId = parseOutgoingId(message.id);
     if (outgoingId) {
       this.db.$client.query<unknown, [number, string]>(`
@@ -854,7 +854,7 @@ export class MessageScheduler {
       const definition = message.originSeriesId
         ? this.timedDefinitions.get(message.originSeriesId)
         : [...this.timedDefinitions.values()].find(
-          (value) => this.occurrenceId(value) === message.id,
+          (value): boolean => this.occurrenceId(value) === message.id,
         );
       this.db.$client.query<unknown, [string, string, string | null, string | null, string, string]>(`
         INSERT INTO outgoing_messages (
@@ -876,7 +876,7 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
-  releaseClaim(message: ClaimedSchedulerMessage, reason: string) {
+  releaseClaim(message: ClaimedSchedulerMessage, reason: string): void {
     const outgoingId = parseOutgoingId(message.id);
     if (outgoingId) {
       this.db.$client.query<unknown, [number, string]>(`
@@ -889,7 +889,7 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
-  retryDeliveryUnknown(id: SchedulerId) {
+  retryDeliveryUnknown(id: SchedulerId): boolean {
     const outgoingId = parseOutgoingId(id);
     if (!outgoingId) return false;
     const result = this.db.$client.query<unknown, [number]>(`
@@ -901,7 +901,7 @@ export class MessageScheduler {
     return result.changes > 0;
   }
 
-  private advanceTimed(definition: TimedDefinition) {
+  private advanceTimed(definition: TimedDefinition): void {
     const processedAtMs = definition.nextAtMs;
     if (definition.schedule.type === 'once') {
       this.timedDefinitions.delete(definition.id);
@@ -916,7 +916,7 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
-  list() {
+  list(): { urgent: DurableRow[]; timed: { id: string; message: ResolvedMessage; schedule: TimedSchedule; nextAt: Date; occurrenceId: string; }[]; ordinal: DurableRow[]; paused: { reason: string; until: Date | null; }[]; } {
     return {
       urgent: this.urgent.list(),
       timed: this.timed.list(),
@@ -933,13 +933,13 @@ export class MessageScheduler {
       ...(paused.length > 0 ? ['paused'] : []),
       ...(remainingMs > 0 ? ['throttled'] : []),
     ];
-    const urgent = this.urgent.list().map((row, index) => this.inspectDurableRow(
+    const urgent = this.urgent.list().map((row, index): SchedulerInspectionEntry => this.inspectDurableRow(
       row,
       index,
       now,
       globallyBlocked,
     ));
-    const timed = this.listTimed().map((entry, index) => ({
+    const timed = this.listTimed().map((entry, index): { id: string; backend: "timed"; message: string; position: number; scheduledAt: Date; eligibleAt: Date; originOccurrenceId: string; originSeriesId: string | undefined; blockedBy: string[]; } => ({
       id: entry.occurrenceId,
       backend: 'timed' as const,
       message: entry.message.message,
@@ -954,25 +954,25 @@ export class MessageScheduler {
         ...(urgent.length > 0 && entry.nextAt.getTime() <= now ? ['urgent-precedence'] : []),
       ],
     }));
-    const ordinal = this.ordinal.list().map((row, index) => this.inspectDurableRow(
+    const ordinal = this.ordinal.list().map((row, index): SchedulerInspectionEntry => this.inspectDurableRow(
       row,
       index,
       now,
       [
         ...globallyBlocked,
         ...(urgent.length > 0 ? ['urgent-precedence'] : []),
-        ...(timed.some((entry) => entry.scheduledAt.getTime() <= now)
+        ...(timed.some((entry): boolean => entry.scheduledAt.getTime() <= now)
           ? ['timed-precedence']
           : []),
       ],
     ));
-    const dueTimed = timed.find((entry) => !entry.blockedBy.includes('not-due'));
+    const dueTimed = timed.find((entry): boolean => !entry.blockedBy.includes('not-due'));
     let nextCandidate: SchedulerInspectionEntry | null = null;
     if (paused.length === 0 && remainingMs === 0) {
-      nextCandidate = urgent.find((entry) => entry.blockedBy.length === 0) ?? null;
+      nextCandidate = urgent.find((entry): boolean => entry.blockedBy.length === 0) ?? null;
       if (!nextCandidate && dueTimed?.blockedBy.length === 0) nextCandidate = dueTimed;
       if (!nextCandidate) {
-        nextCandidate = ordinal.find((entry) => entry.blockedBy.length === 0) ?? null;
+        nextCandidate = ordinal.find((entry): boolean => entry.blockedBy.length === 0) ?? null;
       }
     }
 
@@ -1013,13 +1013,13 @@ export class MessageScheduler {
     };
   }
 
-  private getState(key: string) {
+  private getState(key: string): string | null {
     return this.db.$client.query<{ value: string }, [string]>(`
       SELECT value FROM message_scheduler_state WHERE key = ?1
     `).get(key)?.value ?? null;
   }
 
-  private setState(key: string, value: string) {
+  private setState(key: string, value: string): void {
     this.db.$client.query<unknown, [string, string]>(`
       INSERT INTO message_scheduler_state (key, value, updated_at)
       VALUES (?1, ?2, CURRENT_TIMESTAMP)
@@ -1027,7 +1027,7 @@ export class MessageScheduler {
     `).run(key, value);
   }
 
-  private deleteState(key: string) {
+  private deleteState(key: string): void {
     this.db.$client.query<unknown, [string]>('DELETE FROM message_scheduler_state WHERE key = ?1').run(key);
   }
 }

@@ -32,19 +32,19 @@ type RuntimeServiceFactory = {
 const createServiceFactories = (): RuntimeServiceFactory[] => [
   {
     name: 'token manager',
-    create: (db) => createTokenManagerService({ db, logger: createLogger('AUTH') }),
+    create: (db): { start(): Promise<void>; stop(): Promise<void>; } => createTokenManagerService({ db, logger: createLogger('AUTH') }),
   },
   {
     name: 'processor',
-    create: (db, scheduler) => createProcessorService({ db, logger: createLogger('PROC'), scheduler }),
+    create: (db, scheduler): { start(): Promise<void>; stop(): Promise<void>; } => createProcessorService({ db, logger: createLogger('PROC'), scheduler }),
   },
   {
     name: 'decider',
-    create: (db, scheduler) => createDeciderService({ db, logger: createLogger('DECIDER'), scheduler }),
+    create: (db, scheduler): { start(): Promise<void>; stop(): Promise<void>; } => createDeciderService({ db, logger: createLogger('DECIDER'), scheduler }),
   },
   {
     name: 'chatter',
-    create: (db, scheduler) => createChatterService({
+    create: (db, scheduler): { start(): Promise<void>; stop(): Promise<void>; } => createChatterService({
       db,
       logger: createLogger('CHAT'),
       connectionLogger: runtimeConfig.logs.chatConnectionEnabled
@@ -60,12 +60,12 @@ const createServiceFactories = (): RuntimeServiceFactory[] => [
   },
   {
     name: 'control websocket',
-    create: (_db, scheduler) =>
+    create: (_db, scheduler): ServiceLifecycle =>
       createControlService({ logger: createLogger(runtimeConfig.main.name), scheduler }),
   },
 ];
 
-const stopServices = async (services: RuntimeService[]) => {
+const stopServices = async (services: RuntimeService[]): Promise<void> => {
   for (const { name, service } of [...services].toReversed()) {
     try {
       logger.info(`Stopping service: ${name}`);
@@ -77,7 +77,7 @@ const stopServices = async (services: RuntimeService[]) => {
   }
 };
 
-export async function bootstrapUnifiedRuntime() {
+export async function bootstrapUnifiedRuntime(): Promise<void> {
   logger.info('Using sqlite db', runtimeConfig.sqlite.relpath);
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
 
@@ -93,7 +93,7 @@ export async function bootstrapUnifiedRuntime() {
   const scheduler = new MessageScheduler(db, createLogger('SCHEDULER'));
   let shuttingDown = false;
 
-  const shutdown = async (signal: string, exitCode = 0) => {
+  const shutdown = async (signal: string, exitCode = 0): Promise<void> => {
     if (shuttingDown) {
       return;
     }
@@ -140,10 +140,10 @@ export async function bootstrapUnifiedRuntime() {
     return;
   }
 
-  process.once('SIGINT', () => void shutdown('SIGINT'));
-  process.once('SIGTERM', () => void shutdown('SIGTERM'));
-  process.once('SIGHUP', () => void shutdown('SIGHUP'));
-  process.once('SIGUSR2', () => void shutdown('SIGUSR2'));
+  process.once('SIGINT', (): undefined => void shutdown('SIGINT'));
+  process.once('SIGTERM', (): undefined => void shutdown('SIGTERM'));
+  process.once('SIGHUP', (): undefined => void shutdown('SIGHUP'));
+  process.once('SIGUSR2', (): undefined => void shutdown('SIGUSR2'));
 
   logger.info('Unified fishingfarm runtime started');
 }

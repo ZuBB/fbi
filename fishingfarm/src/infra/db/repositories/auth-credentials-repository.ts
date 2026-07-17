@@ -13,7 +13,7 @@ type CredentialLookup = {
 export class AuthCredentialsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async findCredential({ provider, userId, purpose }: CredentialLookup) {
+  async findCredential({ provider, userId, purpose }: CredentialLookup): Promise<{ id: number; provider: string; purpose: string; username: string; user_id: string; access_token: string; refresh_token: string; expires_at: string; scopes: string; created_at: string; updated_at: string; }> {
     const [row] = await this.db
       .select()
       .from(authCredentials)
@@ -29,7 +29,7 @@ export class AuthCredentialsRepository {
     return row ?? null;
   }
 
-  async upsertCredential(row: UpsertAuthCredentialRow) {
+  async upsertCredential(row: UpsertAuthCredentialRow): Promise<void> {
     await this.db
       .insert(authCredentials)
       .values(row)

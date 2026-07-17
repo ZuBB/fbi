@@ -32,7 +32,7 @@ const parseAnswers = (answers: string): FishingPoliceQuestionAnswer[] => {
 export class FishingPoliceQuestionsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async createQuestion(row: NewFishingPoliceQuestionRow) {
+  async createQuestion(row: NewFishingPoliceQuestionRow): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }> {
     await this.db
       .insert(fishingPoliceQuestions)
       .values({
@@ -54,7 +54,7 @@ export class FishingPoliceQuestionsRepository {
     return created;
   }
 
-  async findQuestionById(id: number) {
+  async findQuestionById(id: number): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }> {
     const [row] = await this.db
       .select()
       .from(fishingPoliceQuestions)
@@ -64,7 +64,7 @@ export class FishingPoliceQuestionsRepository {
     return row ?? null;
   }
 
-  async findQuestionByMessageId(messageId: string) {
+  async findQuestionByMessageId(messageId: string): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }> {
     const [row] = await this.db
       .select()
       .from(fishingPoliceQuestions)
@@ -74,7 +74,7 @@ export class FishingPoliceQuestionsRepository {
     return row ?? null;
   }
 
-  async findLatestPendingQuestionForAddressee(addressee: string) {
+  async findLatestPendingQuestionForAddressee(addressee: string): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }> {
     const [row] = await this.db
       .select()
       .from(fishingPoliceQuestions)
@@ -93,7 +93,7 @@ export class FishingPoliceQuestionsRepository {
   async appendAnswerAttempt(
     questionId: number,
     attempt: FishingPoliceQuestionAnswer,
-  ) {
+  ): Promise<FishingPoliceQuestionAnswer> {
     const question = await this.findQuestionById(questionId);
 
     if (!question) {
@@ -111,7 +111,7 @@ export class FishingPoliceQuestionsRepository {
     return attempt;
   }
 
-  async markSentAttemptRejected(questionId: number, sentAt: string) {
+  async markSentAttemptRejected(questionId: number, sentAt: string): Promise<boolean> {
     const question = await this.findQuestionById(questionId);
 
     if (!question || question.status !== 'pending') {
@@ -119,7 +119,7 @@ export class FishingPoliceQuestionsRepository {
     }
 
     const answers = parseAnswers(question.answers);
-    const index = answers.findLastIndex((answer) => {
+    const index = answers.findLastIndex((answer): boolean => {
       return answer.status === 'sent' && answer.sentAt === sentAt;
     });
 
@@ -140,7 +140,7 @@ export class FishingPoliceQuestionsRepository {
     return true;
   }
 
-  async markLatestSentAttemptRejected(questionId: number) {
+  async markLatestSentAttemptRejected(questionId: number): Promise<boolean> {
     const question = await this.findQuestionById(questionId);
 
     if (!question || question.status !== 'pending') {
@@ -148,7 +148,7 @@ export class FishingPoliceQuestionsRepository {
     }
 
     const answers = parseAnswers(question.answers);
-    const index = answers.findLastIndex((answer) => answer.status === 'sent');
+    const index = answers.findLastIndex((answer): boolean => answer.status === 'sent');
 
     if (index === -1) {
       return false;
@@ -167,7 +167,7 @@ export class FishingPoliceQuestionsRepository {
     return true;
   }
 
-  async markQueuedAttemptSent(outgoingMessageId: string, sentAt: string) {
+  async markQueuedAttemptSent(outgoingMessageId: string, sentAt: string): Promise<{ question: { id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }; answer: FishingPoliceQuestionAnswer; } | null> {
     const rows = await this.db
       .select()
       .from(fishingPoliceQuestions)
@@ -175,7 +175,7 @@ export class FishingPoliceQuestionsRepository {
 
     for (const question of rows) {
       const answers = parseAnswers(question.answers);
-      const index = answers.findIndex((answer) => {
+      const index = answers.findIndex((answer): boolean => {
         return answer.status === 'queued' && answer.outgoingMessageId === outgoingMessageId;
       });
       if (index === -1) continue;
@@ -193,7 +193,7 @@ export class FishingPoliceQuestionsRepository {
   async markLatestPendingQuestionAnsweredForAddressee(
     addressee: string,
     closedAt: string,
-  ) {
+  ): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; } | null> {
     const question = await this.findLatestPendingQuestionForAddressee(addressee);
 
     if (!question) {
@@ -216,7 +216,7 @@ export class FishingPoliceQuestionsRepository {
     return this.findQuestionById(question.id);
   }
 
-  async markFailed(questionId: number, closedAt: string) {
+  async markFailed(questionId: number, closedAt: string): Promise<void> {
     await this.db
       .update(fishingPoliceQuestions)
       .set({
@@ -231,7 +231,7 @@ export class FishingPoliceQuestionsRepository {
       );
   }
 
-  async markExpiredPendingQuestionsFailed(now: string) {
+  async markExpiredPendingQuestionsFailed(now: string): Promise<number> {
     return this.db
       .update(fishingPoliceQuestions)
       .set({
@@ -247,7 +247,7 @@ export class FishingPoliceQuestionsRepository {
       .run().changes;
   }
 
-  parseAnswers(row: FishingPoliceQuestionRow) {
+  parseAnswers(row: FishingPoliceQuestionRow): FishingPoliceQuestionAnswer[] {
     return parseAnswers(row.answers);
   }
 }

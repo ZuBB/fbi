@@ -20,7 +20,7 @@ const createMessageEvent = (overrides: {
   display?: string;
   message?: string;
   tags?: Record<string, unknown>;
-} = {}) => ({
+} = {}): { channel: Channel; message: { id: string; text: string; }; tags: Record<string, unknown>; user: { login: string; display: string; }; } => ({
   channel: overrides.channel ?? new Channel('123', 'HomkasFishingBot'),
   message: {
     id: overrides.id ?? 'message-1',
@@ -36,8 +36,8 @@ const createMessageEvent = (overrides: {
   },
 });
 
-describe('isCurrentSendAttempt', () => {
-  test('requires the same client, generation, and ready state', () => {
+describe('isCurrentSendAttempt', (): void => {
+  test('requires the same client, generation, and ready state', (): void => {
     const client = { connectionStatus: { generation: 4 } } as never;
     const other = { connectionStatus: { generation: 4 } } as never;
     expect(isCurrentSendAttempt(client, client, 4, true)).toBe(true);
@@ -47,13 +47,13 @@ describe('isCurrentSendAttempt', () => {
   });
 });
 
-describe('connection diagnostics', () => {
-  test('reports wall-clock suspension gaps', () => {
+describe('connection diagnostics', (): void => {
+  test('reports wall-clock suspension gaps', (): void => {
     expect(calculateTimerGap(15_000, 15_000)).toBe(0);
     expect(calculateTimerGap(1_050_000, 15_000)).toBe(1_035_000);
   });
 
-  test('extracts safe socket event fields without arbitrary payloads', () => {
+  test('extracts safe socket event fields without arbitrary payloads', (): void => {
     const event = Object.assign(new Event('error'), {
       message: 'connection ended',
       token: 'must-not-log',
@@ -67,8 +67,8 @@ describe('connection diagnostics', () => {
   });
 });
 
-describe('toIncomingIrcMessage', () => {
-  test('preserves the existing incoming queue contract', () => {
+describe('toIncomingIrcMessage', (): void => {
+  test('preserves the existing incoming queue contract', (): void => {
     const event = createMessageEvent();
 
     expect(toIncomingIrcMessage(event)).toEqual({
@@ -84,7 +84,7 @@ describe('toIncomingIrcMessage', () => {
     });
   });
 
-  test('preserves raw tags while adding processor-compatible identity fields', () => {
+  test('preserves raw tags while adding processor-compatible identity fields', (): void => {
     const tags = { id: 'message-2', custom: { nested: true } };
     const event = createMessageEvent({ id: 'message-2', tags, display: 'Some Viewer' });
 
@@ -95,13 +95,13 @@ describe('toIncomingIrcMessage', () => {
     });
   });
 
-  test('recognizes sender messages case-insensitively', () => {
+  test('recognizes sender messages case-insensitively', (): void => {
     const event = createMessageEvent({ login: 'GazDaZuBB' });
 
     expect(toIncomingIrcMessage(event).self).toBe(true);
   });
 
-  test('provides the identity metadata consumed by processor ingress', () => {
+  test('provides the identity metadata consumed by processor ingress', (): void => {
     const incoming = toIncomingIrcMessage(createMessageEvent({
       id: 'message-3',
       login: 'viewer',
@@ -116,13 +116,13 @@ describe('toIncomingIrcMessage', () => {
   });
 });
 
-describe('toChatterConnectionState', () => {
-  test('requires expected channel membership before transport readiness is send-ready', () => {
+describe('toChatterConnectionState', (): void => {
+  test('requires expected channel membership before transport readiness is send-ready', (): void => {
     expect(toChatterConnectionState('ready', false)).toBe('joining');
     expect(toChatterConnectionState('ready', true)).toBe('ready');
   });
 
-  test('maps transport lifecycle into application recovery states', () => {
+  test('maps transport lifecycle into application recovery states', (): void => {
     expect(toChatterConnectionState('connecting', false)).toBe('connecting');
     expect(toChatterConnectionState('authenticating', false)).toBe('authenticating');
     expect(toChatterConnectionState('joining', false)).toBe('joining');
@@ -131,8 +131,8 @@ describe('toChatterConnectionState', () => {
   });
 });
 
-describe('shouldRecoverAfterSendFailure', () => {
-  test('recovers on stale first timeout, repeated timeout, or connection close', () => {
+describe('shouldRecoverAfterSendFailure', (): void => {
+  test('recovers on stale first timeout, repeated timeout, or connection close', (): void => {
     const timeout = new CommandTimeoutError('USERSTATE', '#channel', 1, 5000);
     expect(shouldRecoverAfterSendFailure(timeout, 1, 1000, 30_000, 25_000)).toBe(true);
     expect(shouldRecoverAfterSendFailure(timeout, 2, 29_000, 30_000, 25_000)).toBe(true);
@@ -141,7 +141,7 @@ describe('shouldRecoverAfterSendFailure', () => {
     )).toBe(true);
   });
 
-  test('keeps a freshly healthy first timeout degraded without reconnecting', () => {
+  test('keeps a freshly healthy first timeout degraded without reconnecting', (): void => {
     const timeout = new CommandTimeoutError('USERSTATE', '#channel', 1, 5000);
     expect(shouldRecoverAfterSendFailure(timeout, 1, 29_000, 30_000, 25_000)).toBe(false);
     expect(shouldRecoverAfterSendFailure(new Error('validation'), 3, 0, 30_000, 25_000)).toBe(false);

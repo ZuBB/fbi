@@ -42,13 +42,13 @@ type CreateFishingPoliceQuestionProcessorOptions = {
 
 const ownAddressee = `@${runtimeConfig.chatter.senderUsername}`;
 
-const toIso = (date: Date) => date.toISOString();
+const toIso = (date: Date): string => date.toISOString();
 
-const isExpired = (deadlineAt: string, now: Date) => {
+const isExpired = (deadlineAt: string, now: Date): boolean => {
   return now.getTime() > new Date(deadlineAt).getTime();
 };
 
-const toSafeJobIdPart = (value: string) => value.replace(/[^A-Za-z0-9_-]/g, '-');
+const toSafeJobIdPart = (value: string): string => value.replace(/[^A-Za-z0-9_-]/g, '-');
 
 const isConfirmationJobData = (
   data: OllamaQuestionJobData,
@@ -61,11 +61,11 @@ export function createFishingPoliceQuestionProcessor({
   deterministicAnswerService,
   enqueueOutgoingMessage,
   logger,
-  now = () => new Date(),
+  now = (): Date => new Date(),
   ollamaQuestionQueue,
   questionsRepository,
-}: CreateFishingPoliceQuestionProcessorOptions) {
-  const markFailedIfExpired = async (questionId: number, deadlineAt: string) => {
+}: CreateFishingPoliceQuestionProcessorOptions): (job: JobLike) => Promise<void> {
+  const markFailedIfExpired = async (questionId: number, deadlineAt: string): Promise<boolean> => {
     const currentTime = now();
 
     if (!isExpired(deadlineAt, currentTime)) {
@@ -85,7 +85,7 @@ export function createFishingPoliceQuestionProcessor({
   const enqueueRetry = async (
     question: FishingPoliceQuestionJobData & { questionId: number },
     delay: number,
-  ) => {
+  ): Promise<void> => {
     const timestamp = toSafeJobIdPart(toIso(now()));
 
     await ollamaQuestionQueue.add(
@@ -98,7 +98,7 @@ export function createFishingPoliceQuestionProcessor({
     );
   };
 
-  const handleConfirmationJob = async (data: FishingPoliceConfirmationJobData) => {
+  const handleConfirmationJob = async (data: FishingPoliceConfirmationJobData): Promise<void> => {
     const question = await questionsRepository.findQuestionById(data.questionId);
 
     if (!question || question.status !== 'pending') {
@@ -120,7 +120,7 @@ export function createFishingPoliceQuestionProcessor({
 
     const rejectedAnswerCount = questionsRepository
       .parseAnswers(question)
-      .filter((answer) => answer.status === 'rejected')
+      .filter((answer): boolean => answer.status === 'rejected')
       .length + 1;
     const retryDelayMs = getFishingPoliceRetryDelayMs(rejectedAnswerCount);
 
@@ -145,7 +145,7 @@ export function createFishingPoliceQuestionProcessor({
   const resolveQuestionAnswer = async (
     question: string,
     rejectedAnswers: string[],
-  ) => {
+  ): Promise<string> => {
     const deterministicAnswer = await (
       deterministicAnswerService?.answer(question, rejectedAnswers) ?? null
     );
@@ -160,7 +160,7 @@ export function createFishingPoliceQuestionProcessor({
     return answerService.answer(question, rejectedAnswers);
   };
 
-  const handleQuestionJob = async (data: FishingPoliceQuestionJobData) => {
+  const handleQuestionJob = async (data: FishingPoliceQuestionJobData): Promise<void> => {
     const question = data.questionId
       ? await questionsRepository.findQuestionById(data.questionId)
       : await questionsRepository.createQuestion({
@@ -181,8 +181,8 @@ export function createFishingPoliceQuestionProcessor({
 
     const rejectedAnswers = questionsRepository
       .parseAnswers(question)
-      .filter((answer) => answer.status === 'rejected')
-      .map((answer) => answer.answer);
+      .filter((answer): boolean => answer.status === 'rejected')
+      .map((answer): string => answer.answer);
     const answer = await resolveQuestionAnswer(question.question, rejectedAnswers);
 
     if (rejectedAnswers.includes(answer)) {
@@ -243,7 +243,7 @@ export function createFishingPoliceQuestionProcessor({
     });
   };
 
-  return async (job: JobLike) => {
+  return async (job: JobLike): Promise<void> => {
     if (
       job.name === FISHING_POLICE_CONFIRMATION_JOB_NAME ||
       isConfirmationJobData(job.data)

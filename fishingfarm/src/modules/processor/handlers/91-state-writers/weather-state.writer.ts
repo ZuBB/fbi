@@ -5,7 +5,7 @@ type WeatherState = {
   duration?: unknown;
 };
 
-const getValidTill = (changedAt: string, state: WeatherState) => {
+const getValidTill = (changedAt: string, state: WeatherState): string => {
   const durationMinutes = typeof state.duration === 'number' ? state.duration : 0;
 
   return new Date(
@@ -15,7 +15,7 @@ const getValidTill = (changedAt: string, state: WeatherState) => {
 
 export const weatherStateWriter: StateWriter = {
   name: 'weather-state',
-  async write({ data, statesRepository }) {
+  async write({ data, statesRepository }): Promise<boolean> {
     const { meaning } = data.transformedEvent;
 
     if (meaning?.objectType !== BotsMessageType.WEATHER) {

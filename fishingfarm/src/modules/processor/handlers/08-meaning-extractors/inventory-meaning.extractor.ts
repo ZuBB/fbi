@@ -61,14 +61,15 @@ const parseInventoryItem = (
   };
 };
 
-const parseLegacyInventorySegments = (details: string) => {
+const parseLegacyInventorySegments = (details: string): string[] => {
   return details.split('|');
 };
 
-const parseCompactInventorySegments = (details: string) => {
+const parseCompactInventorySegments = (details: string): string[] => {
   return details.split(/\s+/u);
 };
 
+// oxlint-disable-next-line complexity
 export const extractInventoryMeaning = (
   message: string,
   options: ExtractInventoryMeaningOptions = {},
@@ -92,8 +93,8 @@ export const extractInventoryMeaning = (
     ? parseLegacyInventorySegments(details)
     : parseCompactInventorySegments(details)
   )
-    .map((segment) => segment.trim())
-    .filter((segment) => segment.length > 0);
+    .map((segment): string => segment.trim())
+    .filter((segment): boolean => segment.length > 0);
   const items: InventoryItem[] = [];
   const malformedSegments: string[] = [];
 

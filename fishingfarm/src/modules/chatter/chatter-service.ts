@@ -79,7 +79,7 @@ export const shouldRecoverAfterSendFailure = (
   lastActivityAt: number | undefined,
   now: number,
   keepaliveWindowMs: number,
-) => error instanceof ConnectionClosedError
+): boolean => error instanceof ConnectionClosedError
   || (error instanceof CommandTimeoutError
     && (consecutiveTimeouts >= 2
       || lastActivityAt === undefined
@@ -90,23 +90,23 @@ export const isCurrentSendAttempt = (
   currentClient: TmiClient | null,
   capturedGeneration: number,
   ready: boolean,
-) => capturedClient === currentClient
+): boolean => capturedClient === currentClient
   && capturedClient.connectionStatus.generation === capturedGeneration
   && ready;
 
-export const getSocketErrorMetadata = (event: Event) => ({
+export const getSocketErrorMetadata = (event: Event): { type: string; message: string | undefined; errorName: string | undefined; } => ({
   type: event.type,
   message: 'message' in event && typeof event.message === 'string' ? event.message : undefined,
   errorName: 'error' in event && event.error instanceof Error ? event.error.name : undefined,
 });
 
-export const calculateTimerGap = (elapsedMs: number, intervalMs: number) =>
+export const calculateTimerGap = (elapsedMs: number, intervalMs: number): number =>
   Math.max(0, elapsedMs - intervalMs);
 
-const getErrorMessage = (error: unknown) =>
+const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-const disconnectClient = (client: TmiClient) => {
+const disconnectClient = (client: TmiClient): void => {
   client.close();
 };
 
@@ -137,13 +137,13 @@ export function createChatterService({
   scheduler: MessageScheduler;
   connectionLogger?: LoggerInstance;
   messageLogger?: LoggerInstance;
-}, overrides: Partial<ChatterServiceDependencies> = {}) {
+}, overrides: Partial<ChatterServiceDependencies> = {}): { start(): Promise<void>; stop(): Promise<void>; } {
   const repository = new AuthCredentialsRepository(db);
   const buffsRepository = new BuffsRepository(db);
   const dependencies: ChatterServiceDependencies = {
-    createClient: (options) => new Client(options),
+    createClient: (options): Client => new Client(options),
     createIncomingQueue: createChatterIncomingQueue,
-    createTokenProvider: () => new TwitchTokenService({ repository, logger }),
+    createTokenProvider: (): TwitchTokenService => new TwitchTokenService({ repository, logger }),
     now: Date.now,
     setTimeout: globalThis.setTimeout,
     clearTimeout: globalThis.clearTimeout,
@@ -159,7 +159,6 @@ export function createChatterService({
   let joinedExpectedChannel = false;
   let lastInboundAt: number | null = null;
   let lastPongAt: number | null = null;
-  let lastAcknowledgedSendAt: number | null = null;
   let consecutiveAcknowledgementFailures = 0;
   let stopping = false;
   let reconnectWatchdog: ReturnType<typeof setTimeout> | null = null;
@@ -174,7 +173,7 @@ export function createChatterService({
   let stateChangedAt = dependencies.now();
   const seenIncomingMessageIds = new BoundedIdSet(INCOMING_MESSAGE_DEDUPE_LIMIT);
 
-  const setConnectionState = (state: ChatterConnectionState) => {
+  const setConnectionState = (state: ChatterConnectionState): void => {
     if (connectionState === state) return;
     const previous = connectionState;
     const changedAt = dependencies.now();
@@ -191,26 +190,26 @@ export function createChatterService({
     stateChangedAt = changedAt;
   };
 
-  const isReady = () => connectionState === 'ready' && joinedExpectedChannel;
+  const isReady = (): boolean => connectionState === 'ready' && joinedExpectedChannel;
 
-  const clearReconnectWatchdog = () => {
+  const clearReconnectWatchdog = (): void => {
     if (reconnectWatchdog) {
       dependencies.clearTimeout(reconnectWatchdog);
       reconnectWatchdog = null;
     }
   };
 
-  const clearRestartTimer = () => {
+  const clearRestartTimer = (): void => {
     if (replacementRetryTimer) {
       dependencies.clearTimeout(replacementRetryTimer);
       replacementRetryTimer = null;
     }
   };
 
-  const startEventLoopDriftMonitor = () => {
+  const startEventLoopDriftMonitor = (): void => {
     let expectedAt = performance.now() + EVENT_LOOP_DRIFT_INTERVAL_MS;
     let previousWallAt = dependencies.now();
-    eventLoopDriftTimer = dependencies.setInterval(() => {
+    eventLoopDriftTimer = dependencies.setInterval((): void => {
       const now = performance.now();
       const driftMs = Math.max(0, now - expectedAt);
       const wallNow = dependencies.now();
@@ -229,16 +228,17 @@ export function createChatterService({
     }, EVENT_LOOP_DRIFT_INTERVAL_MS);
   };
 
-  const scheduleSender = (delayMs = 0) => {
+  const scheduleSender = (delayMs = 0): void => {
     if (stopping) return;
     if (senderTimer) dependencies.clearTimeout(senderTimer);
-    senderTimer = dependencies.setTimeout(() => {
+    senderTimer = dependencies.setTimeout((): void => {
       senderTimer = null;
       void runSender();
     }, Math.max(0, delayMs));
   };
 
-  const runSender = async () => {
+  // oxlint-disable-next-line complexity
+  const runSender = async (): Promise<void> => {
     if (stopping || senderRunning) return;
     if (!client || !isReady()) {
       scheduleSender(250);
@@ -304,7 +304,6 @@ export function createChatterService({
           generation: sendingGeneration,
           delivery: 'acknowledged',
         });
-        lastAcknowledgedSendAt = dependencies.now();
         consecutiveAcknowledgementFailures = 0;
       } catch (error) {
         if (error instanceof CommandTimeoutError) {
@@ -366,9 +365,9 @@ export function createChatterService({
     }
   };
 
-  const unsubscribeScheduler = scheduler.onChange(() => scheduleSender());
+  const unsubscribeScheduler = scheduler.onChange((): void => scheduleSender());
 
-  const scheduleRestart = (reason: string) => {
+  const scheduleRestart = (reason: string): void => {
     if (stopping || replacementRetryTimer) {
       return;
     }
@@ -376,20 +375,20 @@ export function createChatterService({
       reason,
       delayMs: IRC_RESTART_BASE_DELAY_MS,
     });
-    replacementRetryTimer = dependencies.setTimeout(() => {
+    replacementRetryTimer = dependencies.setTimeout((): void => {
       replacementRetryTimer = null;
       void recover(reason, true);
     }, IRC_RESTART_BASE_DELAY_MS);
   };
 
-  const scheduleReconnectWatchdog = (reason: string) => {
+  const scheduleReconnectWatchdog = (reason: string): void => {
     if (stopping || reconnectWatchdog) {
       return;
     }
     recoveryStartedAt = dependencies.now();
     recoveryReason = reason;
     const episode = ++recoveryEpisode;
-    reconnectWatchdog = dependencies.setTimeout(() => {
+    reconnectWatchdog = dependencies.setTimeout((): void => {
       reconnectWatchdog = null;
 
       if (!isReady() && episode === recoveryEpisode) {
@@ -399,15 +398,15 @@ export function createChatterService({
     }, IRC_RECONNECT_WATCHDOG_MS);
   };
 
-  const getIrcPassword = async () => {
+  const getIrcPassword = async (): Promise<string> => {
     const credential = await tokenService.ensureFreshCredential();
     return credential.access_token;
   };
 
-  const attachClientListeners = (nextClient: TmiClient) => {
+  const attachClientListeners = (nextClient: TmiClient): void => {
     nextClient.on(
       'message',
-      async (event: MessageEvent) => {
+      async (event: MessageEvent): Promise<void> => {
         const incomingMessage = toIncomingIrcMessage(event);
         lastInboundAt = dependencies.now();
 
@@ -462,7 +461,7 @@ export function createChatterService({
       },
     );
 
-    nextClient.on('connect', () => {
+    nextClient.on('connect', (): void => {
       if (client !== nextClient || stopping) {
         return;
       }
@@ -473,13 +472,13 @@ export function createChatterService({
     nextClient.on('stateChange', ({ current, generation }: {
       current: TmiClient['state'];
       generation: number;
-    }) => {
+    }): void => {
       if (client !== nextClient || stopping) return;
       activeGeneration = generation;
       setConnectionState(toChatterConnectionState(current, joinedExpectedChannel));
     });
 
-    nextClient.on('join', ({ channel }: { channel: Channel }) => {
+    nextClient.on('join', ({ channel }: { channel: Channel }): void => {
       if (client !== nextClient || stopping) {
         return;
       }
@@ -500,7 +499,7 @@ export function createChatterService({
       scheduleSender();
     });
 
-    nextClient.on('part', ({ channel }: { channel: Channel }) => {
+    nextClient.on('part', ({ channel }: { channel: Channel }): void => {
       if (client !== nextClient || stopping) {
         return;
       }
@@ -524,7 +523,7 @@ export function createChatterService({
       wasClean?: boolean;
       generation: number;
       lastInboundAt?: number;
-    }) => {
+    }): void => {
       if (client !== nextClient || stopping) {
         return;
       }
@@ -544,7 +543,7 @@ export function createChatterService({
       reason: string;
       generation: number;
       scheduledAt: number;
-    }) => {
+    }): void => {
       if (client !== nextClient || stopping) {
         return;
       }
@@ -558,7 +557,7 @@ export function createChatterService({
       void recover(reason);
     });
 
-    nextClient.on('socketError', (event: Event) => {
+    nextClient.on('socketError', (event: Event): void => {
       if (client === nextClient && !stopping) {
         connectionLogger.error('Twitch IRC socket error', {
           ...getSocketErrorMetadata(event),
@@ -568,7 +567,7 @@ export function createChatterService({
       }
     });
 
-    nextClient.on('error', (error: Error) => {
+    nextClient.on('error', (error: Error): void => {
       if (client === nextClient && !stopping) {
         logger.error('Twitch IRC client error', {
           name: error.name,
@@ -585,7 +584,7 @@ export function createChatterService({
       }
     });
 
-    nextClient.on('pong', () => {
+    nextClient.on('pong', (): void => {
       if (client === nextClient && !stopping) {
         lastPongAt = dependencies.now();
         if (connectionState === 'degraded' && joinedExpectedChannel) {
@@ -602,7 +601,7 @@ export function createChatterService({
     });
   };
 
-  const createClient = () => {
+  const createClient = (): Client => {
     const nextClient = dependencies.createClient({
       token: getIrcPassword,
       channels,
@@ -613,7 +612,7 @@ export function createChatterService({
     return nextClient;
   };
 
-  async function replaceClient(reason: string) {
+  async function replaceClient(reason: string): Promise<void> {
     if (stopping) {
       return;
     }
@@ -648,12 +647,12 @@ export function createChatterService({
     }
   }
 
-  function recover(reason: string, replaceImmediately = false) {
+  function recover(reason: string, replaceImmediately = false): Promise<void> {
     if (stopping) return Promise.resolve();
     if (recoveryPromise) return recoveryPromise;
     setConnectionState('recovering');
     const recoveringClient = client;
-    recoveryPromise = (async () => {
+    recoveryPromise = (async (): Promise<void> => {
       try {
         if (!recoveringClient || replaceImmediately) {
           await replaceClient(reason);
@@ -671,14 +670,14 @@ export function createChatterService({
       } catch (error) {
         if (!stopping) await replaceClient(getErrorMessage(error));
       }
-    })().finally(() => {
+    })().finally((): void => {
       recoveryPromise = null;
     });
     return recoveryPromise;
   }
 
   return {
-    async start() {
+    async start(): Promise<void> {
       const credential = await tokenService.ensureFreshCredential();
 
       if (!credential) {
@@ -696,7 +695,7 @@ export function createChatterService({
       startEventLoopDriftMonitor();
       scheduleSender();
     },
-    async stop() {
+    async stop(): Promise<void> {
       if (stopping) {
         return;
       }

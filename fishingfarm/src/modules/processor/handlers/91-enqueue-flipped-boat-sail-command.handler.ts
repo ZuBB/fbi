@@ -13,7 +13,7 @@ type CreateEnqueueFlippedBoatSailCommandHandlerOptions = {
 
 const HANDLER_NAME = 'enqueue-flipped-boat-sail-command';
 
-const isForConfiguredPlayer = (addressee: string | null) => {
+const isForConfiguredPlayer = (addressee: string | null): boolean => {
   const configuredAddressee = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 
   return addressee?.toLowerCase() === configuredAddressee;
@@ -37,7 +37,7 @@ export function createEnqueueFlippedBoatSailCommandHandler({
       // lets the decider react to flipped-boat broadcasts directly.
       scheduler.urgent.prependMessageToHead(commands[FishingCommands.SAIL].text);
       // TODO: `() => Promise.resolve()` is a super dirty workaround...
-      scheduler.timed.scheduleMessageAfterSeconds(text, cooldownSeconds, () => Promise.resolve());
+      scheduler.timed.scheduleMessageAfterSeconds(text, cooldownSeconds, (): Promise<void> => Promise.resolve());
 
       logger?.info('Enqueued flipped boat sail command', {
         addressee: data.transformedEvent.addressee,

@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { FishingPoliceDeterministicAnswerService } from '../fishing-police-deterministic-answer-service.js';
 
-describe('FishingPoliceDeterministicAnswerService', () => {
-  test('counts fish only in the requested puzzle subject', async () => {
+describe('FishingPoliceDeterministicAnswerService', (): void => {
+  test('counts fish only in the requested puzzle subject', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -14,7 +14,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('returns option number for known missing-letter puzzles', async () => {
+  test('returns option number for known missing-letter puzzles', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -25,7 +25,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('answers the observed crucian carp missing-letter puzzle', async () => {
+  test('answers the observed crucian carp missing-letter puzzle', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -36,7 +36,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('returns known unscrambled words', async () => {
+  test('returns known unscrambled words', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -47,7 +47,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('prefers the observed answer for ambiguous unscramble puzzles', async () => {
+  test('prefers the observed answer for ambiguous unscramble puzzles', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -58,7 +58,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('answers the observed anchor unscramble puzzle', async () => {
+  test('answers the observed anchor unscramble puzzle', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -72,7 +72,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
   test.each([
     ['ротесе', '!осетер'],
     ['теесор', '!осетер'],
-  ])('answers new sturgeon unscramble puzzle %s', async (scrambled, answer) => {
+  ])('answers new sturgeon unscramble puzzle %s', async (scrambled, answer): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -83,7 +83,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('computes observed arithmetic templates exactly', async () => {
+  test('computes observed arithmetic templates exactly', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -94,7 +94,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('returns option number for observed category exclusion puzzles', async () => {
+  test('returns option number for observed category exclusion puzzles', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -105,7 +105,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('answers the observed animal category exclusion puzzle', async () => {
+  test('answers the observed animal category exclusion puzzle', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -116,7 +116,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('answers the observed color category exclusion puzzle', async () => {
+  test('answers the observed color category exclusion puzzle', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -127,7 +127,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('answers the observed flying category exclusion puzzle', async () => {
+  test('answers the observed flying category exclusion puzzle', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -138,7 +138,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('answers the observed clothing category exclusion puzzle', async () => {
+  test('answers the observed clothing category exclusion puzzle', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -149,7 +149,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('answers the observed domestic animal category exclusion puzzle', async () => {
+  test('answers the observed domestic animal category exclusion puzzle', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -160,7 +160,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('answers the observed woodland animal category exclusion puzzle', async () => {
+  test('answers the observed woodland animal category exclusion puzzle', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -192,7 +192,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
       'тест! Що НЕ планета: 1)Юпітер 2)Сатурн 3)Марс 4)Борщ 5)Венера? Відповідь: !<номер>',
       '!4',
     ],
-  ])('answers new category exclusion puzzle', async (question, answer) => {
+  ])('answers new category exclusion puzzle', async (question, answer): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(question)).resolves.toEqual({
@@ -201,7 +201,7 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('returns option number for narrow generic multiple-choice puzzles', async () => {
+  test('returns option number for narrow generic multiple-choice puzzles', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer(
@@ -212,39 +212,39 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     });
   });
 
-  test('ignores unknown puzzle shapes', async () => {
+  test('ignores unknown puzzle shapes', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService();
 
     await expect(service.answer('невідомий тип загадки')).resolves.toBe(null);
   });
 
-  test('runs resolvers through Promise.all and chooses the most popular answer', async () => {
+  test('runs resolvers through Promise.all and chooses the most popular answer', async (): Promise<void> => {
     const callOrder: string[] = [];
     const service = new FishingPoliceDeterministicAnswerService([
       {
         puzzleType: 'first',
-        async resolve() {
+        async resolve(): Promise<{ answer: string; puzzleType: string; }> {
           callOrder.push('first');
           return { answer: '1', puzzleType: 'first' };
         },
       },
       {
         puzzleType: 'second',
-        async resolve() {
+        async resolve(): Promise<{ answer: string; puzzleType: string; }> {
           callOrder.push('second');
           return { answer: '2', puzzleType: 'second' };
         },
       },
       {
         puzzleType: 'third',
-        async resolve() {
+        async resolve(): Promise<{ answer: string; puzzleType: string; }> {
           callOrder.push('third');
           return { answer: '2', puzzleType: 'third' };
         },
       },
       {
         puzzleType: 'null',
-        async resolve() {
+        async resolve(): Promise<{ answer: null; puzzleType: string; }> {
           callOrder.push('null');
           return { answer: null, puzzleType: 'null' };
         },
@@ -258,17 +258,17 @@ describe('FishingPoliceDeterministicAnswerService', () => {
     expect(callOrder).toEqual(['first', 'second', 'third', 'null']);
   });
 
-  test('uses priority as a tie-breaker and skips rejected answers', async () => {
+  test('uses priority as a tie-breaker and skips rejected answers', async (): Promise<void> => {
     const service = new FishingPoliceDeterministicAnswerService([
       {
         puzzleType: 'first',
-        resolve() {
+        resolve(): { answer: string; puzzleType: string; } {
           return { answer: '1', puzzleType: 'first' };
         },
       },
       {
         puzzleType: 'second',
-        resolve() {
+        resolve(): { answer: string; puzzleType: string; } {
           return { answer: '2', puzzleType: 'second' };
         },
       },

@@ -10,7 +10,7 @@ type PlayerStateRow = NewStateRow & {
 export class StatesRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async insertState(row: NewStateRow) {
+  async insertState(row: NewStateRow): Promise<void> {
     await this.db.insert(states).values({
       changed_at: row.changedAt,
       valid_till: row.validTill ?? null,
@@ -20,7 +20,7 @@ export class StatesRepository {
     });
   }
 
-  async upsertPlayerState(row: PlayerStateRow) {
+  async upsertPlayerState(row: PlayerStateRow): Promise<void> {
     await this.db
       .insert(states)
       .values({
@@ -41,7 +41,7 @@ export class StatesRepository {
       });
   }
 
-  async findCurrentStates(now = new Date().toISOString()) {
+  async findCurrentStates(now = new Date().toISOString()): Promise<{ changed_at: string; valid_till: string | null; object_type: string; player: string | null; state: string; }[]> {
     const rows = await this.db
       .select()
       .from(states)

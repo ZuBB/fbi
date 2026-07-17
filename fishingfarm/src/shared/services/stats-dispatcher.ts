@@ -12,7 +12,7 @@ export class StatsDispatcher<Field extends string> {
 
   constructor(private readonly options: StatsDispatcherOptions<Field>) {
     this.counters = options.fields.reduce(
-      (counters, field) => ({
+      (counters, field): Record<Field, number> & { [x: string]: number; } => ({
         ...counters,
         [field]: 0,
       }),
@@ -20,17 +20,17 @@ export class StatsDispatcher<Field extends string> {
     );
   }
 
-  increment(field: Field) {
+  increment(field: Field): void {
     this.counters[field] += 1;
   }
 
-  start() {
-    this.timer = setInterval(() => {
+  start(): void {
+    this.timer = setInterval((): void => {
       this.logAndReset();
     }, this.options.interval);
   }
 
-  stop() {
+  stop(): void {
     if (!this.timer) {
       return;
     }
@@ -39,8 +39,8 @@ export class StatsDispatcher<Field extends string> {
     this.timer = null;
   }
 
-  private logAndReset() {
-    const stats = this.options.fields.map((field) => `${field}: ${this.counters[field]}`);
+  private logAndReset(): void {
+    const stats = this.options.fields.map((field): string => `${field}: ${this.counters[field]}`);
 
     this.options.logger.info('Stats:', stats.join(', '));
 

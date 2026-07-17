@@ -23,7 +23,7 @@ const MESSAGE_TYPES_WITH_OPTIONAL_ADDRESSEE = new Set<BotsMessageType>([
   BotsMessageType.WEEKLY_CUP_STATUS,
 ]);
 
-const writeSuspiciousLog = async (event: MessageEventEnvelope) => {
+const writeSuspiciousLog = async (event: MessageEventEnvelope): Promise<void> => {
   await writeWorkerLog(HANDLER_NAME, event);
 };
 

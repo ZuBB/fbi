@@ -17,9 +17,9 @@ export type LocationMovementReason =
 
 export type LocationMovementDecision = { shouldMove: boolean; reason: LocationMovementReason };
 
-export const scoreLocationBuffs = (buffs: LocationBuff[]) => {
+export const scoreLocationBuffs = (buffs: LocationBuff[]): number => {
   return buffs.reduce(
-    (total, buff) => total + (buff.value > 0 ? buff.value * WEIGHTS[buff.type] : 0),
+    (total, buff): number => total + (buff.value > 0 ? buff.value * WEIGHTS[buff.type] : 0),
     0
   );
 };

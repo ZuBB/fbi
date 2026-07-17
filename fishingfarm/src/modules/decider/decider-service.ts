@@ -43,7 +43,7 @@ import {
 
 const pollInterval = runtimeConfig.decider.pollIntervalMs;
 
-const parseStoredState = (row: StatesTable | undefined) => {
+const parseStoredState = (row: StatesTable | undefined): unknown => {
   if (!row) return null;
   try {
     return JSON.parse(row.state) as unknown;
@@ -61,7 +61,7 @@ type DeciderStateContext = {
   statesRepository: StatesRepository;
 };
 
-const decideSchedulesFromStates = async (context: DeciderStateContext) => {
+const decideSchedulesFromStates = async (context: DeciderStateContext): Promise<void> => {
   await syncMessageSchedulerCommandResponses({
     logger: context.logger,
     memory: context.commandResponseScheduleMemory,
@@ -79,7 +79,7 @@ export function createDeciderService({
   db,
   logger,
   scheduler: messageScheduler,
-}: ServiceDependencies & { scheduler: MessageScheduler }) {
+}: ServiceDependencies & { scheduler: MessageScheduler }): { start(): Promise<void>; stop(): Promise<void>; } {
   const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
   const statesRepository = new StatesRepository(db);
   const buffsRepository = new BuffsRepository(db);
@@ -92,7 +92,7 @@ export function createDeciderService({
   const enqueueOutgoingMessage = async (
     message: string,
     options: { skipCommandSending?: boolean } = {},
-  ) => {
+  ): Promise<string> => {
     return messageScheduler.ordinal.appendMessage({
       channel: runtimeConfig.chatter.channelUsername,
       skipCommandSending: options.skipCommandSending,
@@ -100,7 +100,7 @@ export function createDeciderService({
     });
   };
 
-  const scheduleFishingPoliceAnswer = async (message: string) => {
+  const scheduleFishingPoliceAnswer = async (message: string): Promise<string> => {
     const delaySeconds = Math.floor(Math.random() * 4) + 2;
     const scheduledMessage = {
       channel: runtimeConfig.chatter.channelUsername,
@@ -109,7 +109,7 @@ export function createDeciderService({
     return messageScheduler.timed.scheduleMessageAfterSeconds(
       scheduledMessage,
       delaySeconds,
-      ({ occurrenceId }) => {
+      ({ occurrenceId }): void => {
         messageScheduler.urgent.appendMessage({
           ...scheduledMessage,
           originOccurrenceId: occurrenceId,
@@ -129,11 +129,11 @@ export function createDeciderService({
     questionsRepository: fishingPoliceQuestionsRepository,
   });
 
-  const unsubscribeSent = messageScheduler.onSent((message) => {
+  const unsubscribeSent = messageScheduler.onSent((message): void => {
     if (message.originSeriesId) {
       markIssuedCommandResponseSchedule(commandResponseScheduleMemory, message.originSeriesId);
     }
-    void (async () => {
+    void (async (): Promise<void> => {
       const sentAt = new Date().toISOString();
       const matched = await fishingPoliceQuestionsRepository.markQueuedAttemptSent(
         message.id,
@@ -154,11 +154,11 @@ export function createDeciderService({
           jobId: `ollama-confirmation-${matched.question.id}-${sentAt.replace(/[^A-Za-z0-9_-]/g, '-')}`,
         },
       );
-    })().catch((error) => logger.error('Failed to confirm delivered fishing-police answer', error));
+    })().catch((error): void => logger.error('Failed to confirm delivered fishing-police answer', error));
   });
 
   return {
-    async start() {
+    async start(): Promise<void> {
       await issueBuffsCommandOnStart({ enqueueOutgoingMessage, logger });
       const weatherSeriesActive = schedulePermanentMessageSchedules({
         scheduler: messageScheduler,
@@ -181,7 +181,7 @@ export function createDeciderService({
       ollamaQuestionWorker = createOllamaQuestionWorker(
         handleFishingPoliceChallengeJob,
       );
-      ollamaQuestionWorker.on('failed', (job, error) => {
+      ollamaQuestionWorker.on('failed', (job, error): void => {
         logger.error('Ollama question job failed', {
           error,
           jobId: job?.id,
@@ -190,11 +190,12 @@ export function createDeciderService({
           deadlineAt: job?.data.deadlineAt,
         });
       });
-      ollamaQuestionWorker.on('error', (error) => {
+      ollamaQuestionWorker.on('error', (error): void => {
         logger.error('Ollama question worker error', error);
       });
 
-      const pollStates = async () => {
+      // oxlint-disable-next-line complexity
+      const pollStates = async (): Promise<void> => {
         if (polling) {
           return;
         }
@@ -213,10 +214,10 @@ export function createDeciderService({
 
           const states = await statesRepository.findCurrentStates();
           const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
-          const playerBuffs = parseStoredState(states.find((row) =>
+          const playerBuffs = parseStoredState(states.find((row): boolean =>
             row.object_type === PLAYER_BUFFS_STATE && row.player?.toLowerCase() === targetPlayer,
           ));
-          const event = parseStoredState(states.find((row) => row.object_type === TWO_DAY_EVENT_STATE));
+          const event = parseStoredState(states.find((row): boolean => row.object_type === TWO_DAY_EVENT_STATE));
           buffsRepository.replacePlayerProjection(
             isPlayerBuffsState(playerBuffs) ? playerBuffs.effects : [],
           );
@@ -230,7 +231,7 @@ export function createDeciderService({
               [...(sourceEffects.get(sourceState.source) ?? []), ...sourceState.effects],
             );
           }
-          const boat = parseStoredState(states.find((row) => row.object_type === BOAT_STATE));
+          const boat = parseStoredState(states.find((row): boolean => row.object_type === BOAT_STATE));
           if (boat && typeof boat === 'object' && Array.isArray((boat as { effects?: unknown }).effects)) {
             sourceEffects.set('boat', (boat as { effects: SourceBuffsState['effects'] }).effects);
           }
@@ -256,15 +257,15 @@ export function createDeciderService({
       };
 
       await pollStates();
-      pollTimer = setInterval(() => {
-        void pollStates().catch((error) => {
+      pollTimer = setInterval((): void => {
+        void pollStates().catch((error): void => {
           logger.error('Failed to poll decider states', error);
         });
       }, runtimeConfig.decider.pollIntervalMs);
 
       logger.info('Decider service started. Poll interval: %s ms', pollInterval);
     },
-    async stop() {
+    async stop(): Promise<void> {
       if (pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;

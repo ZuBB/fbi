@@ -44,11 +44,11 @@ const developmentSkipCommandSendingCommands = [
   SocialCommands.SCOUT,
 ] satisfies Commands[];
 
-const parseSkipCommandSendingCommandIds = (value: string) => {
+const parseSkipCommandSendingCommandIds = (value: string): Set<Commands> => {
   return new Set(
     value
       .split(',')
-      .map((part) => part.trim())
+      .map((part): string => part.trim())
       .filter((part): part is Commands => part.length > 0),
   );
 };
@@ -56,7 +56,7 @@ const parseSkipCommandSendingCommandIds = (value: string) => {
 export const readSkipCommandSendingCommandIds = (
   env: NodeJS.ProcessEnv = process.env,
   resolvedAppEnv = readAppEnv(env),
-) => {
+): Set<Commands> => {
   const rawValue = env.SKIP_COMMAND_SENDING_COMMANDS;
 
   if (rawValue !== undefined) {
@@ -71,7 +71,7 @@ export const readSkipCommandSendingCommandIds = (
 export const readApplySqliteMigrations = (
   env: NodeJS.ProcessEnv = process.env,
   resolvedAppEnv = readAppEnv(env),
-) => {
+): boolean => {
   return readOptionalBoolean(
     'SQLITE_APPLY_MIGRATIONS',
     resolvedAppEnv === 'production',

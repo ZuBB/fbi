@@ -24,7 +24,7 @@ export function createProcessorService({
   db,
   logger,
   scheduler,
-}: ServiceDependencies & { scheduler: MessageScheduler }) {
+}: ServiceDependencies & { scheduler: MessageScheduler }): { start(): Promise<void>; stop(): Promise<void>; } {
   const chatRepository = new ChatRepository(db);
   const fishingPoliceQuestionsRepository = new FishingPoliceQuestionsRepository(db);
   const goodsRepository = new GoodsRepository(db);
@@ -48,32 +48,32 @@ export function createProcessorService({
       weatherRepository,
     },
     hooks: {
-      onReceived: () => {
+      onReceived: (): void => {
         stats.increment('received');
       },
-      onDiscarded: (discard: HandlerDiscard) => {
+      onDiscarded: (discard: HandlerDiscard): void => {
         stats.increment('discarded');
 
         const message = discard.event.transformedEvent.message;
         logger.info('Message discarded:', message);
       },
-      onCompleted: () => {
+      onCompleted: (): void => {
         stats.increment('persisted');
       },
     },
   });
 
-  const incomingWorker = createChatterIncomingWorker(async (job) => {
+  const incomingWorker = createChatterIncomingWorker(async (job): Promise<void> => {
     await dispatcher.process(toMessageJobData(job.data));
   });
 
   return {
-    async start() {
+    async start(): Promise<void> {
       stats.start();
 
       logger.info('Processor service started; single incoming worker initialized');
     },
-    async stop() {
+    async stop(): Promise<void> {
       stats.stop();
 
       await incomingWorker.close();

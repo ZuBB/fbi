@@ -62,7 +62,7 @@ export function createExtractMessageMeaningHandler({
   let cachedGoodsCatalog: GoodsCatalogEntry[] | null = null;
   let cachedGoodsCatalogAt = 0;
 
-  const getGoodsCatalog = async () => {
+  const getGoodsCatalog = async (): Promise<GoodsCatalogEntry[]> => {
     const now = Date.now();
 
     if (
@@ -85,13 +85,13 @@ export function createExtractMessageMeaningHandler({
     observedAt: string,
     messageId: string,
     candidates: UnknownGoodsCatalogCandidate[],
-  ) => {
+  ): Promise<void> => {
     if (candidates.length === 0) {
       return;
     }
 
     await goodsRepository.recordGoodsCatalogCandidates(
-      candidates.map((candidate) => ({
+      candidates.map((candidate): { candidate_key: string; icon: string | null; external_name: string | null; raw_segment: string; message_type: BotsMessageType; first_seen_at: string; first_seen_in: string; last_seen_at: string; } => ({
         candidate_key: createGoodsCandidateKey(messageType, candidate),
         icon: candidate.icon,
         external_name: candidate.externalName,
@@ -111,6 +111,7 @@ export function createExtractMessageMeaningHandler({
 
   return {
     name: HANDLER_NAME,
+    // oxlint-disable-next-line complexity
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
       const {
         occuredAt,
@@ -145,7 +146,7 @@ export function createExtractMessageMeaningHandler({
           const candidates: UnknownGoodsCatalogCandidate[] = [];
           const meaning = extractInventoryMeaning(message, {
             goodsCatalog: await getGoodsCatalog(),
-            onUnknownGoods: (candidate) => candidates.push(candidate),
+            onUnknownGoods: (candidate): number => candidates.push(candidate),
           });
           await recordUnknownGoods(messageType, occuredAt, data.messageId, candidates);
 
@@ -155,7 +156,7 @@ export function createExtractMessageMeaningHandler({
           const candidates: UnknownGoodsCatalogCandidate[] = [];
           const meaning = extractMarketMeaning(message, {
             goodsCatalog: await getGoodsCatalog(),
-            onUnknownGoods: (candidate) => candidates.push(candidate),
+            onUnknownGoods: (candidate): number => candidates.push(candidate),
           });
           await recordUnknownGoods(messageType, occuredAt, data.messageId, candidates);
 

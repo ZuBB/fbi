@@ -7,7 +7,7 @@ import { createLogger, ensureDirectory, runtimeConfig } from '../../shared/index
 
 const logger = createLogger('DB');
 
-async function main() {
+async function main(): Promise<void> {
   logger.info('Using sqlite db', runtimeConfig.sqlite.relpath);
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
 
@@ -22,7 +22,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+main().catch((error): never => {
   logger.error('Failed to apply sqlite migrations', error);
   process.exit(1);
 });

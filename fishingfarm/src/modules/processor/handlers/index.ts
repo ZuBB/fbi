@@ -60,7 +60,7 @@ type CreateHandlersDispatcherOptions = {
   };
 };
 
-export function createHandlersDispatcher(options: CreateHandlersDispatcherOptions) {
+export function createHandlersDispatcher(options: CreateHandlersDispatcherOptions): HandlersDispatcher {
   const { hooks, logger, ollamaQuestionQueue, scheduler, repositories } = options;
   const {
     chatRepository,

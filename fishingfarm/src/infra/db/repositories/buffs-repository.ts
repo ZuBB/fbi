@@ -4,6 +4,7 @@ import { LOCATION_BUFF_SOURCE, type LocationBuff } from '../../../shared/protoco
 import {
   PLAYER_BUFF_SOURCE_PREFIX,
   TWO_DAY_EVENT_BUFF_SOURCE,
+  type BuffEffectType,
   type ParsedBuffEffect,
 } from '../../../shared/protocol/current-buffs.js';
 
@@ -31,8 +32,8 @@ export class BuffsRepository {
     `).all();
   }
 
-  replacePlayerProjection(effects: ParsedBuffEffect[], nowMs = Date.now()) {
-    const transaction = this.db.$client.transaction(() => {
+  replacePlayerProjection(effects: ParsedBuffEffect[], nowMs = Date.now()): void {
+    const transaction = this.db.$client.transaction((): void => {
       this.db.$client.query(`DELETE FROM current_buffs WHERE buff_source LIKE ?1`)
         .run(`${PLAYER_BUFF_SOURCE_PREFIX}%`);
       const insert = this.db.$client.prepare(`
@@ -53,19 +54,19 @@ export class BuffsRepository {
     transaction();
   }
 
-  replaceSourceProjection(source: string, effects: ParsedBuffEffect[], nowMs = Date.now()) {
+  replaceSourceProjection(source: string, effects: ParsedBuffEffect[], nowMs = Date.now()): void {
     const prefix = `${PLAYER_BUFF_SOURCE_PREFIX}${source}`;
-    const transaction = this.db.$client.transaction(() => {
+    const transaction = this.db.$client.transaction((): void => {
       this.db.$client.query(`DELETE FROM current_buffs WHERE buff_source = ?1 OR buff_source LIKE ?2`)
         .run(prefix, `${prefix}:stack-%`);
       const insert = this.db.$client.prepare(`
         INSERT INTO current_buffs (buff_source, buff_type, buff_value) VALUES (?1, ?2, ?3)
       `);
-      const rows = effects.flatMap((effect) => {
+      const rows = effects.flatMap((effect): { type: BuffEffectType; value: number; }[] => {
         if (effect.validTill && Date.parse(effect.validTill) <= nowMs) return [];
         const count = effect.stackCount > 1 ? effect.stackCount : 1;
         const value = count > 1 ? effect.perStackValue : effect.value;
-        return Array.from({ length: count }, () => ({ type: effect.type, value }));
+        return Array.from({ length: count }, (): { type: BuffEffectType; value: number; } => ({ type: effect.type, value }));
       });
       const totals = new Map<string, number>();
       for (const row of rows) totals.set(row.type, (totals.get(row.type) ?? 0) + 1);
@@ -80,8 +81,8 @@ export class BuffsRepository {
     transaction();
   }
 
-  replaceTwoDayEventProjection(activeCalm: boolean) {
-    const transaction = this.db.$client.transaction(() => {
+  replaceTwoDayEventProjection(activeCalm: boolean): void {
+    const transaction = this.db.$client.transaction((): void => {
       this.db.$client.query(`DELETE FROM current_buffs WHERE buff_source = ?1`)
         .run(TWO_DAY_EVENT_BUFF_SOURCE);
       if (activeCalm) {
@@ -104,8 +105,8 @@ export class BuffsRepository {
       SELECT id, spot_name, buff_type, buff_value, arrived_at, ended_at
       FROM buff_history WHERE arrived_at = ?1 ORDER BY id
     `).all(latest.arrived_at);
-    const buffs = rows.map((row) => ({ type: row.buff_type as LocationBuff['type'], value: row.buff_value }));
-    if (rows.some((row) => row.ended_at !== null)) {
+    const buffs = rows.map((row): { type: LocationBuff["type"]; value: number; } => ({ type: row.buff_type as LocationBuff['type'], value: row.buff_value }));
+    if (rows.some((row): boolean => row.ended_at !== null)) {
       this.resetCurrent();
       return { kind: 'ended', buffs };
     }
@@ -120,8 +121,8 @@ export class BuffsRepository {
     return { kind: 'active', arrivedAt: latest.arrived_at, expiresAt, buffs };
   }
 
-  confirmArrival(spotName: string, buffs: LocationBuff[], arrivedAt: string) {
-    const transaction = this.db.$client.transaction(() => {
+  confirmArrival(spotName: string, buffs: LocationBuff[], arrivedAt: string): void {
+    const transaction = this.db.$client.transaction((): void => {
       this.db.$client.query(`UPDATE buff_history SET ended_at = ?1 WHERE ended_at IS NULL`).run(arrivedAt);
       this.syncCurrent(buffs);
       const insert = this.db.$client.prepare(`
@@ -133,16 +134,16 @@ export class BuffsRepository {
     transaction();
   }
 
-  endLocation(endedAt: string) {
-    const transaction = this.db.$client.transaction(() => {
+  endLocation(endedAt: string): void {
+    const transaction = this.db.$client.transaction((): void => {
       this.db.$client.query(`UPDATE buff_history SET ended_at = ?1 WHERE ended_at IS NULL`).run(endedAt);
       this.resetCurrent();
     });
     transaction();
   }
 
-  private expireLocation(arrivedAt: string, expiresAt: string) {
-    const transaction = this.db.$client.transaction(() => {
+  private expireLocation(arrivedAt: string, expiresAt: string): void {
+    const transaction = this.db.$client.transaction((): void => {
       this.db.$client.query(`
         UPDATE buff_history SET ended_at = ?1 WHERE arrived_at = ?2 AND ended_at IS NULL
       `).run(expiresAt, arrivedAt);
@@ -151,12 +152,12 @@ export class BuffsRepository {
     transaction();
   }
 
-  private resetCurrent() {
+  private resetCurrent(): void {
     this.db.$client.query(`UPDATE current_buffs SET buff_value = 0 WHERE buff_source = ?1`)
       .run(LOCATION_BUFF_SOURCE);
   }
 
-  private syncCurrent(buffs: LocationBuff[]) {
+  private syncCurrent(buffs: LocationBuff[]): void {
     this.resetCurrent();
     const update = this.db.$client.prepare(`
       INSERT INTO current_buffs (buff_source, buff_type, buff_value) VALUES (?1, ?2, ?3)

@@ -8,13 +8,14 @@
     "db:migrate": "bun run src/infra/db/migrate-cli.ts",
     "dev": "bun run --watch src/main.ts",
     "dev:main": "bun run --watch src/main.ts",
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
+    "lint": "oxlint src",
+    "lint:fix": "oxlint --fix src",
     "start": "bun run dist/main.js",
     "start:main": "bun run dist/main.js",
     "test": "bun test --path-ignore-patterns='**/*.ollama.test.ts' src",
     "test:ollama": "bun test src/modules/processor/handlers/__tests__/91-enqueue-ollama-question.ollama.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check": "bun run lint && bun run typecheck && bun run test"
   },
   "dependencies": {
     "@tmi.js/chat": "github:ZuBB/chat#39d37ea",

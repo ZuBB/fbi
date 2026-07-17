@@ -101,7 +101,7 @@ export class ControlEngine {
     };
   }
 
-  private computeScore(intensity: number) {
+  private computeScore(intensity: number): number {
     let accumulator = 0;
 
     for (let index = 0; index < intensity; index += 1) {

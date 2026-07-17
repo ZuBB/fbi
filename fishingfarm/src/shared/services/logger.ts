@@ -17,13 +17,13 @@ type CreateLoggerOptions = {
 const failedFileScopes = new Set<string>();
 const isoTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
-const sanitizeScope = (scope: string) => {
+const sanitizeScope = (scope: string): string => {
   const sanitized = scope.replace(/[^a-zA-Z0-9._-]+/g, '-');
 
   return sanitized || 'app';
 };
 
-const formatFileLine = (parts: readonly [string, string] | readonly [string, string, unknown]) => {
+const formatFileLine = (parts: readonly [string, string] | readonly [string, string, unknown]): string => {
   const [prefix, message, meta] = parts;
 
   if (meta === undefined) {
@@ -37,7 +37,7 @@ const formatFileLine = (parts: readonly [string, string] | readonly [string, str
   })}`;
 };
 
-const formatIsoTimestampString = (value: string) => {
+const formatIsoTimestampString = (value: string): string => {
   if (!isoTimestampPattern.test(value)) {
     return value;
   }
@@ -47,7 +47,7 @@ const formatIsoTimestampString = (value: string) => {
   return Number.isFinite(date.getTime()) ? formatLocalTimestamp(date) : value;
 };
 
-const isPlainObject = (value: object) => Object.getPrototypeOf(value) === Object.prototype;
+const isPlainObject = (value: object): boolean => Object.getPrototypeOf(value) === Object.prototype;
 
 const formatLogMeta = (value: unknown, seen = new WeakSet<object>()): unknown => {
   if (value instanceof Date) {
@@ -59,7 +59,7 @@ const formatLogMeta = (value: unknown, seen = new WeakSet<object>()): unknown =>
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => formatLogMeta(item, seen));
+    return value.map((item): unknown => formatLogMeta(item, seen));
   }
 
   if (typeof value !== 'object' || value === null || !isPlainObject(value)) {
@@ -72,19 +72,19 @@ const formatLogMeta = (value: unknown, seen = new WeakSet<object>()): unknown =>
 
   seen.add(value);
   const formattedValue = Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, formatLogMeta(item, seen)]),
+    Object.entries(value).map(([key, item]): [string, unknown] => [key, formatLogMeta(item, seen)]),
   );
   seen.delete(value);
 
   return formattedValue;
 };
 
-export const createLogger = (scope: string, options: CreateLoggerOptions = {}) => {
+export const createLogger = (scope: string, options: CreateLoggerOptions = {}): { info(message: string, meta?: unknown): void; warn(message: string, meta?: unknown): void; error(message: string, meta?: unknown): void; } => {
   const logDir = options.logDir === undefined
     ? path.join(runtimeConfig.logs.dir, 'runtime')
     : options.logDir;
   const loggerConsole = options.console === undefined ? console : options.console;
-  const filePath = (() => {
+  const filePath = ((): string | null => {
     if (logDir === null) {
       return null;
     }
@@ -102,7 +102,7 @@ export const createLogger = (scope: string, options: CreateLoggerOptions = {}) =
     }
   })();
 
-  const format = (level: 'info' | 'warn' | 'error', message: string, meta?: unknown) => {
+  const format = (level: 'info' | 'warn' | 'error', message: string, meta?: unknown): readonly [string, string] | readonly [string, string, unknown] => {
     const prefix = `[${formatLocalTimestamp()}] [${scope}] [${level.toUpperCase()}]`;
 
     if (meta === undefined) {
@@ -114,7 +114,7 @@ export const createLogger = (scope: string, options: CreateLoggerOptions = {}) =
 
   const writeLogFile = (
     parts: readonly [string, string] | readonly [string, string, unknown],
-  ) => {
+  ): void => {
     if (!filePath) {
       return;
     }
@@ -130,19 +130,19 @@ export const createLogger = (scope: string, options: CreateLoggerOptions = {}) =
   };
 
   return {
-    info(message: string, meta?: unknown) {
+    info(message: string, meta?: unknown): void {
       const parts = format('info', message, meta);
 
       loggerConsole?.info(...parts);
       writeLogFile(parts);
     },
-    warn(message: string, meta?: unknown) {
+    warn(message: string, meta?: unknown): void {
       const parts = format('warn', message, meta);
 
       loggerConsole?.warn(...parts);
       writeLogFile(parts);
     },
-    error(message: string, meta?: unknown) {
+    error(message: string, meta?: unknown): void {
       const parts = format('error', message, meta);
 
       loggerConsole?.error(...parts);
