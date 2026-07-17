@@ -1,8 +1,6 @@
-import {
-  closeDatabase,
-  createDatabase,
-  runDatabaseMigrations,
-} from './index.js';
+import { closeDatabase } from './client.js';
+import { runDatabaseMigrations } from './migrate.js';
+import { createDatabase } from './client.js';
 import { createLogger, ensureDirectory, runtimeConfig } from '../../shared/index.js';
 
 const logger = createLogger('DB');
