@@ -17,9 +17,10 @@ import { detectRequrryingQuestInDetector } from './detect-requrring-quest-in.det
 import { detectGatheringNotReadyDetector } from './detect-gathering-not-ready.detector.js';
 import { detectGullStealFishDetector } from './detect-gull-steal-fish.detector.js';
 import { detectPushedToShoreDetector } from './detect-pushed-to-shore.detector.js';
+import { detectCookMealDetector } from './detect-cook-meal.detector.js';
+import { detectCookPotionDetector } from './detect-cook-potion.detector.js';
 import { detectMealCookedDetector } from './detect-meal-cooked.detector.js';
-import { detectGreenSaladPreparedDetector } from './detect-green-salad-prepared.detector.js';
-import { detectSpicySnackPreparedDetector } from './detect-spicy-snack-prepared.detector.js';
+import { detectPotionCookedDetector } from './detect-potion-cooked.detector.js';
 import { detectGardenImprovedDetector } from './detect-garden-improved.detector.js';
 import { detectNoHarvestYetDetector } from './detect-no-harvest-yet.detector.js';
 import { detectThisTitulusAlreadyGoneDetector } from './detect-this-titulus-alreadygone.detector.js';
@@ -92,8 +93,9 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectGatheringNotReadyDetector,
   detectGullStealFishDetector,
   detectPushedToShoreDetector,
-  detectGreenSaladPreparedDetector,
-  detectSpicySnackPreparedDetector,
+  detectCookMealDetector,
+  detectCookPotionDetector,
+  detectPotionCookedDetector,
   detectMealCookedDetector,
   detectGardenImprovedDetector,
   detectNoHarvestYetDetector,

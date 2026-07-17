@@ -66,8 +66,6 @@ export enum BotsMessageType {
   COOK_MEAL = 'cook-meal',
   COOK_POTION = 'cook-potion',
   MEAL_COOKED = 'meal-cooked',
-  GREEN_SALAD_PREPARED = 'green-salad-prepared',
-  SPICY_SNACK_PREPARED = 'spicy-snack-prepared',
   POTION_COOKED = 'potion-cooked',
 
   // PROFILE

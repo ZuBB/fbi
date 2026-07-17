@@ -113,10 +113,8 @@ export function createExtractMessageMeaningHandler({
     name: HANDLER_NAME,
     // oxlint-disable-next-line complexity
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
-      const {
-        occuredAt,
-        transformedEvent: { message, messageType, author },
-      } = data;
+      const { occuredAt, transformedEvent } = data;
+      const { message, messageType, author } = transformedEvent;
 
       if (!isFishingBotName(author)) return data;
 
@@ -132,9 +130,7 @@ export function createExtractMessageMeaningHandler({
         case BotsMessageType.BOAT_DETAILS:
           return appendMeaning(data, extractBoatMeaning(message, occuredAt));
         case BotsMessageType.MEAL_COOKED:
-        case BotsMessageType.COOK_POTION:
-        case BotsMessageType.GREEN_SALAD_PREPARED:
-        case BotsMessageType.SPICY_SNACK_PREPARED:
+        case BotsMessageType.POTION_COOKED:
           return appendMeaning(data, extractCookedBuffMeaning(message, occuredAt));
         case BotsMessageType.INTELLIGENCE_RESULT:
           return appendMeaning(data, extractLocationBuffMeaning(message, messageType));

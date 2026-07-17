@@ -38,8 +38,6 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🌾✅':  BotsMessageType.HARVEST_GATHERED,
   '🌾':  BotsMessageType.HARVEST_NOTE,
   '📢':  BotsMessageType.ANNOUNCEMENT,
-  '🍳':  BotsMessageType.COOK_MEAL,
-  '🧪':  BotsMessageType.COOK_POTION,
   '💎':  BotsMessageType.BANK_DEPOSIT,
   // TODO: This trophy marker is too broad; add specific trophy-message detectors before generic marker detectors.
   // '🏆':  BotsMessageType.ACHIEVEMENT,
@@ -50,8 +48,6 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🏘️': BotsMessageType.HOME,
   '🏰': BotsMessageType.HOME,
   '🎁': BotsMessageType.DAILY_BONUS,
-  // TODO test this
-  '🍲': BotsMessageType.COOK_MEAL,
   '🌱': BotsMessageType.GARDEN,
   '🥀': BotsMessageType.HARVEST_ROTTED,
   '🚣': BotsMessageType.RETURN_FROM_FISHING,
