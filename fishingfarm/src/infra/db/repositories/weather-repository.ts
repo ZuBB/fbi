@@ -228,6 +228,7 @@ export class WeatherRepository {
     for (const type of WEATHER_BUFF_TYPES) db.insert(currentBuffs).values({
       buff_source: WEATHER_BUFF_SOURCE,
       buff_type: type,
+      buff_operation: 'percent',
       buff_value: buffs[type] ?? 0,
     }).onConflictDoUpdate({
       target: [currentBuffs.buff_source, currentBuffs.buff_type],

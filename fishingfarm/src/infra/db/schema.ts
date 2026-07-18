@@ -8,6 +8,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
+import type { BuffOperation } from '../../shared/protocol/current-buffs.js';
 
 export const authCredentials = sqliteTable(
   'auth_credentials',
@@ -200,13 +201,17 @@ export const goodsCatalogCandidates = sqliteTable(
 export const currentBuffs = sqliteTable(
   'current_buffs',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
     buff_source: text('buff_source').notNull(),
     buff_type: text('buff_type').notNull(),
+    buff_operation: text('buff_operation').$type<BuffOperation>().notNull().default('percent'),
     buff_value: integer('buff_value').notNull().default(0),
   },
   (table) => [
-    uniqueIndex('current_buffs_source_type_unique').on(table.buff_source, table.buff_type),
+    primaryKey({ columns: [table.buff_source, table.buff_type] }),
+    check(
+      'current_buffs_operation_check',
+      sql`${table.buff_operation} IN ('percent', 'multiply')`,
+    ),
   ],
 );
 

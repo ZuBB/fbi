@@ -9,6 +9,13 @@ describe('source buff meanings', () => {
       .toMatchObject({ source: 'equipment:boots', effects: [{ type: 'cooldown', value: 17 }] });
   });
 
+  test('parses amulet speed as concrete gathering and mining yields', () => {
+    expect(extractEquipmentBoughtMeaning('купив 🪶 Амулет! +12% швидк', '2026-07-17T10:00:00Z')?.state)
+      .toMatchObject({ source: 'equipment:amulet', effects: [
+        { type: 'gathering-yield', value: 12 }, { type: 'mining-yield', value: 12 },
+      ] });
+  });
+
   test('resolves every supported equipment slot through the equipment switch', () => {
     const cases = [
       ['🎣', 'equipment:rod'], ['👑', 'equipment:hat'], ['🎩', 'equipment:hat'],

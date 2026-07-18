@@ -22,6 +22,15 @@ const getColumnNames = (sqlite: Database, tableName: string): string[] => {
     .map((row): string => row.name);
 };
 
+const getPrimaryKeyColumns = (sqlite: Database, tableName: string): string[] => {
+  return sqlite
+    .query<{ name: string; pk: number }, []>(`PRAGMA table_info(${tableName})`)
+    .all()
+    .filter((row): boolean => row.pk > 0)
+    .toSorted((left, right): number => left.pk - right.pk)
+    .map((row): string => row.name);
+};
+
 describe('runDatabaseMigrations', (): void => {
   let db: AppDatabase | null = null;
 
@@ -61,6 +70,12 @@ describe('runDatabaseMigrations', (): void => {
     expect(getColumnNames(db.$client, 'goods_catalog_candidates')).toContain(
       'note',
     );
+    expect(getColumnNames(db.$client, 'current_buffs')).toEqual([
+      'buff_source', 'buff_type', 'buff_operation', 'buff_value',
+    ]);
+    expect(getPrimaryKeyColumns(db.$client, 'current_buffs')).toEqual([
+      'buff_source', 'buff_type',
+    ]);
     expect(
       db.$client.query<{ buff_value: number }, []>(`
         SELECT buff_value FROM current_buffs
@@ -85,6 +100,68 @@ describe('runDatabaseMigrations', (): void => {
     runDatabaseMigrations(db);
 
     expect(getPendingDatabaseMigrationNames(db)).toEqual([]);
+  });
+
+  test('renames legacy player buff sources', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run(`DELETE FROM __drizzle_migrations
+      WHERE hash IN (SELECT hash FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 3)`);
+    db.$client.run('DROP TABLE current_buffs');
+    db.$client.run(`
+      CREATE TABLE current_buffs (
+        id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+        buff_source text NOT NULL,
+        buff_type text NOT NULL,
+        buff_value integer DEFAULT 0 NOT NULL
+      )
+    `);
+    db.$client.run(`CREATE UNIQUE INDEX current_buffs_source_type_unique
+      ON current_buffs (buff_source, buff_type)`);
+    db.$client.run(`
+      INSERT INTO current_buffs (buff_source, buff_type, buff_value) VALUES
+        ('player-summary:consumable:rare-elixir:stack-1', 'money', 10),
+        ('player-summary:rod', 'catch', 20),
+        ('player-summary:prestige', 'xp', 30),
+        ('player-summary:tool:gathering', 'gathering-yield', 40),
+        ('player-summary:tool:mine', 'mining-yield', 50),
+        ('player-summary:equipment:amulet', 'resource-speed', 60)
+    `);
+
+    runDatabaseMigrations(db);
+
+    const rows = db.$client.query<{
+      buff_source: string; buff_type: string; buff_operation: string;
+    }, []>(`
+      SELECT buff_source, buff_type, buff_operation FROM current_buffs
+      WHERE buff_source <> 'location' AND buff_value >= 10
+      ORDER BY buff_source, buff_type
+    `).all();
+    expect(rows).toEqual([
+      { buff_source: 'equipment:amulet', buff_type: 'gathering-yield', buff_operation: 'percent' },
+      { buff_source: 'equipment:amulet', buff_type: 'mining-yield', buff_operation: 'percent' },
+      { buff_source: 'equipment:rod', buff_type: 'chance-to-catch', buff_operation: 'percent' },
+      { buff_source: 'profile:prestige', buff_type: 'xp', buff_operation: 'percent' },
+      { buff_source: 'recipes:rare-elixir:stack-1', buff_type: 'money', buff_operation: 'percent' },
+      { buff_source: 'tool:gathering', buff_type: 'gathering-yield', buff_operation: 'percent' },
+      { buff_source: 'tool:mine', buff_type: 'mining-yield', buff_operation: 'percent' },
+    ]);
+  });
+
+  test('enforces current buff operation values and source-type identity', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+
+    db.$client.run(`INSERT INTO current_buffs
+      (buff_source, buff_type, buff_operation, buff_value)
+      VALUES ('story', 'xp', 'multiply', 200)`);
+
+    expect(() => db?.$client.run(`INSERT INTO current_buffs
+      (buff_source, buff_type, buff_operation, buff_value)
+      VALUES ('story', 'xp', 'percent', 100)`)).toThrow();
+    expect(() => db?.$client.run(`INSERT INTO current_buffs
+      (buff_source, buff_type, buff_operation, buff_value)
+      VALUES ('story', 'money', 'invalid', 100)`)).toThrow();
   });
 
   test('preserves current-schema app tables and removes old schema_migrations', (): void => {

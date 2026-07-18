@@ -1,19 +1,26 @@
 export const PLAYER_BUFFS_STATE = 'player-buffs' as const;
 export const TWO_DAY_EVENT_STATE = 'two-day-event' as const;
 export const PLAYER_PROFILE_STATE = 'player-profile' as const;
-export const PLAYER_BUFF_SOURCE_PREFIX = 'player-summary:' as const;
 export const TWO_DAY_EVENT_BUFF_SOURCE = 'two-day-event' as const;
 export const SOURCE_BUFFS_STATE_PREFIX = 'source-buffs:' as const;
 
+export type BuffOperation = 'percent' | 'multiply';
+
+export const playerBuffSource = (source: string): string => {
+  if (source.startsWith('consumable:')) return `recipes:${source.slice('consumable:'.length)}`;
+  if (source === 'rod') return 'equipment:rod';
+  if (source === 'prestige') return 'profile:prestige';
+  return source;
+};
+
 export type BuffEffectType =
-  | 'catch'
+  | 'chance-to-catch'
   | 'rareness'
   | 'cooldown'
   | 'protection'
   | 'xp'
   | 'money'
   | 'double-money-chance'
-  | 'resource-speed'
   | 'mining-yield'
   | 'gathering-yield';
 

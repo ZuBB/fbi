@@ -7,7 +7,7 @@ const TYPE_BY_TOKEN: Record<string, BuffEffectType> = {
   'кулдаун': 'cooldown',
   'хутро': 'money',
   'xp': 'xp',
-  'улов': 'catch',
+  'улов': 'chance-to-catch',
   'захист': 'protection',
 };
 
@@ -16,12 +16,15 @@ export const parseBuffEffects = (
   source: string,
   validTill: string | null,
 ): ParsedBuffEffect[] => [...text.matchAll(
-  /[+-]?(\d+)%\s*(рідкість|кулдаун|рідк|кд|хутро|XP|улов|захист)/giu,
+  /[+-]?(\d+)%\s*(рідкість|кулдаун|рідк|кд|хутро|XP|улов|захист|швидк)/giu,
 )].flatMap((match) => {
-  const type = TYPE_BY_TOKEN[match[2].toLowerCase()];
-  if (!type) return [];
+  const token = match[2].toLowerCase();
+  const types: BuffEffectType[] = token === 'швидк' && source === 'equipment:amulet'
+    ? ['gathering-yield', 'mining-yield']
+    : TYPE_BY_TOKEN[token] ? [TYPE_BY_TOKEN[token]] : [];
+  if (types.length === 0) return [];
   const value = Number(match[1]);
-  return [{
+  return types.map((type): ParsedBuffEffect => ({
     source,
     sourceLabel: source,
     type,
@@ -31,5 +34,5 @@ export const parseBuffEffects = (
     validTill,
     rawSegment: text,
     usableForCooldown: true,
-  } satisfies ParsedBuffEffect];
+  }));
 });

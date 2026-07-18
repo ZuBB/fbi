@@ -6,7 +6,7 @@ import {
 import type { StateMeaning } from '../../../../shared/protocol/chat.js';
 
 const TYPE_BY_TOKEN: Record<string, BuffEffectType> = {
-  'улов': 'catch',
+  'улов': 'chance-to-catch',
   'рідк': 'rareness',
   'рідкісність': 'rareness',
   'кд': 'cooldown',
@@ -14,7 +14,6 @@ const TYPE_BY_TOKEN: Record<string, BuffEffectType> = {
   'захист': 'protection',
   'xp': 'xp',
   'хутро': 'money',
-  'швидк': 'resource-speed',
   'шахта': 'mining-yield',
   'гал': 'gathering-yield',
 };
@@ -72,16 +71,19 @@ export const extractBuffsSummaryMeaning = (
     for (const match of segment.matchAll(regex)) {
       if (doubleMoney && match.index === doubleMoney.index) continue;
       const value = Number(match[1]);
-      const type = TYPE_BY_TOKEN[match[2].toLowerCase()];
-      if (!type) continue;
+      const token = match[2].toLowerCase();
+      const types: BuffEffectType[] = token === 'швидк' && source === 'equipment:amulet'
+        ? ['gathering-yield', 'mining-yield']
+        : TYPE_BY_TOKEN[token] ? [TYPE_BY_TOKEN[token]] : [];
+      if (types.length === 0) continue;
       const knownPerStack = source === 'consumable:speed-potion' ? 15
         : source === 'consumable:vegetable-salad' ? 12 : value / stackCount;
       const consistent = Number.isInteger(knownPerStack) && knownPerStack * stackCount === value;
-      effects.push({
-        source, sourceLabel: segment.split(/(?=[+-]?\d+%)/u)[0].trim(), type, value,
-        perStackValue: knownPerStack, stackCount, validTill, rawSegment: segment,
-        usableForCooldown: type !== 'cooldown' || stackCount === 1 || consistent,
-      });
+      for (const type of types) effects.push({
+          source, sourceLabel: segment.split(/(?=[+-]?\d+%)/u)[0].trim(), type, value,
+          perStackValue: knownPerStack, stackCount, validTill, rawSegment: segment,
+          usableForCooldown: type !== 'cooldown' || stackCount === 1 || consistent,
+        });
     }
   }
 

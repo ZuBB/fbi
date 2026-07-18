@@ -1,12 +1,12 @@
-import { and, desc, eq, gt, isNull, like, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, like, or } from 'drizzle-orm';
 
 import type { AppDatabase } from '../client.js';
 import type { CurrentBuffRow } from '../schema.js';
 import { buffHistory, currentBuffs } from '../schema.js';
 import { LOCATION_BUFF_SOURCE, type LocationBuff } from '../../../shared/protocol/location-buffs.js';
 import {
-  PLAYER_BUFF_SOURCE_PREFIX,
   TWO_DAY_EVENT_BUFF_SOURCE,
+  playerBuffSource,
   type BuffEffectType,
   type ParsedBuffEffect,
 } from '../../../shared/protocol/current-buffs.js';
@@ -24,20 +24,27 @@ export type LocationState =
 export class BuffsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  findCurrent(source = LOCATION_BUFF_SOURCE): CurrentBuffRow[] {
+  findCurrent(source: string = LOCATION_BUFF_SOURCE): CurrentBuffRow[] {
     return this.db.select().from(currentBuffs).where(eq(currentBuffs.buff_source, source))
-      .orderBy(currentBuffs.id).all();
+      .orderBy(asc(currentBuffs.buff_source), asc(currentBuffs.buff_type)).all();
   }
 
   findAllCurrent(): CurrentBuffRow[] {
     return this.db.select().from(currentBuffs).where(gt(currentBuffs.buff_value, 0))
-      .orderBy(currentBuffs.id).all();
+      .orderBy(asc(currentBuffs.buff_source), asc(currentBuffs.buff_type)).all();
   }
 
   replacePlayerProjection(effects: ParsedBuffEffect[], nowMs = Date.now()): void {
     this.db.transaction((tx): void => {
-      tx.delete(currentBuffs).where(like(currentBuffs.buff_source, `${PLAYER_BUFF_SOURCE_PREFIX}%`))
-        .run();
+      tx.delete(currentBuffs).where(or(
+        like(currentBuffs.buff_source, 'equipment:%'),
+        like(currentBuffs.buff_source, 'recipes:%'),
+        like(currentBuffs.buff_source, 'profile:%'),
+        like(currentBuffs.buff_source, 'tool:%'),
+        like(currentBuffs.buff_source, 'unknown:%'),
+        eq(currentBuffs.buff_source, 'boat'),
+        eq(currentBuffs.buff_source, 'house'),
+      )).run();
       for (const effect of effects) {
         if (effect.source === 'location') continue;
         if (effect.validTill && Date.parse(effect.validTill) <= nowMs) continue;
@@ -45,9 +52,11 @@ export class BuffsRepository {
         const value = count > 1 ? effect.perStackValue : effect.value;
         for (let stack = 1; stack <= count; stack += 1) {
           const suffix = count > 1 ? `:stack-${stack}` : '';
+          const source = playerBuffSource(effect.source);
           tx.insert(currentBuffs).values({
-            buff_source: `${PLAYER_BUFF_SOURCE_PREFIX}${effect.source}${suffix}`,
+            buff_source: `${source}${suffix}`,
             buff_type: effect.type,
+            buff_operation: 'percent',
             buff_value: value,
           }).run();
         }
@@ -56,7 +65,7 @@ export class BuffsRepository {
   }
 
   replaceSourceProjection(source: string, effects: ParsedBuffEffect[], nowMs = Date.now()): void {
-    const prefix = `${PLAYER_BUFF_SOURCE_PREFIX}${source}`;
+    const prefix = playerBuffSource(source);
     this.db.transaction((tx): void => {
       tx.delete(currentBuffs).where(or(
         eq(currentBuffs.buff_source, prefix),
@@ -66,7 +75,9 @@ export class BuffsRepository {
         if (effect.validTill && Date.parse(effect.validTill) <= nowMs) return [];
         const count = effect.stackCount > 1 ? effect.stackCount : 1;
         const value = count > 1 ? effect.perStackValue : effect.value;
-        return Array.from({ length: count }, (): { type: BuffEffectType; value: number; } => ({ type: effect.type, value }));
+        return Array.from({ length: count }, (): { type: BuffEffectType; value: number; } => ({
+          type: effect.type, value,
+        }));
       });
       const totals = new Map<string, number>();
       for (const row of rows) totals.set(row.type, (totals.get(row.type) ?? 0) + 1);
@@ -78,6 +89,7 @@ export class BuffsRepository {
         tx.insert(currentBuffs).values({
           buff_source: `${prefix}${suffix}`,
           buff_type: row.type,
+          buff_operation: 'percent',
           buff_value: row.value,
         }).run();
       }
@@ -89,7 +101,8 @@ export class BuffsRepository {
       tx.delete(currentBuffs).where(eq(currentBuffs.buff_source, TWO_DAY_EVENT_BUFF_SOURCE)).run();
       if (activeCalm) {
         tx.insert(currentBuffs).values({
-          buff_source: TWO_DAY_EVENT_BUFF_SOURCE, buff_type: 'cooldown', buff_value: 30,
+          buff_source: TWO_DAY_EVENT_BUFF_SOURCE, buff_type: 'cooldown',
+          buff_operation: 'percent', buff_value: 30,
         }).run();
       }
     });
@@ -158,6 +171,7 @@ export class BuffsRepository {
     for (const buff of buffs) db.insert(currentBuffs).values({
       buff_source: LOCATION_BUFF_SOURCE,
       buff_type: buff.type,
+      buff_operation: 'percent',
       buff_value: buff.value,
     }).onConflictDoUpdate({
       target: [currentBuffs.buff_source, currentBuffs.buff_type],
