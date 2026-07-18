@@ -145,6 +145,23 @@ const getMessage = (record: LogFields): string => {
   return typeof record.message === 'string' ? record.message : '';
 };
 
+const ansi = {
+  reset: '\u001B[0m',
+  time: '\u001B[90m',
+  scope: '\u001B[36m',
+  levels: {
+    SILLY: '\u001B[90m',
+    TRACE: '\u001B[90m',
+    DEBUG: '\u001B[34m',
+    INFO: '\u001B[32m',
+    WARN: '\u001B[33m',
+    ERROR: '\u001B[31m',
+    FATAL: '\u001B[1;31m',
+  } as Record<string, string>,
+};
+
+const colorize = (color: string, value: string): string => `${color}${value}${ansi.reset}`;
+
 const humanFormat: LogFormatter<LogFields> = (
   record: LogFields & ILogObjMeta,
   settings: ISettings<LogFields>,
@@ -170,7 +187,11 @@ const consoleFormat: LogFormatter<LogFields> = (
 ): string => {
   const meta = record[settings.meta.property];
   const scope = typeof record.scope === 'string' ? record.scope : meta.name ?? 'system';
-  return `[${formatLocalTimestamp(meta.date)}] [${scope}] [${meta.logLevelName}] ${getMessage(record)}`;
+  const time = colorize(ansi.time, `[${formatLocalTimestamp(meta.date)}]`);
+  const coloredScope = colorize(ansi.scope, `[${scope}]`);
+  const level = `[${meta.logLevelName}]`;
+  const coloredLevel = colorize(ansi.levels[meta.logLevelName] ?? ansi.reset, level);
+  return `${time} ${coloredScope} ${coloredLevel} ${getMessage(record)}`;
 };
 
 const attachFileTransports = (
