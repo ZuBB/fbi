@@ -164,6 +164,15 @@ const humanFormat: LogFormatter<LogFields> = (
   return `[${formatLocalTimestamp(meta.date)}] [${scope}] [${meta.logLevelName}] ${message}${suffix}`;
 };
 
+const consoleFormat: LogFormatter<LogFields> = (
+  record: LogFields & ILogObjMeta,
+  settings: ISettings<LogFields>,
+): string => {
+  const meta = record[settings.meta.property];
+  const scope = typeof record.scope === 'string' ? record.scope : meta.name ?? 'system';
+  return `[${formatLocalTimestamp(meta.date)}] [${scope}] [${meta.logLevelName}] ${getMessage(record)}`;
+};
+
 const attachFileTransports = (
   logger: Logger<LogFields>,
   scope: LogScope,
@@ -208,13 +217,13 @@ const buildScopeLogger = (scope: LogScope, options: CreateLoggerOptions): Applic
 
   if (stdout) {
     logger.attachTransport(workerTransport({
-      destination: 'stdout', format: humanFormat, minLevel: 'INFO', name: `${scope}-stdout`,
+      destination: 'stdout', format: consoleFormat, minLevel: 'INFO', name: `${scope}-stdout`,
     }));
   }
 
   if (stderr) {
     logger.attachTransport(workerTransport({
-      destination: 'stderr', format: humanFormat, minLevel: 'ERROR', name: `${scope}-stderr`,
+      destination: 'stderr', format: consoleFormat, minLevel: 'ERROR', name: `${scope}-stderr`,
     }));
   }
 
