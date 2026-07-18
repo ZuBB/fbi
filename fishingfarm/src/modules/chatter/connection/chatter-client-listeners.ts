@@ -1,6 +1,6 @@
 import { AuthenticationError, type Channel } from '@tmi.js/chat';
 
-import type { LoggerInstance } from '../../../shared/index.js';
+import type { Logger } from '../../../shared/index.js';
 import { toChatterConnectionState } from '../decisions/connection-state.decision.js';
 import type { MessageEvent, TmiClient } from '../chatter-types.js';
 import type { ChatterConnectionController } from './chatter-connection-controller.js';
@@ -9,8 +9,8 @@ import { getSocketErrorMetadata } from './connection-diagnostics.js';
 type Handlers = {
   connection: ChatterConnectionController;
   expectedChannelLogin: string;
-  logger: LoggerInstance;
-  connectionLogger: LoggerInstance;
+  logger: Logger;
+  connectionLogger: Logger;
   handleMessage(client: TmiClient, event: MessageEvent): Promise<void>;
   recover(reason: string, replaceImmediately?: boolean): Promise<void>;
   armWatchdog(reason: string): void;
@@ -32,7 +32,7 @@ const registerMessage = (client: TmiClient, handlers: Handlers): Disposer => {
 const registerConnect = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (): void => {
     if (handlers.connection.isActive(client)) {
-      handlers.connectionLogger.debug({ event: 'twitch.connected' }, 'Twitch IRC connected');
+      handlers.connectionLogger.debug('Twitch IRC connected', { event: 'twitch.connected' });
     }
   };
   client.on('connect', listener);
@@ -53,8 +53,7 @@ const registerStateChange = (client: TmiClient, handlers: Handlers): Disposer =>
 const registerJoin = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = ({ channel }: { channel: Channel }): void => {
     if (!handlers.connection.isActive(client)) return;
-    handlers.connectionLogger.debug({ event: 'twitch.channel_joined', channel: channel.toString() },
-      'Twitch IRC joined channel');
+    handlers.connectionLogger.debug('Twitch IRC joined channel', { event: 'twitch.channel_joined', channel: channel.toString() });
     if (channel.login !== handlers.expectedChannelLogin) return;
     handlers.connection.markJoined(client);
     handlers.markRecoveryReady();
@@ -67,8 +66,7 @@ const registerJoin = (client: TmiClient, handlers: Handlers): Disposer => {
 const registerPart = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = ({ channel }: { channel: Channel }): void => {
     if (!handlers.connection.isActive(client)) return;
-    handlers.connectionLogger.warn({ event: 'twitch.channel_left', channel: channel.toString() },
-      'Twitch IRC left channel');
+    handlers.connectionLogger.warn('Twitch IRC left channel', { event: 'twitch.channel_left', channel: channel.toString() });
     if (channel.login !== handlers.expectedChannelLogin) return;
     handlers.connection.markNotJoined();
     handlers.connection.transition('joining');
@@ -87,12 +85,12 @@ const registerClose = (client: TmiClient, handlers: Handlers): Disposer => {
     if (!handlers.connection.isActive(client)) return;
     handlers.connection.markNotJoined();
     handlers.connection.transition('disconnected');
-    handlers.connectionLogger.warn({
+    handlers.connectionLogger.warn('Twitch IRC disconnected', {
       event: 'twitch.disconnected',
       reason: event.reason, code: event.code, wasCloseCalled: event.wasCloseCalled,
       wasClean: event.wasClean, generation: event.generation,
       transportLastInboundAt: event.lastInboundAt,
-    }, 'Twitch IRC disconnected');
+    });
     const reason = event.reason || `socket closed with code ${event.code}`;
     handlers.armWatchdog(reason);
     if (!event.wasCloseCalled) void handlers.recover(reason);
@@ -109,7 +107,7 @@ const registerReconnecting = (client: TmiClient, handlers: Handlers): Disposer =
     if (!handlers.connection.isActive(client)) return;
     handlers.connection.markNotJoined();
     handlers.connection.transition('recovering');
-    handlers.connectionLogger.warn({ event: 'twitch.reconnecting', ...event }, 'Twitch IRC reconnecting');
+    handlers.connectionLogger.warn('Twitch IRC reconnecting', { event: 'twitch.reconnecting', ...event });
     handlers.armWatchdog(event.reason);
     void handlers.recover(event.reason);
   };
@@ -120,11 +118,11 @@ const registerReconnecting = (client: TmiClient, handlers: Handlers): Disposer =
 const registerSocketError = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (event: Event): void => {
     if (!handlers.connection.isActive(client)) return;
-    handlers.connectionLogger.error({
+    handlers.connectionLogger.error('Twitch IRC socket error', {
       event: 'twitch.socket_error',
       ...getSocketErrorMetadata(event), generation: client.connectionStatus.generation,
       state: client.connectionStatus.state,
-    }, 'Twitch IRC socket error');
+    });
   };
   client.on('socketError', listener);
   return (): void => { client.off('socketError', listener); };
@@ -133,11 +131,11 @@ const registerSocketError = (client: TmiClient, handlers: Handlers): Disposer =>
 const registerError = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (error: Error): void => {
     if (!handlers.connection.isActive(client)) return;
-    handlers.connectionLogger.error({
+    handlers.connectionLogger.error('Twitch IRC client error', {
       event: 'twitch.client_error',
       name: error.name, message: getErrorMessage(error), generation: client.connectionStatus.generation,
       state: client.connectionStatus.state, error,
-    }, 'Twitch IRC client error');
+    });
     if (!(error instanceof AuthenticationError) && handlers.connection.getSnapshot().state === 'ready') return;
     const replace = error instanceof AuthenticationError
       && !(error as AuthenticationError).transient;
@@ -151,14 +149,14 @@ const registerPong = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (): void => {
     if (!handlers.connection.isActive(client)) return;
     handlers.connection.markPong();
-    handlers.connectionLogger.trace({
+    handlers.connectionLogger.trace('Twitch IRC pong', {
       event: 'twitch.pong',
       latencyMs: client.keepalive.latencyMs,
       generation: client.connectionStatus.generation,
       lastInboundAt: client.connectionStatus.lastInboundAt,
       consecutiveAcknowledgementFailures:
         handlers.connection.getSnapshot().consecutiveAcknowledgementFailures,
-    }, 'Twitch IRC pong');
+    });
   };
 
   client.on('pong', listener);

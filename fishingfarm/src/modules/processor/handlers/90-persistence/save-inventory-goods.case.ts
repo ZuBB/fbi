@@ -1,13 +1,13 @@
 import type { GoodsRepository } from '../../../../infra/db/index.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { InventoryState } from '../08-meaning-extractors/inventory-meaning.extractor.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
 type CreateSaveInventoryGoodsHandlerOptions = {
   goodsRepository: GoodsRepository;
-  logger?: LoggerInstance;
+  logger?: Logger;
 };
 
 const HANDLER_NAME = 'save-inventory-goods';
@@ -28,17 +28,15 @@ type InventorySnapshot = {
 
 const parseInventorySnapshot = (
   data: MessageEventEnvelope,
-  logger?: LoggerInstance,
+  logger?: Logger,
 ): InventorySnapshot | null => {
   const { addressee, meaning } = data.transformedEvent;
   if (!addressee) {
-    logger?.warn({ event: 'inventory.snapshot_skipped', reason: 'missing_addressee' },
-      'Skipped inventory goods snapshot without addressee');
+    logger?.warn('Skipped inventory goods snapshot without addressee', { event: 'inventory.snapshot_skipped', reason: 'missing_addressee' });
     return null;
   }
   if (!meaning || !isInventoryState(meaning.state)) {
-    logger?.warn({ event: 'inventory.snapshot_skipped', reason: 'unexpected_state', addressee },
-      'Skipped inventory goods snapshot with unexpected state shape');
+    logger?.warn('Skipped inventory goods snapshot with unexpected state shape', { event: 'inventory.snapshot_skipped', reason: 'unexpected_state', addressee });
     return null;
   }
   return {
@@ -74,19 +72,19 @@ export function createSaveInventoryGoodsHandler({
       const { items, malformedSegments, ownedBy } = snapshot;
 
       if (malformedSegments.length > 0) {
-        logger?.warn({
+        logger?.warn('Skipped malformed inventory goods segments', {
           event: 'inventory.segments_skipped',
           addressee,
           malformedSegmentCount: malformedSegments.length,
-        }, 'Skipped malformed inventory goods segments');
+        });
       }
 
       if (items.length === 0) {
-        logger?.warn({
+        logger?.warn('Skipped inventory goods snapshot with no parsed items', {
           event: 'inventory.snapshot_skipped', reason: 'no_items',
           addressee,
           malformedSegmentCount: malformedSegments.length,
-        }, 'Skipped inventory goods snapshot with no parsed items');
+        });
         return data;
       }
 

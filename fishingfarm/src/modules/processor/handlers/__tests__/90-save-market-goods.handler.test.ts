@@ -4,7 +4,7 @@ import type { GoodsRepository } from '../../../../infra/db/index.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import { createSaveMarketGoodsHandler } from '../90-persistence/save-market-goods.case.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
@@ -73,10 +73,10 @@ describe('90 persistence: market goods', () => {
         },
       } as unknown as GoodsRepository,
       logger: {
-        warn(meta: Record<string, unknown>, message?: string) {
+        warn(message: string, meta?: Record<string, unknown>) {
           warnings.push({ message, meta });
         },
-      } as unknown as LoggerInstance,
+      } as unknown as Logger,
     });
 
     await handler.handle(createEnvelope(
@@ -104,10 +104,10 @@ describe('90 persistence: market goods', () => {
         },
       } as unknown as GoodsRepository,
       logger: {
-        warn(meta: Record<string, unknown>, message?: string) {
+        warn(message: string, meta?: Record<string, unknown>) {
           warnings.push({ message, meta });
         },
-      } as unknown as LoggerInstance,
+      } as unknown as Logger,
     });
 
     await handler.handle(createEnvelope([], ['bad segment']));

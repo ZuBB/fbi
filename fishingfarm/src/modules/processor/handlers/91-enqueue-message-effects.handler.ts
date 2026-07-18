@@ -1,10 +1,10 @@
-import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 import type { MessageHandler } from './_handler.interface.js';
 import { createEnqueueingCases } from './91-enqueueing/index.js';
 
 export function createEnqueueingHandler(options: {
-  logger?: LoggerInstance;
+  logger?: Logger;
   scheduler: MessageScheduler;
 }): MessageHandler {
   const cases = createEnqueueingCases(options);

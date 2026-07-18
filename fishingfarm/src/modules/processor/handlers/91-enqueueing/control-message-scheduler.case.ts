@@ -1,11 +1,11 @@
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
 type CreateControlMessageSchedulerHandlerOptions = {
-  logger?: LoggerInstance;
+  logger?: Logger;
   scheduler: MessageScheduler;
 };
 

@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 
 import type { AppDatabase } from '../../infra/db/client.js';
 import { messageSchedulerState, outgoingMessages } from '../../infra/db/schema.js';
-import type { LoggerInstance } from '../../shared/index.js';
+import type { Logger } from '../../shared/index.js';
 import type { UrgentQueue } from './queues/urgent-queue.js';
 import type { TimedQueue } from './queues/timed-queue.js';
 import type {
@@ -17,7 +17,7 @@ export class SchedulerStore {
     private readonly db: AppDatabase,
     private readonly timed: TimedQueue,
     private readonly urgent: UrgentQueue,
-    private readonly logger: LoggerInstance,
+    private readonly logger: Logger,
     private readonly nowMs: () => number,
     private readonly changed: () => void,
   ) {}
@@ -89,8 +89,7 @@ export class SchedulerStore {
       const definition = this.timed.findForMessage(message.id, message.originSeriesId);
       if (definition) this.timed.advance(definition);
     }
-    this.logger.warn({ event: 'scheduler.message_rejected', messageId: message.id, reason },
-      'Rejected outgoing scheduler message');
+    this.logger.warn('Rejected outgoing scheduler message', { event: 'scheduler.message_rejected', messageId: message.id, reason });
   }
 
   markSent(message: ClaimedSchedulerMessage): void {
@@ -111,8 +110,7 @@ export class SchedulerStore {
     const rowId = parseOutgoingId(message.id);
     if (rowId) this.unknownPersistent(rowId, error);
     else this.unknownTimed(message, error);
-    this.logger.warn({ event: 'scheduler.delivery_unknown', messageId: message.id, error },
-      'Outgoing message delivery is unknown');
+    this.logger.warn('Outgoing message delivery is unknown', { event: 'scheduler.delivery_unknown', messageId: message.id, error });
     this.changed();
   }
 

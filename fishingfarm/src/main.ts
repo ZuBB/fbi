@@ -1,9 +1,16 @@
 import { bootstrapUnifiedRuntime } from './app.js';
-import { createLogger, flushLoggers } from './shared/services/logger.js';
+import { getLogger } from '@logtape/logtape';
+import { initializeLogging, shutdownLogging } from './shared/services/logger.js';
 
-const logger = createLogger('system');
+const logger = getLogger(['fishingfarm', 'system']);
 
-bootstrapUnifiedRuntime().catch((error) => {
-  logger.fatal({ event: 'runtime.bootstrap_failed', error }, 'Bootstrap failed');
-  void flushLoggers().finally((): never => process.exit(1));
+async function main(): Promise<void> {
+  await initializeLogging();
+  await bootstrapUnifiedRuntime();
+}
+
+main().catch(async (error): Promise<never> => {
+  logger.fatal('Bootstrap failed', { event: 'runtime.bootstrap_failed', error });
+  await shutdownLogging();
+  process.exit(1);
 });

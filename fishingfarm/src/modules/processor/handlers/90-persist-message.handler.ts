@@ -1,11 +1,11 @@
 import type { AppDatabase } from '../../../infra/db/index.js';
-import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageHandler } from './_handler.interface.js';
 import { createPersistenceCases } from './90-persistence/index.js';
 
 type CreatePersistMessageHandlerOptions = {
   db: AppDatabase;
-  logger?: LoggerInstance;
+  logger?: Logger;
 };
 
 const HANDLER_NAME = 'persist';

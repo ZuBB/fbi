@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { BuffsRepository, StatesRepository } from '../../../infra/db/index.js';
 import type { StatesTable } from '../../../infra/db/schema.js';
 import { SocialCommands, commands as socialCommands } from '../../../shared/protocol/commands/social.js';
-import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 import { syncLocationMovementDecision } from '../location-movement-decision.js';
 
@@ -35,7 +35,7 @@ describe('syncLocationMovementDecision', () => {
       buffsRepository: {
         getLocationState: () => ({ kind: 'none', buffs: [] }),
       } as unknown as BuffsRepository,
-      logger: { info: () => undefined } as unknown as LoggerInstance,
+      logger: { info: () => undefined } as unknown as Logger,
       now: new Date('2026-07-12T10:01:00.000Z'),
       scheduler: {
         urgent: {

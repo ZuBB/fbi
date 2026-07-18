@@ -2,13 +2,13 @@ import type { GoodsRepository } from '../../../../infra/db/index.js';
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MarketGoodsAvailabilityState } from '../08-meaning-extractors/market-meaning.extractor.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
 type CreateSaveMarketGoodsHandlerOptions = {
   goodsRepository: GoodsRepository;
-  logger?: LoggerInstance;
+  logger?: Logger;
 };
 
 const HANDLER_NAME = 'save-market-goods';
@@ -34,26 +34,26 @@ export function createSaveMarketGoodsHandler({
       }
 
       if (!isMarketGoodsAvailabilityState(meaning.state)) {
-        logger?.warn({
+        logger?.warn('Skipped market goods snapshot with unexpected state shape', {
           event: 'market.snapshot_skipped', reason: 'unexpected_state',
-        }, 'Skipped market goods snapshot with unexpected state shape');
+        });
         return data;
       }
 
       const { items, malformedSegments } = meaning.state;
 
       if (malformedSegments.length > 0) {
-        logger?.warn({
+        logger?.warn('Skipped malformed market goods segments', {
           event: 'market.segments_skipped',
           malformedSegmentCount: malformedSegments.length,
-        }, 'Skipped malformed market goods segments');
+        });
       }
 
       if (items.length === 0) {
-        logger?.warn({
+        logger?.warn('Skipped market goods snapshot with no parsed items', {
           event: 'market.snapshot_skipped', reason: 'no_items',
           malformedSegmentCount: malformedSegments.length,
-        }, 'Skipped market goods snapshot with no parsed items');
+        });
         return data;
       }
 

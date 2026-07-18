@@ -1,4 +1,4 @@
-import { type LoggerInstance } from '../../shared/index.js';
+import { type Logger } from '../../shared/index.js';
 import { formatLocalHourKey, formatLocalTimestamp } from '../../shared/utils/local-time.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
@@ -24,7 +24,7 @@ type StartupPermanentCommandsOptions = {
     message: string,
     options?: { skipCommandSending?: boolean },
   ) => Promise<string | void>;
-  logger: LoggerInstance;
+  logger: Logger;
   now?: Date;
 };
 
@@ -100,7 +100,7 @@ export const schedulePermanentMessageSchedules = ({
   logger,
 }: {
   scheduler: MessageScheduler;
-  logger: LoggerInstance;
+  logger: Logger;
 }): boolean => {
   const command = withCommandSendingPolicy(commands[OthersCommands.WEATHER]);
   try {
@@ -127,11 +127,11 @@ export const schedulePermanentMessageSchedules = ({
       },
     );
 
-    logger.info({
+    logger.info('Scheduled hourly weather message', {
       event: 'weather.scheduled',
       scheduleId: schedule.id,
       nextRunAt: formatLocalTimestamp(schedule.nextAt),
-    }, 'Scheduled hourly weather message');
+    });
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('permanently cancelled')) {
@@ -159,11 +159,11 @@ export const issuePermanentCommandsDueOnStart = async ({
     skipCommandSending: command.skipCommandSending,
   });
 
-  logger.info({
+  logger.info('Issued hourly weather command', {
     event: 'weather.command_issued',
     command: commands[OthersCommands.WEATHER].text,
     hour: hourKey,
-  }, 'Issued hourly weather command');
+  });
   return true;
 };
 
@@ -173,5 +173,5 @@ export const issueBuffsCommandOnStart = async ({
 }: StartupPermanentCommandsOptions): Promise<void> => {
   const command = withCommandSendingPolicy(profileCommands[ProfileCommands.BUFFS_ALL]);
   await enqueueOutgoingMessage(command.text, { skipCommandSending: command.skipCommandSending });
-  logger.info({ event: 'buffs.command_issued' }, 'Issued startup buffs command');
+  logger.info('Issued startup buffs command', { event: 'buffs.command_issued' });
 };

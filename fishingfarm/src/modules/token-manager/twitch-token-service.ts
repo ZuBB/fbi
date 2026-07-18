@@ -1,6 +1,6 @@
 import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
-import { createLogger } from '../../shared/services/logger.js';
+import { getLogger, type Logger } from '@logtape/logtape';
 import type { AuthCredentialRow } from '../../infra/db/schema.js';
 
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
@@ -15,7 +15,7 @@ type TwitchRefreshResponse = {
 
 type TwitchTokenServiceOptions = {
   repository: AuthCredentialsRepository;
-  logger?: ReturnType<typeof createLogger>;
+  logger?: Logger;
 };
 
 type RefreshTokenOptions = {
@@ -46,10 +46,10 @@ const parseScopes = (credential: AuthCredentialRow | undefined): any[] => {
 };
 
 export class TwitchTokenService {
-  private readonly logger: ReturnType<typeof createLogger>;
+  private readonly logger: Logger;
 
   constructor(private readonly options: TwitchTokenServiceOptions) {
-    this.logger = options.logger ?? createLogger('auth');
+    this.logger = options.logger ?? getLogger(['fishingfarm', 'auth']);
   }
 
   async getCredential(): Promise<AuthCredentialRow | null> {
@@ -135,8 +135,7 @@ export class TwitchTokenService {
     try {
       return await this.ensureFreshCredential();
     } catch (error) {
-      this.logger.error({ event: 'auth.credential_refresh_failed', error },
-        'Twitch credential refresh failed');
+      this.logger.error('Twitch credential refresh failed', { event: 'auth.credential_refresh_failed', error });
 
       throw error;
     }

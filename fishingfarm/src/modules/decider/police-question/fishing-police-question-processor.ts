@@ -4,7 +4,7 @@ import {
   type FishingPoliceConfirmationJobData,
   type OllamaQuestionJobData,
 } from '../../../shared/protocol/fishing-police-challenge.js';
-import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { Logger } from '../../../shared/services/logger.js';
 import type { FishingPoliceQueue } from '../../fishing-police/fishing-police-jobs.js';
 import type { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
 import type { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
@@ -18,7 +18,7 @@ type ProcessorOptions = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
   deterministicAnswerService?: Pick<FishingPoliceDeterministicAnswerService, 'answer'>;
   enqueueOutgoingMessage: (message: string) => Promise<string | void>;
-  logger: LoggerInstance;
+  logger: Logger;
   now?: () => Date;
   ollamaQuestionQueue: FishingPoliceQueue;
   questionsRepository: FishingPoliceQuestionsRepository;

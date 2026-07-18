@@ -1,4 +1,4 @@
-import type { LoggerInstance } from '../../../shared/index.js';
+import type { Logger } from '../../../shared/index.js';
 import type { ChatterConnectionState } from '../chatter-types.js';
 import { calculateTimerGap } from './timer-gap.js';
 
@@ -9,7 +9,7 @@ type MonitorOptions = {
   performanceNow(): number;
   setInterval: typeof globalThis.setInterval;
   clearInterval: typeof globalThis.clearInterval;
-  logger: LoggerInstance;
+  logger: Logger;
   getConnection(): { state: ChatterConnectionState; generation: number };
 };
 
@@ -42,11 +42,11 @@ export class EventLoopDriftMonitor {
     this.previousWallAt = wallNow;
     if (driftMs < this.options.warningMs && wallGapMs < this.options.warningMs) return;
     const connection = this.options.getConnection();
-    this.options.logger.warn({
+    this.options.logger.warn('Runtime timer gap detected', {
       event: 'runtime.timer_gap',
       driftMs: Math.round(driftMs), wallGapMs: Math.round(wallGapMs),
       connectionState: connection.state, generation: connection.generation,
-    }, 'Runtime timer gap detected');
+    });
   }
 }
 

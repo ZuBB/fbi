@@ -5,7 +5,7 @@ import type {
   FishingPoliceConfirmationJobData,
   FishingPoliceQuestionJobData,
 } from '../../../shared/protocol/fishing-police-challenge.js';
-import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { Logger } from '../../../shared/services/logger.js';
 import {
   enqueueFishingPoliceConfirmation,
   type FishingPoliceQueue,
@@ -18,7 +18,7 @@ type HandlerDependencies = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
   deterministicAnswerService?: Pick<FishingPoliceDeterministicAnswerService, 'answer'>;
   enqueueOutgoingMessage: (message: string) => Promise<string | void>;
-  logger: LoggerInstance;
+  logger: Logger;
   now: () => Date;
   queue: FishingPoliceQueue;
   questionsRepository: FishingPoliceQuestionsRepository;
@@ -34,11 +34,11 @@ const markFailedIfExpired = async (
   const currentTime = dependencies.now();
   if (currentTime.getTime() <= new Date(question.deadline_at).getTime()) return false;
   await dependencies.questionsRepository.markFailed(question.id, toIso(currentTime));
-  dependencies.logger.warn({
+  dependencies.logger.warn('Marked expired fishing police question as failed', {
     event: 'police.question_expired',
     questionId: question.id,
     deadlineAt: question.deadline_at,
-  }, 'Marked expired fishing police question as failed');
+  });
   return true;
 };
 
@@ -66,10 +66,10 @@ const deliverAnswer = async (
     await dependencies.questionsRepository.appendAnswerAttempt(question.id, {
       answer, computedAt, status: 'computed',
     });
-    dependencies.logger.info({
+    dependencies.logger.info('Computed fishing police answer for another player', {
       event: 'police.answer_computed',
       addressee: question.addressee, answer, messageId: question.message_id, questionId: question.id,
-    }, 'Computed fishing police answer for another player');
+    });
     return;
   }
   const outgoingMessageId = await dependencies.enqueueOutgoingMessage(answer);
@@ -84,10 +84,10 @@ const deliverAnswer = async (
       messageId: question.message_id, questionId: question.id, sentAt,
     });
   }
-  dependencies.logger.info({
+  dependencies.logger.info('Answered fishing police question attempt', {
     event: 'police.answer_attempted',
     answer, messageId: question.message_id, questionId: question.id,
-  }, 'Answered fishing police question attempt');
+  });
 };
 
 const loadQuestion = async (
@@ -139,10 +139,10 @@ export const createFishingPoliceConfirmationJobHandler = (
         .markSentAttemptRejected(question.id, data.sentAt),
     });
     if (!retry) return;
-    dependencies.logger.info({
+    dependencies.logger.info('Retried fishing police question after missing confirmation', {
       event: 'police.answer_retried',
       delayMs: retry.delayMs, messageId: question.message_id,
       questionId: question.id, sentAt: data.sentAt,
-    }, 'Retried fishing police question after missing confirmation');
+    });
   };
 };

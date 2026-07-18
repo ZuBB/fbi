@@ -1,11 +1,3 @@
-import type { LoggerInstance } from '../services/logger.js';
+import { getLogger, type Logger } from '@logtape/logtape';
 
-export const createNoopLogger = (): LoggerInstance => ({
-  trace(): void {},
-  debug(): void {},
-  info(): void {},
-  warn(): void {},
-  error(): void {},
-  fatal(): void {},
-  flush: (): Promise<void> => Promise.resolve(),
-});
+export const createNoopLogger = (): Logger => getLogger(['fishingfarm-testing', 'noop']);

@@ -1,6 +1,6 @@
 import type { FishingPoliceQuestionsRepository } from '../../../../infra/db/index.js';
 import type { FishingPoliceQuestionJobData } from '../../../../shared/protocol/fishing-police-challenge.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler } from '../_handler.interface.js';
 import { createCloseFishingPoliceQuestionHandler } from './close-question.case.js';
 import { createEnqueueOllamaQuestionHandler } from './enqueue-question.case.js';
@@ -16,7 +16,7 @@ export type OllamaQuestionQueue = {
 
 export function createFishingPoliceCases(options: {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
-  logger?: LoggerInstance;
+  logger?: Logger;
   ollamaQuestionQueue: OllamaQuestionQueue;
 }): MessageHandler[] {
   return [

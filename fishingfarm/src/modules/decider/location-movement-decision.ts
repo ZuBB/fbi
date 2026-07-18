@@ -7,7 +7,7 @@ import {
   LOCATION_SCOUT_CANDIDATE_STATE,
   type LocationScoutCandidateState,
 } from '../../shared/protocol/location-buffs.js';
-import type { LoggerInstance } from '../../shared/services/logger.js';
+import type { Logger } from '../../shared/services/logger.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { decideLocationMovement } from './location-movement-policy.js';
 
@@ -44,7 +44,7 @@ export const syncLocationMovementDecision = async ({
   statesRepository,
 }: {
   buffsRepository: BuffsRepository;
-  logger: LoggerInstance;
+  logger: Logger;
   now?: Date;
   scheduler: MessageScheduler;
   states: StatesTable[];
@@ -75,9 +75,9 @@ export const syncLocationMovementDecision = async ({
       relocationQueuedAt: decision.shouldMove ? handledAt : null,
     }),
   });
-  logger.info({
+  logger.info('Evaluated scouted location', {
     event: 'location.scout_evaluated',
     spotName: candidate.state.spotName,
     ...decision,
-  }, 'Evaluated scouted location');
+  });
 };

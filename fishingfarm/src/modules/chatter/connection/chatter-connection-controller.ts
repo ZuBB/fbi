@@ -1,4 +1,4 @@
-import type { LoggerInstance } from '../../../shared/index.js';
+import type { Logger } from '../../../shared/index.js';
 import type { ChatterConnectionState, TmiClient } from '../chatter-types.js';
 
 export type SendTarget = { client: TmiClient; generation: number };
@@ -24,7 +24,7 @@ export class ChatterConnectionController {
   private recoveryStartedAt: number | null = null;
   private recoveryReason: string | null = null;
 
-  constructor(private readonly now: () => number, private readonly logger: LoggerInstance) {
+  constructor(private readonly now: () => number, private readonly logger: Logger) {
     this.stateChangedAt = now();
   }
 
@@ -33,12 +33,12 @@ export class ChatterConnectionController {
     const previous = this.state;
     const changedAt = this.now();
     this.state = next;
-    this.logger.debug({
+    this.logger.debug('Twitch IRC application state changed', {
       event: 'twitch.application_state_changed',
       previous, current: next, previousDurationMs: Math.max(0, changedAt - this.stateChangedAt),
       generation: this.generation, transportState: this.client?.connectionStatus.state,
       recoveryStartedAt: this.recoveryStartedAt, recoveryReason: this.recoveryReason,
-    }, 'Twitch IRC application state changed');
+    });
     this.stateChangedAt = changedAt;
   }
 
@@ -101,5 +101,5 @@ export class ChatterConnectionController {
 
 export const createChatterConnectionController = (options: {
   now(): number;
-  logger: LoggerInstance;
+  logger: Logger;
 }): ChatterConnectionController => new ChatterConnectionController((): number => options.now(), options.logger);

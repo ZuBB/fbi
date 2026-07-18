@@ -1,5 +1,5 @@
 import type { BuffsRepository } from '../../../infra/db/index.js';
-import type { LoggerInstance } from '../../../shared/index.js';
+import type { Logger } from '../../../shared/index.js';
 import type { ClaimedSchedulerMessage, MessageScheduler } from '../../scheduler/index.js';
 import type { ChatterConnectionController, SendTarget } from '../connection/chatter-connection-controller.js';
 import { handleDeliveryError } from './delivery-error-handler.js';
@@ -15,8 +15,8 @@ type Options = {
   scheduler: MessageScheduler;
   connection: ChatterConnectionController;
   buffsRepository: BuffsRepository;
-  logger: LoggerInstance;
-  auditLogger: LoggerInstance;
+  logger: Logger;
+  auditLogger: Logger;
   now(): number;
   setTimeout: typeof globalThis.setTimeout;
   clearTimeout: typeof globalThis.clearTimeout;
@@ -43,14 +43,14 @@ const deliver = async (
 
   try {
     if (!message.skipCommandSending) {
-      options.auditLogger.info({
+      options.auditLogger.info('Outgoing chat message attempted', {
         ...outgoingMetadata(message, target.generation), stage: 'attempted', deliveryStatus: 'attempted',
-      }, 'Outgoing chat message attempted');
+      });
       await target.client.say(message.channel, message.message);
     } else {
-      options.auditLogger.info({
+      options.auditLogger.info('Outgoing chat message skipped', {
         ...outgoingMetadata(message, target.generation), stage: 'skipped', deliveryStatus: 'skipped',
-      }, 'Outgoing chat message skipped');
+      });
     }
     return acknowledge(target, message, options);
   } catch (error) {
@@ -74,9 +74,9 @@ const acknowledge = (
     options.buffsRepository.endLocation(new Date(options.now()).toISOString());
   }
 
-  options.auditLogger.info({
+  options.auditLogger.info('Outgoing chat message acknowledged', {
     ...outgoingMetadata(message, target.generation), stage: 'acknowledged', deliveryStatus: 'acknowledged',
-  }, 'Outgoing chat message acknowledged');
+  });
 
   options.connection.markAcknowledged();
   return { kind: 'sent' };

@@ -1,5 +1,5 @@
 import type { AppDatabase } from '../../infra/db/client.js';
-import type { LoggerInstance } from '../../shared/index.js';
+import type { Logger } from '../../shared/index.js';
 import { OrdinalQueue } from './queues/ordinal-queue.js';
 import { TimedQueue } from './queues/timed-queue.js';
 import { UrgentQueue } from './queues/urgent-queue.js';
@@ -21,7 +21,7 @@ export class MessageScheduler {
 
   constructor(
     db: AppDatabase,
-    logger: LoggerInstance,
+    logger: Logger,
     private readonly nowMs: () => number = Date.now,
   ) {
     const changed = (): void => this.notifyChange();

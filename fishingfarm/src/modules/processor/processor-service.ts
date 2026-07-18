@@ -36,26 +36,25 @@ export function createProcessorService({
     await dispatcher.process(toMessageJobData(job.data));
   });
   incomingWorker.on('failed', (job, error): void => {
-    logger.error({
+    logger.error('Incoming message job failed', {
       event: 'processor.job_failed',
       jobId: job?.id,
       messageId: job?.data.tags.id,
       attempt: job?.attemptsMade,
       error,
-    }, 'Incoming message job failed');
+    });
   });
   incomingWorker.on('error', (error): void => {
-    logger.error({ event: 'processor.worker_error', error }, 'Incoming message worker error');
+    logger.error('Incoming message worker error', { event: 'processor.worker_error', error });
   });
   incomingWorker.on('stalled', (jobId): void => {
-    logger.warn({ event: 'processor.job_stalled', jobId }, 'Incoming message job stalled');
+    logger.warn('Incoming message job stalled', { event: 'processor.job_stalled', jobId });
   });
 
   return {
     async start(): Promise<void> {
       weatherRepository.rebuildFromStates();
-      logger.info({ event: 'processor.started' },
-        'Processor service started; single incoming worker initialized');
+      logger.info('Processor service started; single incoming worker initialized', { event: 'processor.started' });
     },
     async stop(): Promise<void> {
       await incomingWorker.close();

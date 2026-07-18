@@ -2,7 +2,7 @@ import type { GoodsRepository } from '../../../infra/db/index.js';
 import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope, StateMeaning } from '../../../shared/protocol/chat.js';
 import { isFishingBotName } from '../../../shared/constants/chat.js';
-import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
 import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meaning.extractor.js';
 import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
@@ -26,7 +26,7 @@ const DEFAULT_GOODS_CATALOG_CACHE_TTL_MS = 30_000;
 type CreateExtractMessageMeaningHandlerOptions = {
   goodsRepository: GoodsRepository;
   goodsCatalogCacheTtlMs?: number;
-  logger?: LoggerInstance;
+  logger?: Logger;
 };
 
 const appendMeaning = (
@@ -71,7 +71,7 @@ const createGoodsCatalogProvider = (
 
 const createUnknownGoodsRecorder = (
   repository: GoodsRepository,
-  logger?: LoggerInstance,
+  logger?: Logger,
 ) => async (
   messageType: BotsMessageType,
   observedAt: string,
@@ -89,8 +89,7 @@ const createUnknownGoodsRecorder = (
     first_seen_in: messageId,
     last_seen_at: observedAt,
   })));
-  logger?.warn({ event: 'goods.unknown_candidates_recorded', messageType, candidates },
-    'Recorded unknown goods catalog candidates');
+  logger?.warn('Recorded unknown goods catalog candidates', { event: 'goods.unknown_candidates_recorded', messageType, candidates });
 };
 
 const extractSimpleMeaning = (

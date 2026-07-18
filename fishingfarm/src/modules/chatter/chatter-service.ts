@@ -2,7 +2,7 @@ import { Client } from '@tmi.js/chat';
 
 import { AuthCredentialsRepository, BuffsRepository } from '../../infra/db/index.js';
 import { createChatterIncomingQueue } from '../../infra/queue/chat-queues.js';
-import type { LoggerInstance, ServiceDependencies } from '../../shared/index.js';
+import type { Logger, ServiceDependencies } from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
 import { chatterConfig } from './chatter-config.js';
@@ -25,13 +25,13 @@ type ChatterServiceDependencies = {
 
 type CreateOptions = ServiceDependencies & {
   scheduler: MessageScheduler;
-  connectionLogger?: LoggerInstance;
-  auditLogger: LoggerInstance;
+  connectionLogger?: Logger;
+  auditLogger: Logger;
 };
 
 const productionDependencies = (
   repository: AuthCredentialsRepository,
-  logger: LoggerInstance,
+  logger: Logger,
 ): ChatterServiceDependencies => ({
   createClient: (options): Client => new Client(options),
   createIncomingQueue: createChatterIncomingQueue,

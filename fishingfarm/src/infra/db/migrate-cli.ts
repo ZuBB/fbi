@@ -1,25 +1,27 @@
-import { createLogger, ensureDirectory, flushLoggers, runtimeConfig } from '../../shared/index.js';
+import { getLogger } from '@logtape/logtape';
+import { ensureDirectory, initializeLogging, runtimeConfig, shutdownLogging } from '../../shared/index.js';
 import { closeDatabase, createDatabase } from './client.js';
 import { runDatabaseMigrations } from './migrate.js';
 
-const logger = createLogger('system');
+const logger = getLogger(['fishingfarm', 'system']);
 
 async function main(): Promise<void> {
-  logger.info({ databasePath: runtimeConfig.sqlite.relpath, event: 'database.selected' }, 'Using sqlite db');
+  await initializeLogging();
+  logger.info('Using sqlite db', { databasePath: runtimeConfig.sqlite.relpath, event: 'database.selected' });
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
 
   const db = createDatabase();
   let exitCode = 0;
 
   try {
-    logger.info({ event: 'database.migrations.applying' }, 'Applying sqlite migrations');
+    logger.info('Applying sqlite migrations', { event: 'database.migrations.applying' });
     runDatabaseMigrations(db);
-    logger.info({ event: 'database.migrations.applied' }, 'Applied sqlite migrations');
+    logger.info('Applied sqlite migrations', { event: 'database.migrations.applied' });
   } catch (error) {
     exitCode = 1;
-    logger.fatal({ event: 'database.migrations.failed', error }, 'Failed to apply sqlite migrations');
+    logger.fatal('Failed to apply sqlite migrations', { event: 'database.migrations.failed', error });
   } finally {
-    await flushLoggers();
+    await shutdownLogging();
     closeDatabase(db);
   }
 
@@ -27,7 +29,7 @@ async function main(): Promise<void> {
 }
 
 main().catch(async (error): Promise<never> => {
-  logger.fatal({ event: 'database.migrations.bootstrap_failed', error }, 'Migration bootstrap failed');
-  await flushLoggers();
+  logger.fatal('Migration bootstrap failed', { event: 'database.migrations.bootstrap_failed', error });
+  await shutdownLogging();
   process.exit(1);
 });

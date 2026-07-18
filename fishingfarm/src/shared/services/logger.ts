@@ -1,10 +1,22 @@
-import { closeSync, mkdirSync, openSync } from 'node:fs';
-import path from 'node:path';
 import { inspect } from 'node:util';
-import { Logger, type ILogObjMeta, type ISettings, type LogFormatter } from 'tslog';
-import { workerTransport } from 'tslog/transports/worker';
+
+import { getTimeRotatingFileSink } from '@logtape/file';
+import {
+  configure,
+  getJsonLinesFormatter,
+  getTextFormatter,
+  reset,
+  withFilter,
+  type LoggerConfig,
+  type Logger,
+  type LogRecord,
+  type LogLevel,
+  type Sink,
+  type TextFormatter,
+} from '@logtape/logtape';
+import { redactByField, redactByPattern, type RedactionPattern } from '@logtape/redaction';
+
 import { runtimeConfig } from '../config/runtime.js';
-import { formatLocalTimestamp } from '../utils/local-time.js';
 
 export const logScopes = [
   'system',
@@ -15,134 +27,19 @@ export const logScopes = [
   'processor',
 ] as const;
 
-type LogScope = (typeof logScopes)[number];
-type LogFields = Record<string, unknown>;
+export type LogScope = (typeof logScopes)[number];
+export type { Logger };
 
-export interface LoggerInstance {
-  trace(fields: LogFields, message?: string): void;
-  trace(message: string): void;
-  debug(fields: LogFields, message?: string): void;
-  debug(message: string): void;
-  info(fields: LogFields, message?: string): void;
-  info(message: string): void;
-  warn(fields: LogFields, message?: string): void;
-  warn(message: string): void;
-  error(error: Error, message?: string): void;
-  error(fields: LogFields, message?: string): void;
-  error(message: string): void;
-  fatal(error: Error, message?: string): void;
-  fatal(fields: LogFields, message?: string): void;
-  fatal(message: string): void;
-  flush(): Promise<void>;
-}
-
-type CreateLoggerOptions = {
-  logDir?: string;
-  stderr?: boolean;
-  stdout?: boolean;
-};
-
-type LogMethod = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
-
-const serializeLogValue = (value: unknown, seen = new WeakSet<object>()): unknown => {
-  if (value === null || typeof value !== 'object') return value;
-  if (seen.has(value)) return '[Circular]';
-
-  seen.add(value);
-
-  if (value instanceof Error) {
-    const error = value as Error & { code?: unknown };
-    return {
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
-      ...(error.cause === undefined ? {} : { cause: serializeLogValue(error.cause, seen) }),
-      ...(error.code === undefined ? {} : { code: error.code }),
-    };
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((item): unknown => serializeLogValue(item, seen));
-  }
-
-  if (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]): [string, unknown] => {
-        return [key, serializeLogValue(item, seen)];
-      }),
-    );
-  }
-
-  return value;
-};
-
-const serializeLogFields = (fields: LogFields): LogFields => serializeLogValue(fields) as LogFields;
-
-class ApplicationLogger implements LoggerInstance {
-  constructor(private readonly logger: Logger<LogFields>) {}
-
-  private write(level: LogMethod, value: LogFields | Error | string, message?: string): void {
-    if (typeof value === 'string') {
-      this.logger[level](value);
-      return;
-    }
-
-    if (value instanceof Error) {
-      this.logger[level]({
-        error: serializeLogValue(value),
-        message: message ?? value.message,
-      });
-      return;
-    }
-
-    this.logger[level]({
-      ...serializeLogFields(value),
-      ...(message === undefined ? {} : { message }),
-    });
-  }
-
-  trace(value: LogFields | string, message?: string): void { this.write('trace', value, message); }
-  debug(value: LogFields | string, message?: string): void { this.write('debug', value, message); }
-  info(value: LogFields | string, message?: string): void { this.write('info', value, message); }
-  warn(value: LogFields | string, message?: string): void { this.write('warn', value, message); }
-  error(value: LogFields | Error | string, message?: string): void { this.write('error', value, message); }
-  fatal(value: LogFields | Error | string, message?: string): void { this.write('fatal', value, message); }
-  async flush(): Promise<void> { await this.logger.flush(); }
-}
-
-const loggerRegistry = new Map<LogScope, ApplicationLogger>();
-let auditLogger: ApplicationLogger | null = null;
-
-const maskSettings = {
-  caseInsensitive: true,
-  keys: [
-    'access_token',
-    'accessToken',
-    'authorization',
-    'api_key',
-    'apiKey',
-    'client_secret',
-    'clientSecret',
-    'cookie',
-    'credential',
-    'credentials',
-    'pass',
-    'password',
-    'refresh_token',
-    'refreshToken',
-    'secret',
-    'token',
-  ],
-  regex: [/\bPASS\s+\S+/gi],
-};
-
-const assertWritableFile = (filePath: string): void => {
-  mkdirSync(path.dirname(filePath), { recursive: true });
-  closeSync(openSync(filePath, 'a'));
-};
-
-const getMessage = (record: LogFields): string => {
-  return typeof record.message === 'string' ? record.message : '';
+const APP_CATEGORY = 'fishingfarm';
+const WARSAW_TIME_ZONE = 'Europe/Warsaw';
+const REDACTED = '[***]';
+const fieldPatterns = [
+  /^(?:access[_-]?token|authorization|api[_-]?key|client[_-]?secret)$/i,
+  /^(?:cookie|credential|credentials|pass|password|refresh[_-]?token|secret|token)$/i,
+];
+const passPattern: RedactionPattern = {
+  pattern: /\bPASS\s+\S+/gi,
+  replacement: 'PASS [***]',
 };
 
 const ansi = {
@@ -150,148 +47,193 @@ const ansi = {
   time: '\u001B[90m',
   scope: '\u001B[36m',
   levels: {
-    SILLY: '\u001B[90m',
-    TRACE: '\u001B[90m',
-    DEBUG: '\u001B[34m',
-    INFO: '\u001B[32m',
-    WARN: '\u001B[33m',
-    ERROR: '\u001B[31m',
-    FATAL: '\u001B[1;31m',
-  } as Record<string, string>,
+    trace: '\u001B[90m',
+    debug: '\u001B[34m',
+    info: '\u001B[32m',
+    warning: '\u001B[33m',
+    error: '\u001B[31m',
+    fatal: '\u001B[1;31m',
+  } satisfies Record<LogLevel, string>,
 };
 
+const displayLevel = (level: LogLevel): string => level === 'warning' ? 'WARN' : level.toUpperCase();
+const displayScope = (category: readonly string[]): string => category[1] ?? category.at(-1) ?? 'system';
 const colorize = (color: string, value: string): string => `${color}${value}${ansi.reset}`;
+const warsawParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: WARSAW_TIME_ZONE,
+  year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+const monthCodes = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const getWarsawParts = (date: Date): Record<string, string> => Object.fromEntries(
+  warsawParts.formatToParts(date).map((part) => [part.type, part.value]),
+);
+const formatWarsawTimestamp = (date: Date): string => {
+  const parts = getWarsawParts(date);
+  return `${monthCodes[Number(parts.month) - 1]}${parts.day}T${parts.hour}:${parts.minute}:${parts.second}.${String(date.getMilliseconds()).padStart(3, '0')}`;
+};
 
-const humanFormat: LogFormatter<LogFields> = (
-  record: LogFields & ILogObjMeta,
-  settings: ISettings<LogFields>,
-): string => {
-  const meta = record[settings.meta.property];
-  const scope = typeof record.scope === 'string' ? record.scope : meta.name ?? 'system';
-  const message = getMessage(record);
-  const fields = Object.fromEntries(
-    Object.entries(record).filter(([key]) => {
-      return key !== settings.meta.property && key !== 'message' && key !== 'scope';
-    }),
+const humanFormatter = getTextFormatter({
+  timestamp: (timestamp): string => formatWarsawTimestamp(new Date(timestamp)),
+  level: displayLevel,
+  category: displayScope,
+  format: ({ timestamp, level, category, message, record }): string => {
+    const fields = Object.keys(record.properties).length === 0
+      ? ''
+      : ` ${inspect(record.properties, { colors: false, compact: true, depth: null })}`;
+    return `[${timestamp}] [${category}] [${level}] ${message}${fields}`;
+  },
+});
+
+const consoleFormatter = getTextFormatter({
+  timestamp: (timestamp): string => formatWarsawTimestamp(new Date(timestamp)),
+  level: displayLevel,
+  category: displayScope,
+  format: ({ timestamp, level, category, message, record }): string => {
+    const time = colorize(ansi.time, `[${timestamp}]`);
+    const scope = colorize(ansi.scope, `[${category}]`);
+    const logLevel = colorize(ansi.levels[record.level], `[${level}]`);
+    return `${time} ${scope} ${logLevel} ${message}`;
+  },
+});
+
+const jsonFormatter = getJsonLinesFormatter({
+  categorySeparator: (category): string => displayScope(category),
+  message: 'rendered',
+  properties: 'flatten',
+});
+
+const redactFormatter = (formatter: TextFormatter): TextFormatter => {
+  return redactByPattern(formatter, [passPattern]);
+};
+
+const redactSink = (sink: Sink): Sink => redactByField(sink, {
+  fieldPatterns,
+  action: (): string => REDACTED,
+});
+
+const normalizeValue = (value: unknown, seen = new WeakSet<object>()): unknown => {
+  if (value instanceof Error) {
+    return {
+      name: value.name,
+      message: value.message,
+      stack: value.stack,
+      cause: normalizeValue(value.cause, seen),
+      ...('code' in value ? { code: value.code } : {}),
+    };
+  }
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return '[Circular]';
+  seen.add(value);
+  if (Array.isArray(value)) return value.map((item): unknown => normalizeValue(item, seen));
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeValue(item, seen)]));
+};
+
+const withSafeProperties = (sink: Sink): Sink => {
+  const wrapped = (record: LogRecord): void => sink({
+    ...record,
+    properties: normalizeValue(record.properties) as Record<string, unknown>,
+  });
+  const disposable = sink as Sink & Partial<Disposable & AsyncDisposable>;
+  if (disposable[Symbol.dispose]) wrapped[Symbol.dispose] = (): void => disposable[Symbol.dispose]?.();
+  if (disposable[Symbol.asyncDispose]) {
+    wrapped[Symbol.asyncDispose] = async (): Promise<void> => disposable[Symbol.asyncDispose]?.();
+  }
+  return wrapped;
+};
+
+const isoWeek = (date: Date): { week: number; year: number } => {
+  const parts = getWarsawParts(date);
+  const value = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+  const day = value.getUTCDay() || 7;
+  value.setUTCDate(value.getUTCDate() + 4 - day);
+  const year = value.getUTCFullYear();
+  const start = new Date(Date.UTC(year, 0, 1));
+  return { year, week: Math.ceil((((value.getTime() - start.getTime()) / 86_400_000) + 1) / 7) };
+};
+
+const weeklyFilename = (scope: string, extension: 'log' | 'jsonl') => (date: Date): string => {
+  const { year, week } = isoWeek(date);
+  return `${scope}-${year}-W${String(week).padStart(2, '0')}.${extension}`;
+};
+
+const createWeeklySink = (
+  scope: string,
+  extension: 'log' | 'jsonl',
+  formatter: TextFormatter,
+  nonBlocking: boolean,
+  logDir = runtimeConfig.logs.dir,
+): Sink => redactSink(withSafeProperties(getTimeRotatingFileSink({
+  directory: logDir,
+  filename: weeklyFilename(scope, extension),
+  interval: 'weekly',
+  formatter: redactFormatter(formatter),
+  bufferSize: 8192,
+  flushInterval: 5000,
+  nonBlocking,
+})));
+
+const createConsoleSink = (destination: NodeJS.WriteStream): Sink => redactSink((record): void => {
+  destination.write(redactFormatter(consoleFormatter)(record));
+});
+
+let initialized = false;
+
+export const initializeLogging = async (options: { logDir?: string } = {}): Promise<void> => {
+  if (initialized) return;
+
+  const sinks: Record<string, Sink> = {
+    stdout: createConsoleSink(process.stdout),
+    stderr: withFilter(createConsoleSink(process.stderr), 'error'),
+    audit: createWeeklySink('chat-audit', 'jsonl', jsonFormatter, false, options.logDir),
+  };
+  const loggers: LoggerConfig<string, string>[] = [];
+
+  for (const scope of logScopes) {
+    const humanSink = `${scope}-human`;
+    const jsonSink = `${scope}-json`;
+    sinks[humanSink] = createWeeklySink(scope, 'log', humanFormatter, true, options.logDir);
+    sinks[jsonSink] = createWeeklySink(scope, 'jsonl', jsonFormatter, true, options.logDir);
+    const scopeSinks = [humanSink, jsonSink];
+    if (scope === 'system') scopeSinks.push('stdout', 'stderr');
+    else scopeSinks.push('stderr');
+    loggers.push({
+      category: [APP_CATEGORY, scope],
+      sinks: scopeSinks,
+      lowestLevel: runtimeConfig.logs.levels[scope],
+      parentSinks: 'override',
+    });
+  }
+
+  loggers.push(
+    {
+      category: [APP_CATEGORY, 'chat-audit'],
+      sinks: ['audit'],
+      lowestLevel: 'info',
+      parentSinks: 'override',
+    },
+    {
+      category: [APP_CATEGORY, 'system', 'elysia'],
+      lowestLevel: 'error',
+    },
+    {
+      category: ['logtape', 'meta'],
+      sinks: ['system-human', 'system-json', 'stderr'],
+      lowestLevel: 'warning',
+      parentSinks: 'override',
+    },
   );
-  const suffix = Object.keys(fields).length === 0
-    ? ''
-    : ` ${inspect(fields, { colors: false, compact: true, depth: null })}`;
 
-  return `[${formatLocalTimestamp(meta.date)}] [${scope}] [${meta.logLevelName}] ${message}${suffix}`;
-};
-
-const consoleFormat: LogFormatter<LogFields> = (
-  record: LogFields & ILogObjMeta,
-  settings: ISettings<LogFields>,
-): string => {
-  const meta = record[settings.meta.property];
-  const scope = typeof record.scope === 'string' ? record.scope : meta.name ?? 'system';
-  const time = colorize(ansi.time, `[${formatLocalTimestamp(meta.date)}]`);
-  const coloredScope = colorize(ansi.scope, `[${scope}]`);
-  const level = `[${meta.logLevelName}]`;
-  const coloredLevel = colorize(ansi.levels[meta.logLevelName] ?? ansi.reset, level);
-  return `${time} ${coloredScope} ${coloredLevel} ${getMessage(record)}`;
-};
-
-const attachFileTransports = (
-  logger: Logger<LogFields>,
-  scope: LogScope,
-  logDir: string,
-): void => {
-  const humanPath = path.join(logDir, `${scope}.log`);
-  const jsonPath = path.join(logDir, `${scope}.jsonl`);
-  assertWritableFile(humanPath);
-  assertWritableFile(jsonPath);
-  logger.attachTransport(workerTransport({
-    destination: 'file',
-    path: humanPath,
-    format: humanFormat,
-    minLevel: runtimeConfig.logs.levels[scope],
-    name: `${scope}-human`,
-  }));
-  logger.attachTransport(workerTransport({
-    destination: 'file',
-    path: jsonPath,
-    format: 'json',
-    minLevel: runtimeConfig.logs.levels[scope],
-    name: `${scope}-json`,
-  }));
-};
-
-const buildScopeLogger = (scope: LogScope, options: CreateLoggerOptions): ApplicationLogger => {
-  const logger = new Logger<LogFields>({
-    type: 'hidden',
-    name: scope,
-    minLevel: runtimeConfig.logs.levels[scope],
-    bindings: { scope },
-    json: { time: 'iso', numericLevel: false },
-    mask: maskSettings,
-    stack: { capture: 'auto' },
-    strictConfig: true,
+  await configure({
+    sinks,
+    loggers,
+    reset: true,
   });
-  const logDir = options.logDir ?? runtimeConfig.logs.dir;
-  attachFileTransports(logger, scope, logDir);
-
-  const stdout = options.stdout ?? scope === 'system';
-  const stderr = options.stderr ?? scope !== 'system';
-
-  if (stdout) {
-    logger.attachTransport(workerTransport({
-      destination: 'stdout', format: consoleFormat, minLevel: 'INFO', name: `${scope}-stdout`,
-    }));
-  }
-
-  if (stderr) {
-    logger.attachTransport(workerTransport({
-      destination: 'stderr', format: consoleFormat, minLevel: 'ERROR', name: `${scope}-stderr`,
-    }));
-  }
-
-  return new ApplicationLogger(logger);
+  initialized = true;
 };
 
-export const createLogger = (
-  scope: LogScope,
-  options: CreateLoggerOptions = {},
-): LoggerInstance => {
-  if (options.logDir || options.stderr !== undefined || options.stdout !== undefined) {
-    return buildScopeLogger(scope, options);
-  }
-
-  const existing = loggerRegistry.get(scope);
-  if (existing) return existing;
-  const logger = buildScopeLogger(scope, options);
-  loggerRegistry.set(scope, logger);
-  return logger;
-};
-
-export const createChatAuditLogger = (options: { logDir?: string } = {}): LoggerInstance => {
-  if (auditLogger && !options.logDir) return auditLogger;
-  const logDir = options.logDir ?? runtimeConfig.logs.dir;
-  const filePath = path.join(logDir, 'chat-audit.jsonl');
-  assertWritableFile(filePath);
-  const logger = new Logger<LogFields>({
-    type: 'hidden',
-    name: 'chat-audit',
-    minLevel: 'INFO',
-    bindings: { scope: 'chat-audit' },
-    json: { time: 'iso', numericLevel: false },
-    mask: maskSettings,
-    stack: { capture: 'off' },
-    strictConfig: true,
-  });
-  logger.attachTransport(workerTransport({
-    destination: 'file', path: filePath, format: 'json', minLevel: 'INFO', name: 'chat-audit',
-  }));
-  const applicationLogger = new ApplicationLogger(logger);
-  if (!options.logDir) auditLogger = applicationLogger;
-  return applicationLogger;
-};
-
-export const flushLoggers = async (): Promise<void> => {
-  await Promise.all([
-    ...[...loggerRegistry.values()].map((logger): Promise<void> => logger.flush()),
-    ...(auditLogger ? [auditLogger.flush()] : []),
-  ]);
+export const shutdownLogging = async (): Promise<void> => {
+  if (!initialized) return;
+  initialized = false;
+  await reset();
 };

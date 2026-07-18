@@ -1,5 +1,5 @@
 import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
-import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageHandler } from './_handler.interface.js';
 import {
   createFishingPoliceCases,
@@ -8,7 +8,7 @@ import {
 
 export function createFishingPoliceHandler(options: {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
-  logger?: LoggerInstance;
+  logger?: Logger;
   ollamaQuestionQueue: OllamaQuestionQueue;
 }): MessageHandler {
   const cases = createFishingPoliceCases(options);

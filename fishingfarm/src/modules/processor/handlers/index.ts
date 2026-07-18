@@ -18,11 +18,11 @@ import { createFishingPoliceHandler } from './80-handle-fishing-police.handler.j
 import { createEnqueueingHandler } from './91-enqueue-message-effects.handler.js';
 import { HandlersDispatcher } from './handlers-dispatcher.js';
 import type { FishingPoliceQuestionJobData } from '../../../shared/protocol/fishing-police-challenge.js';
-import type { LoggerInstance } from '../../../shared/services/logger.js';
+import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 
 type CreateHandlersDispatcherOptions = {
-  logger?: LoggerInstance;
+  logger?: Logger;
   ollamaQuestionQueue: {
     add(
       name: string,

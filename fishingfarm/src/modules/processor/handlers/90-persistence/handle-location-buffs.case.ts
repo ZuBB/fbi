@@ -6,7 +6,7 @@ import {
   LOCATION_SCOUT_CANDIDATE_STATE,
   type LocationBuffMeaningState,
 } from '../../../../shared/protocol/location-buffs.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
 const SCOUT_CANDIDATE_TTL_MS = 3 * 60 * 1000;
@@ -40,7 +40,7 @@ export function createHandleLocationBuffsPersistenceCase({
   statesRepository,
 }: {
   buffsRepository: BuffsRepository;
-  logger?: LoggerInstance;
+  logger?: Logger;
   statesRepository: StatesRepository;
 }): MessageHandler {
   return {
@@ -60,15 +60,14 @@ export function createHandleLocationBuffsPersistenceCase({
 
       if (messageType === BotsMessageType.REPOSITION) {
         buffsRepository.confirmArrival(meaning.spotName, meaning.buffs, data.occuredAt);
-        logger?.info({ event: 'location.buffs_confirmed', spotName: meaning.spotName, buffs: meaning.buffs },
-          'Confirmed location buffs');
+        logger?.info('Confirmed location buffs', { event: 'location.buffs_confirmed', spotName: meaning.spotName, buffs: meaning.buffs });
       } else if (messageType === BotsMessageType.INTELLIGENCE_RESULT) {
         const validTill = await persistScoutCandidate(data, meaning, addressee!, statesRepository);
-        logger?.info({
+        logger?.info('Persisted scouted location candidate', {
           event: 'location.scout_persisted',
           spotName: meaning.spotName,
           validTill,
-        }, 'Persisted scouted location candidate');
+        });
       }
 
       return data;

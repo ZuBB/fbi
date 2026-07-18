@@ -1,12 +1,12 @@
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import { commands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 
 type CreateEnqueueFullBoatDumpCommandsHandlerOptions = {
-  logger?: LoggerInstance;
+  logger?: Logger;
   scheduler: MessageScheduler;
 };
 
@@ -63,12 +63,12 @@ export function createEnqueueFullBoatDumpCommandsHandler({
         scheduler.urgent.appendMessage(command);
       }
 
-      logger?.info({
+      logger?.info('Enqueued full boat dump commands', {
         event: 'boat.dump_commands_enqueued',
         addressee: data.transformedEvent.addressee,
         boatLoad,
         messageId: data.messageId,
-      }, 'Enqueued full boat dump commands');
+      });
 
       return data;
     },

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { LogLevel } from '@logtape/logtape';
 
 import {
   readAppEnv,
@@ -31,12 +32,13 @@ const logsDir = path.resolve(readOptionalString('LOG_DIR', defaultLogsDir));
 
 const portOptions = { integer: true, min: 1, max: 65535 };
 const intervalOptions = { integer: true, min: 1 };
-const logLevels = ['SILLY', 'TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'] as const;
-type LogLevel = (typeof logLevels)[number];
+const logLevels = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'WARNING', 'ERROR', 'FATAL'] as const;
 
 const readLogLevel = (name: string, fallback: LogLevel): LogLevel => {
   const value = readOptionalString(name, fallback).toUpperCase();
-  if ((logLevels as readonly string[]).includes(value)) return value as LogLevel;
+  if ((logLevels as readonly string[]).includes(value)) {
+    return (value === 'WARN' ? 'warning' : value.toLowerCase()) as LogLevel;
+  }
   throw new Error(`Invalid ${name} "${value}". Expected one of: ${logLevels.join(', ')}.`);
 };
 
@@ -150,12 +152,12 @@ export const runtimeConfig = {
   logs: {
     dir: logsDir,
     levels: {
-      system: readLogLevel('SYSTEM_LOG_LEVEL', 'INFO'),
-      network: readLogLevel('NETWORK_LOG_LEVEL', 'TRACE'),
-      auth: readLogLevel('AUTH_LOG_LEVEL', 'INFO'),
-      scheduler: readLogLevel('SCHEDULER_LOG_LEVEL', 'INFO'),
-      decider: readLogLevel('DECIDER_LOG_LEVEL', 'INFO'),
-      processor: readLogLevel('PROCESSOR_LOG_LEVEL', 'INFO'),
+      system: readLogLevel('SYSTEM_LOG_LEVEL', 'info'),
+      network: readLogLevel('NETWORK_LOG_LEVEL', 'trace'),
+      auth: readLogLevel('AUTH_LOG_LEVEL', 'info'),
+      scheduler: readLogLevel('SCHEDULER_LOG_LEVEL', 'info'),
+      decider: readLogLevel('DECIDER_LOG_LEVEL', 'info'),
+      processor: readLogLevel('PROCESSOR_LOG_LEVEL', 'info'),
     },
   },
   queue: {

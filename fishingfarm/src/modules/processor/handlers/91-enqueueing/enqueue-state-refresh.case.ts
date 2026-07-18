@@ -2,7 +2,7 @@ import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import { commands as profileCommands, ProfileCommands } from '../../../../shared/protocol/commands/profile.js';
 import { commands as fishingCommands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler } from '../_handler.interface.js';
 
@@ -13,7 +13,7 @@ export const createEnqueueStateRefreshHandler = ({
   logger,
 }: {
   scheduler: MessageScheduler;
-  logger?: LoggerInstance;
+  logger?: Logger;
 }): MessageHandler => {
   let lastQueuedAt = 0;
   const configuredPlayer = runtimeConfig.chatter.senderUsername.toLowerCase();
@@ -35,7 +35,7 @@ export const createEnqueueStateRefreshHandler = ({
       if (now - lastQueuedAt < REFRESH_DEBOUNCE_MS) return data;
       lastQueuedAt = now;
       scheduler.urgent.appendMessage(command.text);
-      logger?.info({ event: 'state.refresh_queued', commandId: command.id }, 'Queued state refresh');
+      logger?.info('Queued state refresh', { event: 'state.refresh_queued', commandId: command.id });
       return data;
     },
   };

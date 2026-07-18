@@ -1,6 +1,6 @@
 import { CommandTimeoutError, ConnectionClosedError } from '@tmi.js/chat';
 
-import type { LoggerInstance } from '../../../shared/index.js';
+import type { Logger } from '../../../shared/index.js';
 import type { ClaimedSchedulerMessage, MessageScheduler } from '../../scheduler/index.js';
 import { shouldRecoverAfterSendFailure } from '../decisions/send-failure-recovery.decision.js';
 import type { ChatterConnectionController, SendTarget } from '../connection/chatter-connection-controller.js';
@@ -8,8 +8,8 @@ import type { ChatterConnectionController, SendTarget } from '../connection/chat
 type Options = {
   scheduler: MessageScheduler;
   connection: ChatterConnectionController;
-  logger: LoggerInstance;
-  auditLogger: LoggerInstance;
+  logger: Logger;
+  auditLogger: Logger;
   now(): number;
   recover(reason: string): Promise<void>;
 };
@@ -58,17 +58,16 @@ export const handleDeliveryError = (
   const errorMessage = getErrorMessage(error);
   if (connectionFailure) {
     options.scheduler.markDeliveryUnknown(message, errorMessage);
-    options.auditLogger.warn({
+    options.auditLogger.warn('Outgoing chat message delivery unknown', {
       ...metadata(message, target.generation), stage: 'delivery_unknown',
       deliveryStatus: 'delivery_unknown', error,
-    }, 'Outgoing chat message delivery unknown');
+    });
   } else {
     options.scheduler.markFailed(message, errorMessage);
-    options.auditLogger.error({
+    options.auditLogger.error('Outgoing chat message failed', {
       ...metadata(message, target.generation), stage: 'failed', deliveryStatus: 'failed', error,
-    }, 'Outgoing chat message failed');
+    });
   }
-  options.logger.error({ event: 'chat.send_failed', messageId: message.id, error },
-    'Failed to send scheduled outgoing message');
+  options.logger.error('Failed to send scheduled outgoing message', { event: 'chat.send_failed', messageId: message.id, error });
   return connectionFailure ? 'delivery-unknown' : 'failed';
 };

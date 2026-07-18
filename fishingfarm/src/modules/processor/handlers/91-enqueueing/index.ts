@@ -1,4 +1,4 @@
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler } from '../_handler.interface.js';
 import { createControlMessageSchedulerHandler } from './control-message-scheduler.case.js';
@@ -7,7 +7,7 @@ import { createEnqueueFullBoatDumpCommandsHandler } from './enqueue-full-boat-du
 import { createEnqueueStateRefreshHandler } from './enqueue-state-refresh.case.js';
 
 export function createEnqueueingCases(options: {
-  logger?: LoggerInstance;
+  logger?: Logger;
   scheduler: MessageScheduler;
 }): MessageHandler[] {
   return [

@@ -5,7 +5,7 @@ import {
   FISHING_POLICE_QUESTION_JOB_NAME,
   type FishingPoliceQuestionJobData,
 } from '../../../../shared/protocol/fishing-police-challenge.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
 type OllamaQuestionQueue = {
@@ -17,7 +17,7 @@ type OllamaQuestionQueue = {
 };
 
 type CreateEnqueueOllamaQuestionHandlerOptions = {
-  logger?: LoggerInstance;
+  logger?: Logger;
   ollamaQuestionQueue: OllamaQuestionQueue;
 };
 
@@ -72,12 +72,12 @@ export function createEnqueueOllamaQuestionHandler({
         { jobId },
       );
 
-      logger?.info({
+      logger?.info('Enqueued Ollama question', {
         event: 'ollama.question_enqueued',
         deadlineAt,
         jobId,
         messageId: data.messageId,
-      }, 'Enqueued Ollama question');
+      });
 
       return data;
     },

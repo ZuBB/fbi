@@ -1,5 +1,5 @@
 import type { BuffsRepository } from '../../infra/db/index.js';
-import type { LoggerInstance } from '../../shared/index.js';
+import type { Logger } from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { chatterConfig } from './chatter-config.js';
 import { attachChatterClientListeners } from './connection/chatter-client-listeners.js';
@@ -16,9 +16,9 @@ type RuntimeDependencies = {
   queue: Parameters<typeof createIncomingMessageHandler>[0]['queue'];
   buffsRepository: BuffsRepository;
   scheduler: MessageScheduler;
-  logger: LoggerInstance;
-  connectionLogger: LoggerInstance;
-  auditLogger: LoggerInstance;
+  logger: Logger;
+  connectionLogger: Logger;
+  auditLogger: Logger;
   now(): number;
   setTimeout: typeof globalThis.setTimeout;
   clearTimeout: typeof globalThis.clearTimeout;
@@ -54,8 +54,7 @@ export class ChatterRuntime {
 
   async start(): Promise<void> {
     if (!await this.dependencies.ensureCredential()) {
-      this.dependencies.logger.error({ event: 'chatter.credential_missing' },
-        'Twitch credential is missing; chatter cannot start');
+      this.dependencies.logger.error('Twitch credential is missing; chatter cannot start', { event: 'chatter.credential_missing' });
       return;
     }
 

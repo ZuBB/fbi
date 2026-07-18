@@ -1,4 +1,4 @@
-import type { LoggerInstance } from '../../../shared/index.js';
+import type { Logger } from '../../../shared/index.js';
 import type { TmiClient } from '../chatter-types.js';
 import type { ChatterConnectionController } from './chatter-connection-controller.js';
 
@@ -6,8 +6,8 @@ type RecoveryOptions = {
   connection: ChatterConnectionController;
   createClient(): TmiClient;
   disposeClient(client: TmiClient): void;
-  logger: LoggerInstance;
-  connectionLogger: LoggerInstance;
+  logger: Logger;
+  connectionLogger: Logger;
   setTimeout: typeof globalThis.setTimeout;
   clearTimeout: typeof globalThis.clearTimeout;
   watchdogMs: number;
@@ -82,8 +82,7 @@ export class ChatterRecoveryController {
     this.clearWatchdog();
     this.options.connection.markNotJoined();
     this.options.connection.transition('recovering');
-    this.options.connectionLogger.warn({ event: 'twitch.client_restarting', reason },
-      'Restarting Twitch IRC client');
+    this.options.connectionLogger.warn('Restarting Twitch IRC client', { event: 'twitch.client_restarting', reason });
     this.closePreviousClient();
     const next = this.options.createClient();
     this.options.connection.setClient(next);
@@ -92,8 +91,7 @@ export class ChatterRecoveryController {
       await next.waitUntilReady();
     } catch (error) {
       if (this.options.connection.getClient() === next) this.options.connection.setClient(null);
-      this.options.connectionLogger.error({ event: 'twitch.client_restart_failed', error },
-        'Twitch IRC client restart failed');
+      this.options.connectionLogger.error('Twitch IRC client restart failed', { event: 'twitch.client_restart_failed', error });
       this.scheduleRetry(getErrorMessage(error));
     }
   }
@@ -108,10 +106,10 @@ export class ChatterRecoveryController {
 
   private scheduleRetry(reason: string): void {
     if (this.options.connection.isStopping() || this.retryTimer) return;
-    this.options.connectionLogger.warn({
+    this.options.connectionLogger.warn('Scheduling replacement Twitch IRC client retry', {
       event: 'twitch.client_retry_scheduled',
       reason, delayMs: this.options.restartDelayMs,
-    }, 'Scheduling replacement Twitch IRC client retry');
+    });
     this.retryTimer = this.options.setTimeout((): void => {
       this.retryTimer = null;
       void this.recover(reason, true);

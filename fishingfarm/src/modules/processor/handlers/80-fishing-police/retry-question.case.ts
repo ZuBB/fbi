@@ -3,12 +3,12 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { FishingPoliceQueue } from '../../../fishing-police/fishing-police-jobs.js';
 import { rejectAttemptAndEnqueueFishingPoliceRetry } from '../../../fishing-police/fishing-police-retry.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
 type CreateRetryFishingPoliceQuestionHandlerOptions = {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
-  logger?: LoggerInstance;
+  logger?: Logger;
   ollamaQuestionQueue: FishingPoliceQueue;
 };
 
@@ -45,14 +45,14 @@ export function createRetryFishingPoliceQuestionHandler({
       });
       if (!retry) return data;
 
-      logger?.info({
+      logger?.info('Retried fishing police question after waiting warning', {
         event: 'police.question_retried',
         addressee,
         delayMs: retry.delayMs,
         jobId: retry.jobId,
         messageId: question.message_id,
         questionId: question.id,
-      }, 'Retried fishing police question after waiting warning');
+      });
 
       return data;
     },

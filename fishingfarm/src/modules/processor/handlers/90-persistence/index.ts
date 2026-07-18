@@ -5,7 +5,7 @@ import {
   WeatherRepository,
   type AppDatabase,
 } from '../../../../infra/db/index.js';
-import type { LoggerInstance } from '../../../../shared/services/logger.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler } from '../_handler.interface.js';
 import { createHandleWeatherHandler } from './handle-weather.case.js';
 import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.js';
@@ -20,7 +20,7 @@ export function createPersistenceCases({
   logger,
 }: {
   db: AppDatabase;
-  logger?: LoggerInstance;
+  logger?: Logger;
 }): MessageHandler[] {
   const buffsRepository = new BuffsRepository(db);
   const goodsRepository = new GoodsRepository(db);
