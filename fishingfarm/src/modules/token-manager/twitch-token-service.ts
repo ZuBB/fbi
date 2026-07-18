@@ -29,9 +29,6 @@ export class MissingTwitchCredentialError extends Error {
   }
 }
 
-const getErrorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 const addMs = (date: Date, ms: number): Date => new Date(date.getTime() + ms);
 
 const parseScopes = (credential: AuthCredentialRow | undefined): any[] => {
@@ -52,7 +49,7 @@ export class TwitchTokenService {
   private readonly logger: ReturnType<typeof createLogger>;
 
   constructor(private readonly options: TwitchTokenServiceOptions) {
-    this.logger = options.logger ?? createLogger('TS');
+    this.logger = options.logger ?? createLogger('auth');
   }
 
   async getCredential(): Promise<AuthCredentialRow | null> {
@@ -138,9 +135,8 @@ export class TwitchTokenService {
     try {
       return await this.ensureFreshCredential();
     } catch (error) {
-      this.logger.error('Twitch credential refresh failed', {
-        message: getErrorMessage(error),
-      });
+      this.logger.error({ event: 'auth.credential_refresh_failed', error },
+        'Twitch credential refresh failed');
 
       throw error;
     }

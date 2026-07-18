@@ -196,16 +196,18 @@ export class TimedQueue {
       await this.reconsider(definition, 'runtime-delay');
       return;
     }
-    this.logger.info('Omitted stale timed occurrence', {
+    this.logger.info({
+      event: 'scheduler.occurrence_omitted',
       seriesId: definition.id, scheduledAt: toIso(definition.nextAtMs),
-    });
+    }, 'Omitted stale timed occurrence');
     this.advance(definition);
   }
 
   private omit(definition: TimedDefinition, reason: ReconsiderReason): void {
-    this.logger.info('Omitted stale timed occurrence', {
+    this.logger.info({
+      event: 'scheduler.occurrence_omitted',
       scheduleId: definition.id, scheduledAt: toIso(definition.nextAtMs), reason,
-    });
+    }, 'Omitted stale timed occurrence');
     this.advance(definition);
   }
 }

@@ -12,12 +12,14 @@ import { createTokenManagerService } from './modules/token-manager/token-manager
 import { MessageScheduler } from './modules/scheduler/index.js';
 import {
   createLogger,
+  createChatAuditLogger,
   ensureDirectory,
+  flushLoggers,
   runtimeConfig,
   type ServiceLifecycle,
 } from './shared/index.js';
 
-const logger = createLogger('APP');
+const logger = createLogger('system');
 
 type RuntimeService = {
   name: string;
@@ -32,62 +34,63 @@ type RuntimeServiceFactory = {
 const createServiceFactories = (): RuntimeServiceFactory[] => [
   {
     name: 'token manager',
-    create: (db): { start(): Promise<void>; stop(): Promise<void>; } => createTokenManagerService({ db, logger: createLogger('AUTH') }),
+    create: (db): { start(): Promise<void>; stop(): Promise<void>; } => createTokenManagerService({ db, logger: createLogger('auth') }),
   },
   {
     name: 'processor',
-    create: (db, scheduler): { start(): Promise<void>; stop(): Promise<void>; } => createProcessorService({ db, logger: createLogger('PROC'), scheduler }),
+    create: (db, scheduler): { start(): Promise<void>; stop(): Promise<void>; } => createProcessorService({ db, logger: createLogger('processor'), scheduler }),
   },
   {
     name: 'decider',
-    create: (db, scheduler): { start(): Promise<void>; stop(): Promise<void>; } => createDeciderService({ db, logger: createLogger('DECIDER'), scheduler }),
+    create: (db, scheduler): { start(): Promise<void>; stop(): Promise<void>; } => createDeciderService({ db, logger: createLogger('decider'), scheduler }),
   },
   {
     name: 'chatter',
     create: (db, scheduler): { start(): Promise<void>; stop(): Promise<void>; } => createChatterService({
       db,
-      logger: createLogger('CHAT'),
-      connectionLogger: runtimeConfig.logs.chatConnectionEnabled
-        ? createLogger('CHAT-CONN')
-        : createLogger('CHAT-CONN', { console: null, logDir: null }),
-      messageLogger: runtimeConfig.logs.chatMessageEnabled
-        ? createLogger('CHAT-MSG', {
-          console: runtimeConfig.logs.chatMessageConsole ? console : null,
-        })
-        : createLogger('CHAT-MSG', { console: null, logDir: null }),
+      logger,
+      connectionLogger: createLogger('network'),
+      auditLogger: createChatAuditLogger(),
       scheduler,
     }),
   },
   {
     name: 'control websocket',
     create: (_db, scheduler): ServiceLifecycle =>
-      createControlService({ logger: createLogger(runtimeConfig.main.name), scheduler }),
+      createControlService({ logger, scheduler }),
   },
 ];
 
 const stopServices = async (services: RuntimeService[]): Promise<void> => {
   for (const { name, service } of [...services].toReversed()) {
     try {
-      logger.info(`Stopping service: ${name}`);
+      logger.info({ service: name, event: 'service.stopping' }, 'Stopping service');
       await service.stop();
-      logger.info(`Stopped service: ${name}`);
+      logger.info({ service: name, event: 'service.stopped' }, 'Stopped service');
     } catch (error) {
-      logger.error(`Failed to stop service: ${name}`, error);
+      logger.error({ service: name, event: 'service.stop_failed', error }, 'Failed to stop service');
     }
   }
 };
 
 const prepareDatabase = async (): Promise<AppDatabase> => {
-  logger.info('Using sqlite db', runtimeConfig.sqlite.relpath);
+  logger.info({ databasePath: runtimeConfig.sqlite.relpath, event: 'database.selected' }, 'Using sqlite db');
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
   const db = createDatabase();
-  if (runtimeConfig.sqlite.applyMigrations) {
-    logger.info('Applying sqlite migrations');
-    runDatabaseMigrations(db);
-  } else {
-    logger.info('Skipping sqlite migrations; run bun run db:migrate to apply manually');
+  try {
+    if (runtimeConfig.sqlite.applyMigrations) {
+      logger.info({ event: 'database.migrations.applying' }, 'Applying sqlite migrations');
+      runDatabaseMigrations(db);
+    } else {
+      logger.info({ event: 'database.migrations.skipped' }, 'Skipping sqlite migrations; run bun run db:migrate to apply manually');
+    }
+    return db;
+  } catch (error) {
+    logger.fatal({ event: 'database.prepare_failed', error }, 'Database preparation failed');
+    await flushLoggers();
+    closeDatabase(db);
+    throw error;
   }
-  return db;
 };
 
 const startService = async (
@@ -95,22 +98,21 @@ const startService = async (
   db: AppDatabase,
   scheduler: MessageScheduler,
 ): Promise<RuntimeService> => {
-  logger.info(`Starting service: ${factory.name}`);
+  logger.info({ service: factory.name, event: 'service.starting' }, 'Starting service');
   const service = factory.create(db, scheduler);
   try {
     await service.start();
   } catch (error) {
-    logger.error(`Service startup failed: ${factory.name}`, error);
+    logger.error({ service: factory.name, event: 'service.start_failed', error }, 'Service startup failed');
     try {
       await service.stop();
     } catch (stopError) {
-      logger.error('Failed to stop service after startup failure', {
-        service: factory.name, error: stopError,
-      });
+      logger.error({ service: factory.name, event: 'service.cleanup_failed', error: stopError },
+        'Failed to stop service after startup failure');
     }
     throw error;
   }
-  logger.info(`Started service: ${factory.name}`);
+  logger.info({ service: factory.name, event: 'service.started' }, 'Started service');
   return { name: factory.name, service };
 };
 
@@ -123,10 +125,11 @@ export const createShutdown = (options: {
   return async (signal, exitCode = 0): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
-    logger.info(`Shutting down unified runtime: ${signal}`);
+    logger.info({ signal, event: 'runtime.stopping' }, 'Shutting down unified runtime');
     try {
       await stopServices(options.services);
     } finally {
+      await flushLoggers();
       options.close();
       options.exit(exitCode);
     }
@@ -144,7 +147,7 @@ const registerShutdownSignals = (
 export async function bootstrapUnifiedRuntime(): Promise<void> {
   const db = await prepareDatabase();
   const startedServices: RuntimeService[] = [];
-  const scheduler = new MessageScheduler(db, createLogger('SCHEDULER'));
+  const scheduler = new MessageScheduler(db, createLogger('scheduler'));
   const shutdown = createShutdown({
     close: (): void => closeDatabase(db),
     exit: (code): never => process.exit(code),
@@ -156,11 +159,11 @@ export async function bootstrapUnifiedRuntime(): Promise<void> {
       startedServices.push(await startService(factory, db, scheduler));
     }
   } catch (error) {
-    logger.error('Unified runtime startup failed', error);
+    logger.error({ event: 'runtime.start_failed', error }, 'Unified runtime startup failed');
     await shutdown('startup-failure', 1);
     return;
   }
 
   registerShutdownSignals(shutdown);
-  logger.info('Unified fishingfarm runtime started');
+  logger.info({ event: 'runtime.started' }, 'Unified fishingfarm runtime started');
 }

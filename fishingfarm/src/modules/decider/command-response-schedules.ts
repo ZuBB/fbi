@@ -1,5 +1,6 @@
 import type { CurrentBuffRow, StatesTable } from '../../infra/db/schema.js';
-import { formatLocalTimestamp, runtimeConfig, type LoggerInstance } from '../../shared/index.js';
+import { runtimeConfig, type LoggerInstance } from '../../shared/index.js';
+import { formatLocalTimestamp } from '../../shared/utils/local-time.js'
 import {
   getCommandResponseStateObjectType,
   isCommandResponseState,
@@ -179,10 +180,11 @@ const applySchedulePlan = async (
     scheduleCommandResponse(rule, runAtMs, options.scheduler);
   }
   options.memory.pendingKeys.set(rule.scheduleId, plan.key);
-  options.logger.info('Scheduled command response message', {
+  options.logger.info({
+    event: 'command_response.scheduled',
     scheduleId: rule.scheduleId, command: rule.command.text,
     nextRunAt: formatLocalTimestamp(new Date(runAtMs)),
-  });
+  }, 'Scheduled command response message');
 };
 
 const scheduleCommandResponse = (

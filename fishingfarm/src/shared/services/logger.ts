@@ -1,154 +1,267 @@
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync } from 'node:fs';
 import path from 'node:path';
 import { inspect } from 'node:util';
-
+import { Logger, type ILogObjMeta, type ISettings, type LogFormatter } from 'tslog';
+import { workerTransport } from 'tslog/transports/worker';
 import { runtimeConfig } from '../config/runtime.js';
 import { formatLocalTimestamp } from '../utils/local-time.js';
 
-export { formatLocalHourKey, formatLocalTimestamp } from '../utils/local-time.js';
+export const logScopes = [
+  'system',
+  'network',
+  'auth',
+  'scheduler',
+  'decider',
+  'processor',
+] as const;
 
-type LoggerConsole = Pick<typeof console, 'info' | 'warn' | 'error'>;
+type LogScope = (typeof logScopes)[number];
+type LogFields = Record<string, unknown>;
+
+export interface LoggerInstance {
+  trace(fields: LogFields, message?: string): void;
+  trace(message: string): void;
+  debug(fields: LogFields, message?: string): void;
+  debug(message: string): void;
+  info(fields: LogFields, message?: string): void;
+  info(message: string): void;
+  warn(fields: LogFields, message?: string): void;
+  warn(message: string): void;
+  error(error: Error, message?: string): void;
+  error(fields: LogFields, message?: string): void;
+  error(message: string): void;
+  fatal(error: Error, message?: string): void;
+  fatal(fields: LogFields, message?: string): void;
+  fatal(message: string): void;
+  flush(): Promise<void>;
+}
 
 type CreateLoggerOptions = {
-  console?: LoggerConsole | null;
-  logDir?: string | null;
+  logDir?: string;
+  stderr?: boolean;
+  stdout?: boolean;
 };
 
-const failedFileScopes = new Set<string>();
-const isoTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+type LogMethod = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 
-const sanitizeScope = (scope: string): string => {
-  const sanitized = scope.replace(/[^a-zA-Z0-9._-]+/g, '-');
+const serializeLogValue = (value: unknown, seen = new WeakSet<object>()): unknown => {
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return '[Circular]';
 
-  return sanitized || 'app';
-};
+  seen.add(value);
 
-const formatFileLine = (parts: readonly [string, string] | readonly [string, string, unknown]): string => {
-  const [prefix, message, meta] = parts;
-
-  if (meta === undefined) {
-    return `${prefix} ${message}`;
-  }
-
-  return `${prefix} ${message} ${inspect(meta, {
-    colors: false,
-    compact: true,
-    depth: null,
-  })}`;
-};
-
-const formatIsoTimestampString = (value: string): string => {
-  if (!isoTimestampPattern.test(value)) {
-    return value;
-  }
-
-  const date = new Date(value);
-
-  return Number.isFinite(date.getTime()) ? formatLocalTimestamp(date) : value;
-};
-
-const isPlainObject = (value: object): boolean => Object.getPrototypeOf(value) === Object.prototype;
-
-const formatLogMeta = (value: unknown, seen = new WeakSet<object>()): unknown => {
-  if (value instanceof Date) {
-    return Number.isFinite(value.getTime()) ? formatLocalTimestamp(value) : value;
-  }
-
-  if (typeof value === 'string') {
-    return formatIsoTimestampString(value);
+  if (value instanceof Error) {
+    const error = value as Error & { code?: unknown };
+    return {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      ...(error.cause === undefined ? {} : { cause: serializeLogValue(error.cause, seen) }),
+      ...(error.code === undefined ? {} : { code: error.code }),
+    };
   }
 
   if (Array.isArray(value)) {
-    return value.map((item): unknown => formatLogMeta(item, seen));
+    return value.map((item): unknown => serializeLogValue(item, seen));
   }
 
-  if (typeof value !== 'object' || value === null || !isPlainObject(value)) {
-    return value;
+  if (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]): [string, unknown] => {
+        return [key, serializeLogValue(item, seen)];
+      }),
+    );
   }
 
-  if (seen.has(value)) {
-    return '[Circular]';
-  }
-
-  seen.add(value);
-  const formattedValue = Object.fromEntries(
-    Object.entries(value).map(([key, item]): [string, unknown] => [key, formatLogMeta(item, seen)]),
-  );
-  seen.delete(value);
-
-  return formattedValue;
+  return value;
 };
 
-export const createLogger = (scope: string, options: CreateLoggerOptions = {}): { info(message: string, meta?: unknown): void; warn(message: string, meta?: unknown): void; error(message: string, meta?: unknown): void; } => {
-  const logDir = options.logDir === undefined
-    ? path.join(runtimeConfig.logs.dir, 'runtime')
-    : options.logDir;
-  const loggerConsole = options.console === undefined ? console : options.console;
-  const filePath = ((): string | null => {
-    if (logDir === null) {
-      return null;
-    }
+const serializeLogFields = (fields: LogFields): LogFields => serializeLogValue(fields) as LogFields;
 
-    try {
-      mkdirSync(logDir, { recursive: true });
-      return path.join(logDir, `${sanitizeScope(scope)}.log`);
-    } catch (error) {
-      if (!failedFileScopes.has(scope)) {
-        failedFileScopes.add(scope);
-        console.error('[LOGGER] Failed to initialize log file', { scope, logDir, error });
-      }
+class ApplicationLogger implements LoggerInstance {
+  constructor(private readonly logger: Logger<LogFields>) {}
 
-      return null;
-    }
-  })();
-
-  const format = (level: 'info' | 'warn' | 'error', message: string, meta?: unknown): readonly [string, string] | readonly [string, string, unknown] => {
-    const prefix = `[${formatLocalTimestamp()}] [${scope}] [${level.toUpperCase()}]`;
-
-    if (meta === undefined) {
-      return [prefix, message] as const;
-    }
-
-    return [prefix, message, formatLogMeta(meta)] as const;
-  };
-
-  const writeLogFile = (
-    parts: readonly [string, string] | readonly [string, string, unknown],
-  ): void => {
-    if (!filePath) {
+  private write(level: LogMethod, value: LogFields | Error | string, message?: string): void {
+    if (typeof value === 'string') {
+      this.logger[level](value);
       return;
     }
 
-    try {
-      appendFileSync(filePath, `${formatFileLine(parts)}\n`);
-    } catch (error) {
-      if (!failedFileScopes.has(scope)) {
-        failedFileScopes.add(scope);
-        console.error('[LOGGER] Failed to write log file', { scope, filePath, error });
-      }
+    if (value instanceof Error) {
+      this.logger[level]({
+        error: serializeLogValue(value),
+        message: message ?? value.message,
+      });
+      return;
     }
-  };
 
-  return {
-    info(message: string, meta?: unknown): void {
-      const parts = format('info', message, meta);
+    this.logger[level]({
+      ...serializeLogFields(value),
+      ...(message === undefined ? {} : { message }),
+    });
+  }
 
-      loggerConsole?.info(...parts);
-      writeLogFile(parts);
-    },
-    warn(message: string, meta?: unknown): void {
-      const parts = format('warn', message, meta);
+  trace(value: LogFields | string, message?: string): void { this.write('trace', value, message); }
+  debug(value: LogFields | string, message?: string): void { this.write('debug', value, message); }
+  info(value: LogFields | string, message?: string): void { this.write('info', value, message); }
+  warn(value: LogFields | string, message?: string): void { this.write('warn', value, message); }
+  error(value: LogFields | Error | string, message?: string): void { this.write('error', value, message); }
+  fatal(value: LogFields | Error | string, message?: string): void { this.write('fatal', value, message); }
+  async flush(): Promise<void> { await this.logger.flush(); }
+}
 
-      loggerConsole?.warn(...parts);
-      writeLogFile(parts);
-    },
-    error(message: string, meta?: unknown): void {
-      const parts = format('error', message, meta);
+const loggerRegistry = new Map<LogScope, ApplicationLogger>();
+let auditLogger: ApplicationLogger | null = null;
 
-      loggerConsole?.error(...parts);
-      writeLogFile(parts);
-    },
-  };
+const maskSettings = {
+  caseInsensitive: true,
+  keys: [
+    'access_token',
+    'accessToken',
+    'authorization',
+    'api_key',
+    'apiKey',
+    'client_secret',
+    'clientSecret',
+    'cookie',
+    'credential',
+    'credentials',
+    'pass',
+    'password',
+    'refresh_token',
+    'refreshToken',
+    'secret',
+    'token',
+  ],
+  regex: [/\bPASS\s+\S+/gi],
 };
 
-export type LoggerInstance = ReturnType<typeof createLogger>;
+const assertWritableFile = (filePath: string): void => {
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  closeSync(openSync(filePath, 'a'));
+};
+
+const getMessage = (record: LogFields): string => {
+  return typeof record.message === 'string' ? record.message : '';
+};
+
+const humanFormat: LogFormatter<LogFields> = (
+  record: LogFields & ILogObjMeta,
+  settings: ISettings<LogFields>,
+): string => {
+  const meta = record[settings.meta.property];
+  const scope = typeof record.scope === 'string' ? record.scope : meta.name ?? 'system';
+  const message = getMessage(record);
+  const fields = Object.fromEntries(
+    Object.entries(record).filter(([key]) => {
+      return key !== settings.meta.property && key !== 'message' && key !== 'scope';
+    }),
+  );
+  const suffix = Object.keys(fields).length === 0
+    ? ''
+    : ` ${inspect(fields, { colors: false, compact: true, depth: null })}`;
+
+  return `[${formatLocalTimestamp(meta.date)}] [${scope}] [${meta.logLevelName}] ${message}${suffix}`;
+};
+
+const attachFileTransports = (
+  logger: Logger<LogFields>,
+  scope: LogScope,
+  logDir: string,
+): void => {
+  const humanPath = path.join(logDir, `${scope}.log`);
+  const jsonPath = path.join(logDir, `${scope}.jsonl`);
+  assertWritableFile(humanPath);
+  assertWritableFile(jsonPath);
+  logger.attachTransport(workerTransport({
+    destination: 'file',
+    path: humanPath,
+    format: humanFormat,
+    minLevel: runtimeConfig.logs.levels[scope],
+    name: `${scope}-human`,
+  }));
+  logger.attachTransport(workerTransport({
+    destination: 'file',
+    path: jsonPath,
+    format: 'json',
+    minLevel: runtimeConfig.logs.levels[scope],
+    name: `${scope}-json`,
+  }));
+};
+
+const buildScopeLogger = (scope: LogScope, options: CreateLoggerOptions): ApplicationLogger => {
+  const logger = new Logger<LogFields>({
+    type: 'hidden',
+    name: scope,
+    minLevel: runtimeConfig.logs.levels[scope],
+    bindings: { scope },
+    json: { time: 'iso', numericLevel: false },
+    mask: maskSettings,
+    stack: { capture: 'auto' },
+    strictConfig: true,
+  });
+  const logDir = options.logDir ?? runtimeConfig.logs.dir;
+  attachFileTransports(logger, scope, logDir);
+
+  const stdout = options.stdout ?? scope === 'system';
+  const stderr = options.stderr ?? scope !== 'system';
+
+  if (stdout) {
+    logger.attachTransport(workerTransport({
+      destination: 'stdout', format: humanFormat, minLevel: 'INFO', name: `${scope}-stdout`,
+    }));
+  }
+
+  if (stderr) {
+    logger.attachTransport(workerTransport({
+      destination: 'stderr', format: humanFormat, minLevel: 'ERROR', name: `${scope}-stderr`,
+    }));
+  }
+
+  return new ApplicationLogger(logger);
+};
+
+export const createLogger = (
+  scope: LogScope,
+  options: CreateLoggerOptions = {},
+): LoggerInstance => {
+  if (options.logDir || options.stderr !== undefined || options.stdout !== undefined) {
+    return buildScopeLogger(scope, options);
+  }
+
+  const existing = loggerRegistry.get(scope);
+  if (existing) return existing;
+  const logger = buildScopeLogger(scope, options);
+  loggerRegistry.set(scope, logger);
+  return logger;
+};
+
+export const createChatAuditLogger = (options: { logDir?: string } = {}): LoggerInstance => {
+  if (auditLogger && !options.logDir) return auditLogger;
+  const logDir = options.logDir ?? runtimeConfig.logs.dir;
+  const filePath = path.join(logDir, 'chat-audit.jsonl');
+  assertWritableFile(filePath);
+  const logger = new Logger<LogFields>({
+    type: 'hidden',
+    name: 'chat-audit',
+    minLevel: 'INFO',
+    bindings: { scope: 'chat-audit' },
+    json: { time: 'iso', numericLevel: false },
+    mask: maskSettings,
+    stack: { capture: 'off' },
+    strictConfig: true,
+  });
+  logger.attachTransport(workerTransport({
+    destination: 'file', path: filePath, format: 'json', minLevel: 'INFO', name: 'chat-audit',
+  }));
+  const applicationLogger = new ApplicationLogger(logger);
+  if (!options.logDir) auditLogger = applicationLogger;
+  return applicationLogger;
+};
+
+export const flushLoggers = async (): Promise<void> => {
+  await Promise.all([
+    ...[...loggerRegistry.values()].map((logger): Promise<void> => logger.flush()),
+    ...(auditLogger ? [auditLogger.flush()] : []),
+  ]);
+};

@@ -34,10 +34,11 @@ const markFailedIfExpired = async (
   const currentTime = dependencies.now();
   if (currentTime.getTime() <= new Date(question.deadline_at).getTime()) return false;
   await dependencies.questionsRepository.markFailed(question.id, toIso(currentTime));
-  dependencies.logger.warn('Marked expired fishing police question as failed', {
+  dependencies.logger.warn({
+    event: 'police.question_expired',
     questionId: question.id,
     deadlineAt: question.deadline_at,
-  });
+  }, 'Marked expired fishing police question as failed');
   return true;
 };
 
@@ -65,9 +66,10 @@ const deliverAnswer = async (
     await dependencies.questionsRepository.appendAnswerAttempt(question.id, {
       answer, computedAt, status: 'computed',
     });
-    dependencies.logger.info('Computed fishing police answer for another player', {
+    dependencies.logger.info({
+      event: 'police.answer_computed',
       addressee: question.addressee, answer, messageId: question.message_id, questionId: question.id,
-    });
+    }, 'Computed fishing police answer for another player');
     return;
   }
   const outgoingMessageId = await dependencies.enqueueOutgoingMessage(answer);
@@ -82,9 +84,10 @@ const deliverAnswer = async (
       messageId: question.message_id, questionId: question.id, sentAt,
     });
   }
-  dependencies.logger.info('Answered fishing police question attempt', {
+  dependencies.logger.info({
+    event: 'police.answer_attempted',
     answer, messageId: question.message_id, questionId: question.id,
-  });
+  }, 'Answered fishing police question attempt');
 };
 
 const loadQuestion = async (
@@ -136,9 +139,10 @@ export const createFishingPoliceConfirmationJobHandler = (
         .markSentAttemptRejected(question.id, data.sentAt),
     });
     if (!retry) return;
-    dependencies.logger.info('Retried fishing police question after missing confirmation', {
+    dependencies.logger.info({
+      event: 'police.answer_retried',
       delayMs: retry.delayMs, messageId: question.message_id,
       questionId: question.id, sentAt: data.sentAt,
-    });
+    }, 'Retried fishing police question after missing confirmation');
   };
 };

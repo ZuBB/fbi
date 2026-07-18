@@ -75,7 +75,7 @@ describe('90 persistence: inventory goods', () => {
         },
       } as unknown as GoodsRepository,
       logger: {
-        warn(message: string, meta?: unknown) {
+        warn(meta: Record<string, unknown>, message?: string) {
           warnings.push({ message, meta });
         },
       } as unknown as LoggerInstance,
@@ -92,7 +92,7 @@ describe('90 persistence: inventory goods', () => {
       message: 'Skipped malformed inventory goods segments',
       meta: {
         addressee: '@gazdazubb',
-        malformedSegments: ['без кількості'],
+        malformedSegmentCount: 1,
       },
     });
   });
@@ -107,7 +107,7 @@ describe('90 persistence: inventory goods', () => {
         },
       } as unknown as GoodsRepository,
       logger: {
-        warn(message: string, meta?: unknown) {
+        warn(meta: Record<string, unknown>, message?: string) {
           warnings.push({ message, meta });
         },
       } as unknown as LoggerInstance,
@@ -124,7 +124,8 @@ describe('90 persistence: inventory goods', () => {
       {
         message: 'Skipped inventory goods snapshot without addressee',
         meta: {
-          message: '(157/270): 🧅Цибуля x4',
+          event: 'inventory.snapshot_skipped',
+          reason: 'missing_addressee',
         },
       },
     ]);
@@ -140,7 +141,7 @@ describe('90 persistence: inventory goods', () => {
         },
       } as unknown as GoodsRepository,
       logger: {
-        warn(message: string, meta?: unknown) {
+        warn(meta: Record<string, unknown>, message?: string) {
           warnings.push({ message, meta });
         },
       } as unknown as LoggerInstance,

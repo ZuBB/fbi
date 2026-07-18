@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import {
-  ChatRepository,
-  type FishingPoliceQuestionsRepository,
-} from '../../../../infra/db/index.js';
+import type { FishingPoliceQuestionsRepository } from '../../../../infra/db/index.js';
 import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
@@ -39,13 +36,12 @@ const createEvent = (
 });
 
 describe('80/90/91 processor tail coordinators', () => {
-  test('persistence runs matching cases without inserting generic chat rows', async () => {
+  test('persistence passes an unmatched event through', async () => {
     const db = createInMemoryDatabase();
     databases.add(db);
     const event = createEvent();
 
     expect(await createPersistMessageHandler({ db }).handle(event)).toBe(event);
-    expect(await new ChatRepository(db).findChatMessagesAfterId(0)).toEqual([]);
   });
 
   test('fishing-police coordinator propagates queue failures', async () => {

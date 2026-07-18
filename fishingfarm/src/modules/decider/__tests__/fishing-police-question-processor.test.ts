@@ -17,12 +17,9 @@ import {
   type OllamaQuestionJobData,
 } from '../../../shared/protocol/fishing-police-challenge.js';
 import { createFishingPoliceQuestionProcessor } from '../police-question/fishing-police-question-processor.js';
+import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 
-const logger = {
-  info(): void {},
-  warn(): void {},
-  error(): void {},
-};
+const logger = createNoopLogger();
 
 const questionJobData = (
   addressee = '@gazdazubb',

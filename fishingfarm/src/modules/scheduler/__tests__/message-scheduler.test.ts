@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { AppDatabase } from '../../../infra/db/client.js';
 import { closeInMemoryDatabase, createInMemoryDatabase } from '../../../infra/db/test-utils.js';
-import type { LoggerInstance } from '../../../shared/index.js';
+import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../message-scheduler.js';
 
-const logger: LoggerInstance = { info() {}, warn() {}, error() {} };
+const logger = createNoopLogger();
 
 describe('MessageScheduler', () => {
   let db: AppDatabase;

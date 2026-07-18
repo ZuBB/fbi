@@ -18,7 +18,7 @@ type RuntimeDependencies = {
   scheduler: MessageScheduler;
   logger: LoggerInstance;
   connectionLogger: LoggerInstance;
-  messageLogger: LoggerInstance;
+  auditLogger: LoggerInstance;
   now(): number;
   setTimeout: typeof globalThis.setTimeout;
   clearTimeout: typeof globalThis.clearTimeout;
@@ -42,7 +42,7 @@ export class ChatterRuntime {
 
     this.incoming = createIncomingMessageHandler({
       queue: dependencies.queue, logger: dependencies.logger,
-      messageLogger: dependencies.messageLogger, senderUsername: chatterConfig.senderUsername,
+      auditLogger: dependencies.auditLogger, senderUsername: chatterConfig.senderUsername,
       dedupeLimit: chatterConfig.incomingMessageDedupeLimit,
       onInbound: (): void => this.connection.markInbound(),
     });
@@ -54,7 +54,8 @@ export class ChatterRuntime {
 
   async start(): Promise<void> {
     if (!await this.dependencies.ensureCredential()) {
-      this.dependencies.logger.error('Twitch credential is missing; chatter will run in receive-only mode');
+      this.dependencies.logger.error({ event: 'chatter.credential_missing' },
+        'Twitch credential is missing; chatter cannot start');
       return;
     }
 
@@ -133,7 +134,7 @@ export class ChatterRuntime {
       connection: this.connection,
       buffsRepository: this.dependencies.buffsRepository,
       logger: this.dependencies.logger,
-      messageLogger: this.dependencies.messageLogger,
+      auditLogger: this.dependencies.auditLogger,
       now: (): number => this.dependencies.now(),
       setTimeout: this.dependencies.setTimeout,
       clearTimeout: this.dependencies.clearTimeout,

@@ -73,7 +73,7 @@ describe('90 persistence: market goods', () => {
         },
       } as unknown as GoodsRepository,
       logger: {
-        warn(message: string, meta?: unknown) {
+        warn(meta: Record<string, unknown>, message?: string) {
           warnings.push({ message, meta });
         },
       } as unknown as LoggerInstance,
@@ -89,7 +89,7 @@ describe('90 persistence: market goods', () => {
     expect(warnings[0]).toMatchObject({
       message: 'Skipped malformed market goods segments',
       meta: {
-        malformedSegments: ['без кількості'],
+        malformedSegmentCount: 1,
       },
     });
   });
@@ -104,7 +104,7 @@ describe('90 persistence: market goods', () => {
         },
       } as unknown as GoodsRepository,
       logger: {
-        warn(message: string, meta?: unknown) {
+        warn(meta: Record<string, unknown>, message?: string) {
           warnings.push({ message, meta });
         },
       } as unknown as LoggerInstance,

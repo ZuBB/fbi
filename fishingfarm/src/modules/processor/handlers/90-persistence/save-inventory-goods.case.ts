@@ -30,15 +30,15 @@ const parseInventorySnapshot = (
   data: MessageEventEnvelope,
   logger?: LoggerInstance,
 ): InventorySnapshot | null => {
-  const { addressee, message, meaning } = data.transformedEvent;
+  const { addressee, meaning } = data.transformedEvent;
   if (!addressee) {
-    logger?.warn('Skipped inventory goods snapshot without addressee', { message });
+    logger?.warn({ event: 'inventory.snapshot_skipped', reason: 'missing_addressee' },
+      'Skipped inventory goods snapshot without addressee');
     return null;
   }
   if (!meaning || !isInventoryState(meaning.state)) {
-    logger?.warn('Skipped inventory goods snapshot with unexpected state shape', {
-      addressee, message, state: meaning?.state,
-    });
+    logger?.warn({ event: 'inventory.snapshot_skipped', reason: 'unexpected_state', addressee },
+      'Skipped inventory goods snapshot with unexpected state shape');
     return null;
   }
   return {
@@ -63,7 +63,7 @@ export function createSaveInventoryGoodsHandler({
   return {
     name: HANDLER_NAME,
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
-      const { addressee, message, meaning } = data.transformedEvent;
+      const { addressee, meaning } = data.transformedEvent;
 
       if (meaning?.objectType !== BotsMessageType.INVENTORY) {
         return data;
@@ -74,19 +74,19 @@ export function createSaveInventoryGoodsHandler({
       const { items, malformedSegments, ownedBy } = snapshot;
 
       if (malformedSegments.length > 0) {
-        logger?.warn('Skipped malformed inventory goods segments', {
+        logger?.warn({
+          event: 'inventory.segments_skipped',
           addressee,
-          message,
-          malformedSegments,
-        });
+          malformedSegmentCount: malformedSegments.length,
+        }, 'Skipped malformed inventory goods segments');
       }
 
       if (items.length === 0) {
-        logger?.warn('Skipped inventory goods snapshot with no parsed items', {
+        logger?.warn({
+          event: 'inventory.snapshot_skipped', reason: 'no_items',
           addressee,
-          message,
-          malformedSegments,
-        });
+          malformedSegmentCount: malformedSegments.length,
+        }, 'Skipped inventory goods snapshot with no parsed items');
         return data;
       }
 

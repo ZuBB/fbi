@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { ControlEvent } from '../../../shared/protocol/control.js';
-import type { LoggerInstance } from '../../../shared/services/logger.js';
+import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 import { ControlEngine } from '../control-engine.js';
 import { createControlMessageHandler } from '../control-service.js';
 
-const logger: LoggerInstance = { info() {}, warn() {}, error() {} };
+const logger = createNoopLogger();
 
 describe('control message handler', () => {
   test('queues a trimmed manual command and acknowledges it', () => {

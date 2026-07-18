@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { LoggerInstance } from '../../../shared/index.js';
+import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { createChatterConnectionController } from '../connection/chatter-connection-controller.js';
 import type { TmiClient } from '../chatter-types.js';
 
-const logger = { info(): void {}, warn(): void {}, error(): void {} } as LoggerInstance;
+const logger = createNoopLogger();
 const fakeClient = (generation: number): TmiClient => ({
   connectionStatus: { generation, state: 'ready' },
 } as TmiClient);

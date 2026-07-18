@@ -1,8 +1,5 @@
-import {
-  formatLocalHourKey,
-  formatLocalTimestamp,
-  type LoggerInstance,
-} from '../../shared/index.js';
+import { type LoggerInstance } from '../../shared/index.js';
+import { formatLocalHourKey, formatLocalTimestamp } from '../../shared/utils/local-time.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands, OthersCommands } from '../../shared/protocol/commands/others.js';
@@ -130,10 +127,11 @@ export const schedulePermanentMessageSchedules = ({
       },
     );
 
-    logger.info('Scheduled hourly weather message', {
+    logger.info({
+      event: 'weather.scheduled',
       scheduleId: schedule.id,
       nextRunAt: formatLocalTimestamp(schedule.nextAt),
-    });
+    }, 'Scheduled hourly weather message');
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('permanently cancelled')) {
@@ -161,10 +159,11 @@ export const issuePermanentCommandsDueOnStart = async ({
     skipCommandSending: command.skipCommandSending,
   });
 
-  logger.info('Issued hourly weather command', {
+  logger.info({
+    event: 'weather.command_issued',
     command: commands[OthersCommands.WEATHER].text,
     hour: hourKey,
-  });
+  }, 'Issued hourly weather command');
   return true;
 };
 
@@ -174,5 +173,5 @@ export const issueBuffsCommandOnStart = async ({
 }: StartupPermanentCommandsOptions): Promise<void> => {
   const command = withCommandSendingPolicy(profileCommands[ProfileCommands.BUFFS_ALL]);
   await enqueueOutgoingMessage(command.text, { skipCommandSending: command.skipCommandSending });
-  logger.info('Issued startup buffs command', command.text);
+  logger.info({ event: 'buffs.command_issued' }, 'Issued startup buffs command');
 };

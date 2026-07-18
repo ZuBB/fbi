@@ -9,13 +9,12 @@ type IncomingQueue = Pick<Queue<IncomingIrcMessageJobData>, 'add' | 'close'>;
 type Options = {
   queue: IncomingQueue;
   logger: LoggerInstance;
-  messageLogger: LoggerInstance;
+  auditLogger: LoggerInstance;
   senderUsername: string;
   dedupeLimit: number;
   onInbound(): void;
 };
 
-const getErrorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const metadata = (client: TmiClient, event: MessageEvent): Record<string, unknown> => ({
   direction: 'incoming', channel: event.channel.toString(), messageId: event.message.id,
   author: event.user.login, generation: client.connectionStatus.generation,
@@ -31,11 +30,11 @@ export class IncomingMessageHandler {
   handle = async (client: TmiClient, event: MessageEvent): Promise<void> => {
     this.options.onInbound();
     const incoming = toIncomingIrcMessage(event, this.options.senderUsername);
-    this.options.messageLogger.info('Incoming chat message received', {
-      ...metadata(client, event), text: event.message.text, delivery: 'received',
-    });
     if (incoming.self || (event.message.id && this.seenIds.has(event.message.id))) return;
     if (event.message.id) this.seenIds.add(event.message.id);
+    this.options.auditLogger.info({
+      ...metadata(client, event), text: event.message.text, stage: 'received', deliveryStatus: 'received',
+    }, 'Incoming chat message received');
     await this.enqueue(client, event, incoming);
   };
 
@@ -48,16 +47,14 @@ export class IncomingMessageHandler {
   ): Promise<void> {
     try {
       await this.options.queue.add('incoming-message', incoming);
-      this.options.messageLogger.info('Incoming chat message queued', {
-        ...metadata(client, event), delivery: 'queued',
-      });
+      this.options.auditLogger.info({
+        ...metadata(client, event), stage: 'queued', deliveryStatus: 'queued',
+      }, 'Incoming chat message queued');
     } catch (error) {
-      this.options.messageLogger.error('Incoming chat message queue failed', {
-        ...metadata(client, event), delivery: 'queue_failed', error: getErrorMessage(error),
-      });
-      this.options.logger.error('Failed to enqueue incoming IRC message', {
-        message: getErrorMessage(error),
-      });
+      this.options.auditLogger.error({
+        ...metadata(client, event), stage: 'queue_failed', deliveryStatus: 'failed', error,
+      }, 'Incoming chat message queue failed');
+      this.options.logger.error({ event: 'chat.enqueue_failed', error }, 'Failed to enqueue incoming IRC message');
     }
   }
 }

@@ -89,7 +89,8 @@ export class SchedulerStore {
       const definition = this.timed.findForMessage(message.id, message.originSeriesId);
       if (definition) this.timed.advance(definition);
     }
-    this.logger.warn('Rejected outgoing scheduler message', { id: message.id, reason });
+    this.logger.warn({ event: 'scheduler.message_rejected', messageId: message.id, reason },
+      'Rejected outgoing scheduler message');
   }
 
   markSent(message: ClaimedSchedulerMessage): void {
@@ -110,7 +111,8 @@ export class SchedulerStore {
     const rowId = parseOutgoingId(message.id);
     if (rowId) this.unknownPersistent(rowId, error);
     else this.unknownTimed(message, error);
-    this.logger.warn('Outgoing message delivery is unknown', { id: message.id, error });
+    this.logger.warn({ event: 'scheduler.delivery_unknown', messageId: message.id, error },
+      'Outgoing message delivery is unknown');
     this.changed();
   }
 

@@ -3,7 +3,6 @@ import {
   GoodsRepository,
   WeatherRepository,
 } from '../../infra/db/index.js';
-import { StatsDispatcher } from '../../shared/index.js';
 import type { ServiceDependencies } from '../../shared/index.js';
 import {
   createChatterIncomingWorker,
@@ -11,29 +10,7 @@ import {
 import { createOllamaQuestionQueue } from '../../infra/queue/ollama-queues.js';
 import { createHandlersDispatcher } from './handlers/index.js';
 import { toMessageJobData } from './processor-ingress.js';
-import type { HandlerDiscard } from './handlers/handlers-dispatcher.js';
 import type { MessageScheduler } from '../scheduler/index.js';
-
-const STATS_LOG_INTERVAL = 5 * 60 * 1000;
-const STATS_FIELDS = ['received', 'persisted', 'discarded'] as const;
-
-type ProcessorStats = StatsDispatcher<(typeof STATS_FIELDS)[number]>;
-
-const createDispatcherHooks = (
-  stats: ProcessorStats,
-  logger: ServiceDependencies['logger'],
-): {
-  onReceived(): void;
-  onDiscarded(discard: HandlerDiscard): void;
-  onCompleted(): void;
-} => ({
-  onReceived: (): void => stats.increment('received'),
-  onDiscarded: (discard: HandlerDiscard): void => {
-    stats.increment('discarded');
-    logger.info('Message discarded:', discard.event.transformedEvent.message);
-  },
-  onCompleted: (): void => stats.increment('persisted'),
-});
 
 export function createProcessorService({
   db,
@@ -44,7 +21,6 @@ export function createProcessorService({
   const goodsRepository = new GoodsRepository(db);
   const weatherRepository = new WeatherRepository(db);
   const ollamaQuestionQueue = createOllamaQuestionQueue();
-  const stats = new StatsDispatcher({ fields: STATS_FIELDS, logger, interval: STATS_LOG_INTERVAL });
   const dispatcher = createHandlersDispatcher({
     logger,
     db,
@@ -54,23 +30,34 @@ export function createProcessorService({
       fishingPoliceQuestionsRepository,
       goodsRepository,
     },
-    hooks: createDispatcherHooks(stats, logger),
   });
 
   const incomingWorker = createChatterIncomingWorker(async (job): Promise<void> => {
     await dispatcher.process(toMessageJobData(job.data));
   });
+  incomingWorker.on('failed', (job, error): void => {
+    logger.error({
+      event: 'processor.job_failed',
+      jobId: job?.id,
+      messageId: job?.data.tags.id,
+      attempt: job?.attemptsMade,
+      error,
+    }, 'Incoming message job failed');
+  });
+  incomingWorker.on('error', (error): void => {
+    logger.error({ event: 'processor.worker_error', error }, 'Incoming message worker error');
+  });
+  incomingWorker.on('stalled', (jobId): void => {
+    logger.warn({ event: 'processor.job_stalled', jobId }, 'Incoming message job stalled');
+  });
 
   return {
     async start(): Promise<void> {
       weatherRepository.rebuildFromStates();
-      stats.start();
-
-      logger.info('Processor service started; single incoming worker initialized');
+      logger.info({ event: 'processor.started' },
+        'Processor service started; single incoming worker initialized');
     },
     async stop(): Promise<void> {
-      stats.stop();
-
       await incomingWorker.close();
       await ollamaQuestionQueue.close();
     },

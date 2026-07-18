@@ -1,13 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { LoggerInstance } from '../../../shared/index.js';
+import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 import { ChatterRuntime } from '../chatter-runtime.js';
 import type { TmiClient } from '../chatter-types.js';
 
-const logger = {
-  info(): void {}, warn(): void {}, error(): void {},
-} as LoggerInstance;
+const logger = createNoopLogger();
 
 class FakeClient {
   readonly listeners = new Map<string, Set<(...args: never[]) => void>>();
@@ -59,7 +57,7 @@ describe('ChatterRuntime lifecycle', (): void => {
         close: async (): Promise<void> => { queueCloseCount++; },
       } as never,
       buffsRepository: { endLocation(): void {} } as never,
-      scheduler: createScheduler(), logger, connectionLogger: logger, messageLogger: logger,
+      scheduler: createScheduler(), logger, connectionLogger: logger, auditLogger: logger,
       now: (): number => 1000,
       setTimeout: (() => 1) as unknown as typeof globalThis.setTimeout,
       clearTimeout: (): void => {},

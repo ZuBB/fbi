@@ -16,16 +16,12 @@ import { createExtractMessageMeaningHandler } from './08-extract-message-meaning
 import { createPersistMessageHandler } from './90-persist-message.handler.js';
 import { createFishingPoliceHandler } from './80-handle-fishing-police.handler.js';
 import { createEnqueueingHandler } from './91-enqueue-message-effects.handler.js';
-import {
-  HandlersDispatcher,
-  type HandlersDispatcherHooks,
-} from './handlers-dispatcher.js';
+import { HandlersDispatcher } from './handlers-dispatcher.js';
 import type { FishingPoliceQuestionJobData } from '../../../shared/protocol/fishing-police-challenge.js';
 import type { LoggerInstance } from '../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 
 type CreateHandlersDispatcherOptions = {
-  hooks?: HandlersDispatcherHooks;
   logger?: LoggerInstance;
   ollamaQuestionQueue: {
     add(
@@ -43,7 +39,7 @@ type CreateHandlersDispatcherOptions = {
 };
 
 export function createHandlersDispatcher(options: CreateHandlersDispatcherOptions): HandlersDispatcher {
-  const { db, hooks, logger, ollamaQuestionQueue, scheduler, repositories } = options;
+  const { db, logger, ollamaQuestionQueue, scheduler, repositories } = options;
   const {
     fishingPoliceQuestionsRepository,
     goodsRepository,
@@ -67,5 +63,5 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     createEnqueueingHandler({ logger, scheduler }),
   ];
 
-  return new HandlersDispatcher({ handlers, hooks });
+  return new HandlersDispatcher({ handlers });
 }

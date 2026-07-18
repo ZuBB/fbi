@@ -9,7 +9,7 @@ type Options = {
   scheduler: MessageScheduler;
   connection: ChatterConnectionController;
   logger: LoggerInstance;
-  messageLogger: LoggerInstance;
+  auditLogger: LoggerInstance;
   now(): number;
   recover(reason: string): Promise<void>;
 };
@@ -58,15 +58,17 @@ export const handleDeliveryError = (
   const errorMessage = getErrorMessage(error);
   if (connectionFailure) {
     options.scheduler.markDeliveryUnknown(message, errorMessage);
-    options.messageLogger.warn('Outgoing chat message delivery unknown', {
-      ...metadata(message, target.generation), delivery: 'delivery_unknown', error: errorMessage,
-    });
+    options.auditLogger.warn({
+      ...metadata(message, target.generation), stage: 'delivery_unknown',
+      deliveryStatus: 'delivery_unknown', error,
+    }, 'Outgoing chat message delivery unknown');
   } else {
     options.scheduler.markFailed(message, errorMessage);
-    options.messageLogger.error('Outgoing chat message failed', {
-      ...metadata(message, target.generation), delivery: 'failed', error: errorMessage,
-    });
+    options.auditLogger.error({
+      ...metadata(message, target.generation), stage: 'failed', deliveryStatus: 'failed', error,
+    }, 'Outgoing chat message failed');
   }
-  options.logger.error('Failed to send scheduled outgoing message', { id: message.id, message: errorMessage });
+  options.logger.error({ event: 'chat.send_failed', messageId: message.id, error },
+    'Failed to send scheduled outgoing message');
   return connectionFailure ? 'delivery-unknown' : 'failed';
 };

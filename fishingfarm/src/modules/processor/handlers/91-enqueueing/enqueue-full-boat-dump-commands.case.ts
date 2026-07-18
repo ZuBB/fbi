@@ -63,11 +63,12 @@ export function createEnqueueFullBoatDumpCommandsHandler({
         scheduler.urgent.appendMessage(command);
       }
 
-      logger?.info('Enqueued full boat dump commands', {
+      logger?.info({
+        event: 'boat.dump_commands_enqueued',
         addressee: data.transformedEvent.addressee,
         boatLoad,
         messageId: data.messageId,
-      });
+      }, 'Enqueued full boat dump commands');
 
       return data;
     },

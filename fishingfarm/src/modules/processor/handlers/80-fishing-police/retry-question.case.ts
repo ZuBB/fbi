@@ -45,13 +45,14 @@ export function createRetryFishingPoliceQuestionHandler({
       });
       if (!retry) return data;
 
-      logger?.info('Retried fishing police question after waiting warning', {
+      logger?.info({
+        event: 'police.question_retried',
         addressee,
         delayMs: retry.delayMs,
         jobId: retry.jobId,
         messageId: question.message_id,
         questionId: question.id,
-      });
+      }, 'Retried fishing police question after waiting warning');
 
       return data;
     },

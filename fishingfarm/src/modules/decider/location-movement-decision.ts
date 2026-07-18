@@ -75,8 +75,9 @@ export const syncLocationMovementDecision = async ({
       relocationQueuedAt: decision.shouldMove ? handledAt : null,
     }),
   });
-  logger.info('Evaluated scouted location', {
+  logger.info({
+    event: 'location.scout_evaluated',
     spotName: candidate.state.spotName,
     ...decision,
-  });
+  }, 'Evaluated scouted location');
 };

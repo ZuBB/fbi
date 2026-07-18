@@ -9,32 +9,6 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
-import { FISHING_BOT_NAME } from '../../shared/constants/chat.js';
-
-const botAuthorSql = FISHING_BOT_NAME.replaceAll("'", "''");
-
-export const chatMessages = sqliteTable(
-  'chat_messages',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    message_id: text('message_id'),
-    occured_at: text('occured_at').notNull().default(''),
-    message_type: text('message_type'),
-    author: text('author').notNull().default(''),
-    addressee: text('addressee'),
-    message: text('message').notNull().default(''),
-  },
-  (table) => [
-    uniqueIndex('chat_messages_message_id_unique')
-      .on(table.message_id)
-      .where(sql`${table.message_id} IS NOT NULL`),
-    check(
-      'chat_messages_bot_message_type_check',
-      sql.raw(`lower("author") != '${botAuthorSql}' OR "message_type" IS NOT NULL`),
-    ),
-  ],
-);
-
 export const authCredentials = sqliteTable(
   'auth_credentials',
   {
@@ -305,14 +279,6 @@ export const weatherBuffStats = sqliteTable(
 
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
 export type BuffHistoryRow = typeof buffHistory.$inferSelect;
-
-export type ChatMessagesTable = typeof chatMessages.$inferSelect;
-
-export type ChatMessageRow = ChatMessagesTable;
-export type NewChatMessageRow = Omit<ChatMessagesTable, 'id' | 'message_id' | 'author'> & {
-  message_id: string;
-  author: string | null;
-};
 
 export type AuthCredentialsTable = typeof authCredentials.$inferSelect;
 

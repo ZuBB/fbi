@@ -30,11 +30,11 @@ export function createTokenManagerService({ db, logger }: ServiceDependencies): 
 
       pollTimer = setInterval((): void => {
         void refresh().catch((error): void => {
-          logger.error('Scheduled Twitch credential refresh failed', error);
+          logger.error({ event: 'auth.refresh_failed', error }, 'Scheduled Twitch credential refresh failed');
         });
       }, pollIntervalMs);
 
-      logger.info(`Token manager service started, polling every ${pollIntervalMs}ms`);
+      logger.info({ event: 'auth.started', pollIntervalMs }, 'Token manager service started');
     },
     async stop(): Promise<void> {
       if (pollTimer) {

@@ -8,15 +8,11 @@ import {
   issuePermanentCommandsDueOnStart,
   shouldIssueWeatherOnStart,
 } from '../permanent-schedules.js';
-import type { LoggerInstance } from '../../../shared/index.js';
+import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { commands as fishingCommands, FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { commands as socialCommands, SocialCommands } from '../../../shared/protocol/commands/social.js';
 
-const logger: LoggerInstance = {
-  info(): void {},
-  warn(): void {},
-  error(): void {},
-};
+const logger = createNoopLogger();
 
 describe('permanent schedules', (): void => {
   test('generic hourly commands run at the first second of the hour', (): void => {

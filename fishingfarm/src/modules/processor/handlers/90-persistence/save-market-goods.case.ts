@@ -27,34 +27,33 @@ export function createSaveMarketGoodsHandler({
   return {
     name: HANDLER_NAME,
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
-      const { message, meaning } = data.transformedEvent;
+      const { meaning } = data.transformedEvent;
 
       if (meaning?.objectType !== BotsMessageType.GOODS_AVAILABILITY) {
         return data;
       }
 
       if (!isMarketGoodsAvailabilityState(meaning.state)) {
-        logger?.warn('Skipped market goods snapshot with unexpected state shape', {
-          message,
-          state: meaning.state,
-        });
+        logger?.warn({
+          event: 'market.snapshot_skipped', reason: 'unexpected_state',
+        }, 'Skipped market goods snapshot with unexpected state shape');
         return data;
       }
 
       const { items, malformedSegments } = meaning.state;
 
       if (malformedSegments.length > 0) {
-        logger?.warn('Skipped malformed market goods segments', {
-          message,
-          malformedSegments,
-        });
+        logger?.warn({
+          event: 'market.segments_skipped',
+          malformedSegmentCount: malformedSegments.length,
+        }, 'Skipped malformed market goods segments');
       }
 
       if (items.length === 0) {
-        logger?.warn('Skipped market goods snapshot with no parsed items', {
-          message,
-          malformedSegments,
-        });
+        logger?.warn({
+          event: 'market.snapshot_skipped', reason: 'no_items',
+          malformedSegmentCount: malformedSegments.length,
+        }, 'Skipped market goods snapshot with no parsed items');
         return data;
       }
 

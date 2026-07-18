@@ -8,15 +8,6 @@ import type { AppDatabase } from './client.js';
 const migrationsFolder = path.resolve(process.cwd(), 'drizzle');
 
 const currentSchema = {
-  chat_messages: [
-    'id',
-    'message_id',
-    'occured_at',
-    'message_type',
-    'author',
-    'addressee',
-    'message',
-  ],
   auth_credentials: [
     'id',
     'provider',
@@ -58,7 +49,6 @@ const currentSchema = {
 } as const;
 
 const currentIndexes = [
-  'chat_messages_message_id_unique',
   'auth_credentials_provider_user_purpose_unique',
   'outgoing_messages_status_id_idx',
   'fishing_police_questions_message_id_unique',

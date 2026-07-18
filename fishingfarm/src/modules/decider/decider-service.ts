@@ -142,7 +142,8 @@ const createStatePoller = (options: {
     try {
       const count = await options.fishingPoliceQuestionsRepository
         .markExpiredPendingQuestionsFailed(new Date().toISOString());
-      if (count > 0) options.logger.info('Marked expired fishing police questions as failed', { count });
+      if (count > 0) options.logger.info({ event: 'police.expired_marked_failed', count },
+        'Marked expired fishing police questions as failed');
       const states = await options.statesRepository.findCurrentStates();
       await decideSchedulesFromStates({
         ...options, buffs: rebuildBuffProjections(states, options.buffsRepository), states,
@@ -155,7 +156,9 @@ const createStatePoller = (options: {
     async start(): Promise<void> {
       await poll();
       timer = setInterval((): void => {
-        void poll().catch((error): void => options.logger.error('Failed to poll decider states', error));
+        void poll().catch((error): void => options.logger.error(
+          { event: 'decider.poll_failed', error }, 'Failed to poll decider states',
+        ));
       }, runtimeConfig.decider.pollIntervalMs);
     },
     stop(): void { if (timer) clearInterval(timer); timer = null; },
@@ -181,7 +184,8 @@ const subscribeToSentMessages = (options: {
       messageId: matched.question.message_id, questionId: matched.question.id, sentAt,
     });
   })().catch((error): void => options.logger.error(
-    'Failed to confirm delivered fishing-police answer', error,
+    { event: 'police.delivery_confirmation_failed', error },
+    'Failed to confirm delivered fishing-police answer',
   ));
 });
 
@@ -202,11 +206,13 @@ const attachWorkerLogging = (
   worker: ReturnType<typeof createOllamaQuestionWorker>,
   logger: ServiceDependencies['logger'],
 ): void => {
-  worker.on('failed', (job, error): void => logger.error('Ollama question job failed', {
-    error, jobId: job?.id, messageId: job?.data.messageId,
+  worker.on('failed', (job, error): void => logger.error({
+    event: 'ollama.job_failed', error, jobId: job?.id, messageId: job?.data.messageId,
     attemptsMade: job?.attemptsMade, deadlineAt: job?.data.deadlineAt,
-  }));
-  worker.on('error', (error): void => logger.error('Ollama question worker error', error));
+  }, 'Ollama question job failed'));
+  worker.on('error', (error): void => logger.error(
+    { event: 'ollama.worker_error', error }, 'Ollama question worker error',
+  ));
 };
 
 export function createDeciderService({
@@ -241,7 +247,7 @@ export function createDeciderService({
       worker = createOllamaQuestionWorker(handleJob);
       attachWorkerLogging(worker, logger);
       await poller.start();
-      logger.info('Decider service started. Poll interval: %s ms', pollInterval);
+      logger.info({ event: 'decider.started', pollIntervalMs: pollInterval }, 'Decider service started');
     },
     async stop(): Promise<void> {
       poller.stop();

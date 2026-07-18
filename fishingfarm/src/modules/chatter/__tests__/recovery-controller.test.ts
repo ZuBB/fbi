@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { LoggerInstance } from '../../../shared/index.js';
+import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { createChatterConnectionController } from '../connection/chatter-connection-controller.js';
 import { createChatterRecoveryController } from '../connection/chatter-recovery-controller.js';
 import type { TmiClient } from '../chatter-types.js';
 
-const logger = { info(): void {}, warn(): void {}, error(): void {} } as LoggerInstance;
+const logger = createNoopLogger();
 
 describe('ChatterRecoveryController', (): void => {
   test('serializes concurrent recovery requests', async (): Promise<void> => {

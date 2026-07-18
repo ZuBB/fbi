@@ -72,11 +72,12 @@ export function createEnqueueOllamaQuestionHandler({
         { jobId },
       );
 
-      logger?.info('Enqueued Ollama question', {
+      logger?.info({
+        event: 'ollama.question_enqueued',
         deadlineAt,
         jobId,
         messageId: data.messageId,
-      });
+      }, 'Enqueued Ollama question');
 
       return data;
     },

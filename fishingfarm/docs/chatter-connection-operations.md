@@ -22,6 +22,8 @@ Chatter logging is split into continuously appended scope files:
 - `CHAT-CONN.log` contains connection states, generations, reconnects, PING/PONG health, and runtime timer gaps.
 - `CHAT-MSG.log` contains structured incoming and outgoing message audit records and delivery outcomes.
 
-Connection detail is controlled by `CHAT_CONNECTION_LOGGING_ENABLED` and defaults to `true`. Message audit is controlled by `CHAT_MESSAGE_LOGGING_ENABLED` and defaults to `true`; `CHAT_MESSAGE_LOGGING_CONSOLE` defaults to `false` so message text does not flood standard output.
+Connection diagnostics are written to `network.log` and `network.jsonl`. Their file level is controlled by `NETWORK_LOG_LEVEL` and defaults to `TRACE`; routine network traffic is intentionally hidden from standard output. Network errors are also mirrored to standard error.
+
+Chat content is written only to `chat-audit.jsonl`. It is never emitted to operational scope files, standard output, or standard error.
 
 Connection logs include application and transport states, generation, state duration, close code/reason/cleanliness, reconnect attempt and schedule, last inbound/PONG activity, RTT, acknowledgement-failure count, and recovery context. Credentials, raw IRC tags, and raw IRC `PASS` commands must never be logged.
