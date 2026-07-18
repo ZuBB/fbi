@@ -4,6 +4,7 @@ import {
   type ParsedBuffEffect,
 } from '../../../../shared/protocol/current-buffs.js';
 import type { StateMeaning } from '../../../../shared/protocol/chat.js';
+import { RECIPE_NAMES, recipeId } from '../../../../shared/protocol/recipes.js';
 
 const TYPE_BY_TOKEN: Record<string, BuffEffectType> = {
   'улов': 'chance-to-catch',
@@ -26,9 +27,9 @@ const SOURCE_BY_ICON: Record<string, string> = {
 };
 
 const sourceFor = (segment: string, index: number): string => {
-  if (segment.includes('Зілля швидкості')) return 'consumable:speed-potion';
-  if (segment.includes('Овочевий салат')) return 'consumable:vegetable-salad';
-  if (segment.includes('Рідкісний еліксир')) return 'consumable:rare-elixir';
+  for (const name of RECIPE_NAMES) {
+    if (segment.includes(name)) return `consumable:${recipeId(name)}`;
+  }
   if (/^★+/u.test(segment)) return 'prestige';
   const icon = Object.keys(SOURCE_BY_ICON).find((candidate): boolean => segment.startsWith(candidate));
   return icon ? SOURCE_BY_ICON[icon] : `unknown:${index}`;

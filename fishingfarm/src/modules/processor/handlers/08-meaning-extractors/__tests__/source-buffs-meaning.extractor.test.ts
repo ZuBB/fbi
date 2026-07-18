@@ -34,6 +34,25 @@ describe('source buff meanings', () => {
       .toMatchObject({ mode: 'temporary', validTill: '2026-07-17T18:00:00.000Z', effects: [{ type: 'rareness', value: 20 }] });
   });
 
+  test('uses the canonical recipe ID for Ukrainian dish names', () => {
+    expect(extractCookedBuffMeaning('зварив Грибна юшка! +12% рідкість на 4г (4/4 бафів) 🎉', '2026-07-17T10:00:00Z')?.state)
+      .toMatchObject({ source: 'consumable:mushroom-soup' });
+  });
+
+  test('uses canonical IDs from both recipe catalogs', () => {
+    expect(extractCookedBuffMeaning('зварив Зілля сили! +15% хутро на 5г (1/4 бафів) 🎉', '2026-07-17T10:00:00Z')?.state)
+      .toMatchObject({ source: 'consumable:strength-potion' });
+    expect(extractCookedBuffMeaning('зварив Гарбузовий пиріг! +15% XP на 6г (1/4 бафів) 🎉', '2026-07-17T10:00:00Z')?.state)
+      .toMatchObject({ source: 'consumable:pumpkin-pie' });
+  });
+
+  test('ignores cooked buffs whose recipe is not in the catalog', () => {
+    expect(extractCookedBuffMeaning(
+      'зварив Невідома страва! +12% рідкість на 4г (1/4 бафів) 🎉',
+      '2026-07-17T10:00:00Z',
+    )).toBeNull();
+  });
+
   test('stores boat capacity separately from its effects', () => {
     expect(extractBoatMeaning('— Баркас (рів.2) | Ємність: 35 | +8% хутро, -8% кулдаун | Далі: ⛵ Шхуна', '2026-07-17T10:00:00Z')?.state)
       .toMatchObject({ level: 2, capacity: 35, effects: [{ type: 'money', value: 8 }, { type: 'cooldown', value: 8 }] });
