@@ -106,7 +106,7 @@ describe('runDatabaseMigrations', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
     db.$client.run(`DELETE FROM __drizzle_migrations
-      WHERE hash IN (SELECT hash FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 3)`);
+      WHERE hash IN (SELECT hash FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 4)`);
     db.$client.run('DROP TABLE current_buffs');
     db.$client.run(`
       CREATE TABLE current_buffs (
@@ -142,7 +142,7 @@ describe('runDatabaseMigrations', (): void => {
       { buff_source: 'equipment:amulet', buff_type: 'mining-yield', buff_operation: 'percent' },
       { buff_source: 'equipment:rod', buff_type: 'chance-to-catch', buff_operation: 'percent' },
       { buff_source: 'profile:prestige', buff_type: 'xp', buff_operation: 'percent' },
-      { buff_source: 'recipes:rare-elixir:stack-1', buff_type: 'money', buff_operation: 'percent' },
+      { buff_source: 'recipes:potion:rare-elixir:stack-1', buff_type: 'money', buff_operation: 'percent' },
       { buff_source: 'tool:gathering', buff_type: 'gathering-yield', buff_operation: 'percent' },
       { buff_source: 'tool:mine', buff_type: 'mining-yield', buff_operation: 'percent' },
     ]);

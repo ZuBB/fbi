@@ -98,11 +98,25 @@ describe('BuffsRepository', () => {
     ]);
 
     expect(repository.findAllCurrent().map((row) => row.buff_source)).toEqual(expect.arrayContaining([
-      'recipes:rare-elixir:stack-1', 'recipes:rare-elixir:stack-2',
+      'recipes:potion:rare-elixir:stack-1', 'recipes:potion:rare-elixir:stack-2',
       'equipment:rod', 'profile:prestige', 'tool:gathering', 'tool:mine',
     ]));
     expect(repository.findAllCurrent().some((row) => row.buff_source.startsWith('player-summary:')))
       .toBe(false);
+  });
+
+  test('builds and reads the same player projection used for replacement', () => {
+    db = createInMemoryDatabase();
+    const repository = new BuffsRepository(db);
+    const effects = [playerEffect('consumable:rare-elixir'), playerEffect('rod')];
+
+    repository.replacePlayerProjection(effects);
+
+    expect(repository.findPlayerProjection()).toEqual([
+      { buff_source: 'equipment:rod', buff_type: 'money', buff_operation: 'percent', buff_value: 10 },
+      { buff_source: 'recipes:potion:rare-elixir:stack-1', buff_type: 'money', buff_operation: 'percent', buff_value: 10 },
+      { buff_source: 'recipes:potion:rare-elixir:stack-2', buff_type: 'money', buff_operation: 'percent', buff_value: 10 },
+    ]);
   });
 
   test('stores both concrete amulet yield effects', () => {

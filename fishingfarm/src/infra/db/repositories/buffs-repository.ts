@@ -15,6 +15,38 @@ const LOCATION_DURATION_MS = 2 * 60 * 60 * 1000;
 type DbTransaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0];
 type DbExecutor = AppDatabase | DbTransaction;
 
+export type PlayerBuffProjectionRow = Pick<
+  CurrentBuffRow,
+  'buff_source' | 'buff_type' | 'buff_operation' | 'buff_value'
+>;
+
+const PLAYER_PROJECTION_CONDITION = or(
+  like(currentBuffs.buff_source, 'equipment:%'),
+  like(currentBuffs.buff_source, 'recipes:%'),
+  like(currentBuffs.buff_source, 'profile:%'),
+  like(currentBuffs.buff_source, 'tool:%'),
+  like(currentBuffs.buff_source, 'unknown:%'),
+  eq(currentBuffs.buff_source, 'boat'),
+  eq(currentBuffs.buff_source, 'house'),
+);
+
+export const buildPlayerBuffProjection = (
+  effects: ParsedBuffEffect[],
+  nowMs = Date.now(),
+): PlayerBuffProjectionRow[] => effects.flatMap((effect): PlayerBuffProjectionRow[] => {
+  if (effect.source === 'location') return [];
+  if (effect.validTill && Date.parse(effect.validTill) <= nowMs) return [];
+  const count = effect.stackCount > 1 ? effect.stackCount : 1;
+  const value = count > 1 ? effect.perStackValue : effect.value;
+  const source = playerBuffSource(effect.source);
+  return Array.from({ length: count }, (_, index): PlayerBuffProjectionRow => ({
+    buff_source: `${source}${count > 1 ? `:stack-${index + 1}` : ''}`,
+    buff_type: effect.type,
+    buff_operation: 'percent',
+    buff_value: value,
+  }));
+});
+
 export type LocationState =
   | { kind: 'none'; buffs: LocationBuff[] }
   | { kind: 'ended'; buffs: LocationBuff[] }
@@ -34,32 +66,16 @@ export class BuffsRepository {
       .orderBy(asc(currentBuffs.buff_source), asc(currentBuffs.buff_type)).all();
   }
 
+  findPlayerProjection(): PlayerBuffProjectionRow[] {
+    return this.db.select().from(currentBuffs).where(PLAYER_PROJECTION_CONDITION)
+      .orderBy(asc(currentBuffs.buff_source), asc(currentBuffs.buff_type)).all();
+  }
+
   replacePlayerProjection(effects: ParsedBuffEffect[], nowMs = Date.now()): void {
     this.db.transaction((tx): void => {
-      tx.delete(currentBuffs).where(or(
-        like(currentBuffs.buff_source, 'equipment:%'),
-        like(currentBuffs.buff_source, 'recipes:%'),
-        like(currentBuffs.buff_source, 'profile:%'),
-        like(currentBuffs.buff_source, 'tool:%'),
-        like(currentBuffs.buff_source, 'unknown:%'),
-        eq(currentBuffs.buff_source, 'boat'),
-        eq(currentBuffs.buff_source, 'house'),
-      )).run();
-      for (const effect of effects) {
-        if (effect.source === 'location') continue;
-        if (effect.validTill && Date.parse(effect.validTill) <= nowMs) continue;
-        const count = effect.stackCount > 1 ? effect.stackCount : 1;
-        const value = count > 1 ? effect.perStackValue : effect.value;
-        for (let stack = 1; stack <= count; stack += 1) {
-          const suffix = count > 1 ? `:stack-${stack}` : '';
-          const source = playerBuffSource(effect.source);
-          tx.insert(currentBuffs).values({
-            buff_source: `${source}${suffix}`,
-            buff_type: effect.type,
-            buff_operation: 'percent',
-            buff_value: value,
-          }).run();
-        }
+      tx.delete(currentBuffs).where(PLAYER_PROJECTION_CONDITION).run();
+      for (const row of buildPlayerBuffProjection(effects, nowMs)) {
+        tx.insert(currentBuffs).values(row).run();
       }
     });
   }
