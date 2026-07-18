@@ -1,6 +1,7 @@
 import {
   closeDatabase,
   createDatabase,
+  getPendingDatabaseMigrationNames,
   runDatabaseMigrations,
   type AppDatabase,
 } from './infra/db/index.js';
@@ -82,7 +83,14 @@ const prepareDatabase = async (): Promise<AppDatabase> => {
       logger.info({ event: 'database.migrations.applying' }, 'Applying sqlite migrations');
       runDatabaseMigrations(db);
     } else {
-      logger.info({ event: 'database.migrations.skipped' }, 'Skipping sqlite migrations; run bun run db:migrate to apply manually');
+      const pendingMigrations = getPendingDatabaseMigrationNames(db);
+      if (pendingMigrations.length > 0) {
+        logger.warn({
+          event: 'database.migrations.pending',
+          migrationCount: pendingMigrations.length,
+          migrations: pendingMigrations,
+        }, 'SQLite migrations are pending; run bun run db:migrate to apply them');
+      }
     }
     return db;
   } catch (error) {

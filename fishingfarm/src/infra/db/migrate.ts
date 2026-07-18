@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import type { Database } from 'bun:sqlite';
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
 
 import type { AppDatabase } from './client.js';
 
@@ -367,4 +368,34 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairGoodsIdentityColumn(db.$client);
   repairGoodsCatalogTables(db.$client);
   repairMessageSchedulerSchema(db.$client);
+}
+
+export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {
+  const available = readMigrationFiles({ migrationsFolder });
+  if (!hasTable(db.$client, '__drizzle_migrations')) {
+    return available.map((migration): string => migration.name);
+  }
+
+  if (!getTableColumns(db.$client, '__drizzle_migrations').includes('name')) {
+    const latestApplied = db.$client
+      .query<{ created_at: number | null }, []>(
+        'SELECT max(created_at) AS created_at FROM __drizzle_migrations',
+      )
+      .get()?.created_at ?? 0;
+    return available
+      .filter((migration): boolean => migration.folderMillis > latestApplied)
+      .map((migration): string => migration.name);
+  }
+
+  const applied = new Set(
+    db.$client
+      .query<{ name: string | null }, []>('SELECT name FROM __drizzle_migrations')
+      .all()
+      .map((migration): string | null => migration.name)
+      .filter((name): name is string => name !== null),
+  );
+
+  return available
+    .map((migration): string => migration.name)
+    .filter((name): boolean => !applied.has(name));
 }

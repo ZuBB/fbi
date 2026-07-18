@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { closeDatabase, createDrizzleDatabase, type AppDatabase } from '../client.js';
-import { runDatabaseMigrations } from '../migrate.js';
+import { getPendingDatabaseMigrationNames, runDatabaseMigrations } from '../migrate.js';
 
 const hasTable = (sqlite: Database, tableName: string): boolean => {
   return sqlite
@@ -72,6 +72,19 @@ describe('runDatabaseMigrations', (): void => {
         SELECT spot_name FROM buff_history WHERE ended_at IS NULL
       `).get()?.spot_name,
     ).toBe('Затонулий корабель');
+  });
+
+  test('reports pending migrations without modifying the database', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+
+    const pending = getPendingDatabaseMigrationNames(db);
+
+    expect(pending.length).toBeGreaterThan(0);
+    expect(hasTable(db.$client, '__drizzle_migrations')).toBe(false);
+
+    runDatabaseMigrations(db);
+
+    expect(getPendingDatabaseMigrationNames(db)).toEqual([]);
   });
 
   test('preserves current-schema app tables and removes old schema_migrations', (): void => {
