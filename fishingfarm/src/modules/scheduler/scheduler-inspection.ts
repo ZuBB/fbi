@@ -1,10 +1,12 @@
 import type {
-  PauseState, PersistentMessageRow, SchedulerInspection, SchedulerInspectionEntry, TimedEntry,
+  EmergencyMessageRow, PauseState, PersistentMessageRow, SchedulerInspection,
+  SchedulerInspectionEntry, TimedEntry,
 } from './scheduler.types.js';
-import { OUTGOING_ID_PREFIX } from './scheduler.utils.js';
+import { EMERGENCY_ID_PREFIX, OUTGOING_ID_PREFIX } from './scheduler.utils.js';
 
 type InspectionInput = {
   now: number;
+  emergencyRows: EmergencyMessageRow[];
   paused: PauseState[];
   remainingMs: number;
   urgentRows: PersistentMessageRow[];
@@ -13,9 +15,22 @@ type InspectionInput = {
 };
 
 export const createInspection = (input: InspectionInput): SchedulerInspection => {
+  const throttleBlocks = input.remainingMs > 0 ? ['throttled'] : [];
+  const emergency = input.emergencyRows.map((row, index) => ({
+    id: `${EMERGENCY_ID_PREFIX}${row.id}`,
+    backend: 'emergency' as const,
+    message: row.message,
+    position: index,
+    eligibleAt: retryAt(row.next_attempt_at, input.now),
+    blockedBy: [...throttleBlocks, ...retryBlock(row.next_attempt_at, input.now)],
+  }));
+  const hasEligibleEmergency = emergency.some(
+    (entry): boolean => !entry.blockedBy.includes('retry-backoff'),
+  );
   const globalBlocks = [
     ...(input.paused.length > 0 ? ['paused'] : []),
-    ...(input.remainingMs > 0 ? ['throttled'] : []),
+    ...throttleBlocks,
+    ...(hasEligibleEmergency ? ['emergency-precedence'] : []),
   ];
   const urgent = input.urgentRows.map((row, index) => inspectPersistent(row, index, input.now, globalBlocks));
   const timed = input.timedEntries.map((entry, index) => inspectTimed(
@@ -31,7 +46,18 @@ export const createInspection = (input: InspectionInput): SchedulerInspection =>
   return { inspectedAt: new Date(input.now), paused: input.paused,
     throttle: { remainingMs: input.remainingMs,
       nextAttemptAt: new Date(input.now + input.remainingMs) },
-    nextCandidate: selectNext(input, urgent, timed, ordinal), urgent, timed, ordinal };
+    nextCandidate: selectNext(input, emergency, urgent, timed, ordinal),
+    emergency, urgent, timed, ordinal };
+};
+
+const retryAt = (value: string | null, now: number): Date | undefined => {
+  const parsed = value ? Date.parse(value) : now;
+  return Number.isFinite(parsed) ? new Date(parsed) : undefined;
+};
+
+const retryBlock = (value: string | null, now: number): string[] => {
+  const parsed = value ? Date.parse(value) : now;
+  return Number.isFinite(parsed) && parsed > now ? ['retry-backoff'] : [];
 };
 
 const inspectPersistent = (row: PersistentMessageRow, position: number, now: number,
@@ -57,8 +83,12 @@ const inspectTimed = (entry: TimedEntry, position: number, now: number,
 
 const isAvailable = (entry: SchedulerInspectionEntry): boolean => entry.blockedBy.length === 0;
 
-const selectNext = (input: InspectionInput, urgent: SchedulerInspectionEntry[],
-  timed: SchedulerInspectionEntry[], ordinal: SchedulerInspectionEntry[]): SchedulerInspectionEntry | null => {
-  if (input.paused.length > 0 || input.remainingMs > 0) return null;
+const selectNext = (input: InspectionInput, emergency: SchedulerInspectionEntry[],
+  urgent: SchedulerInspectionEntry[], timed: SchedulerInspectionEntry[],
+  ordinal: SchedulerInspectionEntry[]): SchedulerInspectionEntry | null => {
+  if (input.remainingMs > 0) return null;
+  const emergencyCandidate = emergency.find(isAvailable);
+  if (emergencyCandidate) return emergencyCandidate;
+  if (input.paused.length > 0) return null;
   return urgent.find(isAvailable) ?? timed.find(isAvailable) ?? ordinal.find(isAvailable) ?? null;
 };

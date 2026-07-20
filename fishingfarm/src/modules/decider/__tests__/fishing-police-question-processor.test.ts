@@ -50,6 +50,7 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
   const createProcessor = (
     answers: string[],
     deterministicAnswer?: { answer: string; puzzleType: string } | null,
+    delayAnswer: () => Promise<void> = (): Promise<void> => Promise.resolve(),
   ): { outgoing: string[]; processor: ReturnType<typeof createFishingPoliceQuestionProcessor>; queuedJobs: { data: OllamaQuestionJobData; name: string; options: { delay?: number; jobId: string; }; }[]; rejectedAnswerCalls: string[][]; } => {
     const outgoing: string[] = [];
     const queuedJobs: Array<{
@@ -72,6 +73,7 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
               return deterministicAnswer;
             },
           },
+      delayAnswer,
       async enqueueOutgoingMessage(message): Promise<void> {
         outgoing.push(message);
       },
@@ -130,6 +132,24 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
         },
       },
     ]);
+  });
+
+  test('waits before delivery and skips an answer closed during the delay', async (): Promise<void> => {
+    let delayed = false;
+    const { outgoing, processor } = createProcessor(['!16'], undefined, async () => {
+      delayed = true;
+      const question = await repository.findQuestionByMessageId('message-@gazdazubb');
+      await repository.markFailed(question.id, currentTime.toISOString());
+    });
+
+    await processor({
+      data: questionJobData(),
+      name: FISHING_POLICE_QUESTION_JOB_NAME,
+    });
+
+    expect(delayed).toBe(true);
+    expect(outgoing).toEqual([]);
+    expect((await repository.findQuestionByMessageId('message-@gazdazubb')).status).toBe('failed');
   });
 
   test('computes but does not send for another player', async (): Promise<void> => {

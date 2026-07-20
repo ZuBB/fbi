@@ -48,6 +48,7 @@ describe('runDatabaseMigrations', (): void => {
 
     expect(hasTable(db.$client, 'chat_messages')).toBe(false);
     expect(hasTable(db.$client, 'auth_credentials')).toBe(true);
+    expect(hasTable(db.$client, 'emergency_outgoing_messages')).toBe(true);
     expect(hasTable(db.$client, 'goods')).toBe(true);
     expect(hasTable(db.$client, 'goods_catalog')).toBe(true);
     expect(hasTable(db.$client, 'goods_catalog_candidates')).toBe(true);
@@ -106,7 +107,7 @@ describe('runDatabaseMigrations', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
     db.$client.run(`DELETE FROM __drizzle_migrations
-      WHERE hash IN (SELECT hash FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 4)`);
+      WHERE name >= '20260718130000_rename_player_buff_sources'`);
     db.$client.run('DROP TABLE current_buffs');
     db.$client.run(`
       CREATE TABLE current_buffs (

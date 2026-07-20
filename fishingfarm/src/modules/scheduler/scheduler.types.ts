@@ -70,12 +70,23 @@ export type PersistentMessageRow = Pick<
   | 'next_attempt_at'
 >;
 
+export type EmergencyMessageRow = Pick<
+  EmergencyOutgoingMessagesTable,
+  | 'id'
+  | 'channel'
+  | 'message'
+  | 'skip_command_sending'
+  | 'status'
+  | 'attempt_count'
+  | 'next_attempt_at'
+>;
+
 export type ClaimedSchedulerMessage = {
   id: SchedulerId;
   channel: string;
   message: string;
   skipCommandSending: boolean;
-  source: 'urgent' | 'timed' | 'ordinal';
+  source: 'emergency' | 'urgent' | 'timed' | 'ordinal';
   attemptCount: number;
   originOccurrenceId?: string;
   originSeriesId?: string;
@@ -85,7 +96,7 @@ export type RemoveResult = 'removed' | 'conflict' | 'not-found';
 export type PauseState = { reason: string; until: Date | null };
 export type SchedulerInspectionEntry = {
   id: SchedulerId;
-  backend: 'urgent' | 'timed' | 'ordinal';
+  backend: 'emergency' | 'urgent' | 'timed' | 'ordinal';
   message: string;
   position: number;
   priority?: number;
@@ -100,8 +111,12 @@ export type SchedulerInspection = {
   paused: PauseState[];
   throttle: { remainingMs: number; nextAttemptAt: Date };
   nextCandidate: SchedulerInspectionEntry | null;
+  emergency: SchedulerInspectionEntry[];
   urgent: SchedulerInspectionEntry[];
   timed: SchedulerInspectionEntry[];
   ordinal: SchedulerInspectionEntry[];
 };
-import type { OutgoingMessagesTable } from '../../infra/db/schema.js';
+import type {
+  EmergencyOutgoingMessagesTable,
+  OutgoingMessagesTable,
+} from '../../infra/db/schema.js';

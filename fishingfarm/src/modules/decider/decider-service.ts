@@ -35,6 +35,7 @@ import {
 import { FishingPoliceDeterministicAnswerService } from './police-question/fishing-police-deterministic-answer-service.js';
 import { FishingPoliceAnswerService } from './police-question/fishing-police-answer-service.js';
 import { createFishingPoliceQuestionProcessor } from './police-question/fishing-police-question-processor.js';
+import { delayFishingPoliceAnswer } from './police-question/fishing-police-answer-delay.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { syncLocationMovementDecision } from './location-movement-decision.js';
 import {
@@ -187,14 +188,9 @@ const subscribeToSentMessages = (options: {
 
 const createFishingPoliceAnswerScheduler = (scheduler: MessageScheduler) => {
   return async (message: string): Promise<string> => {
-    const scheduledMessage = { channel: runtimeConfig.chatter.channelUsername, message };
-    return scheduler.timed.scheduleMessageAfterSeconds(
-      scheduledMessage,
-      Math.floor(Math.random() * 4) + 2,
-      ({ occurrenceId }): void => {
-        scheduler.urgent.appendMessage({ ...scheduledMessage, originOccurrenceId: occurrenceId });
-      },
-    ).occurrenceId;
+    return scheduler.emergency.appendMessage({
+      channel: runtimeConfig.chatter.channelUsername, message,
+    });
   };
 };
 
@@ -224,6 +220,7 @@ export function createDeciderService({
   const handleJob = createFishingPoliceQuestionProcessor({
     answerService: new FishingPoliceAnswerService(),
     deterministicAnswerService: new FishingPoliceDeterministicAnswerService(),
+    delayAnswer: delayFishingPoliceAnswer,
     enqueueOutgoingMessage: createFishingPoliceAnswerScheduler(scheduler),
     logger, ollamaQuestionQueue: queue, questionsRepository,
   });

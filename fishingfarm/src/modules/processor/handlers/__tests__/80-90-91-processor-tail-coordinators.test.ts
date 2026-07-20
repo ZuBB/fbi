@@ -52,6 +52,9 @@ describe('80/90/91 processor tail coordinators', () => {
       ollamaQuestionQueue: {
         add: () => Promise.reject(failure),
       },
+      scheduler: {
+        pause() {}, async resume() {},
+      } as unknown as MessageScheduler,
     });
 
     expect(handler.handle(event)).rejects.toBe(failure);

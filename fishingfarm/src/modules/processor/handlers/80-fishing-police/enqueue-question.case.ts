@@ -6,6 +6,8 @@ import {
   type FishingPoliceQuestionJobData,
 } from '../../../../shared/protocol/fishing-police-challenge.js';
 import type { Logger } from '../../../../shared/services/logger.js';
+import { runtimeConfig } from '../../../../shared/config/runtime.js';
+import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
 type OllamaQuestionQueue = {
@@ -19,6 +21,7 @@ type OllamaQuestionQueue = {
 type CreateEnqueueOllamaQuestionHandlerOptions = {
   logger?: Logger;
   ollamaQuestionQueue: OllamaQuestionQueue;
+  scheduler: MessageScheduler;
 };
 
 const HANDLER_NAME = 'enqueue-ollama-question';
@@ -45,6 +48,7 @@ export const normalizeFishingPoliceQuestion = (message: string): { deadlineMs: n
 export function createEnqueueOllamaQuestionHandler({
   logger,
   ollamaQuestionQueue,
+  scheduler,
 }: CreateEnqueueOllamaQuestionHandlerOptions): MessageHandler {
   return {
     name: HANDLER_NAME,
@@ -59,18 +63,25 @@ export function createEnqueueOllamaQuestionHandler({
       const deadlineAt = getDeadlineAt(data.occuredAt, normalizedQuestion.deadlineMs);
       const jobId = `ollama-question-${data.messageId}`;
 
-      await ollamaQuestionQueue.add(
-        FISHING_POLICE_QUESTION_JOB_NAME,
-        {
-          addressee,
-          deadlineAt,
-          messageId: data.messageId,
-          messageType: BotsMessageType.FISHING_POLICE,
-          occuredAt: data.occuredAt,
-          question: normalizedQuestion.question,
-        },
-        { jobId },
-      );
+      const isOwnQuestion = addressee === `@${runtimeConfig.chatter.senderUsername}`;
+      if (isOwnQuestion) scheduler.pause('fishing-police');
+      try {
+        await ollamaQuestionQueue.add(
+          FISHING_POLICE_QUESTION_JOB_NAME,
+          {
+            addressee,
+            deadlineAt,
+            messageId: data.messageId,
+            messageType: BotsMessageType.FISHING_POLICE,
+            occuredAt: data.occuredAt,
+            question: normalizedQuestion.question,
+          },
+          { jobId },
+        );
+      } catch (error) {
+        if (isOwnQuestion) await scheduler.resume('fishing-police');
+        throw error;
+      }
 
       logger?.info('Enqueued Ollama question', {
         event: 'ollama.question_enqueued',

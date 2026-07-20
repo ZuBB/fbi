@@ -78,6 +78,28 @@ export const outgoingMessages = sqliteTable(
   ],
 );
 
+export const emergencyOutgoingMessages = sqliteTable(
+  'emergency_outgoing_messages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    channel: text('channel').notNull(),
+    message: text('message').notNull(),
+    skip_command_sending: integer('skip_command_sending').notNull().default(0),
+    status: text('status', { enum: outgoingMessageStatuses }).notNull().default('pending'),
+    attempt_count: integer('attempt_count').notNull().default(0),
+    last_error: text('last_error'),
+    rejection_reason: text('rejection_reason'),
+    next_attempt_at: text('next_attempt_at'),
+    last_attempt_at: text('last_attempt_at'),
+    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    sent_at: text('sent_at'),
+  },
+  (table) => [
+    index('emergency_outgoing_messages_status_id_idx').on(table.status, table.id),
+  ],
+);
+
 export const messageSchedulerState = sqliteTable('message_scheduler_state', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
@@ -296,6 +318,7 @@ export type UpsertAuthCredentialRow = Omit<
 export type OutgoingMessageStatus = (typeof outgoingMessageStatuses)[number];
 
 export type OutgoingMessagesTable = typeof outgoingMessages.$inferSelect;
+export type EmergencyOutgoingMessagesTable = typeof emergencyOutgoingMessages.$inferSelect;
 
 export type OutgoingMessageRow = OutgoingMessagesTable;
 export type NewOutgoingMessageRow = Pick<OutgoingMessagesTable, 'channel' | 'message'> & {

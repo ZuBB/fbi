@@ -144,6 +144,72 @@ describe('MessageScheduler', () => {
     expect((await scheduler.claimNext())?.message).toBe('waiting');
   });
 
+  test('emergency messages remain available while normal queues are paused', async () => {
+    scheduler.urgent.appendMessage('normal');
+    const emergencyId = scheduler.emergency.appendMessage('answer');
+    scheduler.pause('fishing-police');
+
+    const answer = await scheduler.claimNext();
+
+    expect(answer).toMatchObject({
+      id: emergencyId,
+      message: 'answer',
+      source: 'emergency',
+    });
+    scheduler.markSent(answer!);
+    nowMs += 2_000;
+    expect(await scheduler.claimNext()).toBeNull();
+    await scheduler.resume('fishing-police');
+    expect((await scheduler.claimNext())?.message).toBe('normal');
+  });
+
+  test('stores and retries emergency messages independently', async () => {
+    const id = scheduler.emergency.appendMessage('answer');
+    const claimed = await scheduler.claimNext();
+    scheduler.markFailed(claimed!, 'temporary');
+
+    const normalCount = db.$client.query<{ count: number }, []>(
+      'SELECT count(*) AS count FROM outgoing_messages',
+    ).get()!.count;
+    const emergency = db.$client.query<{
+      attempt_count: number; next_attempt_at: string | null; status: string;
+    }, []>(`
+      SELECT attempt_count, next_attempt_at, status
+      FROM emergency_outgoing_messages
+    `).get();
+
+    expect(id).toStartWith('emergency:');
+    expect(normalCount).toBe(0);
+    expect(emergency).toMatchObject({ attempt_count: 1, status: 'pending' });
+    expect(emergency?.next_attempt_at).not.toBeNull();
+    nowMs += 1_000;
+    expect((await scheduler.claimNext())?.id).toBe(id);
+  });
+
+  test('recovers emergency claims and supports uncertain-delivery administration', async () => {
+    const id = scheduler.emergency.appendMessage('answer');
+    const claimed = await scheduler.claimNext();
+    const restarted = new MessageScheduler(db, logger, () => nowMs);
+
+    expect((await restarted.claimNext())?.id).toBe(id);
+    restarted.markDeliveryUnknown(claimed!, 'unknown');
+    expect(restarted.retryDeliveryUnknown(id)).toBe(true);
+    expect((await restarted.claimNext())?.id).toBe(id);
+  });
+
+  test('removes pending emergency messages and inspects their pause eligibility', async () => {
+    const removedId = scheduler.emergency.appendMessage('remove');
+    expect(await scheduler.remove(removedId)).toBe('removed');
+    const id = scheduler.emergency.appendMessage('answer');
+    scheduler.pause('fishing-police');
+
+    const inspection = scheduler.inspect();
+
+    expect(inspection.nextCandidate).toMatchObject({ id, backend: 'emergency' });
+    expect(inspection.emergency[0]?.blockedBy).toEqual([]);
+    expect(inspection.paused).toMatchObject([{ reason: 'fishing-police' }]);
+  });
+
   test('reconsiders every missed series occurrence within the 15 minute horizon', async () => {
     const reconsidered: string[] = [];
     scheduler.timed.scheduleMessage(

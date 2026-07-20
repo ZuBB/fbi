@@ -4,6 +4,7 @@ import type {
 } from './scheduler.types.js';
 
 export const OUTGOING_ID_PREFIX = 'out:';
+export const EMERGENCY_ID_PREFIX = 'emergency:';
 export const DEFAULT_PRIORITY: OrdinalPriority = 5;
 export const MIN_SEND_INTERVAL_MS = 2_000;
 export const DUPLICATE_INTERVAL_MS = 30_000;
@@ -14,6 +15,12 @@ export const toIso = (timeMs: number): string => new Date(timeMs).toISOString();
 export const parseOutgoingId = (id: SchedulerId): number | null => {
   if (!id.startsWith(OUTGOING_ID_PREFIX)) return null;
   const value = Number(id.slice(OUTGOING_ID_PREFIX.length));
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+};
+
+export const parseEmergencyId = (id: SchedulerId): number | null => {
+  if (!id.startsWith(EMERGENCY_ID_PREFIX)) return null;
+  const value = Number(id.slice(EMERGENCY_ID_PREFIX.length));
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 };
 

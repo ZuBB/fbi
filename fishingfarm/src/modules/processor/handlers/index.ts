@@ -58,6 +58,7 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
       fishingPoliceQuestionsRepository,
       logger,
       ollamaQuestionQueue,
+      scheduler,
     }),
     createPersistMessageHandler({ db, logger }),
     createEnqueueingHandler({ logger, scheduler }),

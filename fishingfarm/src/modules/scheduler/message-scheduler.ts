@@ -1,6 +1,7 @@
 import type { AppDatabase } from '../../infra/db/client.js';
 import type { Logger } from '../../shared/index.js';
 import { OrdinalQueue } from './queues/ordinal-queue.js';
+import { EmergencyQueue } from './queues/emergency-queue.js';
 import { TimedQueue } from './queues/timed-queue.js';
 import { UrgentQueue } from './queues/urgent-queue.js';
 import { createInspection } from './scheduler-inspection.js';
@@ -16,6 +17,7 @@ export class MessageScheduler {
   private readonly sentListeners = new Set<(message: ClaimedSchedulerMessage) => void>();
   private readonly store: SchedulerStore;
   readonly urgent: UrgentQueue;
+  readonly emergency: EmergencyQueue;
   readonly ordinal: OrdinalQueue;
   readonly timed: TimedQueue;
 
@@ -25,10 +27,13 @@ export class MessageScheduler {
     private readonly nowMs: () => number = Date.now,
   ) {
     const changed = (): void => this.notifyChange();
+    this.emergency = new EmergencyQueue(db, nowMs, changed);
     this.urgent = new UrgentQueue(db, changed);
     this.ordinal = new OrdinalQueue(db, changed);
     this.timed = new TimedQueue(db, logger, nowMs, changed);
-    this.store = new SchedulerStore(db, this.timed, this.urgent, logger, nowMs, changed);
+    this.store = new SchedulerStore(
+      db, this.timed, this.urgent, this.emergency, logger, nowMs, changed,
+    );
     this.store.recoverClaims();
     this.restoreBanPause();
   }
@@ -65,7 +70,8 @@ export class MessageScheduler {
 
   async resume(reason: string): Promise<void> {
     const blockedUntil = this.pausedReasons.get(reason);
-    await this.timed.reconsiderDue(reason === 'maintenance' ? 'maintenance' : 'ban',
+    const reconsiderReason = reason === 'maintenance' || reason === 'ban' ? reason : 'runtime-delay';
+    await this.timed.reconsiderDue(reconsiderReason,
       blockedUntil ?? undefined);
     this.pausedReasons.delete(reason);
     if (reason === 'ban') this.store.deleteState('ban_until');
@@ -80,6 +86,8 @@ export class MessageScheduler {
 
   async claimNext(): Promise<ClaimedSchedulerMessage | null> {
     await this.resumeExpiredPauses();
+    const emergency = this.store.claimEmergency(this.emergency.findCandidate(this.nowMs()));
+    if (emergency) return emergency;
     if (this.pausedReasons.size > 0) return null;
     const now = this.nowMs();
     await this.timed.processOlderMissed(now);
@@ -120,14 +128,16 @@ export class MessageScheduler {
   }
   retryDeliveryUnknown(id: SchedulerId): boolean { return this.store.retryDeliveryUnknown(id); }
 
-  list(): { urgent: ReturnType<UrgentQueue['list']>; timed: ReturnType<TimedQueue['list']>;
+  list(): { emergency: ReturnType<EmergencyQueue['list']>; urgent: ReturnType<UrgentQueue['list']>;
+    timed: ReturnType<TimedQueue['list']>;
     ordinal: ReturnType<OrdinalQueue['list']>; paused: PauseState[] } {
-    return { urgent: this.urgent.list(), timed: this.timed.list(),
+    return { emergency: this.emergency.list(), urgent: this.urgent.list(), timed: this.timed.list(),
       ordinal: this.ordinal.list(), paused: this.getPauseState() };
   }
 
   inspect(): SchedulerInspection {
     return createInspection({ now: this.nowMs(), paused: this.getPauseState(),
+      emergencyRows: this.emergency.list(),
       remainingMs: this.millisecondsUntilNextAttempt(), urgentRows: this.urgent.list(),
       timedEntries: this.timed.list(), ordinalRows: this.ordinal.list() });
   }

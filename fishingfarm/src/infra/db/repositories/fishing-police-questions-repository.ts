@@ -216,6 +216,16 @@ export class FishingPoliceQuestionsRepository {
     return this.findQuestionById(question.id);
   }
 
+  async markLatestPendingQuestionFailedForAddressee(
+    addressee: string,
+    closedAt: string,
+  ): Promise<FishingPoliceQuestionRow | null> {
+    const question = await this.findLatestPendingQuestionForAddressee(addressee);
+    if (!question) return null;
+    await this.markFailed(question.id, closedAt);
+    return this.findQuestionById(question.id);
+  }
+
   async markFailed(questionId: number, closedAt: string): Promise<void> {
     await this.db
       .update(fishingPoliceQuestions)

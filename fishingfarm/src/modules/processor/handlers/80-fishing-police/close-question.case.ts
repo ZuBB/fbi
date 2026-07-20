@@ -3,10 +3,13 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+import { runtimeConfig } from '../../../../shared/config/runtime.js';
+import type { MessageScheduler } from '../../../scheduler/index.js';
 
 type CreateCloseFishingPoliceQuestionHandlerOptions = {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
   logger?: Logger;
+  scheduler: MessageScheduler;
 };
 
 const HANDLER_NAME = 'close-fishing-police-question';
@@ -14,7 +17,7 @@ const HANDLER_NAME = 'close-fishing-police-question';
 export function createCloseFishingPoliceQuestionHandler(
   params: CreateCloseFishingPoliceQuestionHandlerOptions
 ): MessageHandler {
-  const { fishingPoliceQuestionsRepository } = params;
+  const { fishingPoliceQuestionsRepository, scheduler } = params;
 
   return {
     name: HANDLER_NAME,
@@ -24,6 +27,15 @@ export function createCloseFishingPoliceQuestionHandler(
       if (messageType === BotsMessageType.POLICE_CHECK_PASSED && addressee) {
         await fishingPoliceQuestionsRepository
           .markLatestPendingQuestionAnsweredForAddressee(addressee, data.occuredAt);
+      } else if (messageType === BotsMessageType.POLICE_CHECK_MISSED && addressee) {
+        await fishingPoliceQuestionsRepository
+          .markLatestPendingQuestionFailedForAddressee(addressee, data.occuredAt);
+      } else {
+        return data;
+      }
+
+      if (addressee === `@${runtimeConfig.chatter.senderUsername}`) {
+        await scheduler.resume('fishing-police');
       }
 
       return data;

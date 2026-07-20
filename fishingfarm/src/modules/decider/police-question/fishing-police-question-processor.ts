@@ -17,6 +17,7 @@ type JobLike = { data: OllamaQuestionJobData; id?: string; name: string };
 type ProcessorOptions = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
   deterministicAnswerService?: Pick<FishingPoliceDeterministicAnswerService, 'answer'>;
+  delayAnswer?: () => Promise<void>;
   enqueueOutgoingMessage: (message: string) => Promise<string | void>;
   logger: Logger;
   now?: () => Date;
@@ -30,10 +31,11 @@ const isConfirmationJobData = (
 
 export function createFishingPoliceQuestionProcessor({
   now = (): Date => new Date(),
+  delayAnswer = (): Promise<void> => Promise.resolve(),
   ollamaQuestionQueue,
   ...options
 }: ProcessorOptions): (job: JobLike) => Promise<void> {
-  const dependencies = { ...options, now, queue: ollamaQuestionQueue };
+  const dependencies = { ...options, delayAnswer, now, queue: ollamaQuestionQueue };
   const handleQuestion = createFishingPoliceQuestionJobHandler(dependencies);
   const handleConfirmation = createFishingPoliceConfirmationJobHandler(dependencies);
   return async (job): Promise<void> => {

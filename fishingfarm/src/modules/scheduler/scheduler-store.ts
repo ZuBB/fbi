@@ -4,12 +4,14 @@ import type { AppDatabase } from '../../infra/db/client.js';
 import { messageSchedulerState, outgoingMessages } from '../../infra/db/schema.js';
 import type { Logger } from '../../shared/index.js';
 import type { UrgentQueue } from './queues/urgent-queue.js';
+import type { EmergencyQueue } from './queues/emergency-queue.js';
 import type { TimedQueue } from './queues/timed-queue.js';
 import type {
-  ClaimedSchedulerMessage, PersistentMessageRow, TimedDefinition,
+  ClaimedSchedulerMessage, EmergencyMessageRow, PersistentMessageRow, TimedDefinition,
 } from './scheduler.types.js';
 import {
-  DUPLICATE_INTERVAL_MS, OUTGOING_ID_PREFIX, parseOutgoingId, toIso,
+  DUPLICATE_INTERVAL_MS, EMERGENCY_ID_PREFIX, OUTGOING_ID_PREFIX,
+  parseEmergencyId, parseOutgoingId, toIso,
 } from './scheduler.utils.js';
 
 export class SchedulerStore {
@@ -17,6 +19,7 @@ export class SchedulerStore {
     private readonly db: AppDatabase,
     private readonly timed: TimedQueue,
     private readonly urgent: UrgentQueue,
+    private readonly emergency: EmergencyQueue,
     private readonly logger: Logger,
     private readonly nowMs: () => number,
     private readonly changed: () => void,
@@ -27,6 +30,20 @@ export class SchedulerStore {
       status: 'pending',
       updated_at: sql`CURRENT_TIMESTAMP`,
     }).where(eq(outgoingMessages.status, 'sending')).run();
+    this.emergency.recoverClaims();
+  }
+
+  claimEmergency(row: EmergencyMessageRow | null): ClaimedSchedulerMessage | null {
+    if (!row || !this.emergency.claim(row)) return null;
+    this.recordAttempt();
+    return {
+      id: `${EMERGENCY_ID_PREFIX}${row.id}`,
+      channel: row.channel,
+      message: row.message,
+      skipCommandSending: row.skip_command_sending === 1,
+      source: 'emergency',
+      attemptCount: row.attempt_count + 1,
+    };
   }
 
   claimPersistent(row: PersistentMessageRow | null): ClaimedSchedulerMessage | null {
@@ -93,6 +110,11 @@ export class SchedulerStore {
   }
 
   markSent(message: ClaimedSchedulerMessage): void {
+    const emergencyId = parseEmergencyId(message.id);
+    if (emergencyId) {
+      this.emergency.markSent(emergencyId);
+      return;
+    }
     const rowId = parseOutgoingId(message.id);
     if (rowId) this.markPersistentSent(rowId);
     else this.markTimedSent(message);
@@ -100,6 +122,11 @@ export class SchedulerStore {
   }
 
   markFailed(message: ClaimedSchedulerMessage, error: string): void {
+    const emergencyId = parseEmergencyId(message.id);
+    if (emergencyId) {
+      this.emergency.markFailed(emergencyId, message.attemptCount, error);
+      return;
+    }
     const rowId = parseOutgoingId(message.id);
     if (rowId) this.failPersistent(rowId, message.attemptCount, error);
     else this.failTimed(message);
@@ -107,6 +134,14 @@ export class SchedulerStore {
   }
 
   markDeliveryUnknown(message: ClaimedSchedulerMessage, error: string): void {
+    const emergencyId = parseEmergencyId(message.id);
+    if (emergencyId) {
+      this.emergency.markDeliveryUnknown(emergencyId, error);
+      this.logger.warn('Outgoing message delivery is unknown', {
+        event: 'scheduler.delivery_unknown', messageId: message.id, error,
+      });
+      return;
+    }
     const rowId = parseOutgoingId(message.id);
     if (rowId) this.unknownPersistent(rowId, error);
     else this.unknownTimed(message, error);
@@ -115,6 +150,11 @@ export class SchedulerStore {
   }
 
   releaseClaim(message: ClaimedSchedulerMessage, reason: string): void {
+    const emergencyId = parseEmergencyId(message.id);
+    if (emergencyId) {
+      this.emergency.releaseClaim(emergencyId, reason);
+      return;
+    }
     const rowId = parseOutgoingId(message.id);
     if (rowId) this.db.update(outgoingMessages).set({
       status: 'pending',
@@ -130,6 +170,7 @@ export class SchedulerStore {
   }
 
   retryDeliveryUnknown(id: string): boolean {
+    if (parseEmergencyId(id)) return this.emergency.retryDeliveryUnknown(id);
     const rowId = parseOutgoingId(id);
     if (!rowId) return false;
     const result = this.db.update(outgoingMessages).set({
@@ -144,6 +185,8 @@ export class SchedulerStore {
   }
 
   removePersistent(id: string): 'removed' | 'conflict' | null {
+    const emergencyResult = this.emergency.remove(id);
+    if (emergencyResult) return emergencyResult;
     const rowId = parseOutgoingId(id);
     if (!rowId) return null;
     const result = this.db.update(outgoingMessages).set({

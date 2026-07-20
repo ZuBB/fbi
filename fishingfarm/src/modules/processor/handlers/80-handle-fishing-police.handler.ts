@@ -1,6 +1,7 @@
 import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
 import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageHandler } from './_handler.interface.js';
+import type { MessageScheduler } from '../../scheduler/index.js';
 import {
   createFishingPoliceCases,
   type OllamaQuestionQueue,
@@ -10,6 +11,7 @@ export function createFishingPoliceHandler(options: {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
   logger?: Logger;
   ollamaQuestionQueue: OllamaQuestionQueue;
+  scheduler: MessageScheduler;
 }): MessageHandler {
   const cases = createFishingPoliceCases(options);
 

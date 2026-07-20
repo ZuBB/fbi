@@ -17,6 +17,7 @@ import type { FishingPoliceDeterministicAnswerService } from './fishing-police-d
 type HandlerDependencies = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
   deterministicAnswerService?: Pick<FishingPoliceDeterministicAnswerService, 'answer'>;
+  delayAnswer: () => Promise<void>;
   enqueueOutgoingMessage: (message: string) => Promise<string | void>;
   logger: Logger;
   now: () => Date;
@@ -90,6 +91,18 @@ const deliverAnswer = async (
   });
 };
 
+const waitUntilDeliverable = async (
+  question: FishingPoliceQuestionRow,
+  dependencies: HandlerDependencies,
+): Promise<FishingPoliceQuestionRow | null> => {
+  if (question.addressee !== ownAddressee) return question;
+  await dependencies.delayAnswer();
+  const current = await dependencies.questionsRepository.findQuestionById(question.id);
+  if (!current || current.status !== 'pending') return null;
+  if (await markFailedIfExpired(current, dependencies)) return null;
+  return current;
+};
+
 const loadQuestion = async (
   data: FishingPoliceQuestionJobData,
   repository: FishingPoliceQuestionsRepository,
@@ -119,7 +132,9 @@ export const createFishingPoliceQuestionJobHandler = (
     if (rejectedAnswers.includes(answer)) {
       throw new Error(`Fishing police answer was already rejected: ${answer}`);
     }
-    await deliverAnswer(question, answer, dependencies);
+    const deliverableQuestion = await waitUntilDeliverable(question, dependencies);
+    if (!deliverableQuestion) return;
+    await deliverAnswer(deliverableQuestion, answer, dependencies);
   };
 };
 

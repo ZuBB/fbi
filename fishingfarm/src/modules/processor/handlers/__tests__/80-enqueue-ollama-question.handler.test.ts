@@ -3,12 +3,18 @@ import { describe, expect, test } from 'bun:test';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import type { MessageScheduler } from '../../../scheduler/index.js';
+import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import {
   createEnqueueOllamaQuestionHandler,
   normalizeFishingPoliceQuestion,
 } from '../80-fishing-police/enqueue-question.case.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
+const scheduler = {
+  pause() {},
+  async resume() {},
+} as unknown as MessageScheduler;
 
 const createEnvelope = (
   messageType: BotsMessageType | null,
@@ -36,6 +42,7 @@ describe('80 fishing police: enqueue Ollama question', () => {
   test('queues fishing police questions after persistence', async () => {
     const jobs: unknown[] = [];
     const handler = createEnqueueOllamaQuestionHandler({
+      scheduler,
       ollamaQuestionQueue: {
         async add(name, data, options) {
           jobs.push({ name, data, options });
@@ -67,6 +74,7 @@ describe('80 fishing police: enqueue Ollama question', () => {
   test('uses the police question minute suffix as the deadline window', async () => {
     const jobs: unknown[] = [];
     const handler = createEnqueueOllamaQuestionHandler({
+      scheduler,
       ollamaQuestionQueue: {
         async add(name, data, options) {
           jobs.push({ name, data, options });
@@ -104,6 +112,7 @@ describe('80 fishing police: enqueue Ollama question', () => {
   test('ignores non-police messages', async () => {
     const jobs: unknown[] = [];
     const handler = createEnqueueOllamaQuestionHandler({
+      scheduler,
       ollamaQuestionQueue: {
         async add(name, data, options) {
           jobs.push({ name, data, options });
@@ -114,6 +123,45 @@ describe('80 fishing police: enqueue Ollama question', () => {
     await handler.handle(createEnvelope(BotsMessageType.WEATHER));
 
     expect(jobs).toEqual([]);
+  });
+
+  test('pauses only questions addressed to our player', async () => {
+    const calls: string[] = [];
+    const handler = createEnqueueOllamaQuestionHandler({
+      scheduler: {
+        pause(reason: string) { calls.push(`pause:${reason}`); },
+        async resume(reason: string) { calls.push(`resume:${reason}`); },
+      } as unknown as MessageScheduler,
+      ollamaQuestionQueue: { async add() {} },
+    });
+    const own = createEnvelope(BotsMessageType.FISHING_POLICE);
+    own.transformedEvent.addressee = `@${runtimeConfig.chatter.senderUsername}`;
+    const other = createEnvelope(BotsMessageType.FISHING_POLICE);
+    other.messageId = 'message-2';
+    other.transformedEvent.addressee = '@another-player';
+
+    await handler.handle(own);
+    await handler.handle(other);
+
+    expect(calls).toEqual(['pause:fishing-police']);
+  });
+
+  test('resumes when queueing an own question fails', async () => {
+    const calls: string[] = [];
+    const failure = new Error('queue unavailable');
+    const handler = createEnqueueOllamaQuestionHandler({
+      scheduler: {
+        pause(reason: string) { calls.push(`pause:${reason}`); },
+        async resume(reason: string) { calls.push(`resume:${reason}`); },
+      } as unknown as MessageScheduler,
+      ollamaQuestionQueue: { async add() { throw failure; } },
+    });
+    const event = createEnvelope(BotsMessageType.FISHING_POLICE);
+    event.transformedEvent.addressee = `@${runtimeConfig.chatter.senderUsername}`;
+
+    expect(handler.handle(event)).rejects.toBe(failure);
+    await Promise.resolve();
+    expect(calls).toEqual(['pause:fishing-police', 'resume:fishing-police']);
   });
 
 });
