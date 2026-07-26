@@ -1,4 +1,3 @@
-import type { BuffsRepository } from '../../../infra/db/index.js';
 import type { Logger } from '../../../shared/index.js';
 import type { ClaimedSchedulerMessage, MessageScheduler } from '../../scheduler/index.js';
 import type { ChatterConnectionController, SendTarget } from '../connection/chatter-connection-controller.js';
@@ -14,7 +13,6 @@ type SenderResult =
 type Options = {
   scheduler: MessageScheduler;
   connection: ChatterConnectionController;
-  buffsRepository: BuffsRepository;
   logger: Logger;
   auditLogger: Logger;
   now(): number;
@@ -69,10 +67,6 @@ const acknowledge = (
   }
 
   options.scheduler.markSent(message);
-
-  if (message.message.trim().replace(/^!/, '').toLowerCase() === 'повернутись') {
-    options.buffsRepository.endLocation(new Date(options.now()).toISOString());
-  }
 
   options.auditLogger.info('Outgoing chat message acknowledged', {
     ...outgoingMetadata(message, target.generation), stage: 'acknowledged', deliveryStatus: 'acknowledged',

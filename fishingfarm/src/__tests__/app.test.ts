@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { createShutdown } from '../app.js';
+import { createShutdown } from '../runtime/lifecycle.js';
 
 describe('runtime shutdown', () => {
   test('stops services in reverse order and exits once', async () => {

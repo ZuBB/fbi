@@ -23,4 +23,4 @@ RUN bun install --production --frozen-lockfile
 COPY --from=builder /app/dist ./dist
 COPY drizzle ./drizzle
 
-CMD ["bun", "run", "start"]
+CMD ["bun", "run", "start:bot"]

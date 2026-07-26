@@ -4,6 +4,7 @@ import { BoundedIdSet, type Logger } from '../../../shared/index.js';
 import type { IncomingIrcMessageJobData } from '../../../shared/protocol/chatter.js';
 import type { MessageEvent, TmiClient } from '../chatter-types.js';
 import { toIncomingIrcMessage } from './incoming-message.mapper.js';
+import type { ChatTranscript } from './chat-transcript.js';
 
 type IncomingQueue = Pick<Queue<IncomingIrcMessageJobData>, 'add' | 'close'>;
 type Options = {
@@ -13,6 +14,7 @@ type Options = {
   senderUsername: string;
   dedupeLimit: number;
   onInbound(): void;
+  transcript: Pick<ChatTranscript, 'write'>;
 };
 
 const metadata = (client: TmiClient, event: MessageEvent): Record<string, unknown> => ({
@@ -29,6 +31,15 @@ export class IncomingMessageHandler {
 
   handle = async (client: TmiClient, event: MessageEvent): Promise<void> => {
     this.options.onInbound();
+    try {
+      this.options.transcript.write(event);
+    } catch (error) {
+      this.options.logger.error('Failed to append observed chat transcript', {
+        event: 'chat.transcript_write_failed',
+        messageId: event.message.id,
+        error,
+      });
+    }
     const incoming = toIncomingIrcMessage(event, this.options.senderUsername);
     if (incoming.self || (event.message.id && this.seenIds.has(event.message.id))) return;
     if (event.message.id) this.seenIds.add(event.message.id);

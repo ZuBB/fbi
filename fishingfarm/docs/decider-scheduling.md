@@ -1,12 +1,13 @@
 # Message Scheduler
 
-Outgoing delivery is coordinated by one `MessageScheduler` with three backends:
+The Bot runtime plans work through one durable scheduler façade with four lanes:
 
+- `emergency`: durable FIFO that bypasses pauses.
 - `urgent`: durable deque with strict head prepend and FIFO tail append.
-- `timed`: in-memory one-off and fixed-interval definitions with durable series cursors.
+- `timed`: durable one-off and fixed-interval definitions materialized by Bot.
 - `ordinal`: durable numeric priority queue (`0` highest, `9` lowest, default `5`).
 
-The sender chooses urgent, then a due timed occurrence, then ordinal work. It starts at most
+Twitch chooses emergency, urgent, an eligible timed command, then ordinal work. It starts at most
 one Twitch attempt per rolling second. Exact consecutive duplicate text is rejected.
 
 ## API
@@ -38,9 +39,10 @@ scheduler.inspect();
 `inspect()` is read-only and returns normalized urgent, timed, and ordinal entries, active pause
 reasons, throttle timing, the next candidate, and `blockedBy` explanations for debugging.
 
-Timed definitions are registered from decider code and state after startup. Series progress and
-permanent cancellation tombstones are persisted. Missed occurrences from the last 15 minutes are
-reconsidered individually in chronological order; older occurrences are logged and omitted.
+Timed definitions, concrete outgoing commands, pauses, and delivery attempts are persisted in
+SQLite. Bot materializes due occurrences; Twitch only claims and delivers concrete commands.
+Missed occurrences from the last 15 minutes are materialized chronologically and older occurrences
+are omitted.
 
 ## Pausing
 

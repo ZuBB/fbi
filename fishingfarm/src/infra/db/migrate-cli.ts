@@ -6,7 +6,7 @@ import { runDatabaseMigrations } from './migrate.js';
 const logger = getLogger(['fishingfarm', 'system']);
 
 async function main(): Promise<void> {
-  await initializeLogging();
+  await initializeLogging({ serviceName: 'migration' });
   logger.info('Using sqlite db', { databasePath: runtimeConfig.sqlite.relpath, event: 'database.selected' });
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
 

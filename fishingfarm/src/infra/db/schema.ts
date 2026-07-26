@@ -45,6 +45,101 @@ const outgoingMessageStatuses = [
   'cancelled',
 ] as const;
 
+const outgoingCommandLanes = ['emergency', 'urgent', 'timed', 'ordinal'] as const;
+
+export const outgoingCommands = sqliteTable(
+  'outgoing_commands',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    legacy_id: text('legacy_id'),
+    channel: text('channel').notNull(),
+    message: text('message').notNull(),
+    skip_command_sending: integer('skip_command_sending').notNull().default(0),
+    lane: text('lane', { enum: outgoingCommandLanes }).notNull().default('ordinal'),
+    priority: integer('priority').notNull().default(5),
+    queue_position: integer('queue_position').notNull().default(0),
+    available_at: text('available_at'),
+    origin_occurrence_id: text('origin_occurrence_id'),
+    origin_series_id: text('origin_series_id'),
+    status: text('status', { enum: outgoingMessageStatuses }).notNull().default('pending'),
+    attempt_count: integer('attempt_count').notNull().default(0),
+    last_error: text('last_error'),
+    rejection_reason: text('rejection_reason'),
+    next_attempt_at: text('next_attempt_at'),
+    last_attempt_at: text('last_attempt_at'),
+    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    sent_at: text('sent_at'),
+    bot_processed_at: text('bot_processed_at'),
+  },
+  (table) => [
+    index('outgoing_commands_selection_idx').on(
+      table.status,
+      table.lane,
+      table.available_at,
+      table.priority,
+      table.queue_position,
+    ),
+    uniqueIndex('outgoing_commands_occurrence_unique')
+      .on(table.origin_occurrence_id)
+      .where(sql`${table.origin_occurrence_id} IS NOT NULL`),
+    uniqueIndex('outgoing_commands_legacy_id_unique')
+      .on(table.legacy_id)
+      .where(sql`${table.legacy_id} IS NOT NULL`),
+  ],
+);
+
+export const scheduledActions = sqliteTable(
+  'scheduled_actions',
+  {
+    id: text('id').primaryKey(),
+    channel: text('channel').notNull(),
+    message: text('message').notNull(),
+    skip_command_sending: integer('skip_command_sending').notNull().default(0),
+    schedule_type: text('schedule_type', { enum: ['once', 'series'] }).notNull(),
+    next_run_at: text('next_run_at').notNull(),
+    every_seconds: integer('every_seconds'),
+    end_at: text('end_at'),
+    target_lane: text('target_lane', { enum: ['timed'] }).notNull().default('timed'),
+    missed_policy: text('missed_policy', { enum: ['enqueue', 'omit-stale'] })
+      .notNull()
+      .default('omit-stale'),
+    status: text('status', { enum: ['active', 'cancelled', 'completed'] })
+      .notNull()
+      .default('active'),
+    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index('scheduled_actions_due_idx').on(table.status, table.next_run_at)],
+);
+
+export const deliveryAttempts = sqliteTable(
+  'delivery_attempts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    outgoing_command_id: integer('outgoing_command_id').notNull(),
+    attempt_number: integer('attempt_number').notNull(),
+    outcome: text('outcome', {
+      enum: ['claimed', 'sent', 'failed', 'delivery_unknown', 'released', 'skipped'],
+    }).notNull(),
+    error: text('error'),
+    occurred_at: text('occurred_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    index('delivery_attempts_command_idx').on(
+      table.outgoing_command_id,
+      table.attempt_number,
+    ),
+  ],
+);
+
+export const schedulerPauses = sqliteTable('scheduler_pauses', {
+  reason: text('reason').primaryKey(),
+  until: text('until'),
+  created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
 export const outgoingMessages = sqliteTable(
   'outgoing_messages',
   {
@@ -316,6 +411,9 @@ export type UpsertAuthCredentialRow = Omit<
 >;
 
 export type OutgoingMessageStatus = (typeof outgoingMessageStatuses)[number];
+export type OutgoingCommandLane = (typeof outgoingCommandLanes)[number];
+export type OutgoingCommandRow = typeof outgoingCommands.$inferSelect;
+export type ScheduledActionRow = typeof scheduledActions.$inferSelect;
 
 export type OutgoingMessagesTable = typeof outgoingMessages.$inferSelect;
 export type EmergencyOutgoingMessagesTable = typeof emergencyOutgoingMessages.$inferSelect;

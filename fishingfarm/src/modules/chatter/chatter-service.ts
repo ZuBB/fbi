@@ -1,12 +1,13 @@
 import { Client } from '@tmi.js/chat';
 
-import { AuthCredentialsRepository, BuffsRepository } from '../../infra/db/index.js';
+import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import { createChatterIncomingQueue } from '../../infra/queue/chat-queues.js';
-import type { Logger, ServiceDependencies } from '../../shared/index.js';
+import { runtimeConfig, type Logger, type ServiceDependencies } from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
 import { chatterConfig } from './chatter-config.js';
 import { ChatterRuntime } from './chatter-runtime.js';
+import { ChatTranscript } from './incoming/chat-transcript.js';
 import type { TmiClient } from './chatter-types.js';
 
 type IncomingQueue = ReturnType<typeof createChatterIncomingQueue>;
@@ -16,6 +17,7 @@ type ChatterServiceDependencies = {
   createClient(options: ConstructorParameters<typeof Client>[0]): TmiClient;
   createIncomingQueue(): IncomingQueue;
   createTokenProvider(): TokenProvider;
+  createTranscript(): ChatTranscript;
   now(): number;
   setTimeout: typeof globalThis.setTimeout;
   clearTimeout: typeof globalThis.clearTimeout;
@@ -36,6 +38,7 @@ const productionDependencies = (
   createClient: (options): Client => new Client(options),
   createIncomingQueue: createChatterIncomingQueue,
   createTokenProvider: (): TwitchTokenService => new TwitchTokenService({ repository, logger }),
+  createTranscript: (): ChatTranscript => new ChatTranscript(runtimeConfig.logs.dir),
   now: Date.now, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout,
   setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval,
 });
@@ -56,12 +59,12 @@ export function createChatterService(
     }),
     ensureCredential: tokenProvider.ensureFreshCredential.bind(tokenProvider),
     queue: dependencies.createIncomingQueue(),
-    buffsRepository: new BuffsRepository(db),
     now: dependencies.now,
     scheduler,
     logger,
     connectionLogger,
     auditLogger,
+    transcript: dependencies.createTranscript(),
     setTimeout: dependencies.setTimeout,
     clearTimeout: dependencies.clearTimeout,
     setInterval: dependencies.setInterval,

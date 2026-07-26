@@ -1,0 +1,36 @@
+import { appendFileSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+import { formatWarsawTimestamp, getWeeklyLogDirectoryName } from '../../../shared/index.js';
+import type { MessageEvent } from '../chatter-types.js';
+
+export const getObservedAt = (event: MessageEvent, fallbackMs = Date.now()): Date => {
+  const raw = event.tags.tmiSentTs ?? event.tags['tmi-sent-ts'];
+  const timestamp = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : NaN;
+  return new Date(Number.isFinite(timestamp) ? timestamp : fallbackMs);
+};
+
+export const formatTranscriptLine = (event: MessageEvent, observedAt: Date): string => {
+  const text = event.message.text.replace(/[\r\n]+/g, ' ');
+  return `[${formatWarsawTimestamp(observedAt)}] <${event.user.login}>: ${text}\n`;
+};
+
+export class ChatTranscript {
+  constructor(
+    private readonly directory: string,
+    private readonly now: () => number = Date.now,
+  ) {
+    mkdirSync(directory, { recursive: true });
+  }
+
+  write(event: MessageEvent): void {
+    const observedAt = getObservedAt(event, this.now());
+    const directory = path.join(this.directory, getWeeklyLogDirectoryName(observedAt));
+    mkdirSync(directory, { recursive: true });
+    appendFileSync(
+      path.join(directory, 'chat.log'),
+      formatTranscriptLine(event, observedAt),
+      { encoding: 'utf8', flag: 'a' },
+    );
+  }
+}

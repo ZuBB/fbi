@@ -38,14 +38,6 @@ export type ReconsiderContext = {
 };
 export type ReconsiderHandler = (context: ReconsiderContext) => void | Promise<void>;
 
-export type TimedDefinition = {
-  id: string;
-  message: ResolvedMessage;
-  schedule: TimedSchedule;
-  reconsider: ReconsiderHandler;
-  createdSequence: number;
-  nextAtMs: number;
-};
 export type TimedEntry = {
   id: string;
   message: ResolvedMessage;
@@ -53,33 +45,6 @@ export type TimedEntry = {
   nextAt: Date;
   occurrenceId: string;
 };
-
-export type PersistentMessageRow = Pick<
-  OutgoingMessagesTable,
-  | 'id'
-  | 'backend'
-  | 'channel'
-  | 'message'
-  | 'skip_command_sending'
-  | 'priority'
-  | 'queue_position'
-  | 'origin_occurrence_id'
-  | 'origin_series_id'
-  | 'status'
-  | 'attempt_count'
-  | 'next_attempt_at'
->;
-
-export type EmergencyMessageRow = Pick<
-  EmergencyOutgoingMessagesTable,
-  | 'id'
-  | 'channel'
-  | 'message'
-  | 'skip_command_sending'
-  | 'status'
-  | 'attempt_count'
-  | 'next_attempt_at'
->;
 
 export type ClaimedSchedulerMessage = {
   id: SchedulerId;
@@ -116,7 +81,3 @@ export type SchedulerInspection = {
   timed: SchedulerInspectionEntry[];
   ordinal: SchedulerInspectionEntry[];
 };
-import type {
-  EmergencyOutgoingMessagesTable,
-  OutgoingMessagesTable,
-} from '../../infra/db/schema.js';

@@ -17,6 +17,7 @@ describe('IncomingMessageHandler', (): void => {
     const queued: unknown[] = [];
     let inboundCount = 0;
     let closeCount = 0;
+    const transcript: MessageEvent[] = [];
     const handler = createIncomingMessageHandler({
       queue: {
         add: async (_name: string, value: unknown): Promise<void> => { queued.push(value); },
@@ -24,6 +25,7 @@ describe('IncomingMessageHandler', (): void => {
       } as never,
       logger, auditLogger: logger, senderUsername: 'sender', dedupeLimit: 10,
       onInbound: (): void => { inboundCount++; },
+      transcript: { write(value): void { transcript.push(value); } },
     });
 
     await handler.handle(client, event('self', 'SENDER'));
@@ -32,6 +34,7 @@ describe('IncomingMessageHandler', (): void => {
     await handler.stop();
 
     expect(inboundCount).toBe(3);
+    expect(transcript).toHaveLength(3);
     expect(queued).toHaveLength(1);
     expect(closeCount).toBe(1);
   });

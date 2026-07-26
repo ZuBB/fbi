@@ -15,7 +15,7 @@ x-fishingfarm-service: &fishingfarm-service
     REDIS_PORT: 6379
     QUEUE_PREFIX: fbi.prod
     SQLITE_FILE_PATH: /app/app-state/prod/data/fishingfarm.sqlite
-    # LOG_DIR: /app/app-state/prod/logs
+    LOG_DIR: /app/app-state/prod/logs
   volumes:
     - ./fishingfarm/app-state/prod:/app/app-state/prod
   depends_on:
@@ -28,9 +28,30 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
 
-  fishingfarm:
+  migrate:
     <<: *fishingfarm-service
-    container_name: fbi-farm
-    command: ["bun", "run", "start"]
+    container_name: fbi-migrate
+    restart: "no"
+    command: ["bun", "run", "db:migrate"]
+
+  twitch:
+    <<: *fishingfarm-service
+    container_name: fbi-twitch
+    command: ["bun", "run", "start:twitch"]
+    depends_on:
+      redis:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+
+  bot:
+    <<: *fishingfarm-service
+    container_name: fbi-bot
+    command: ["bun", "run", "start:bot"]
     ports:
       - "8082:8082"
+    depends_on:
+      redis:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully

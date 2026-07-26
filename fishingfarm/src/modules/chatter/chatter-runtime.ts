@@ -1,4 +1,3 @@
-import type { BuffsRepository } from '../../infra/db/index.js';
 import type { Logger } from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { chatterConfig } from './chatter-config.js';
@@ -6,6 +5,7 @@ import { attachChatterClientListeners } from './connection/chatter-client-listen
 import { createChatterConnectionController } from './connection/chatter-connection-controller.js';
 import { createChatterRecoveryController } from './connection/chatter-recovery-controller.js';
 import { createIncomingMessageHandler } from './incoming/incoming-message-handler.js';
+import type { ChatTranscript } from './incoming/chat-transcript.js';
 import { createEventLoopDriftMonitor } from './monitoring/event-loop-drift-monitor.js';
 import { createChatterSender } from './sender/chatter-sender.js';
 import type { TmiClient } from './chatter-types.js';
@@ -14,11 +14,11 @@ type RuntimeDependencies = {
   createClient(): TmiClient;
   ensureCredential(): Promise<unknown>;
   queue: Parameters<typeof createIncomingMessageHandler>[0]['queue'];
-  buffsRepository: BuffsRepository;
   scheduler: MessageScheduler;
   logger: Logger;
   connectionLogger: Logger;
   auditLogger: Logger;
+  transcript: ChatTranscript;
   now(): number;
   setTimeout: typeof globalThis.setTimeout;
   clearTimeout: typeof globalThis.clearTimeout;
@@ -41,9 +41,12 @@ export class ChatterRuntime {
     });
 
     this.incoming = createIncomingMessageHandler({
-      queue: dependencies.queue, logger: dependencies.logger,
-      auditLogger: dependencies.auditLogger, senderUsername: chatterConfig.senderUsername,
+      queue: dependencies.queue,
+      logger: dependencies.logger,
+      auditLogger: dependencies.auditLogger,
+      senderUsername: chatterConfig.senderUsername,
       dedupeLimit: chatterConfig.incomingMessageDedupeLimit,
+      transcript: dependencies.transcript,
       onInbound: (): void => this.connection.markInbound(),
     });
 
@@ -131,7 +134,6 @@ export class ChatterRuntime {
     return createChatterSender({
       scheduler: this.dependencies.scheduler,
       connection: this.connection,
-      buffsRepository: this.dependencies.buffsRepository,
       logger: this.dependencies.logger,
       auditLogger: this.dependencies.auditLogger,
       now: (): number => this.dependencies.now(),

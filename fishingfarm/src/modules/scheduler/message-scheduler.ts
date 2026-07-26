@@ -1,190 +1,482 @@
+// oxlint-disable max-lines -- orchestration façade; queue and inspection concerns live separately
+import {
+  and, asc, desc, eq, isNull, lte, max, min, or, sql,
+} from 'drizzle-orm';
+
 import type { AppDatabase } from '../../infra/db/client.js';
+import {
+  deliveryAttempts,
+  messageSchedulerState,
+  outgoingCommands,
+  scheduledActions,
+  schedulerPauses,
+  type OutgoingCommandLane,
+  type OutgoingCommandRow,
+  type ScheduledActionRow,
+} from '../../infra/db/schema.js';
 import type { Logger } from '../../shared/index.js';
-import { OrdinalQueue } from './queues/ordinal-queue.js';
-import { EmergencyQueue } from './queues/emergency-queue.js';
-import { TimedQueue } from './queues/timed-queue.js';
-import { UrgentQueue } from './queues/urgent-queue.js';
-import { createInspection } from './scheduler-inspection.js';
-import { SchedulerStore } from './scheduler-store.js';
+import {
+  DurableEmergencyQueue,
+  DurableOrdinalQueue,
+  DurableTimedQueue,
+  DurableUrgentQueue,
+} from './durable-queues.js';
 import type {
-  ClaimedSchedulerMessage, PauseState, RemoveResult, SchedulerId, SchedulerInspection,
+  ClaimedSchedulerMessage,
+  PauseState,
+  RemoveResult,
+  SchedulerId,
+  SchedulerInspection,
+  SchedulerMessageInput,
+  TimedEntry,
 } from './scheduler.types.js';
-import { MIN_SEND_INTERVAL_MS, toIso, validateDate } from './scheduler.utils.js';
+import {
+  DEFAULT_PRIORITY,
+  DUPLICATE_INTERVAL_MS,
+  MIN_SEND_INTERVAL_MS,
+  OUTGOING_ID_PREFIX,
+  RECONSIDERATION_HORIZON_MS,
+  parseOutgoingId,
+  resolveMessage,
+  toIso,
+  validateDate,
+} from './scheduler.utils.js';
+import { createSchedulerInspection } from './scheduler-inspection.js';
+
+type ChangeListener = () => void;
+type SentListener = (message: ClaimedSchedulerMessage) => void;
+
+const commandId = (id: number): string => `${OUTGOING_ID_PREFIX}${id}`;
 
 export class MessageScheduler {
-  private readonly pausedReasons = new Map<string, number | null>();
-  private readonly changeListeners = new Set<() => void>();
-  private readonly sentListeners = new Set<(message: ClaimedSchedulerMessage) => void>();
-  private readonly store: SchedulerStore;
-  readonly urgent: UrgentQueue;
-  readonly emergency: EmergencyQueue;
-  readonly ordinal: OrdinalQueue;
-  readonly timed: TimedQueue;
+  private readonly changeListeners = new Set<ChangeListener>();
+  private readonly sentListeners = new Set<SentListener>();
+  readonly emergency = new DurableEmergencyQueue(this);
+  readonly urgent = new DurableUrgentQueue(this);
+  readonly ordinal = new DurableOrdinalQueue(this);
+  readonly timed = new DurableTimedQueue(this);
 
   constructor(
-    db: AppDatabase,
-    logger: Logger,
-    private readonly nowMs: () => number = Date.now,
-  ) {
-    const changed = (): void => this.notifyChange();
-    this.emergency = new EmergencyQueue(db, nowMs, changed);
-    this.urgent = new UrgentQueue(db, changed);
-    this.ordinal = new OrdinalQueue(db, changed);
-    this.timed = new TimedQueue(db, logger, nowMs, changed);
-    this.store = new SchedulerStore(
-      db, this.timed, this.urgent, this.emergency, logger, nowMs, changed,
-    );
-    this.store.recoverClaims();
-    this.restoreBanPause();
-  }
+    readonly db: AppDatabase,
+    readonly logger: Logger,
+    readonly nowMs: () => number = Date.now,
+  ) {}
 
-  onChange(listener: () => void): () => boolean {
+  onChange(listener: ChangeListener): () => boolean {
     this.changeListeners.add(listener);
     return (): boolean => this.changeListeners.delete(listener);
   }
 
-  onSent(listener: (message: ClaimedSchedulerMessage) => void): () => boolean {
+  onSent(listener: SentListener): () => boolean {
     this.sentListeners.add(listener);
     return (): boolean => this.sentListeners.delete(listener);
   }
 
+  notifyChange(): void {
+    for (const listener of this.changeListeners) listener();
+  }
+
+  // oxlint-disable-next-line complexity
+  enqueue(
+    input: SchedulerMessageInput,
+    lane: OutgoingCommandLane,
+    priority = DEFAULT_PRIORITY,
+    position: 'head' | 'tail' = 'tail',
+  ): string {
+    const message = resolveMessage(input);
+    const bounds = this.db.select({
+      min: min(outgoingCommands.queue_position),
+      max: max(outgoingCommands.queue_position),
+    }).from(outgoingCommands).where(and(
+      eq(outgoingCommands.lane, lane),
+      eq(outgoingCommands.status, 'pending'),
+    )).get();
+    const queuePosition = position === 'head' ? (bounds?.min ?? 0) - 1 : (bounds?.max ?? 0) + 1;
+    const result = this.db.insert(outgoingCommands).values({
+      channel: message.channel,
+      message: message.message,
+      skip_command_sending: message.skipCommandSending ? 1 : 0,
+      lane,
+      priority,
+      queue_position: queuePosition,
+      origin_occurrence_id: message.originOccurrenceId ?? null,
+      origin_series_id: message.originSeriesId ?? null,
+      status: message.skipCommandSending ? 'skipped' : 'pending',
+    }).returning({ id: outgoingCommands.id }).get();
+    if (!result) throw new Error('Failed to persist outgoing command.');
+    if (message.skipCommandSending) {
+      this.recordAttempt(result.id, 0, 'skipped');
+    }
+    this.notifyChange();
+    return commandId(result.id);
+  }
+
   async remove(id: SchedulerId): Promise<RemoveResult> {
-    const persistentResult = this.store.removePersistent(id);
-    return persistentResult ?? this.timed.remove(id);
+    const persistentId = this.resolveCommandId(id);
+    if (persistentId) {
+      const result = this.db.update(outgoingCommands).set({
+        status: 'cancelled', updated_at: sql`CURRENT_TIMESTAMP`,
+      }).where(and(
+        eq(outgoingCommands.id, persistentId),
+        eq(outgoingCommands.status, 'pending'),
+      )).run();
+      this.notifyChange();
+      return result.changes > 0 ? 'removed' : 'conflict';
+    }
+    return this.timed.remove(id);
   }
 
   pause(reason: string): void {
-    this.pausedReasons.set(reason, null);
-    this.notifyChange();
+    this.setPause(reason, null);
   }
 
   async pauseUntil(reason: string, until: Date): Promise<void> {
     validateDate(until, 'Pause deadline');
-    this.pausedReasons.set(reason, until.getTime());
-    if (reason === 'ban') {
-      this.store.setState('ban_until', until.toISOString());
-      await this.timed.reconsiderAll('ban', until.getTime());
-    }
-    this.notifyChange();
+    this.setPause(reason, until.toISOString());
   }
 
   async resume(reason: string): Promise<void> {
-    const blockedUntil = this.pausedReasons.get(reason);
-    const reconsiderReason = reason === 'maintenance' || reason === 'ban' ? reason : 'runtime-delay';
-    await this.timed.reconsiderDue(reconsiderReason,
-      blockedUntil ?? undefined);
-    this.pausedReasons.delete(reason);
-    if (reason === 'ban') this.store.deleteState('ban_until');
+    this.db.delete(schedulerPauses).where(eq(schedulerPauses.reason, reason)).run();
     this.notifyChange();
   }
 
   getPauseState(): PauseState[] {
-    return [...this.pausedReasons].map(([reason, deadline]) => ({
-      reason, until: deadline === null ? null : new Date(deadline),
-    }));
+    this.clearExpiredPauses();
+    return this.db.select().from(schedulerPauses).orderBy(asc(schedulerPauses.reason)).all()
+      .map((row): PauseState => ({
+        reason: row.reason,
+        until: row.until === null ? null : new Date(row.until),
+      }));
+  }
+
+  recoverClaims(): void {
+    this.db.update(outgoingCommands).set({
+      status: 'pending',
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(eq(outgoingCommands.status, 'sending')).run();
+  }
+
+  materializeDueActions(limit = 100): number {
+    const now = this.nowMs();
+    let materialized = 0;
+    while (materialized < limit) {
+      const action = this.db.select().from(scheduledActions).where(and(
+        eq(scheduledActions.status, 'active'),
+        lte(scheduledActions.next_run_at, toIso(now)),
+      )).orderBy(asc(scheduledActions.next_run_at), asc(scheduledActions.id)).limit(1).get();
+      if (!action || !this.materialize(action, now)) break;
+      materialized += 1;
+    }
+    if (materialized > 0) this.notifyChange();
+    return materialized;
   }
 
   async claimNext(): Promise<ClaimedSchedulerMessage | null> {
-    await this.resumeExpiredPauses();
-    const emergency = this.store.claimEmergency(this.emergency.findCandidate(this.nowMs()));
-    if (emergency) return emergency;
-    if (this.pausedReasons.size > 0) return null;
-    const now = this.nowMs();
-    await this.timed.processOlderMissed(now);
-    let due = this.skipSuppressedTimed(this.timed.due(now));
-    let urgent = this.urgent.findCandidate(now);
-    if (urgent && due) {
-      await this.timed.reconsider(due, 'urgent-took-opportunity');
-      due = this.skipSuppressedTimed(this.timed.due(now));
-      urgent = this.urgent.findCandidate(now);
+    this.clearExpiredPauses();
+    const paused = this.db.select({ reason: schedulerPauses.reason }).from(schedulerPauses)
+      .limit(1).get() != null;
+    const lanes: OutgoingCommandLane[] = paused
+      ? ['emergency']
+      : ['emergency', 'urgent', 'timed', 'ordinal'];
+    for (const lane of lanes) {
+      const candidate = this.findCandidate(lane);
+      if (!candidate) continue;
+      if (this.isConsecutiveDuplicate(candidate.message)) {
+        this.db.update(outgoingCommands).set({
+          status: 'rejected',
+          rejection_reason: 'consecutive_duplicate',
+          updated_at: sql`CURRENT_TIMESTAMP`,
+        }).where(eq(outgoingCommands.id, candidate.id)).run();
+        continue;
+      }
+      const attempt = candidate.attempt_count + 1;
+      const result = this.db.update(outgoingCommands).set({
+        status: 'sending',
+        attempt_count: attempt,
+        last_attempt_at: toIso(this.nowMs()),
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      }).where(and(
+        eq(outgoingCommands.id, candidate.id),
+        eq(outgoingCommands.status, 'pending'),
+      )).run();
+      if (result.changes === 0) continue;
+      this.setState('last_attempt_at', toIso(this.nowMs()));
+      this.recordAttempt(candidate.id, attempt, 'claimed');
+      return this.toClaimed(candidate, attempt);
     }
-    return this.claimNonDuplicate(now, urgent, due);
+    return null;
   }
 
   millisecondsUntilNextAttempt(): number {
-    const lastAttemptAt = this.store.getState('last_attempt_at');
-    if (!lastAttemptAt) return 0;
-    const parsed = Date.parse(lastAttemptAt);
-    return Number.isFinite(parsed) ? Math.max(0, parsed + MIN_SEND_INTERVAL_MS - this.nowMs()) : 0;
+    const value = this.getState('last_attempt_at');
+    if (!value) return 0;
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed)
+      ? Math.max(0, parsed + MIN_SEND_INTERVAL_MS - this.nowMs())
+      : 0;
   }
 
   nextTimedDelayMs(): number | null {
-    const next = this.timed.list()[0]?.nextAt.getTime();
-    return next === undefined ? null : Math.max(0, next - this.nowMs());
+    const next = this.db.select({ at: outgoingCommands.available_at }).from(outgoingCommands)
+      .where(and(
+        eq(outgoingCommands.status, 'pending'),
+        eq(outgoingCommands.lane, 'timed'),
+      )).orderBy(asc(outgoingCommands.available_at)).limit(1).get()?.at;
+    return next ? Math.max(0, Date.parse(next) - this.nowMs()) : null;
   }
 
   markSent(message: ClaimedSchedulerMessage): void {
-    this.store.markSent(message);
-    for (const listener of this.sentListeners) listener(message);
+    const id = this.resolveCommandId(message.id);
+    if (!id) return;
+    const now = toIso(this.nowMs());
+    this.db.update(outgoingCommands).set({
+      status: 'sent', sent_at: now, last_error: null, updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(eq(outgoingCommands.id, id)).run();
+    this.recordAttempt(id, message.attemptCount, 'sent');
+    this.notifyChange();
   }
-  markFailed(message: ClaimedSchedulerMessage, error: string): void {
-    this.store.markFailed(message, error);
-  }
-  markDeliveryUnknown(message: ClaimedSchedulerMessage, error: string): void {
-    this.store.markDeliveryUnknown(message, error);
-  }
-  releaseClaim(message: ClaimedSchedulerMessage, reason: string): void {
-    this.store.releaseClaim(message, reason);
-  }
-  retryDeliveryUnknown(id: SchedulerId): boolean { return this.store.retryDeliveryUnknown(id); }
 
-  list(): { emergency: ReturnType<EmergencyQueue['list']>; urgent: ReturnType<UrgentQueue['list']>;
-    timed: ReturnType<TimedQueue['list']>;
-    ordinal: ReturnType<OrdinalQueue['list']>; paused: PauseState[] } {
-    return { emergency: this.emergency.list(), urgent: this.urgent.list(), timed: this.timed.list(),
-      ordinal: this.ordinal.list(), paused: this.getPauseState() };
+  markFailed(message: ClaimedSchedulerMessage, error: string): void {
+    const id = this.resolveCommandId(message.id);
+    if (!id) return;
+    const terminal = message.attemptCount >= 3;
+    this.db.update(outgoingCommands).set({
+      status: terminal ? 'failed' : 'pending',
+      last_error: error,
+      next_attempt_at: terminal
+        ? null
+        : toIso(this.nowMs() + (message.attemptCount === 1 ? 1_000 : 2_000)),
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(eq(outgoingCommands.id, id)).run();
+    this.recordAttempt(id, message.attemptCount, 'failed', error);
+    this.notifyChange();
+  }
+
+  markDeliveryUnknown(message: ClaimedSchedulerMessage, error: string): void {
+    const id = this.resolveCommandId(message.id);
+    if (!id) return;
+    this.db.update(outgoingCommands).set({
+      status: 'delivery_unknown', last_error: error, updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(and(
+      eq(outgoingCommands.id, id),
+      eq(outgoingCommands.status, 'sending'),
+    )).run();
+    this.recordAttempt(id, message.attemptCount, 'delivery_unknown', error);
+    this.notifyChange();
+  }
+
+  releaseClaim(message: ClaimedSchedulerMessage, reason: string): void {
+    const id = this.resolveCommandId(message.id);
+    if (!id) return;
+    this.db.update(outgoingCommands).set({
+      status: 'pending',
+      attempt_count: sql`max(0, ${outgoingCommands.attempt_count} - 1)`,
+      last_error: reason,
+      next_attempt_at: null,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(and(
+      eq(outgoingCommands.id, id),
+      eq(outgoingCommands.status, 'sending'),
+    )).run();
+    this.recordAttempt(id, message.attemptCount, 'released', reason);
+    this.notifyChange();
+  }
+
+  retryDeliveryUnknown(id: SchedulerId): boolean {
+    const persistentId = this.resolveCommandId(id);
+    if (!persistentId) return false;
+    const result = this.db.update(outgoingCommands).set({
+      status: 'pending', attempt_count: 0, next_attempt_at: null, last_error: null,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    }).where(and(
+      eq(outgoingCommands.id, persistentId),
+      eq(outgoingCommands.status, 'delivery_unknown'),
+    )).run();
+    if (result.changes > 0) this.notifyChange();
+    return result.changes > 0;
+  }
+
+  processSentOutcomes(limit = 100): number {
+    const rows = this.db.select().from(outgoingCommands).where(and(
+      eq(outgoingCommands.status, 'sent'),
+      isNull(outgoingCommands.bot_processed_at),
+    )).orderBy(asc(outgoingCommands.sent_at), asc(outgoingCommands.id)).limit(limit).all();
+    for (const row of rows) {
+      const claimed = this.toClaimed(row, row.attempt_count);
+      for (const listener of this.sentListeners) listener(claimed);
+      this.db.update(outgoingCommands).set({
+        bot_processed_at: toIso(this.nowMs()),
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      }).where(and(
+        eq(outgoingCommands.id, row.id),
+        isNull(outgoingCommands.bot_processed_at),
+      )).run();
+    }
+    return rows.length;
+  }
+
+  list(): {
+    emergency: OutgoingCommandRow[];
+    urgent: OutgoingCommandRow[];
+    timed: TimedEntry[];
+    ordinal: OutgoingCommandRow[];
+    paused: PauseState[];
+  } {
+    return {
+      emergency: this.listLane('emergency'),
+      urgent: this.listLane('urgent'),
+      timed: this.timed.list(),
+      ordinal: this.listLane('ordinal'),
+      paused: this.getPauseState(),
+    };
   }
 
   inspect(): SchedulerInspection {
-    return createInspection({ now: this.nowMs(), paused: this.getPauseState(),
-      emergencyRows: this.emergency.list(),
-      remainingMs: this.millisecondsUntilNextAttempt(), urgentRows: this.urgent.list(),
-      timedEntries: this.timed.list(), ordinalRows: this.ordinal.list() });
+    return createSchedulerInspection(this);
   }
 
-  private notifyChange(): void { for (const listener of this.changeListeners) listener(); }
-
-  private restoreBanPause(): void {
-    const banUntil = this.store.getState('ban_until');
-    if (!banUntil) return;
-    const deadlineMs = Date.parse(banUntil);
-    if (Number.isFinite(deadlineMs) && deadlineMs > this.nowMs()) this.pausedReasons.set('ban', deadlineMs);
-    else this.store.deleteState('ban_until');
+  private setPause(reason: string, until: string | null): void {
+    this.db.insert(schedulerPauses).values({ reason, until }).onConflictDoUpdate({
+      target: schedulerPauses.reason,
+      set: { until, updated_at: sql`CURRENT_TIMESTAMP` },
+    }).run();
+    this.notifyChange();
   }
 
-  private async resumeExpiredPauses(): Promise<void> {
-    const now = this.nowMs();
-    for (const [reason, deadline] of this.pausedReasons) {
-      if (deadline === null || deadline > now) continue;
-      await this.timed.reconsiderDue(reason === 'ban' ? 'ban' : 'runtime-delay', deadline);
-      this.pausedReasons.delete(reason);
-      if (reason === 'ban') this.store.deleteState('ban_until');
-    }
+  private clearExpiredPauses(): void {
+    this.db.delete(schedulerPauses).where(and(
+      sql`${schedulerPauses.until} IS NOT NULL`,
+      lte(schedulerPauses.until, toIso(this.nowMs())),
+    )).run();
   }
 
-  private skipSuppressedTimed(definition: ReturnType<TimedQueue['due']>): ReturnType<TimedQueue['due']> {
-    let candidate = definition;
-    while (candidate?.message.skipCommandSending) {
-      this.store.recordSkippedTimed(candidate);
-      candidate = this.timed.due(this.nowMs());
-    }
-    return candidate;
+  private materialize(action: ScheduledActionRow, now: number): boolean {
+    const scheduledAt = Date.parse(action.next_run_at);
+    if (!Number.isFinite(scheduledAt)) return false;
+    const occurrenceId = `occ:${action.id}:${scheduledAt}`;
+    const stale = scheduledAt < now - RECONSIDERATION_HORIZON_MS;
+    this.db.transaction((tx): void => {
+      if (!(stale && action.missed_policy === 'omit-stale')) {
+        tx.insert(outgoingCommands).values({
+          channel: action.channel,
+          message: action.message,
+          skip_command_sending: action.skip_command_sending,
+          lane: 'timed',
+          priority: DEFAULT_PRIORITY,
+          queue_position: scheduledAt,
+          available_at: action.next_run_at,
+          origin_occurrence_id: occurrenceId,
+          origin_series_id: action.id,
+          status: action.skip_command_sending === 1 ? 'skipped' : 'pending',
+        }).onConflictDoNothing().run();
+      }
+      if (action.schedule_type === 'once' || action.every_seconds === null) {
+        tx.update(scheduledActions).set({
+          status: 'completed', updated_at: sql`CURRENT_TIMESTAMP`,
+        }).where(and(
+          eq(scheduledActions.id, action.id),
+          eq(scheduledActions.next_run_at, action.next_run_at),
+        )).run();
+      } else {
+        const next = scheduledAt + action.every_seconds * 1_000;
+        tx.update(scheduledActions).set({
+          next_run_at: toIso(next),
+          status: action.end_at && next > Date.parse(action.end_at) ? 'completed' : 'active',
+          updated_at: sql`CURRENT_TIMESTAMP`,
+        }).where(and(
+          eq(scheduledActions.id, action.id),
+          eq(scheduledActions.next_run_at, action.next_run_at),
+        )).run();
+      }
+    });
+    return true;
   }
 
-  private claimNonDuplicate(now: number, urgent: ReturnType<UrgentQueue['findCandidate']>,
-    due: ReturnType<TimedQueue['due']>): ClaimedSchedulerMessage | null {
-    let urgentCandidate = urgent;
-    let timedCandidate = due;
-    for (let guard = 0; guard < 100; guard += 1) {
-      const claimed = urgentCandidate ? this.store.claimPersistent(urgentCandidate)
-        : timedCandidate ? this.store.claimTimed(timedCandidate)
-          : this.store.claimPersistent(this.ordinal.findCandidate(now));
-      if (!claimed || !this.store.isConsecutiveDuplicate(claimed.message)) return claimed;
-      this.store.rejectClaim(claimed, 'consecutive_duplicate');
-      urgentCandidate = this.urgent.findCandidate(now);
-      timedCandidate = this.timed.due(now);
-    }
-    throw new Error(`Scheduler duplicate rejection guard exceeded at ${toIso(now)}.`);
+  private findCandidate(lane: OutgoingCommandLane): OutgoingCommandRow | null {
+    const now = toIso(this.nowMs());
+    const query = this.db.select().from(outgoingCommands).where(and(
+      eq(outgoingCommands.lane, lane),
+      eq(outgoingCommands.status, 'pending'),
+      or(isNull(outgoingCommands.available_at), lte(outgoingCommands.available_at, now)),
+      or(isNull(outgoingCommands.next_attempt_at), lte(outgoingCommands.next_attempt_at, now)),
+    ));
+    const row = lane === 'ordinal'
+      ? query.orderBy(asc(outgoingCommands.priority), asc(outgoingCommands.queue_position))
+        .limit(1).get()
+      : query.orderBy(asc(outgoingCommands.queue_position), asc(outgoingCommands.id))
+        .limit(1).get();
+    return row ?? null;
+  }
+
+  private isConsecutiveDuplicate(message: string): boolean {
+    const last = this.db.select({
+      message: outgoingCommands.message,
+      sentAt: outgoingCommands.sent_at,
+    }).from(outgoingCommands).where(eq(outgoingCommands.status, 'sent'))
+      .orderBy(desc(outgoingCommands.sent_at), desc(outgoingCommands.id)).limit(1).get();
+    if (last?.message !== message || !last.sentAt) return false;
+    const sentAt = Date.parse(last.sentAt);
+    return Number.isFinite(sentAt) && this.nowMs() - sentAt < DUPLICATE_INTERVAL_MS;
+  }
+
+  private toClaimed(row: OutgoingCommandRow, attemptCount: number): ClaimedSchedulerMessage {
+    return {
+      id: row.legacy_id ?? commandId(row.id),
+      channel: row.channel,
+      message: row.message,
+      skipCommandSending: row.skip_command_sending === 1,
+      source: row.lane,
+      attemptCount,
+      originOccurrenceId: row.origin_occurrence_id ?? undefined,
+      originSeriesId: row.origin_series_id ?? undefined,
+    };
+  }
+
+  private recordAttempt(
+    id: number,
+    attempt: number,
+    outcome: 'claimed' | 'sent' | 'failed' | 'delivery_unknown' | 'released' | 'skipped',
+    error?: string,
+  ): void {
+    this.db.insert(deliveryAttempts).values({
+      outgoing_command_id: id,
+      attempt_number: attempt,
+      outcome,
+      error: error ?? null,
+      occurred_at: toIso(this.nowMs()),
+    }).run();
+  }
+
+  listLane(lane: OutgoingCommandLane): OutgoingCommandRow[] {
+    return this.db.select().from(outgoingCommands).where(and(
+      eq(outgoingCommands.lane, lane),
+      eq(outgoingCommands.status, 'pending'),
+    )).orderBy(asc(outgoingCommands.queue_position), asc(outgoingCommands.id)).all();
+  }
+
+  private getState(key: string): string | null {
+    const row = this.db.select({ value: messageSchedulerState.value })
+      .from(messageSchedulerState)
+      .where(eq(messageSchedulerState.key, key))
+      .limit(1)
+      .get();
+    return row?.value ?? null;
+  }
+
+  resolveCommandId(id: string): number | null {
+    const legacy = this.db.select({ id: outgoingCommands.id }).from(outgoingCommands)
+      .where(eq(outgoingCommands.legacy_id, id)).limit(1).get()?.id;
+    if (legacy !== undefined) return legacy;
+    return parseOutgoingId(id);
+  }
+
+  private setState(key: string, value: string): void {
+    this.db.insert(messageSchedulerState).values({ key, value })
+      .onConflictDoUpdate({
+        target: messageSchedulerState.key,
+        set: { value, updated_at: sql`CURRENT_TIMESTAMP` },
+      })
+      .run();
   }
 }
 

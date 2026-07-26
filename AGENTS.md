@@ -15,9 +15,8 @@ Backend:
 cd fishingfarm
 bun run typecheck
 bun run build
-bun run dev:listener
-bun run dev:processor
-bun run dev:decider
+bun run dev:twitch
+bun run dev:bot
 ```
 
 Extension:
@@ -61,14 +60,13 @@ Prefer the narrowest useful verification. For backend-only TypeScript edits, `cd
 
 ## Backend Architecture
 
-`fishingfarm` has several runtime modules:
+`fishingfarm` has two deployable runtimes:
 
-- `listener`: receives chat messages from the addon.
-- `processor`: validates, detects message types, and persists chat events.
-- `decider`: polls persisted messages and decides actions.
-- `control`: exposes bot control behavior.
+- `twitch`: owns Twitch authentication, connection, transcript, and outgoing delivery.
+- `bot`: owns processor, decider, durable schedule planning, and control.
 
-The processor pipeline is queue-driven. Worker filename prefixes are mostly documentation; actual order is controlled by queue handoffs in `processor-service.ts` and worker handlers.
+They share one same-host SQLite database. Redis/BullMQ remains the incoming chat and Ollama job
+transport. Run `bun run db:migrate` before either long-running process.
 
 ## Database Access
 

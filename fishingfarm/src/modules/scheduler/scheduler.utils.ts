@@ -6,7 +6,7 @@ import type {
 export const OUTGOING_ID_PREFIX = 'out:';
 export const EMERGENCY_ID_PREFIX = 'emergency:';
 export const DEFAULT_PRIORITY: OrdinalPriority = 5;
-export const MIN_SEND_INTERVAL_MS = 2_000;
+export const MIN_SEND_INTERVAL_MS = 1_000;
 export const DUPLICATE_INTERVAL_MS = 30_000;
 export const RECONSIDERATION_HORIZON_MS = 15 * 60 * 1_000;
 

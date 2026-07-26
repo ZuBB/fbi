@@ -11,8 +11,22 @@ Development defaults to `APP_ENV=development`, `APP_HOST=127.0.0.1`, and port `8
 Production should set `APP_ENV=production`, bind the required `APP_HOST`, and explicitly
 set `CONTROL_WS_PORT`.
 
-To start the development server:
+Run migrations, then start the two development runtimes in separate terminals:
 
 ```bash
-bun run dev
+bun run db:migrate
+bun run dev:twitch
+bun run dev:bot
+```
+
+The Twitch runtime owns authentication, connection recovery, the weekly human-readable transcript,
+and outgoing delivery. The Bot runtime owns processing, decisions, durable schedule planning, and
+the control WebSocket. Both must use the same local SQLite file and log root.
+
+Logs rotate into weekly directories:
+
+```text
+${LOG_DIR}/logs-YYYY-Www/chat.log
+${LOG_DIR}/logs-YYYY-Www/twitch.log
+${LOG_DIR}/logs-YYYY-Www/bot.log
 ```

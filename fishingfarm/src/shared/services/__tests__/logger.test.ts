@@ -3,7 +3,11 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { getLogger } from '@logtape/logtape';
-import { initializeLogging, shutdownLogging } from '../logger.js';
+import {
+  initializeLogging,
+  isStandardOutputLevel,
+  shutdownLogging,
+} from '../logger.js';
 import { formatLocalHourKey, formatLocalTimestamp } from '../../utils/local-time.js';
 
 describe('formatLocalTimestamp', () => {
@@ -19,24 +23,31 @@ describe('formatLocalHourKey', () => {
   });
 });
 
+describe('console log routing', () => {
+  test('keeps error and fatal records off stdout', () => {
+    expect(isStandardOutputLevel('warning')).toBe(true);
+    expect(isStandardOutputLevel('error')).toBe(false);
+    expect(isStandardOutputLevel('fatal')).toBe(false);
+  });
+});
+
 const readScope = (dir: string, scope: string, extension: 'log' | 'jsonl'): string => {
-  const filename = readdirSync(dir).find((entry): boolean =>
-    entry.startsWith(`${scope}-`) && entry.endsWith(`.${extension}`));
-  if (!filename) throw new Error(`Missing ${scope} ${extension} log`);
-  return readFileSync(path.join(dir, filename), 'utf8');
+  const weekDir = readdirSync(dir).find((entry): boolean => entry.startsWith('logs-'));
+  if (!weekDir) throw new Error('Missing weekly log directory');
+  return readFileSync(path.join(dir, weekDir, `${scope}.${extension}`), 'utf8');
 };
 
 describe('LogTape destinations', () => {
   test('writes equivalent human and JSON records with safe timestamps and masking', async () => {
     const logDir = mkdtempSync(path.join(tmpdir(), 'fbi-logger-'));
     try {
-      await initializeLogging({ logDir });
+      await initializeLogging({ logDir, console: false });
       const logger = getLogger(['fishingfarm', 'network']);
       logger.info('Twitch IRC connected', { event: 'twitch.connected', token: 'secret', channel: 'game' });
       await shutdownLogging();
 
-      const human = readScope(logDir, 'network', 'log');
-      const json = JSON.parse(readScope(logDir, 'network', 'jsonl')) as Record<string, unknown>;
+      const human = readScope(logDir, 'fishingfarm', 'log');
+      const json = JSON.parse(readScope(logDir, 'fishingfarm', 'jsonl')) as Record<string, unknown>;
       expect(human).toContain('[network] [INFO] Twitch IRC connected');
       expect(human).toMatch(/^\[[A-Z]{3}\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\]/);
       expect(human).not.toContain('secret');
@@ -52,7 +63,7 @@ describe('LogTape destinations', () => {
   test('serializes errors, causes, circular metadata, and Unicode', async () => {
     const logDir = mkdtempSync(path.join(tmpdir(), 'fbi-logger-errors-'));
     try {
-      await initializeLogging({ logDir });
+      await initializeLogging({ logDir, console: false });
       const logger = getLogger(['fishingfarm', 'system']);
       const circular: Record<string, unknown> = { label: 'коло' };
       circular.self = circular;
@@ -61,7 +72,7 @@ describe('LogTape destinations', () => {
       logger.error('Structured failure', { event: 'test.failed', error, circular });
       await shutdownLogging();
 
-      const record = JSON.parse(readScope(logDir, 'system', 'jsonl')) as Record<string, unknown>;
+      const record = JSON.parse(readScope(logDir, 'fishingfarm', 'jsonl')) as Record<string, unknown>;
       expect(record.event).toBe('test.failed');
       expect(record.error).toMatchObject({ name: 'Error', message: 'Помилка' });
       expect(JSON.stringify(record)).toContain('root cause');
@@ -74,13 +85,15 @@ describe('LogTape destinations', () => {
   test('writes chat content only to the JSON audit destination', async () => {
     const logDir = mkdtempSync(path.join(tmpdir(), 'fbi-audit-'));
     try {
-      await initializeLogging({ logDir });
+      await initializeLogging({ logDir, console: false });
       const logger = getLogger(['fishingfarm', 'chat-audit']);
       logger.info('Incoming chat message received', { direction: 'incoming', messageId: '1', text: 'hello' });
       await shutdownLogging();
       const record = JSON.parse(readScope(logDir, 'chat-audit', 'jsonl')) as Record<string, unknown>;
       expect(record).toMatchObject({ logger: 'chat-audit', direction: 'incoming', text: 'hello' });
-      expect(readdirSync(logDir).some((entry): boolean => /^chat-audit-.*\.log$/.test(entry))).toBe(false);
+      const weekDir = readdirSync(logDir).find((entry): boolean => entry.startsWith('logs-'));
+      expect(weekDir).toBeDefined();
+      expect(readdirSync(path.join(logDir, weekDir!))).not.toContain('chat-audit.log');
     } finally {
       rmSync(logDir, { force: true, recursive: true });
     }
