@@ -103,6 +103,20 @@ describe('runDatabaseMigrations', (): void => {
     expect(getPendingDatabaseMigrationNames(db)).toEqual([]);
   });
 
+  test('repairs outgoing commands created before bot outcome processing existed', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run('ALTER TABLE outgoing_commands DROP COLUMN bot_processed_at');
+
+    expect(getColumnNames(db.$client, 'outgoing_commands'))
+      .not.toContain('bot_processed_at');
+
+    runDatabaseMigrations(db);
+
+    expect(getColumnNames(db.$client, 'outgoing_commands'))
+      .toContain('bot_processed_at');
+  });
+
   test('renames legacy player buff sources', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);

@@ -2,6 +2,7 @@ import { CommandDefinition } from './command-definition.js'
 
 export enum OthersCommands {
   WEATHER = 'weather',
+  GUIDE = 'guide',
 }
 
 export const commands: Record<OthersCommands, CommandDefinition> = {
@@ -9,5 +10,10 @@ export const commands: Record<OthersCommands, CommandDefinition> = {
     id: OthersCommands.WEATHER,
     text: '!погода',
     cooldownSeconds: 0
+  },
+  [FarmingCommands.GUIDE]: {
+    id: FarmingCommands.GUIDE,
+    text: 'гайд',
+    cooldownSeconds: 0,
   },
 };

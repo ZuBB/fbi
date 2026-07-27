@@ -283,33 +283,40 @@ const repairGoodsCatalogTables = (sqlite: Database): void => {
 };
 
 const repairMessageSchedulerSchema = (sqlite: Database): void => {
-  if (!hasTable(sqlite, 'outgoing_messages')) return;
-  const columns = new Set(getTableColumns(sqlite, 'outgoing_messages'));
-  const additions = [
-    ['skip_command_sending', 'integer DEFAULT 0 NOT NULL'],
-    ['backend', "text DEFAULT 'ordinal' NOT NULL"],
-    ['priority', 'integer DEFAULT 5 NOT NULL'],
-    ['queue_position', 'integer DEFAULT 0 NOT NULL'],
-    ['origin_occurrence_id', 'text'],
-    ['origin_series_id', 'text'],
-    ['rejection_reason', 'text'],
-    ['next_attempt_at', 'text'],
-    ['last_attempt_at', 'text'],
-  ] as const;
-  for (const [name, definition] of additions) {
-    if (!columns.has(name)) sqlite.run(`ALTER TABLE outgoing_messages ADD ${name} ${definition}`);
+  if (hasTable(sqlite, 'outgoing_messages')) {
+    const columns = new Set(getTableColumns(sqlite, 'outgoing_messages'));
+    const additions = [
+      ['skip_command_sending', 'integer DEFAULT 0 NOT NULL'],
+      ['backend', "text DEFAULT 'ordinal' NOT NULL"],
+      ['priority', 'integer DEFAULT 5 NOT NULL'],
+      ['queue_position', 'integer DEFAULT 0 NOT NULL'],
+      ['origin_occurrence_id', 'text'],
+      ['origin_series_id', 'text'],
+      ['rejection_reason', 'text'],
+      ['next_attempt_at', 'text'],
+      ['last_attempt_at', 'text'],
+    ] as const;
+    for (const [name, definition] of additions) {
+      if (!columns.has(name)) sqlite.run(`ALTER TABLE outgoing_messages ADD ${name} ${definition}`);
+    }
+    sqlite.run(`
+      UPDATE outgoing_messages
+      SET backend = 'ordinal', priority = coalesce(priority, 5),
+          queue_position = CASE WHEN queue_position = 0 THEN id ELSE queue_position END,
+          status = CASE WHEN status = 'sending' THEN 'pending' ELSE status END
+      WHERE status IN ('pending', 'sending')
+    `);
+    sqlite.run(`
+      CREATE INDEX IF NOT EXISTS outgoing_messages_scheduler_idx
+      ON outgoing_messages (status, backend, priority, queue_position)
+    `);
   }
-  sqlite.run(`
-    UPDATE outgoing_messages
-    SET backend = 'ordinal', priority = coalesce(priority, 5),
-        queue_position = CASE WHEN queue_position = 0 THEN id ELSE queue_position END,
-        status = CASE WHEN status = 'sending' THEN 'pending' ELSE status END
-    WHERE status IN ('pending', 'sending')
-  `);
-  sqlite.run(`
-    CREATE INDEX IF NOT EXISTS outgoing_messages_scheduler_idx
-    ON outgoing_messages (status, backend, priority, queue_position)
-  `);
+
+  if (!hasTable(sqlite, 'outgoing_commands')) return;
+  const outgoingCommandColumns = new Set(getTableColumns(sqlite, 'outgoing_commands'));
+  if (!outgoingCommandColumns.has('bot_processed_at')) {
+    sqlite.run('ALTER TABLE outgoing_commands ADD bot_processed_at text');
+  }
 };
 
 export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database): void {
