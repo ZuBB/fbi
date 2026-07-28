@@ -11,8 +11,8 @@ export const commands: Record<OthersCommands, CommandDefinition> = {
     text: '!погода',
     cooldownSeconds: 0
   },
-  [FarmingCommands.GUIDE]: {
-    id: FarmingCommands.GUIDE,
+  [OthersCommands.GUIDE]: {
+    id: OthersCommands.GUIDE,
     text: 'гайд',
     cooldownSeconds: 0,
   },
