@@ -17,7 +17,6 @@ type RuntimeDependencies = {
   scheduler: MessageScheduler;
   logger: Logger;
   connectionLogger: Logger;
-  auditLogger: Logger;
   transcript: ChatTranscript;
   now(): number;
   setTimeout: typeof globalThis.setTimeout;
@@ -43,7 +42,6 @@ export class ChatterRuntime {
     this.incoming = createIncomingMessageHandler({
       queue: dependencies.queue,
       logger: dependencies.logger,
-      auditLogger: dependencies.auditLogger,
       senderUsername: chatterConfig.senderUsername,
       dedupeLimit: chatterConfig.incomingMessageDedupeLimit,
       transcript: dependencies.transcript,
@@ -135,7 +133,6 @@ export class ChatterRuntime {
       scheduler: this.dependencies.scheduler,
       connection: this.connection,
       logger: this.dependencies.logger,
-      auditLogger: this.dependencies.auditLogger,
       now: (): number => this.dependencies.now(),
       setTimeout: this.dependencies.setTimeout,
       clearTimeout: this.dependencies.clearTimeout,

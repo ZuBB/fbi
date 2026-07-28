@@ -10,8 +10,6 @@ import { extractMessageAdresseeHandler } from './02-extract-message-adressee.han
 import { normalizeMessageHandler } from './03-normalize-message.handler.js';
 import { detectBotMessageTypeHandler } from './04-detect-bot-message-type.handler.js';
 import { validateMessageAuthorHandler } from './05-validate-message-author.handler.js';
-import { validateMessageAddresseeHandler } from './06-validate-message-addressee.handler.js';
-import { validateMessageTypeHandler } from './07-validate-message-type.handler.js';
 import { createExtractMessageMeaningHandler } from './08-extract-message-meaning.handler.js';
 import { createPersistMessageHandler } from './90-persist-message.handler.js';
 import { createFishingPoliceHandler } from './80-handle-fishing-police.handler.js';
@@ -51,8 +49,6 @@ export function createHandlersDispatcher(options: CreateHandlersDispatcherOption
     normalizeMessageHandler,
     detectBotMessageTypeHandler,
     validateMessageAuthorHandler,
-    validateMessageAddresseeHandler,
-    validateMessageTypeHandler,
     createExtractMessageMeaningHandler({ goodsRepository, logger }),
     createFishingPoliceHandler({
       fishingPoliceQuestionsRepository,

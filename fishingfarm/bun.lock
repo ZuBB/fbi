@@ -8,7 +8,6 @@
         "@logtape/elysia": "2.2.4",
         "@logtape/file": "2.2.4",
         "@logtape/logtape": "2.2.4",
-        "@logtape/redaction": "2.2.4",
         "@tmi.js/chat": "github:ZuBB/chat#39d37ea",
         "bullmq": "5.77.6",
         "drizzle-orm": "1.0.0-rc.4",
@@ -91,8 +90,6 @@
     "@logtape/file": ["@logtape/file@2.2.4", "", { "peerDependencies": { "@logtape/logtape": "^2.2.4" } }, "sha512-f+1g4VvB+HegOYwt8GAhYFk1OO9nbi5l0hn7hkKxjnyedE9CBEoKgN36nIYIt58asRms2GDXLtxeK0OStYjnsQ=="],
 
     "@logtape/logtape": ["@logtape/logtape@2.2.4", "", {}, "sha512-2rALzv9m4ibE5FyB8/FMm5MPMMlK7ujgy3ufricVKIxj6e7SZbw4w6J16/fRAsXgdDlOXPUA0aa6XoEQvdlKxw=="],
-
-    "@logtape/redaction": ["@logtape/redaction@2.2.4", "", { "peerDependencies": { "@logtape/logtape": "^2.2.4" } }, "sha512-wff/jw/sIUxW/lp86xQ7neNtft1RhC7ND3oSN/UiA5fzteMKXYdC5rbxG8RtJ7oOZWARDy1WiSeXivSwWYqH/g=="],
 
     "@logtape/testing": ["@logtape/testing@2.2.4", "", { "peerDependencies": { "@logtape/logtape": "^2.2.4" } }, "sha512-39NV0o0Awyb1iDdhWuGMSz8a+6CXUZgFpyXV8MtQzXqz2eai0K4cbe4T7axj+o3HV+ArOmMa7Nyn1sDfdYq5EQ=="],
 

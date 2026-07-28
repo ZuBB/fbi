@@ -35,11 +35,15 @@ describe('chat transcript', (): void => {
       .toBe('2026-07-08T21:06:30.327Z');
   });
 
-  test('writes chat.log inside the Warsaw ISO-week directory', (): void => {
+  test('writes chat.log inside the run-specific Warsaw ISO-week directory', (): void => {
     const directory = mkdtempSync(path.join(tmpdir(), 'fbi-chat-transcript-'));
     try {
-      new ChatTranscript(directory).write(event());
-      const filename = path.join(directory, 'logs-2026-W28', 'chat.log');
+      new ChatTranscript(directory, Date.now, 'JUL08T22:00:00.000').write(event());
+      const filename = path.join(
+        directory,
+        'logs-2026-W28-started-at-JUL08T22:00:00.000',
+        'chat.log',
+      );
       expect(readFileSync(filename, 'utf8')).toBe(
         '[JUL08T23:06:30.327] <papagelu>: дейлі\n',
       );

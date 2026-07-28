@@ -20,15 +20,13 @@ export async function bootstrapTwitchRuntime(): Promise<void> {
   const services: RuntimeService[] = [];
   services.push(await startRuntimeService({
     name: 'token manager',
-    service: createTokenManagerService({ db, logger: scopedLogger('auth') }),
+    service: createTokenManagerService({ db, logger: scopedLogger('token-manager') }),
   }));
   services.push(await startRuntimeService({
     name: 'chatter',
     service: createChatterService({
       db,
       logger,
-      connectionLogger: scopedLogger('network'),
-      auditLogger: scopedLogger('chat-audit'),
       scheduler,
     }),
   }));

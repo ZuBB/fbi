@@ -14,20 +14,11 @@ type Options = {
   scheduler: MessageScheduler;
   connection: ChatterConnectionController;
   logger: Logger;
-  auditLogger: Logger;
   now(): number;
   setTimeout: typeof globalThis.setTimeout;
   clearTimeout: typeof globalThis.clearTimeout;
   recover(reason: string): Promise<void>;
 };
-
-const outgoingMetadata = (
-  message: ClaimedSchedulerMessage,
-  generation: number,
-): Record<string, unknown> => ({
-  direction: 'outgoing', channel: message.channel, messageId: message.id,
-  text: message.message, generation,
-});
 
 const deliver = async (
   target: SendTarget,
@@ -41,14 +32,7 @@ const deliver = async (
 
   try {
     if (!message.skipCommandSending) {
-      options.auditLogger.info('Outgoing chat message attempted', {
-        ...outgoingMetadata(message, target.generation), stage: 'attempted', deliveryStatus: 'attempted',
-      });
       await target.client.say(message.channel, message.message);
-    } else {
-      options.auditLogger.info('Outgoing chat message skipped', {
-        ...outgoingMetadata(message, target.generation), stage: 'skipped', deliveryStatus: 'skipped',
-      });
     }
     return acknowledge(target, message, options);
   } catch (error) {
@@ -67,10 +51,6 @@ const acknowledge = (
   }
 
   options.scheduler.markSent(message);
-
-  options.auditLogger.info('Outgoing chat message acknowledged', {
-    ...outgoingMetadata(message, target.generation), stage: 'acknowledged', deliveryStatus: 'acknowledged',
-  });
 
   options.connection.markAcknowledged();
   return { kind: 'sent' };

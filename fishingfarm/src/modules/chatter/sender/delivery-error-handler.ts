@@ -9,17 +9,11 @@ type Options = {
   scheduler: MessageScheduler;
   connection: ChatterConnectionController;
   logger: Logger;
-  auditLogger: Logger;
   now(): number;
   recover(reason: string): Promise<void>;
 };
 
 const getErrorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
-const metadata = (message: ClaimedSchedulerMessage, generation: number): Record<string, unknown> => ({
-  direction: 'outgoing', channel: message.channel, messageId: message.id,
-  text: message.message, generation,
-});
-
 const handleConnectionFailure = (
   error: CommandTimeoutError | ConnectionClosedError,
   target: SendTarget,
@@ -58,15 +52,8 @@ export const handleDeliveryError = (
   const errorMessage = getErrorMessage(error);
   if (connectionFailure) {
     options.scheduler.markDeliveryUnknown(message, errorMessage);
-    options.auditLogger.warn('Outgoing chat message delivery unknown', {
-      ...metadata(message, target.generation), stage: 'delivery_unknown',
-      deliveryStatus: 'delivery_unknown', error,
-    });
   } else {
     options.scheduler.markFailed(message, errorMessage);
-    options.auditLogger.error('Outgoing chat message failed', {
-      ...metadata(message, target.generation), stage: 'failed', deliveryStatus: 'failed', error,
-    });
   }
   options.logger.error('Failed to send scheduled outgoing message', { event: 'chat.send_failed', messageId: message.id, error });
   return connectionFailure ? 'delivery-unknown' : 'failed';

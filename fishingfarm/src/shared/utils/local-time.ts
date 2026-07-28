@@ -79,3 +79,8 @@ export const getWeeklyLogDirectoryName = (date = new Date()): string => {
   const { year, week } = getWarsawIsoWeek(date);
   return `logs-${year}-W${pad(week)}`;
 };
+
+export const getRunLogDirectoryName = (
+  date: Date,
+  startedAt: string,
+): string => `${getWeeklyLogDirectoryName(date)}-started-at-${startedAt}`;

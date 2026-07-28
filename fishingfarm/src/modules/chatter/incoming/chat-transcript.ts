@@ -1,7 +1,11 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { formatWarsawTimestamp, getWeeklyLogDirectoryName } from '../../../shared/index.js';
+import {
+  formatWarsawTimestamp,
+  getRunLogDirectoryName,
+  runtimeConfig,
+} from '../../../shared/index.js';
 import type { MessageEvent } from '../chatter-types.js';
 
 export const getObservedAt = (event: MessageEvent, fallbackMs = Date.now()): Date => {
@@ -19,13 +23,17 @@ export class ChatTranscript {
   constructor(
     private readonly directory: string,
     private readonly now: () => number = Date.now,
+    private readonly startedAt: string = runtimeConfig.logs.startedAt,
   ) {
     mkdirSync(directory, { recursive: true });
   }
 
   write(event: MessageEvent): void {
     const observedAt = getObservedAt(event, this.now());
-    const directory = path.join(this.directory, getWeeklyLogDirectoryName(observedAt));
+    const directory = path.join(
+      this.directory,
+      getRunLogDirectoryName(observedAt, this.startedAt),
+    );
     mkdirSync(directory, { recursive: true });
     appendFileSync(
       path.join(directory, 'chat.log'),

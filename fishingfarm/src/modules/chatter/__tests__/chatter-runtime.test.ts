@@ -56,7 +56,7 @@ describe('ChatterRuntime lifecycle', (): void => {
         add: async (): Promise<void> => {},
         close: async (): Promise<void> => { queueCloseCount++; },
       } as never,
-      scheduler: createScheduler(), logger, connectionLogger: logger, auditLogger: logger,
+      scheduler: createScheduler(), logger, connectionLogger: logger,
       transcript: { write(): void {} } as never,
       now: (): number => 1000,
       setTimeout: (() => 1) as unknown as typeof globalThis.setTimeout,

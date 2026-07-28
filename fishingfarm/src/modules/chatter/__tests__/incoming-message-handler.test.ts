@@ -23,7 +23,7 @@ describe('IncomingMessageHandler', (): void => {
         add: async (_name: string, value: unknown): Promise<void> => { queued.push(value); },
         close: async (): Promise<void> => { closeCount++; },
       } as never,
-      logger, auditLogger: logger, senderUsername: 'sender', dedupeLimit: 10,
+      logger, senderUsername: 'sender', dedupeLimit: 10,
       onInbound: (): void => { inboundCount++; },
       transcript: { write(value): void { transcript.push(value); } },
     });

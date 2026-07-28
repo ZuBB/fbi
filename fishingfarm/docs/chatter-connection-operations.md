@@ -22,8 +22,10 @@ Chatter logging is split into continuously appended scope files:
 - `CHAT-CONN.log` contains connection states, generations, reconnects, PING/PONG health, and runtime timer gaps.
 - `CHAT-MSG.log` contains structured incoming and outgoing message audit records and delivery outcomes.
 
-Connection diagnostics are written to `network.log` and `network.jsonl`. Their file level is controlled by `NETWORK_LOG_LEVEL` and defaults to `TRACE`; routine network traffic is intentionally hidden from standard output. Network errors are also mirrored to standard error.
+Connection diagnostics are written to the weekly `twitch.log` application log under the `system`
+scope. The fixed application log level is `INFO`.
 
-Chat content is written only to `chat-audit.jsonl`. It is never emitted to operational scope files, standard output, or standard error.
+Observed Twitch messages are written in a natural, human-readable form to the weekly `chat.log`
+transcript. Chat delivery lifecycle auditing is not recorded separately.
 
 Connection logs include application and transport states, generation, state duration, close code/reason/cleanliness, reconnect attempt and schedule, last inbound/PONG activity, RTT, acknowledgement-failure count, and recovery context. Credentials, raw IRC tags, and raw IRC `PASS` commands must never be logged.

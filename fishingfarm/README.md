@@ -19,14 +19,15 @@ bun run dev:twitch
 bun run dev:bot
 ```
 
-The Twitch runtime owns authentication, connection recovery, the weekly human-readable transcript,
-and outgoing delivery. The Bot runtime owns processing, decisions, durable schedule planning, and
-the control WebSocket. Both must use the same local SQLite file and log root.
+The Twitch runtime owns authentication, connection recovery, the weekly human-readable chat
+transcript, and outgoing delivery. The Bot runtime owns processing, decisions, durable schedule
+planning, and the control WebSocket. Both must use the same local SQLite file and log root.
 
-Logs rotate into weekly directories:
+Plain-text logs use Warsaw timestamps and rotate into weekly directories:
 
 ```text
-${LOG_DIR}/logs-YYYY-Www/chat.log
-${LOG_DIR}/logs-YYYY-Www/twitch.log
-${LOG_DIR}/logs-YYYY-Www/bot.log
+${LOG_DIR}/logs-YYYY-Www-started-at-MMMDDTHH:mm:ss.sss/chat.log
+${LOG_DIR}/logs-YYYY-Www-started-at-MMMDDTHH:mm:ss.sss/bot.log
+${LOG_DIR}/logs-YYYY-Www-started-at-MMMDDTHH:mm:ss.sss/migration.log
+${LOG_DIR}/logs-YYYY-Www-started-at-MMMDDTHH:mm:ss.sss/twitch.log
 ```

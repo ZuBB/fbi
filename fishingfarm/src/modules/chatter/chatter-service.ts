@@ -27,8 +27,6 @@ type ChatterServiceDependencies = {
 
 type CreateOptions = ServiceDependencies & {
   scheduler: MessageScheduler;
-  connectionLogger?: Logger;
-  auditLogger: Logger;
 };
 
 const productionDependencies = (
@@ -47,7 +45,7 @@ export function createChatterService(
   options: CreateOptions,
   overrides: Partial<ChatterServiceDependencies> = {},
 ): { start(): Promise<void>; stop(): Promise<void> } {
-  const { db, logger, connectionLogger = logger, auditLogger, scheduler } = options;
+  const { db, logger, scheduler } = options;
   const repository = new AuthCredentialsRepository(db);
   const dependencies = { ...productionDependencies(repository, logger), ...overrides };
   const tokenProvider = dependencies.createTokenProvider();
@@ -62,8 +60,7 @@ export function createChatterService(
     now: dependencies.now,
     scheduler,
     logger,
-    connectionLogger,
-    auditLogger,
+    connectionLogger: logger,
     transcript: dependencies.createTranscript(),
     setTimeout: dependencies.setTimeout,
     clearTimeout: dependencies.clearTimeout,

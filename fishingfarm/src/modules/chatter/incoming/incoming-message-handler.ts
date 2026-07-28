@@ -10,17 +10,11 @@ type IncomingQueue = Pick<Queue<IncomingIrcMessageJobData>, 'add' | 'close'>;
 type Options = {
   queue: IncomingQueue;
   logger: Logger;
-  auditLogger: Logger;
   senderUsername: string;
   dedupeLimit: number;
   onInbound(): void;
   transcript: Pick<ChatTranscript, 'write'>;
 };
-
-const metadata = (client: TmiClient, event: MessageEvent): Record<string, unknown> => ({
-  direction: 'incoming', channel: event.channel.toString(), messageId: event.message.id,
-  author: event.user.login, generation: client.connectionStatus.generation,
-});
 
 export class IncomingMessageHandler {
   private readonly seenIds: BoundedIdSet;
@@ -43,9 +37,6 @@ export class IncomingMessageHandler {
     const incoming = toIncomingIrcMessage(event, this.options.senderUsername);
     if (incoming.self || (event.message.id && this.seenIds.has(event.message.id))) return;
     if (event.message.id) this.seenIds.add(event.message.id);
-    this.options.auditLogger.info('Incoming chat message received', {
-      ...metadata(client, event), text: event.message.text, stage: 'received', deliveryStatus: 'received',
-    });
     await this.enqueue(client, event, incoming);
   };
 
@@ -58,13 +49,7 @@ export class IncomingMessageHandler {
   ): Promise<void> {
     try {
       await this.options.queue.add('incoming-message', incoming);
-      this.options.auditLogger.info('Incoming chat message queued', {
-        ...metadata(client, event), stage: 'queued', deliveryStatus: 'queued',
-      });
     } catch (error) {
-      this.options.auditLogger.error('Incoming chat message queue failed', {
-        ...metadata(client, event), stage: 'queue_failed', deliveryStatus: 'failed', error,
-      });
       this.options.logger.error('Failed to enqueue incoming IRC message', { event: 'chat.enqueue_failed', error });
     }
   }

@@ -49,7 +49,7 @@ export class TwitchTokenService {
   private readonly logger: Logger;
 
   constructor(private readonly options: TwitchTokenServiceOptions) {
-    this.logger = options.logger ?? getLogger(['fishingfarm', 'auth']);
+    this.logger = options.logger ?? getLogger(['fishingfarm', 'token-manager']);
   }
 
   async getCredential(): Promise<AuthCredentialRow | null> {

@@ -23,7 +23,6 @@
     "@logtape/elysia": "2.2.4",
     "@logtape/file": "2.2.4",
     "@logtape/logtape": "2.2.4",
-    "@logtape/redaction": "2.2.4",
     "@tmi.js/chat": "github:ZuBB/chat#39d37ea",
     "bullmq": "5.77.6",
     "drizzle-orm": "1.0.0-rc.4",

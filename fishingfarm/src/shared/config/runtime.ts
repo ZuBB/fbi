@@ -1,6 +1,4 @@
 import path from 'node:path';
-import type { LogLevel } from '@logtape/logtape';
-
 import {
   readAppEnv,
   readOptionalBoolean,
@@ -11,18 +9,15 @@ import { FISHING_BOT_NAME } from '../constants/chat.js';
 import { FishingCommands } from '../protocol/commands/fishing.js';
 import { SocialCommands } from '../protocol/commands/social.js';
 import type { Commands } from '../protocol/commands/commands.js';
-import { formatLocalTimestamp } from '../utils/local-time.js';
+import { formatWarsawTimestamp } from '../utils/local-time.js';
 
 const cwd = process.cwd();
 const appEnv = readAppEnv();
 const appStateDirName = appEnv === 'production' ? 'prod' : 'local';
 const appStateDir = path.resolve(cwd, 'app-state', appStateDirName);
 const defaultDataDir = path.join(appStateDir, 'data');
-const startupTimestamp = formatLocalTimestamp();
-const defaultLogsDir = path.join(
-  appStateDir,
-  appEnv === 'production' ? `logs-${startupTimestamp}` : 'logs',
-);
+const startupTimestamp = formatWarsawTimestamp();
+const defaultLogsDir = path.join(appStateDir, 'logs');
 const queuePrefix = readOptionalString('QUEUE_PREFIX', `fbi.${appStateDirName}`);
 const sqliteFilePath = path.resolve(
   readOptionalString('SQLITE_FILE_PATH', path.join(defaultDataDir, 'fishingfarm.sqlite')),
@@ -32,16 +27,6 @@ const logsDir = path.resolve(readOptionalString('LOG_DIR', defaultLogsDir));
 
 const portOptions = { integer: true, min: 1, max: 65535 };
 const intervalOptions = { integer: true, min: 1 };
-const logLevels = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'WARNING', 'ERROR', 'FATAL'] as const;
-
-const readLogLevel = (name: string, fallback: LogLevel): LogLevel => {
-  const value = readOptionalString(name, fallback).toUpperCase();
-  if ((logLevels as readonly string[]).includes(value)) {
-    return (value === 'WARN' ? 'warning' : value.toLowerCase()) as LogLevel;
-  }
-  throw new Error(`Invalid ${name} "${value}". Expected one of: ${logLevels.join(', ')}.`);
-};
-
 const twitch = {
   senderUsername: 'gazdazubb',
   senderUserId: '1392174604',
@@ -151,14 +136,7 @@ export const runtimeConfig = {
   },
   logs: {
     dir: logsDir,
-    levels: {
-      system: readLogLevel('SYSTEM_LOG_LEVEL', 'info'),
-      network: readLogLevel('NETWORK_LOG_LEVEL', 'trace'),
-      auth: readLogLevel('AUTH_LOG_LEVEL', 'info'),
-      scheduler: readLogLevel('SCHEDULER_LOG_LEVEL', 'info'),
-      decider: readLogLevel('DECIDER_LOG_LEVEL', 'info'),
-      processor: readLogLevel('PROCESSOR_LOG_LEVEL', 'info'),
-    },
+    startedAt: startupTimestamp,
   },
   queue: {
     prefix: queuePrefix,
