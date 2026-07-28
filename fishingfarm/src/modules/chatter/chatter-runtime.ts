@@ -58,7 +58,7 @@ export class ChatterRuntime {
 
   async start(): Promise<void> {
     if (!await this.dependencies.ensureCredential()) {
-      this.dependencies.logger.error('Twitch credential is missing; chatter cannot start', { event: 'chatter.credential_missing' });
+      this.dependencies.logger.error('Twitch credential is missing; chatter cannot start');
       return;
     }
 

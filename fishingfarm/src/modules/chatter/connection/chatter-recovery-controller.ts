@@ -86,7 +86,7 @@ export class ChatterRecoveryController {
     this.clearWatchdog();
     this.options.connection.markNotJoined();
     this.options.connection.transition(RECOVERING_VALUE);
-    this.options.connectionLogger.warn('Restarting Twitch IRC client', { event: 'twitch.client_restarting', reason });
+    this.options.connectionLogger.warn('Restarting Twitch IRC client', { reason });
     this.closePreviousClient();
     const next = this.options.createClient();
     this.options.connection.setClient(next);
@@ -95,7 +95,7 @@ export class ChatterRecoveryController {
       await next.waitUntilReady();
     } catch (error) {
       if (this.options.connection.getClient() === next) this.options.connection.setClient(null);
-      this.options.connectionLogger.error('Twitch IRC client restart failed', { event: 'twitch.client_restart_failed', error });
+      this.options.connectionLogger.error(`Twitch IRC client restart failed: ${getErrorMessage(error)}`);
       this.scheduleRetry(getErrorMessage(error));
     }
   }
@@ -111,7 +111,6 @@ export class ChatterRecoveryController {
   private scheduleRetry(reason: string): void {
     if (this.options.connection.isStopping() || this.retryTimer) return;
     this.options.connectionLogger.warn('Scheduling replacement Twitch IRC client retry', {
-      event: 'twitch.client_retry_scheduled',
       reason, delayMs: this.options.restartDelayMs,
     });
     this.retryTimer = this.options.setTimeout((): void => {

@@ -124,7 +124,6 @@ describe('90 persistence: inventory goods', () => {
       {
         message: 'Skipped inventory goods snapshot without addressee',
         meta: {
-          event: 'inventory.snapshot_skipped',
           reason: 'missing_addressee',
         },
       },

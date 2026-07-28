@@ -89,7 +89,7 @@ const createUnknownGoodsRecorder = (
     first_seen_in: messageId,
     last_seen_at: observedAt,
   })));
-  logger?.warn('Recorded unknown goods catalog candidates', { event: 'goods.unknown_candidates_recorded', messageType, candidates });
+  logger?.warn('Recorded unknown goods catalog candidates', { messageType, candidates });
 };
 
 const extractSimpleMeaning = (

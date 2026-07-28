@@ -43,7 +43,6 @@ export class EventLoopDriftMonitor {
     if (driftMs < this.options.warningMs && wallGapMs < this.options.warningMs) return;
     const connection = this.options.getConnection();
     this.options.logger.warn('Runtime timer gap detected', {
-      event: 'runtime.timer_gap',
       driftMs: Math.round(driftMs), wallGapMs: Math.round(wallGapMs),
       connectionState: connection.state, generation: connection.generation,
     });

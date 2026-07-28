@@ -26,7 +26,6 @@ export type RuntimeContext = { db: AppDatabase; services: RuntimeService[] };
 export const prepareRuntimeDatabase = async (): Promise<AppDatabase> => {
   logger.info('Using sqlite db', {
     databasePath: runtimeConfig.sqlite.relpath,
-    event: 'database.selected',
   });
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
   const db = createDatabase();
@@ -40,17 +39,17 @@ export const startRuntimeService = async (
   runtimeService: RuntimeService,
 ): Promise<RuntimeService> => {
   const { name, service } = runtimeService;
-  logger.info('Starting service', { service: name, event: 'service.starting' });
+  logger.info(`Starting service: ${name}`);
   try {
     await service.start();
-    logger.info('Started service', { service: name, event: 'service.started' });
+    logger.info(`Started service: ${name}`);
     return runtimeService;
   } catch (error) {
     try {
       await service.stop();
     } catch (cleanupError) {
       logger.error('Failed to clean up service', {
-        service: name, event: 'service.cleanup_failed', error: cleanupError,
+        service: name, error: cleanupError,
       });
     }
     throw error;
@@ -63,7 +62,7 @@ const stopRuntimeServices = async (services: RuntimeService[]): Promise<void> =>
       await item.service.stop();
     } catch (error) {
       logger.error('Failed to stop service', {
-        service: item.name, event: 'service.stop_failed', error,
+        service: item.name, error,
       });
     }
   }
@@ -93,7 +92,7 @@ export const registerRuntimeShutdown = (
     if (stopping) return;
 
     stopping = true;
-    logger.info('Stopping runtime', { runtime: runtimeName, signal, event: 'runtime.stopping' });
+    logger.info('Stopping runtime', { runtime: runtimeName, signal });
     await stopRuntimeServices(context.services);
     await shutdownLogging();
     closeDatabase(context.db);

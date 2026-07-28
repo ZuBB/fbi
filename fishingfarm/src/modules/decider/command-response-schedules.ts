@@ -188,7 +188,6 @@ const applySchedulePlan = async (
   }
   options.memory.pendingKeys.set(rule.scheduleId, plan.key);
   options.logger.info('Scheduled command response message', {
-    event: 'command_response.scheduled',
     scheduleId: rule.scheduleId, command: rule.command.text,
     nextRunAt: formatLocalTimestamp(new Date(runAtMs)),
   });

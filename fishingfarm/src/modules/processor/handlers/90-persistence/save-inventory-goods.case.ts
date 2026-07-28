@@ -35,11 +35,11 @@ const parseInventorySnapshot = (
 ): InventorySnapshot | null => {
   const { addressee, meaning } = data.transformedEvent;
   if (!addressee) {
-    logger?.warn('Skipped inventory goods snapshot without addressee', { event: 'inventory.snapshot_skipped', reason: 'missing_addressee' });
+    logger?.warn('Skipped inventory goods snapshot without addressee', { reason: 'missing_addressee' });
     return null;
   }
   if (!meaning || !isInventoryState(meaning.state)) {
-    logger?.warn('Skipped inventory goods snapshot with unexpected state shape', { event: 'inventory.snapshot_skipped', reason: 'unexpected_state', addressee });
+    logger?.warn('Skipped inventory goods snapshot with unexpected state shape', { reason: 'unexpected_state', addressee });
     return null;
   }
   return {
@@ -76,7 +76,6 @@ export function createSaveInventoryGoodsHandler({
 
       if (malformedSegments.length > 0) {
         logger?.warn('Skipped malformed inventory goods segments', {
-          event: 'inventory.segments_skipped',
           addressee,
           malformedSegmentCount: malformedSegments.length,
         });
@@ -84,7 +83,6 @@ export function createSaveInventoryGoodsHandler({
 
       if (items.length === 0) {
         logger?.warn('Skipped inventory goods snapshot with no parsed items', {
-          event: 'inventory.snapshot_skipped', reason: 'no_items',
           addressee,
           malformedSegmentCount: malformedSegments.length,
         });

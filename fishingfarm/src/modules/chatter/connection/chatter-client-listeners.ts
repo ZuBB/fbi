@@ -48,7 +48,7 @@ const registerMessage = (client: TmiClient, handlers: Handlers): Disposer => {
 const registerConnect = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (): void => {
     if (handlers.connection.isActive(client)) {
-      handlers.connectionLogger.debug('Twitch IRC connected', { event: 'twitch.connected' });
+      handlers.connectionLogger.debug('Twitch IRC connected');
     }
   };
   client.on(CONNECT_VALUE, listener);
@@ -69,7 +69,7 @@ const registerStateChange = (client: TmiClient, handlers: Handlers): Disposer =>
 const registerJoin = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = ({ channel }: { channel: Channel }): void => {
     if (!handlers.connection.isActive(client)) return;
-    handlers.connectionLogger.debug('Twitch IRC joined channel', { event: 'twitch.channel_joined', channel: channel.toString() });
+    handlers.connectionLogger.debug('Twitch IRC joined channel', channel.toString());
     if (channel.login !== handlers.expectedChannelLogin) return;
     handlers.connection.markJoined(client);
     handlers.markRecoveryReady();
@@ -82,7 +82,7 @@ const registerJoin = (client: TmiClient, handlers: Handlers): Disposer => {
 const registerPart = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = ({ channel }: { channel: Channel }): void => {
     if (!handlers.connection.isActive(client)) return;
-    handlers.connectionLogger.warn('Twitch IRC left channel', { event: 'twitch.channel_left', channel: channel.toString() });
+    handlers.connectionLogger.warn('Twitch IRC left channel', channel.toString());
     if (channel.login !== handlers.expectedChannelLogin) return;
     handlers.connection.markNotJoined();
     handlers.connection.transition(JOINING_VALUE);
@@ -102,7 +102,6 @@ const registerClose = (client: TmiClient, handlers: Handlers): Disposer => {
     handlers.connection.markNotJoined();
     handlers.connection.transition(DISCONNECTED_VALUE);
     handlers.connectionLogger.warn('Twitch IRC disconnected', {
-      event: 'twitch.disconnected',
       reason: event.reason, code: event.code, wasCloseCalled: event.wasCloseCalled,
       wasClean: event.wasClean, generation: event.generation,
       transportLastInboundAt: event.lastInboundAt,
@@ -123,7 +122,7 @@ const registerReconnecting = (client: TmiClient, handlers: Handlers): Disposer =
     if (!handlers.connection.isActive(client)) return;
     handlers.connection.markNotJoined();
     handlers.connection.transition(RECOVERING_VALUE);
-    handlers.connectionLogger.warn('Twitch IRC reconnecting', { event: 'twitch.reconnecting', ...event });
+    handlers.connectionLogger.warn('Twitch IRC reconnecting', { ...event });
     handlers.armWatchdog(event.reason);
     void handlers.recover(event.reason);
   };
@@ -135,7 +134,6 @@ const registerSocketError = (client: TmiClient, handlers: Handlers): Disposer =>
   const listener = (event: Event): void => {
     if (!handlers.connection.isActive(client)) return;
     handlers.connectionLogger.error('Twitch IRC socket error', {
-      event: 'twitch.socket_error',
       ...getSocketErrorMetadata(event), generation: client.connectionStatus.generation,
       state: client.connectionStatus.state,
     });
@@ -148,7 +146,6 @@ const registerError = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (error: Error): void => {
     if (!handlers.connection.isActive(client)) return;
     handlers.connectionLogger.error('Twitch IRC client error', {
-      event: 'twitch.client_error',
       name: error.name, message: getErrorMessage(error), generation: client.connectionStatus.generation,
       state: client.connectionStatus.state, error,
     });
@@ -166,7 +163,6 @@ const registerPong = (client: TmiClient, handlers: Handlers): Disposer => {
     if (!handlers.connection.isActive(client)) return;
     handlers.connection.markPong();
     handlers.connectionLogger.trace('Twitch IRC pong', {
-      event: 'twitch.pong',
       latencyMs: client.keepalive.latencyMs,
       generation: client.connectionStatus.generation,
       lastInboundAt: client.connectionStatus.lastInboundAt,

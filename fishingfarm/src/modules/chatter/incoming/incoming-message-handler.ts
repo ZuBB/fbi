@@ -32,7 +32,6 @@ export class IncomingMessageHandler {
       this.options.transcript.write(event);
     } catch (error) {
       this.options.logger.error('Failed to append observed chat transcript', {
-        event: 'chat.transcript_write_failed',
         messageId: event.message.id,
         error,
       });
@@ -53,7 +52,7 @@ export class IncomingMessageHandler {
     try {
       await this.options.queue.add(INCOMING_MESSAGE_VALUE, incoming);
     } catch (error) {
-      this.options.logger.error('Failed to enqueue incoming IRC message', { event: 'chat.enqueue_failed', error });
+      this.options.logger.error(`Failed to enqueue incoming IRC message: ${String(error)}`);
     }
   }
 }

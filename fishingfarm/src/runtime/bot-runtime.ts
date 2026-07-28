@@ -45,5 +45,5 @@ export async function bootstrapBotRuntime(): Promise<void> {
     service: createControlService({ logger, scheduler }),
   }));
   registerRuntimeShutdown(BOT_VALUE, { db, services });
-  logger.info('Bot runtime started', { event: 'runtime.bot_started' });
+  logger.info('Bot runtime started');
 }

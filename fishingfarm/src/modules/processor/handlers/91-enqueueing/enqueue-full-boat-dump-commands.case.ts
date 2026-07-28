@@ -67,7 +67,6 @@ export function createEnqueueFullBoatDumpCommandsHandler({
       }
 
       logger?.info('Enqueued full boat dump commands', {
-        event: 'boat.dump_commands_enqueued',
         addressee: data.transformedEvent.addressee,
         boatLoad,
         messageId: data.messageId,

@@ -10,19 +10,19 @@ const logger = getLogger(['fishingfarm', 'system']);
 
 async function main(): Promise<void> {
   await initializeLogging({ serviceName: MIGRATION_VALUE });
-  logger.info('Using sqlite db', { databasePath: runtimeConfig.sqlite.relpath, event: 'database.selected' });
+  logger.info(`Using sqlite db: ${runtimeConfig.sqlite.relpath}`);
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
 
   const db = createDatabase();
   let exitCode = 0;
 
   try {
-    logger.info('Applying sqlite migrations', { event: 'database.migrations.applying' });
+    logger.info('Applying sqlite migrations');
     runDatabaseMigrations(db);
-    logger.info('Applied sqlite migrations', { event: 'database.migrations.applied' });
+    logger.info('Applied sqlite migrations');
   } catch (error) {
     exitCode = 1;
-    logger.fatal('Failed to apply sqlite migrations', { event: 'database.migrations.failed', error });
+    logger.fatal(`Failed to apply sqlite migrations: ${String(error)}`);
   } finally {
     await shutdownLogging();
     closeDatabase(db);
@@ -32,7 +32,7 @@ async function main(): Promise<void> {
 }
 
 main().catch(async (error): Promise<never> => {
-  logger.fatal('Migration bootstrap failed', { event: 'database.migrations.bootstrap_failed', error });
+  logger.fatal(`Migration bootstrap failed: ${String(error)}`);
   await shutdownLogging();
   process.exit(1);
 });

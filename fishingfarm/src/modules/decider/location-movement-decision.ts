@@ -80,7 +80,6 @@ export const syncLocationMovementDecision = async ({
     }),
   });
   logger.info('Evaluated scouted location', {
-    event: 'location.scout_evaluated',
     spotName: candidate.state.spotName,
     ...decision,
   });

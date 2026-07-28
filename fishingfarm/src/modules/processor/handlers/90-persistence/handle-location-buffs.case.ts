@@ -67,11 +67,10 @@ export function createHandleLocationBuffsPersistenceCase({
 
       if (messageType === BotsMessageType.REPOSITION) {
         buffsRepository.confirmArrival(meaning.spotName, meaning.buffs, data.occuredAt);
-        logger?.info('Confirmed location buffs', { event: 'location.buffs_confirmed', spotName: meaning.spotName, buffs: meaning.buffs });
+        logger?.info('Confirmed location buffs', { spotName: meaning.spotName, buffs: meaning.buffs });
       } else if (messageType === BotsMessageType.INTELLIGENCE_RESULT) {
         const validTill = await persistScoutCandidate(data, meaning, addressee!, statesRepository);
         logger?.info('Persisted scouted location candidate', {
-          event: 'location.scout_persisted',
           spotName: meaning.spotName,
           validTill,
         });

@@ -3,8 +3,6 @@ import { bootstrapBotRuntime } from './runtime/bot-runtime.js';
 import { initializeLogging, shutdownLogging } from './shared/index.js';
 
 const BOT_VALUE = 'bot';
-
-
 const logger = getLogger(['fishingfarm', 'system']);
 
 async function main(): Promise<void> {
@@ -13,7 +11,7 @@ async function main(): Promise<void> {
 }
 
 main().catch(async (error): Promise<never> => {
-  logger.fatal('Bot bootstrap failed', { event: 'runtime.bot_bootstrap_failed', error });
+  logger.fatal(`Bot bootstrap failed: ${String(error)}`);
   await shutdownLogging();
   process.exit(1);
 });

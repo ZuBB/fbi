@@ -31,7 +31,6 @@ export const createVerifyCurrentBuffsHandler = ({
     const actual = sortRows(buffsRepository.findPlayerProjection());
     if (JSON.stringify(expected) !== JSON.stringify(actual)) {
       logger?.error('Current buffs differ from buffs summary', {
-        event: 'buffs.projection_mismatch',
         addressee: data.transformedEvent.addressee,
         observedAt: state.observedAt,
         expected,

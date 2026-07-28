@@ -46,7 +46,6 @@ export function createRetryFishingPoliceQuestionHandler({
       if (!retry) return data;
 
       logger?.info('Retried fishing police question after waiting warning', {
-        event: 'police.question_retried',
         addressee,
         delayMs: retry.delayMs,
         jobId: retry.jobId,

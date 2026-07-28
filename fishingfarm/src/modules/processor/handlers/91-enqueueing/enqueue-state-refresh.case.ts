@@ -38,7 +38,7 @@ export const createEnqueueStateRefreshHandler = ({
       if (now - lastQueuedAt < REFRESH_DEBOUNCE_MS) return data;
       lastQueuedAt = now;
       scheduler.urgent.appendMessage(command.text);
-      logger?.info('Queued state refresh', { event: 'state.refresh_queued', commandId: command.id });
+      logger?.info(`Queued state refresh: ${command.id}`);
       return data;
     },
   };

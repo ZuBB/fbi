@@ -62,6 +62,6 @@ export const handleDeliveryError = (
   } else {
     options.scheduler.markFailed(message, errorMessage);
   }
-  options.logger.error('Failed to send scheduled outgoing message', { event: 'chat.send_failed', messageId: message.id, error });
+  options.logger.error('Failed to send scheduled outgoing message', { messageId: message.id, error });
   return connectionFailure ? DELIVERY_UNKNOWN_VALUE : FAILED_VALUE;
 };

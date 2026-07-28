@@ -141,7 +141,7 @@ export class TwitchTokenService {
     try {
       return await this.ensureFreshCredential();
     } catch (error) {
-      this.logger.error('Twitch credential refresh failed', { event: 'auth.credential_refresh_failed', error });
+      this.logger.error(`Twitch credential refresh failed: ${String(error)}`);
 
       throw error;
     }

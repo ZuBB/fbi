@@ -40,7 +40,6 @@ export class ChatterConnectionController {
     const changedAt = this.now();
     this.state = next;
     this.logger.debug('Twitch IRC application state changed', {
-      event: 'twitch.application_state_changed',
       previous, current: next, previousDurationMs: Math.max(0, changedAt - this.stateChangedAt),
       generation: this.generation, transportState: this.client?.connectionStatus.state,
       recoveryStartedAt: this.recoveryStartedAt, recoveryReason: this.recoveryReason,

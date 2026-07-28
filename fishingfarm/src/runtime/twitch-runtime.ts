@@ -39,5 +39,5 @@ export async function bootstrapTwitchRuntime(): Promise<void> {
   }));
   registerRuntimeShutdown(TWITCH_VALUE, { db, services });
 
-  logger.info('Twitch runtime started', { event: 'runtime.twitch_started' });
+  logger.info('Twitch runtime started');
 }

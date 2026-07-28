@@ -43,7 +43,6 @@ const markFailedIfExpired = async (
   if (currentTime.getTime() <= new Date(question.deadline_at).getTime()) return false;
   await dependencies.questionsRepository.markFailed(question.id, toIso(currentTime));
   dependencies.logger.warn('Marked expired fishing police question as failed', {
-    event: 'police.question_expired',
     questionId: question.id,
     deadlineAt: question.deadline_at,
   });
@@ -75,7 +74,6 @@ const deliverAnswer = async (
       answer, computedAt, status: COMPUTED_VALUE,
     });
     dependencies.logger.info('Computed fishing police answer for another player', {
-      event: 'police.answer_computed',
       addressee: question.addressee, answer, messageId: question.message_id, questionId: question.id,
     });
     return;
@@ -93,7 +91,6 @@ const deliverAnswer = async (
     });
   }
   dependencies.logger.info('Answered fishing police question attempt', {
-    event: 'police.answer_attempted',
     answer, messageId: question.message_id, questionId: question.id,
   });
 };
@@ -162,7 +159,6 @@ export const createFishingPoliceConfirmationJobHandler = (
     });
     if (!retry) return;
     dependencies.logger.info('Retried fishing police question after missing confirmation', {
-      event: 'police.answer_retried',
       delayMs: retry.delayMs, messageId: question.message_id,
       questionId: question.id, sentAt: data.sentAt,
     });

@@ -88,7 +88,6 @@ export function createEnqueueOllamaQuestionHandler({
       }
 
       logger?.info('Enqueued Ollama question', {
-        event: 'ollama.question_enqueued',
         deadlineAt,
         jobId,
         messageId: data.messageId,

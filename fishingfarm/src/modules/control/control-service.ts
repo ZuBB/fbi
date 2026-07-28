@@ -43,7 +43,7 @@ export const createControlMessageHandler = (options: {
       return;
     }
     const id = options.scheduler.urgent.prependMessageToHead(command);
-    options.logger.info('Manual chat command queued', { event: 'control.command_queued', messageId: id });
+    options.logger.info(`Manual chat command queued: ${id}`);
     socket.send({ type: BOT_LOG_VALUE, level: INFO_VALUE, message: `Queued manual command: ${command}` });
     return;
   }
@@ -75,14 +75,14 @@ const createControlApp = (options: {
       open(ws): void {
         options.sockets.add(ws as LiveSocket);
         ws.send(options.engine.currentState());
-        options.logger.info('Control websocket client connected', { event: 'control.client_connected', clients: options.sockets.size });
+        options.logger.info(`Control websocket client connected; clients: ${options.sockets.size}`);
       },
       message(ws, message: ControlCommand): void {
         handleMessage(ws as LiveSocket, message);
       },
       close(ws): void {
         options.sockets.delete(ws as LiveSocket);
-        options.logger.info('Control websocket client disconnected', { event: 'control.client_disconnected', clients: options.sockets.size });
+        options.logger.info(`Control websocket client disconnected; clients: ${options.sockets.size}`);
       },
     });
 };
@@ -103,7 +103,7 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
         const event = engine.tick();
         if (event) broadcast(event);
       }, runtimeConfig.main.tickIntervalMs);
-      logger.info('Main control service listening', { event: 'control.listening', host: runtimeConfig.host, port: runtimeConfig.main.port });
+      logger.info('Main control service listening', { host: runtimeConfig.host, port: runtimeConfig.main.port });
     },
     async stop(): Promise<void> {
       if (tickTimer) clearInterval(tickTimer);

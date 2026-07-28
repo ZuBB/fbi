@@ -35,7 +35,6 @@ export function createSaveMarketGoodsHandler({
 
       if (!isMarketGoodsAvailabilityState(meaning.state)) {
         logger?.warn('Skipped market goods snapshot with unexpected state shape', {
-          event: 'market.snapshot_skipped', reason: 'unexpected_state',
         });
         return data;
       }
@@ -44,14 +43,12 @@ export function createSaveMarketGoodsHandler({
 
       if (malformedSegments.length > 0) {
         logger?.warn('Skipped malformed market goods segments', {
-          event: 'market.segments_skipped',
           malformedSegmentCount: malformedSegments.length,
         });
       }
 
       if (items.length === 0) {
         logger?.warn('Skipped market goods snapshot with no parsed items', {
-          event: 'market.snapshot_skipped', reason: 'no_items',
           malformedSegmentCount: malformedSegments.length,
         });
         return data;

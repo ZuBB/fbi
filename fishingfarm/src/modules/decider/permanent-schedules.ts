@@ -136,7 +136,6 @@ export const schedulePermanentMessageSchedules = ({
     );
 
     logger.info('Scheduled hourly weather message', {
-      event: 'weather.scheduled',
       scheduleId: schedule.id,
       nextRunAt: formatLocalTimestamp(schedule.nextAt),
     });
@@ -168,7 +167,6 @@ export const issuePermanentCommandsDueOnStart = async ({
   });
 
   logger.info('Issued hourly weather command', {
-    event: 'weather.command_issued',
     command: commands[OthersCommands.WEATHER].text,
     hour: hourKey,
   });
@@ -181,5 +179,5 @@ export const issueBuffsCommandOnStart = async ({
 }: StartupPermanentCommandsOptions): Promise<void> => {
   const command = withCommandSendingPolicy(profileCommands[ProfileCommands.BUFFS_ALL]);
   await enqueueOutgoingMessage(command.text, { skipCommandSending: command.skipCommandSending });
-  logger.info('Issued startup buffs command', { event: 'buffs.command_issued' });
+  logger.info('Issued startup buffs command');
 };
