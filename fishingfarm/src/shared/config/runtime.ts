@@ -76,6 +76,7 @@ export const readApplySqliteMigrations = (
 
 export const runtimeConfig = {
   env: appEnv,
+  isDocker: readOptionalBoolean('RUNNING_IN_DOCKER', false),
   host: readOptionalString('APP_HOST', appEnv === 'production' ? '0.0.0.0' : '127.0.0.1'),
   listener: {
     name: 'listener',

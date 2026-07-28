@@ -31,7 +31,7 @@ describe('LogTape destinations', () => {
     const logDir = mkdtempSync(path.join(tmpdir(), 'fbi-logger-'));
     try {
       const startedAt = 'JUL28T14:32:10.123';
-      await initializeLogging({ logDir, serviceName: 'twitch', startedAt });
+      await initializeLogging({ console: false, logDir, serviceName: 'twitch', startedAt });
       const logger = getLogger(['fishingfarm', 'system']);
       logger.info('Twitch IRC connected', { channel: 'game' });
       await shutdownLogging();

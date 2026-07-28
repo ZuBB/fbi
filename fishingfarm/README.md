@@ -31,3 +31,6 @@ ${LOG_DIR}/logs-YYYY-Www-started-at-MMMDDTHH:mm:ss.sss/bot.log
 ${LOG_DIR}/logs-YYYY-Www-started-at-MMMDDTHH:mm:ss.sss/migration.log
 ${LOG_DIR}/logs-YYYY-Www-started-at-MMMDDTHH:mm:ss.sss/twitch.log
 ```
+
+When running locally in development, application logs are also mirrored to stdout. The natural
+chat transcript remains exclusive to `chat.log`. Docker runs remain file-only.

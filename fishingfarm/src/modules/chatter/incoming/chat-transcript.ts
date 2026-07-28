@@ -30,6 +30,7 @@ export class ChatTranscript {
 
   write(event: MessageEvent): void {
     const observedAt = getObservedAt(event, this.now());
+    const line = formatTranscriptLine(event, observedAt);
     const directory = path.join(
       this.directory,
       getRunLogDirectoryName(observedAt, this.startedAt),
@@ -37,7 +38,7 @@ export class ChatTranscript {
     mkdirSync(directory, { recursive: true });
     appendFileSync(
       path.join(directory, 'chat.log'),
-      formatTranscriptLine(event, observedAt),
+      line,
       { encoding: 'utf8', flag: 'a' },
     );
   }

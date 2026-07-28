@@ -3,6 +3,7 @@ import path from 'node:path';
 import { getTimeRotatingFileSink } from '@logtape/file';
 import {
   configure,
+  getAnsiColorFormatter,
   getTextFormatter,
   reset,
   type LoggerConfig,
@@ -35,6 +36,18 @@ const humanFormatter = getTextFormatter({
     `[${timestamp}] [${category}] [${level}] ${message}`,
 });
 
+const consoleFormatter = getAnsiColorFormatter({
+  timestamp: (timestamp): string => formatWarsawTimestamp(new Date(timestamp)),
+  timestampColor: 'white',
+  timestampStyle: 'dim',
+  level: displayLevel,
+  category: displayScope,
+  categoryColor: 'cyan',
+  categoryStyle: null,
+  format: ({ timestamp, level, category, message }): string =>
+    `[${timestamp}] [${category}] [${level}] ${message}`,
+});
+
 const createWeeklySink = (
   scope: string,
   startedAt: string,
@@ -53,10 +66,15 @@ const createWeeklySink = (
   });
 };
 
+const stdoutSink: Sink = (record): void => {
+  process.stdout.write(consoleFormatter(record));
+};
+
 let initialized = false;
 
 export const initializeLogging = async (
   options: {
+    console?: boolean;
     logDir?: string;
     serviceName?: 'twitch' | 'bot' | 'migration';
     startedAt?: string;
@@ -72,13 +90,19 @@ export const initializeLogging = async (
       options.logDir,
     ),
   };
+  const mirrorToConsole = options.console
+    ?? (runtimeConfig.env === 'development' && !runtimeConfig.isDocker);
+  if (mirrorToConsole) sinks.console = stdoutSink;
 
   const loggers: LoggerConfig<string, string>[] = [];
+  const applicationSinks = mirrorToConsole
+    ? ['application', 'console']
+    : ['application'];
 
   for (const scope of logScopes) {
     loggers.push({
       category: [APP_CATEGORY, scope],
-      sinks: ['application'],
+      sinks: applicationSinks,
       lowestLevel: 'info',
       parentSinks: 'override',
     });
@@ -91,7 +115,7 @@ export const initializeLogging = async (
     },
     {
       category: ['logtape', 'meta'],
-      sinks: ['application'],
+      sinks: applicationSinks,
       lowestLevel: 'warning',
       parentSinks: 'override',
     },
