@@ -13,6 +13,18 @@ import {
 import { runtimeConfig } from '../config/runtime.js';
 import { formatWarsawTimestamp, getRunLogDirectoryName } from '../utils/local-time.js';
 
+const WARNING_VALUE = 'warning';
+const WARN_VALUE = 'WARN';
+const SYSTEM_VALUE = 'system';
+const WEEKLY_VALUE = 'weekly';
+const INFO_VALUE = 'info';
+const OVERRIDE_VALUE = 'override';
+const ELYSIA_VALUE = 'elysia';
+const ERROR_VALUE = 'error';
+const LOGTAPE_VALUE = 'logtape';
+const META_VALUE = 'meta';
+
+
 export type LogScope = (typeof logScopes)[number];
 export type { Logger };
 
@@ -25,8 +37,8 @@ export const logScopes = [
 ] as const;
 
 const APP_CATEGORY = 'fishingfarm';
-const displayLevel = (level: string): string => level === 'warning' ? 'WARN' : level.toUpperCase();
-const displayScope = (category: readonly string[]): string => category[1] ?? category.at(-1) ?? 'system';
+const displayLevel = (level: string): string => level === WARNING_VALUE ? WARN_VALUE : level.toUpperCase();
+const displayScope = (category: readonly string[]): string => category[1] ?? category.at(-1) ?? SYSTEM_VALUE;
 
 const humanFormatter = getTextFormatter({
   timestamp: (timestamp): string => formatWarsawTimestamp(new Date(timestamp)),
@@ -61,7 +73,7 @@ const createWeeklySink = (
   return getTimeRotatingFileSink({
     directory: logDir,
     filename,
-    interval: 'weekly',
+    interval: WEEKLY_VALUE,
     formatter: humanFormatter,
   });
 };
@@ -103,21 +115,21 @@ export const initializeLogging = async (
     loggers.push({
       category: [APP_CATEGORY, scope],
       sinks: applicationSinks,
-      lowestLevel: 'info',
-      parentSinks: 'override',
+      lowestLevel: INFO_VALUE,
+      parentSinks: OVERRIDE_VALUE,
     });
   }
 
   loggers.push(
     {
-      category: [APP_CATEGORY, 'system', 'elysia'],
-      lowestLevel: 'error',
+      category: [APP_CATEGORY, SYSTEM_VALUE, ELYSIA_VALUE],
+      lowestLevel: ERROR_VALUE,
     },
     {
-      category: ['logtape', 'meta'],
+      category: [LOGTAPE_VALUE, META_VALUE],
       sinks: applicationSinks,
-      lowestLevel: 'warning',
-      parentSinks: 'override',
+      lowestLevel: WARNING_VALUE,
+      parentSinks: OVERRIDE_VALUE,
     },
   );
 

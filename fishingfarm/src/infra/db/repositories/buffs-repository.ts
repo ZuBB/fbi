@@ -1,4 +1,18 @@
+import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../../shared/constants/time.js';
 import { and, asc, desc, eq, gt, isNull, like, or } from 'drizzle-orm';
+
+const LOCATION_DURATION_HOURS = 2;
+const DEFAULT_LOCATION_BUFF_PERCENT = 30;
+
+
+const LOCATION_VALUE = 'location';
+const PERCENT_VALUE = 'percent';
+const COOLDOWN_VALUE = 'cooldown';
+const NONE_VALUE = 'none';
+const ENDED_VALUE = 'ended';
+const EXPIRED_VALUE = 'expired';
+const ACTIVE_VALUE = 'active';
+
 
 import type { AppDatabase } from '../client.js';
 import type { CurrentBuffRow } from '../schema.js';
@@ -11,7 +25,7 @@ import {
   type ParsedBuffEffect,
 } from '../../../shared/protocol/current-buffs.js';
 
-const LOCATION_DURATION_MS = 2 * 60 * 60 * 1000;
+const LOCATION_DURATION_MS = LOCATION_DURATION_HOURS * SECONDS_PER_MINUTE * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 type DbTransaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0];
 type DbExecutor = AppDatabase | DbTransaction;
 
@@ -34,7 +48,7 @@ export const buildPlayerBuffProjection = (
   effects: ParsedBuffEffect[],
   nowMs = Date.now(),
 ): PlayerBuffProjectionRow[] => effects.flatMap((effect): PlayerBuffProjectionRow[] => {
-  if (effect.source === 'location') return [];
+  if (effect.source === LOCATION_VALUE) return [];
   if (effect.validTill && Date.parse(effect.validTill) <= nowMs) return [];
   const count = effect.stackCount > 1 ? effect.stackCount : 1;
   const value = count > 1 ? effect.perStackValue : effect.value;
@@ -42,7 +56,7 @@ export const buildPlayerBuffProjection = (
   return Array.from({ length: count }, (_, index): PlayerBuffProjectionRow => ({
     buff_source: `${source}${count > 1 ? `:stack-${index + 1}` : ''}`,
     buff_type: effect.type,
-    buff_operation: 'percent',
+    buff_operation: PERCENT_VALUE,
     buff_value: value,
   }));
 });
@@ -105,7 +119,7 @@ export class BuffsRepository {
         tx.insert(currentBuffs).values({
           buff_source: `${prefix}${suffix}`,
           buff_type: row.type,
-          buff_operation: 'percent',
+          buff_operation: PERCENT_VALUE,
           buff_value: row.value,
         }).run();
       }
@@ -117,8 +131,8 @@ export class BuffsRepository {
       tx.delete(currentBuffs).where(eq(currentBuffs.buff_source, TWO_DAY_EVENT_BUFF_SOURCE)).run();
       if (activeCalm) {
         tx.insert(currentBuffs).values({
-          buff_source: TWO_DAY_EVENT_BUFF_SOURCE, buff_type: 'cooldown',
-          buff_operation: 'percent', buff_value: 30,
+          buff_source: TWO_DAY_EVENT_BUFF_SOURCE, buff_type: COOLDOWN_VALUE,
+          buff_operation: PERCENT_VALUE, buff_value: DEFAULT_LOCATION_BUFF_PERCENT,
         }).run();
       }
     });
@@ -127,24 +141,24 @@ export class BuffsRepository {
   getLocationState(now = new Date()): LocationState {
     const latest = this.db.select({ arrived_at: buffHistory.arrived_at }).from(buffHistory)
       .orderBy(desc(buffHistory.arrived_at), desc(buffHistory.id)).limit(1).get();
-    if (!latest) return { kind: 'none', buffs: [] };
+    if (!latest) return { kind: NONE_VALUE, buffs: [] };
 
     const rows = this.db.select().from(buffHistory).where(eq(buffHistory.arrived_at, latest.arrived_at))
       .orderBy(buffHistory.id).all();
     const buffs = rows.map((row): { type: LocationBuff["type"]; value: number; } => ({ type: row.buff_type as LocationBuff['type'], value: row.buff_value }));
     if (rows.some((row): boolean => row.ended_at !== null)) {
       this.resetCurrent();
-      return { kind: 'ended', buffs };
+      return { kind: ENDED_VALUE, buffs };
     }
 
     const expiresAt = new Date(Date.parse(latest.arrived_at) + LOCATION_DURATION_MS).toISOString();
     if (Date.parse(expiresAt) <= now.getTime()) {
       this.expireLocation(latest.arrived_at, expiresAt);
-      return { kind: 'expired', arrivedAt: latest.arrived_at, expiresAt, buffs };
+      return { kind: EXPIRED_VALUE, arrivedAt: latest.arrived_at, expiresAt, buffs };
     }
 
     this.syncCurrent(buffs);
-    return { kind: 'active', arrivedAt: latest.arrived_at, expiresAt, buffs };
+    return { kind: ACTIVE_VALUE, arrivedAt: latest.arrived_at, expiresAt, buffs };
   }
 
   confirmArrival(spotName: string, buffs: LocationBuff[], arrivedAt: string): void {
@@ -187,7 +201,7 @@ export class BuffsRepository {
     for (const buff of buffs) db.insert(currentBuffs).values({
       buff_source: LOCATION_BUFF_SOURCE,
       buff_type: buff.type,
-      buff_operation: 'percent',
+      buff_operation: PERCENT_VALUE,
       buff_value: buff.value,
     }).onConflictDoUpdate({
       target: [currentBuffs.buff_source, currentBuffs.buff_type],

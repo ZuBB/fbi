@@ -1,5 +1,8 @@
 import type { JobsOptions } from 'bullmq';
 
+const REPLACEMENT_SEPARATOR = '-';
+
+
 import type { FishingPoliceQuestionRow } from '../../infra/db/schema.js';
 import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
 import {
@@ -21,7 +24,7 @@ export type FishingPoliceQueue = {
 };
 
 export const toSafeFishingPoliceJobIdPart = (value: string): string => {
-  return value.replace(/[^A-Za-z0-9_-]/g, '-');
+  return value.replace(/[^A-Za-z0-9_-]/g, REPLACEMENT_SEPARATOR);
 };
 
 export const toFishingPoliceQuestionJobData = (

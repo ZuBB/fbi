@@ -13,6 +13,9 @@ import {
   createFishingPoliceQuestionJobHandler,
 } from './fishing-police-question-handlers.js';
 
+const SENT_AT_VALUE = 'sentAt';
+
+
 type JobLike = { data: OllamaQuestionJobData; id?: string; name: string };
 type ProcessorOptions = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
@@ -27,7 +30,7 @@ type ProcessorOptions = {
 
 const isConfirmationJobData = (
   data: OllamaQuestionJobData,
-): data is FishingPoliceConfirmationJobData => 'sentAt' in data;
+): data is FishingPoliceConfirmationJobData => SENT_AT_VALUE in data;
 
 export function createFishingPoliceQuestionProcessor({
   now = (): Date => new Date(),

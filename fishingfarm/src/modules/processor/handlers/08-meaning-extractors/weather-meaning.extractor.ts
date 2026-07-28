@@ -1,3 +1,4 @@
+import { MINUTES_PER_HOUR } from '../../../../shared/constants/time.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { StateMeaning } from '../../../../shared/protocol/chat.js';
 import type { WeatherBuffType, WeatherCondition, WeatherMeaningState } from '../../../../shared/protocol/weather.js';
@@ -19,6 +20,7 @@ const CONDITIONS_MAP: Record<string, WeatherCondition> = {
   'Сніг': 'snow',
   'Шторм': 'storm',
 };
+const MINIMUM_WEATHER_PARTS = 2;
 
 const parseDurationMinutes = (value: string | undefined): number => {
   if (!value) {
@@ -28,7 +30,7 @@ const parseDurationMinutes = (value: string | undefined): number => {
   const hours = value.match(/(\d+)г/u)?.[1];
   const minutes = value.match(/(\d+)хв/u)?.[1];
 
-  return Number(hours ?? 0) * 60 + Number(minutes ?? 0);
+  return Number(hours ?? 0) * MINUTES_PER_HOUR + Number(minutes ?? 0);
 };
 
 export const extractWeatherMeaning = (message: string): StateMeaning | null => {
@@ -39,7 +41,7 @@ export const extractWeatherMeaning = (message: string): StateMeaning | null => {
   }
 
   const parts = weatherDescription.split(' | ');
-  if (parts.length < 2) return null;
+  if (parts.length < MINIMUM_WEATHER_PARTS) return null;
 
   const weatherBriefly = parts[0].split(/\s+/u).slice(1).join(' ');
   const condition = CONDITIONS_MAP[weatherBriefly];

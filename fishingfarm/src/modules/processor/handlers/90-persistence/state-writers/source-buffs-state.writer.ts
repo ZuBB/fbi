@@ -5,6 +5,9 @@ import {
 } from '../../../../../shared/protocol/current-buffs.js';
 import type { StateWriter } from './_state-writer.interface.js';
 
+const TEMPORARY_VALUE = 'temporary';
+
+
 export const sourceBuffsStateWriter: StateWriter = {
   name: 'source-buffs-state',
   async write({ data, statesRepository }) {
@@ -20,7 +23,7 @@ export const sourceBuffsStateWriter: StateWriter = {
     }
     if (!meaning.objectType.startsWith(SOURCE_BUFFS_STATE_PREFIX)) return false;
     const state = meaning.state as SourceBuffsState;
-    if (state.mode === 'temporary') {
+    if (state.mode === TEMPORARY_VALUE) {
       await statesRepository.insertState({
         changedAt: data.occuredAt, validTill: state.validTill,
         objectType: meaning.objectType, player: null, state: JSON.stringify(state),

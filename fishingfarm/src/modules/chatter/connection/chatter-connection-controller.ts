@@ -1,6 +1,12 @@
 import type { Logger } from '../../../shared/index.js';
 import type { ChatterConnectionState, TmiClient } from '../chatter-types.js';
 
+const DISCONNECTED_VALUE = 'disconnected';
+const READY_VALUE = 'ready';
+const DEGRADED_VALUE = 'degraded';
+const STOPPING_VALUE = 'stopping';
+
+
 export type SendTarget = { client: TmiClient; generation: number };
 export type ConnectionSnapshot = {
   state: ChatterConnectionState;
@@ -13,7 +19,7 @@ export type ConnectionSnapshot = {
 
 export class ChatterConnectionController {
   private client: TmiClient | null = null;
-  private state: ChatterConnectionState = 'disconnected';
+  private state: ChatterConnectionState = DISCONNECTED_VALUE;
   private generation = 0;
   private joined = false;
   private lastInboundAt: number | null = null;
@@ -44,7 +50,7 @@ export class ChatterConnectionController {
 
   isStopping(): boolean { return this.stopping; }
   isActive(client: TmiClient): boolean { return this.client === client && !this.stopping; }
-  isReady(): boolean { return this.state === 'ready' && this.joined; }
+  isReady(): boolean { return this.state === READY_VALUE && this.joined; }
   getClient(): TmiClient | null { return this.client; }
   setClient(client: TmiClient | null): void { this.client = client; }
   setGeneration(generation: number): void { this.generation = generation; }
@@ -78,14 +84,14 @@ export class ChatterConnectionController {
     this.generation = client.connectionStatus.generation;
     this.recoveryStartedAt = null;
     this.recoveryReason = null;
-    this.transition('ready');
+    this.transition(READY_VALUE);
   }
 
   markPong(): void {
     this.lastPongAt = this.now();
-    if (this.state !== 'degraded' || !this.joined) return;
+    if (this.state !== DEGRADED_VALUE || !this.joined) return;
     this.acknowledgementFailures = 0;
-    this.transition('ready');
+    this.transition(READY_VALUE);
   }
 
   setRecovery(reason: string): void {
@@ -95,7 +101,7 @@ export class ChatterConnectionController {
 
   stop(): void {
     this.stopping = true;
-    this.transition('stopping');
+    this.transition(STOPPING_VALUE);
   }
 }
 

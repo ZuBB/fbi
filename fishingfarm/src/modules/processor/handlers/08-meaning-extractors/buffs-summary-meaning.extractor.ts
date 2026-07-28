@@ -1,3 +1,4 @@
+import { MILLISECONDS_PER_MINUTE, MINUTES_PER_HOUR } from '../../../../shared/constants/time.js';
 import {
   PLAYER_BUFFS_STATE,
   type BuffEffectType,
@@ -5,6 +6,16 @@ import {
 } from '../../../../shared/protocol/current-buffs.js';
 import type { StateMeaning } from '../../../../shared/protocol/chat.js';
 import { RECIPE_NAMES, recipeId } from '../../../../shared/protocol/recipes.js';
+
+const SPEED_POTION_VALUE_PER_STACK = 15;
+const VEGETABLE_SALAD_VALUE_PER_STACK = 12;
+
+
+const PRESTIGE_VALUE = 'prestige';
+const FIELD_SEPARATOR = '|';
+const DOUBLE_MONEY_CHANCE_VALUE = 'double-money-chance';
+const COOLDOWN_VALUE = 'cooldown';
+
 
 const TYPE_BY_TOKEN: Record<string, BuffEffectType> = {
   'улов': 'chance-to-catch',
@@ -30,7 +41,7 @@ const sourceFor = (segment: string, index: number): string => {
   for (const name of RECIPE_NAMES) {
     if (segment.includes(name)) return `consumable:${recipeId(name)}`;
   }
-  if (/^★+/u.test(segment)) return 'prestige';
+  if (/^★+/u.test(segment)) return PRESTIGE_VALUE;
   const icon = Object.keys(SOURCE_BY_ICON).find((candidate): boolean => segment.startsWith(candidate));
   return icon ? SOURCE_BY_ICON[icon] : `unknown:${index}`;
 };
@@ -38,7 +49,7 @@ const sourceFor = (segment: string, index: number): string => {
 const parseDuration = (segment: string, observedAt: string): string | null => {
   const match = segment.match(/\((?:(\d+)г)?\s*(?:(\d+)хв)?\)/u);
   if (!match) return null;
-  const durationMs = (Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0)) * 60_000;
+  const durationMs = (Number(match[1] ?? 0) * MINUTES_PER_HOUR + Number(match[2] ?? 0)) * MILLISECONDS_PER_MINUTE;
   return durationMs > 0 ? new Date(Date.parse(observedAt) + durationMs).toISOString() : null;
 };
 
@@ -51,7 +62,7 @@ export const extractBuffsSummaryMeaning = (
   if (body === message) return null;
 
   const effects: ParsedBuffEffect[] = [];
-  for (const [index, raw] of body.split('|').entries()) {
+  for (const [index, raw] of body.split(FIELD_SEPARATOR).entries()) {
     const segment = raw.trim();
     if (!segment) continue;
     const source = sourceFor(segment, index);
@@ -62,7 +73,7 @@ export const extractBuffsSummaryMeaning = (
     if (doubleMoney) {
       effects.push({
         source, sourceLabel: segment.split(/(?=[+-]?\d+%)/u)[0].trim(),
-        type: 'double-money-chance', value: Number(doubleMoney[1]),
+        type: DOUBLE_MONEY_CHANCE_VALUE, value: Number(doubleMoney[1]),
         perStackValue: Number(doubleMoney[1]), stackCount: 1, validTill,
         rawSegment: segment, usableForCooldown: false,
       });
@@ -77,13 +88,13 @@ export const extractBuffsSummaryMeaning = (
         ? ['gathering-yield', 'mining-yield']
         : TYPE_BY_TOKEN[token] ? [TYPE_BY_TOKEN[token]] : [];
       if (types.length === 0) continue;
-      const knownPerStack = source === 'consumable:speed-potion' ? 15
-        : source === 'consumable:vegetable-salad' ? 12 : value / stackCount;
+      const knownPerStack = source === 'consumable:speed-potion' ? SPEED_POTION_VALUE_PER_STACK
+        : source === 'consumable:vegetable-salad' ? VEGETABLE_SALAD_VALUE_PER_STACK : value / stackCount;
       const consistent = Number.isInteger(knownPerStack) && knownPerStack * stackCount === value;
       for (const type of types) effects.push({
           source, sourceLabel: segment.split(/(?=[+-]?\d+%)/u)[0].trim(), type, value,
           perStackValue: knownPerStack, stackCount, validTill, rawSegment: segment,
-          usableForCooldown: type !== 'cooldown' || stackCount === 1 || consistent,
+          usableForCooldown: type !== COOLDOWN_VALUE || stackCount === 1 || consistent,
         });
     }
   }

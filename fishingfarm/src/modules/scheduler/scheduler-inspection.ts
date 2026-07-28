@@ -1,5 +1,13 @@
 import { asc, eq } from 'drizzle-orm';
 
+const ORDINAL_VALUE = 'ordinal';
+const EMERGENCY_VALUE = 'emergency';
+const TIMED_VALUE = 'timed';
+const NOT_DUE_VALUE = 'not-due';
+const URGENT_PRECEDENCE_VALUE = 'urgent-precedence';
+const TIMED_PRECEDENCE_VALUE = 'timed-precedence';
+
+
 import { scheduledActions } from '../../infra/db/schema.js';
 import type { MessageScheduler } from './message-scheduler.js';
 import type {
@@ -17,12 +25,12 @@ const inspectLane = (
   backend: lane,
   message: row.message,
   position: index,
-  priority: lane === 'ordinal' ? row.priority : undefined,
+  priority: lane === ORDINAL_VALUE ? row.priority : undefined,
   scheduledAt: row.available_at ? new Date(row.available_at) : undefined,
   eligibleAt: row.available_at ? new Date(row.available_at) : undefined,
   originOccurrenceId: row.origin_occurrence_id ?? undefined,
   originSeriesId: row.origin_series_id ?? undefined,
-  blockedBy: lane !== 'emergency' && paused.length > 0
+  blockedBy: lane !== EMERGENCY_VALUE && paused.length > 0
     ? paused.map((item): string => `pause:${item.reason}`)
     : [],
 }));
@@ -40,7 +48,7 @@ export const createSchedulerInspection = (scheduler: MessageScheduler): Schedule
       .all()
       .map((row, index): SchedulerInspectionEntry => ({
         id: row.id,
-        backend: 'timed',
+        backend: TIMED_VALUE,
         message: row.message,
         position: index,
         scheduledAt: new Date(row.next_run_at),
@@ -48,16 +56,16 @@ export const createSchedulerInspection = (scheduler: MessageScheduler): Schedule
         originSeriesId: row.id,
         blockedBy: [
           ...(paused.length > 0 ? paused.map((item): string => `pause:${item.reason}`) : []),
-          ...(Date.parse(row.next_run_at) > scheduler.nowMs() ? ['not-due'] : []),
-          ...(urgent.length > 0 ? ['urgent-precedence'] : []),
+          ...(Date.parse(row.next_run_at) > scheduler.nowMs() ? [NOT_DUE_VALUE] : []),
+          ...(urgent.length > 0 ? [URGENT_PRECEDENCE_VALUE] : []),
         ],
       })),
   ];
   const ordinal = inspectLane(scheduler, 'ordinal', paused);
   if (urgent.length > 0 || timed.length > 0) {
     for (const entry of ordinal) {
-      if (urgent.length > 0) entry.blockedBy.push('urgent-precedence');
-      else entry.blockedBy.push('timed-precedence');
+      if (urgent.length > 0) entry.blockedBy.push(URGENT_PRECEDENCE_VALUE);
+      else entry.blockedBy.push(TIMED_PRECEDENCE_VALUE);
     }
   }
   const remainingMs = scheduler.millisecondsUntilNextAttempt();

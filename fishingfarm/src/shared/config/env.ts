@@ -1,3 +1,12 @@
+const TEXT_1_VALUE = '1';
+const TRUE_VALUE = 'true';
+const YES_VALUE = 'yes';
+const ON_VALUE = 'on';
+const TEXT_0_VALUE = '0';
+const FALSE_VALUE = 'false';
+const NO_VALUE = 'no';
+const OFF_VALUE = 'off';
+
 const appEnvs = ['development', 'production'] as const;
 
 export type AppEnv = (typeof appEnvs)[number];
@@ -39,11 +48,11 @@ export function readOptionalBoolean(
     return fallback;
   }
 
-  if (['1', 'true', 'yes', 'on'].includes(rawValue)) {
+  if ([TEXT_1_VALUE, TRUE_VALUE, YES_VALUE, ON_VALUE].includes(rawValue)) {
     return true;
   }
 
-  if (['0', 'false', 'no', 'off'].includes(rawValue)) {
+  if ([TEXT_0_VALUE, FALSE_VALUE, NO_VALUE, OFF_VALUE].includes(rawValue)) {
     return false;
   }
 

@@ -1,5 +1,14 @@
 import { MEAL_IDS, POTION_IDS } from './recipes.js';
 
+const CONSUMABLE_VALUE = 'consumable:';
+const ROD_VALUE = 'rod';
+const EQUIPMENT_ROD_VALUE = 'equipment:rod';
+const PRESTIGE_VALUE = 'prestige';
+const PROFILE_PRESTIGE_VALUE = 'profile:prestige';
+const REPLACE_VALUE = 'replace';
+const TEMPORARY_VALUE = 'temporary';
+
+
 export const PLAYER_BUFFS_STATE = 'player-buffs' as const;
 export const TWO_DAY_EVENT_STATE = 'two-day-event' as const;
 export const PLAYER_PROFILE_STATE = 'player-profile' as const;
@@ -9,14 +18,14 @@ export const SOURCE_BUFFS_STATE_PREFIX = 'source-buffs:' as const;
 export type BuffOperation = 'percent' | 'multiply';
 
 export const playerBuffSource = (source: string): string => {
-  if (source.startsWith('consumable:')) {
+  if (source.startsWith(CONSUMABLE_VALUE)) {
     const recipe = source.slice('consumable:'.length);
     if (Object.values(MEAL_IDS).includes(recipe)) return `recipes:meal:${recipe}`;
     if (Object.values(POTION_IDS).includes(recipe)) return `recipes:potion:${recipe}`;
     return `recipes:unknown:${recipe}`;
   }
-  if (source === 'rod') return 'equipment:rod';
-  if (source === 'prestige') return 'profile:prestige';
+  if (source === ROD_VALUE) return EQUIPMENT_ROD_VALUE;
+  if (source === PRESTIGE_VALUE) return PROFILE_PRESTIGE_VALUE;
   return source;
 };
 
@@ -110,7 +119,7 @@ export const isTwoDayEventState = (value: unknown): value is TwoDayEventState =>
 export const isSourceBuffsState = (value: unknown): value is SourceBuffsState => {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<SourceBuffsState>;
-  return (candidate.mode === 'replace' || candidate.mode === 'temporary') &&
+  return (candidate.mode === REPLACE_VALUE || candidate.mode === TEMPORARY_VALUE) &&
     typeof candidate.source === 'string' &&
     typeof candidate.observedAt === 'string' &&
     (candidate.validTill === null || typeof candidate.validTill === 'string') &&

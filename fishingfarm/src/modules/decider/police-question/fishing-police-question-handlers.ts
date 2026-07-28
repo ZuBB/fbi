@@ -14,6 +14,13 @@ import { rejectAttemptAndEnqueueFishingPoliceRetry } from '../../fishing-police/
 import type { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
 import type { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
 
+const COMPUTED_VALUE = 'computed';
+const QUEUED_VALUE = 'queued';
+const SENT_VALUE = 'sent';
+const PENDING_VALUE = 'pending';
+const REJECTED_VALUE = 'rejected';
+
+
 type HandlerDependencies = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
   deterministicAnswerService?: Pick<FishingPoliceDeterministicAnswerService, 'answer'>;
@@ -65,7 +72,7 @@ const deliverAnswer = async (
   const computedAt = toIso(dependencies.now());
   if (question.addressee !== ownAddressee) {
     await dependencies.questionsRepository.appendAnswerAttempt(question.id, {
-      answer, computedAt, status: 'computed',
+      answer, computedAt, status: COMPUTED_VALUE,
     });
     dependencies.logger.info('Computed fishing police answer for another player', {
       event: 'police.answer_computed',
@@ -77,7 +84,7 @@ const deliverAnswer = async (
   const sentAt = outgoingMessageId ? undefined : toIso(dependencies.now());
   await dependencies.questionsRepository.appendAnswerAttempt(question.id, {
     answer, computedAt, outgoingMessageId: outgoingMessageId ?? undefined,
-    sentAt, status: outgoingMessageId ? 'queued' : 'sent',
+    sentAt, status: outgoingMessageId ? QUEUED_VALUE : SENT_VALUE,
   });
   if (!outgoingMessageId && sentAt) {
     await enqueueFishingPoliceConfirmation(dependencies.queue, {
@@ -98,7 +105,7 @@ const waitUntilDeliverable = async (
   if (question.addressee !== ownAddressee) return question;
   await dependencies.delayAnswer();
   const current = await dependencies.questionsRepository.findQuestionById(question.id);
-  if (!current || current.status !== 'pending') return null;
+  if (!current || current.status !== PENDING_VALUE) return null;
   if (await markFailedIfExpired(current, dependencies)) return null;
   return current;
 };
@@ -122,11 +129,11 @@ export const createFishingPoliceQuestionJobHandler = (
 ): ((data: FishingPoliceQuestionJobData) => Promise<void>) => {
   return async (data): Promise<void> => {
     const question = await loadQuestion(data, dependencies.questionsRepository);
-    if (!question || question.status !== 'pending') return;
+    if (!question || question.status !== PENDING_VALUE) return;
     if (await markFailedIfExpired(question, dependencies)) return;
     const rejectedAnswers = dependencies.questionsRepository
       .parseAnswers(question)
-      .filter((answer): boolean => answer.status === 'rejected')
+      .filter((answer): boolean => answer.status === REJECTED_VALUE)
       .map((answer): string => answer.answer);
     const answer = await resolveQuestionAnswer(question.question, rejectedAnswers, dependencies);
     if (rejectedAnswers.includes(answer)) {
@@ -143,7 +150,7 @@ export const createFishingPoliceConfirmationJobHandler = (
 ): ((data: FishingPoliceConfirmationJobData) => Promise<void>) => {
   return async (data): Promise<void> => {
     const question = await dependencies.questionsRepository.findQuestionById(data.questionId);
-    if (!question || question.status !== 'pending') return;
+    if (!question || question.status !== PENDING_VALUE) return;
     if (await markFailedIfExpired(question, dependencies)) return;
     const retry = await rejectAttemptAndEnqueueFishingPoliceRetry({
       jobIdSuffix: `retry-${question.id}-${toIso(dependencies.now())}`,

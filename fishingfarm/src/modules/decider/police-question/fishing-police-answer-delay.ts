@@ -1,6 +1,13 @@
+import { MILLISECONDS_PER_SECOND } from '../../../shared/constants/time.js';
+
+const RANDOM_DELAY_RANGE_SECONDS = 4;
+const MINIMUM_DELAY_SECONDS = 2;
+
 export const getFishingPoliceAnswerDelayMs = (
   random: () => number = Math.random,
-): number => (Math.floor(random() * 4) + 2) * 1_000;
+): number =>
+  (Math.floor(random() * RANDOM_DELAY_RANGE_SECONDS) + MINIMUM_DELAY_SECONDS) *
+  MILLISECONDS_PER_SECOND;
 
 export const delayFishingPoliceAnswer = (
   random: () => number = Math.random,

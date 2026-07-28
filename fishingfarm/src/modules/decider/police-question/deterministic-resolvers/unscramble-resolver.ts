@@ -1,12 +1,15 @@
 import type { FishingPoliceResolver } from './types.js';
 
+const UK_UA_VALUE = 'uk-UA';
+
+
 const QUOTED_WORD_REGEX = /«([^»]+)»/u;
 const WORDS = [
   'щука', 'вудка', 'сазан', 'човен', 'лящ', 'окунь', 'форель', 'карась', 'налим',
   'рибак', 'якір', 'краб', 'краби', 'сом', 'вугор', 'судак', 'бичок', 'осетер', 'whale',
 ];
 const sortedLetters = (value: string): string => {
-  return Array.from(value.toLocaleLowerCase('uk-UA')).toSorted().join('');
+  return Array.from(value.toLocaleLowerCase(UK_UA_VALUE)).toSorted().join('');
 };
 
 export const unscrambleResolver: FishingPoliceResolver = {

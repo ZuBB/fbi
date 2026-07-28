@@ -2,6 +2,9 @@ import type { StateMeaning } from '../../../../shared/protocol/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { LocationBuff, LocationBuffMeaningState, LocationBuffType } from '../../../../shared/protocol/location-buffs.js';
 
+const TEXT__VALUE = ',';
+
+
 const LABELS: Record<string, LocationBuffType> = {
   'рідкісність': 'rareness',
   'кулдаун': 'cooldown',
@@ -15,7 +18,7 @@ const SEED_REGEX = /(Насіння\s+[\p{L}'’]+)/u;
 const parseBuffs = (raw: string): LocationBuff[] | null => {
   const buffs: LocationBuff[] = [];
 
-  for (const part of raw.split(',')) {
+  for (const part of raw.split(TEXT__VALUE)) {
     const match = part.trim().match(BUFF_REGEX);
     if (!match) return null;
 

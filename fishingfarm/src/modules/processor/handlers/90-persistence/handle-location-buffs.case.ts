@@ -1,3 +1,4 @@
+import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../../../shared/constants/time.js';
 import type { BuffsRepository, StatesRepository } from '../../../../infra/db/index.js';
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
@@ -9,7 +10,13 @@ import {
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
-const SCOUT_CANDIDATE_TTL_MS = 3 * 60 * 1000;
+const SCOUT_CANDIDATE_TTL_MINUTES = 3;
+
+
+const PERSIST_LOCATION_BUFFS_VALUE = 'persist-location-buffs';
+
+
+const SCOUT_CANDIDATE_TTL_MS = SCOUT_CANDIDATE_TTL_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 
 const isConfiguredPlayer = (addressee: string | null): boolean =>
   addressee?.toLowerCase() === `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
@@ -44,7 +51,7 @@ export function createHandleLocationBuffsPersistenceCase({
   statesRepository: StatesRepository;
 }): MessageHandler {
   return {
-    name: 'persist-location-buffs',
+    name: PERSIST_LOCATION_BUFFS_VALUE,
     async handle(data): Promise<MessageHandlerResult> {
       const { messageType, addressee } = data.transformedEvent;
       if (!isConfiguredPlayer(addressee)) return data;

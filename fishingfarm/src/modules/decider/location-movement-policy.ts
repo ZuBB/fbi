@@ -1,11 +1,25 @@
+import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import type { LocationBuff } from '../../shared/protocol/location-buffs.js';
 import type { LocationState } from '../../infra/db/repositories/buffs-repository.js';
 
-const NEAR_EXPIRY_MS = 10 * 60 * 1000;
+const NEAR_EXPIRY_MINUTES = 10;
+const COOLDOWN_SCORE_WEIGHT = 0.6;
+const MONEY_SCORE_WEIGHT = 0.2;
+
+
+const NONE_VALUE = 'none';
+const NO_LOCATION_HISTORY_VALUE = 'no-location-history';
+const ENDED_VALUE = 'ended';
+const EXPIRED_VALUE = 'expired';
+const PREVIOUS_LOCATION_EXPIRED_VALUE = 'previous-location-expired';
+const CURRENT_LOCATION_NEAR_EXPIRY_VALUE = 'current-location-near-expiry';
+
+
+const NEAR_EXPIRY_MS = NEAR_EXPIRY_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 const WEIGHTS: Record<LocationBuff['type'], number> = {
   rareness: 1,
-  cooldown: 0.6,
-  money: 0.2,
+  cooldown: COOLDOWN_SCORE_WEIGHT,
+  money: MONEY_SCORE_WEIGHT,
 };
 
 export type LocationMovementReason =
@@ -29,16 +43,16 @@ export const decideLocationMovement = (
   candidate: LocationBuff[],
   now = new Date(),
 ): LocationMovementDecision => {
-  if (current.kind === 'none') {
-    return { shouldMove: true, reason: 'no-location-history' };
+  if (current.kind === NONE_VALUE) {
+    return { shouldMove: true, reason: NO_LOCATION_HISTORY_VALUE };
   }
 
-  if (current.kind === 'ended' || current.kind === 'expired') {
-    return { shouldMove: true, reason: 'previous-location-expired' };
+  if (current.kind === ENDED_VALUE || current.kind === EXPIRED_VALUE) {
+    return { shouldMove: true, reason: PREVIOUS_LOCATION_EXPIRED_VALUE };
   }
 
   if (Date.parse(current.expiresAt) - now.getTime() <= NEAR_EXPIRY_MS) {
-    return { shouldMove: true, reason: 'current-location-near-expiry' };
+    return { shouldMove: true, reason: CURRENT_LOCATION_NEAR_EXPIRY_VALUE };
   }
 
   const shouldMove = scoreLocationBuffs(candidate) >= scoreLocationBuffs(current.buffs);

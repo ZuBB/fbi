@@ -7,6 +7,9 @@ import {
 import { buildPlayerBuffProjection } from '../../../../infra/db/repositories/buffs-repository.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
+const VERIFY_CURRENT_BUFFS_VALUE = 'verify-current-buffs';
+
+
 const sortRows = (rows: PlayerBuffProjectionRow[]): PlayerBuffProjectionRow[] => rows.toSorted(
   (left, right): number => JSON.stringify(left).localeCompare(JSON.stringify(right)),
 );
@@ -18,7 +21,7 @@ export const createVerifyCurrentBuffsHandler = ({
   buffsRepository: BuffsRepository;
   logger?: Logger;
 }): MessageHandler => ({
-  name: 'verify-current-buffs',
+  name: VERIFY_CURRENT_BUFFS_VALUE,
   handle(data): MessageHandlerResult {
     const meaning = data.transformedEvent.meaning;
     if (meaning?.objectType !== PLAYER_BUFFS_STATE) return data;

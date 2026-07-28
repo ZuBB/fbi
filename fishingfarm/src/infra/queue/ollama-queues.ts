@@ -3,14 +3,18 @@ import { Queue, Worker, type ConnectionOptions, type JobsOptions } from 'bullmq'
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import type { OllamaQuestionJobData } from '../../shared/protocol/fishing-police-challenge.js';
 
+const DEFAULT_JOB_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 15_000;
+const RETAINED_JOB_COUNT = 100;
+
 const defaultJobOptions: JobsOptions = {
-  attempts: 3,
+  attempts: DEFAULT_JOB_ATTEMPTS,
   backoff: {
     type: 'fixed',
-    delay: 15_000,
+    delay: RETRY_DELAY_MS,
   },
-  removeOnComplete: 100,
-  removeOnFail: 100,
+  removeOnComplete: RETAINED_JOB_COUNT,
+  removeOnFail: RETAINED_JOB_COUNT,
 };
 
 const connection: ConnectionOptions = {

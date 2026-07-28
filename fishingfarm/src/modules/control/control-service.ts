@@ -1,6 +1,17 @@
 import { Elysia, t } from 'elysia';
 import { elysiaLogger } from '@logtape/elysia';
 
+const CHAT_COMMAND_VALUE = 'chat.command';
+const BOT_LOG_VALUE = 'bot.log';
+const WARN_VALUE = 'warn';
+const IGNORED_EMPTY_MANUAL_COMMAND_VALUE = 'Ignored empty manual command';
+const INFO_VALUE = 'info';
+const FISHINGFARM_VALUE = 'fishingfarm';
+const SYSTEM_VALUE = 'system';
+const ELYSIA_VALUE = 'elysia';
+const HEALTH_VALUE = '/health';
+
+
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import type { ControlCommand, ControlEvent } from '../../shared/protocol/control.js';
 import type { Logger } from '../../shared/services/logger.js';
@@ -25,15 +36,15 @@ export const createControlMessageHandler = (options: {
   logger: Logger;
   scheduler: MessageScheduler;
 }) => (socket: LiveSocket, message: ControlCommand): void => {
-  if (message.type === 'chat.command') {
+  if (message.type === CHAT_COMMAND_VALUE) {
     const command = message.command?.trim();
     if (!command) {
-      socket.send({ type: 'bot.log', level: 'warn', message: 'Ignored empty manual command' });
+      socket.send({ type: BOT_LOG_VALUE, level: WARN_VALUE, message: IGNORED_EMPTY_MANUAL_COMMAND_VALUE });
       return;
     }
     const id = options.scheduler.urgent.prependMessageToHead(command);
     options.logger.info('Manual chat command queued', { event: 'control.command_queued', messageId: id });
-    socket.send({ type: 'bot.log', level: 'info', message: `Queued manual command: ${command}` });
+    socket.send({ type: BOT_LOG_VALUE, level: INFO_VALUE, message: `Queued manual command: ${command}` });
     return;
   }
   for (const event of options.engine.applyCommand(message)) options.broadcast(event);
@@ -50,10 +61,10 @@ const createControlApp = (options: {
   const handleMessage = createControlMessageHandler(options);
   return new Elysia()
     .use(elysiaLogger({
-      category: ['fishingfarm', 'system', 'elysia'],
+      category: [FISHINGFARM_VALUE, SYSTEM_VALUE, ELYSIA_VALUE],
       context: false,
     }))
-    .get('/health', (): { ok: boolean; service: string } => ({
+    .get(HEALTH_VALUE, (): { ok: boolean; service: string } => ({
       ok: true, service: runtimeConfig.main.name,
     }))
     .ws(runtimeConfig.main.websocketPath, {

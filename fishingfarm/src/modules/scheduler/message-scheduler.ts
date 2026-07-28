@@ -1,3 +1,33 @@
+import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
+
+const DEFAULT_PROCESSING_BATCH_SIZE = 100;
+const MAXIMUM_DELIVERY_ATTEMPTS = 3;
+const SECOND_RETRY_DELAY_MS = 2_000;
+
+const TAIL_VALUE = 'tail';
+const SKIPPED_VALUE = 'skipped';
+const REMOVED_VALUE = 'removed';
+const CONFLICT_VALUE = 'conflict';
+const PAUSE_DEADLINE_VALUE = 'Pause deadline';
+const PENDING_VALUE = 'pending';
+const SENDING_VALUE = 'sending';
+const REJECTED_VALUE = 'rejected';
+const CONSECUTIVE_DUPLICATE_VALUE = 'consecutive_duplicate';
+const LAST_ATTEMPT_AT_VALUE = 'last_attempt_at';
+const CLAIMED_VALUE = 'claimed';
+const SENT_VALUE = 'sent';
+const FAILED_VALUE = 'failed';
+const DELIVERY_UNKNOWN_VALUE = 'delivery_unknown';
+const RELEASED_VALUE = 'released';
+const EMERGENCY_VALUE = 'emergency';
+const URGENT_VALUE = 'urgent';
+const ORDINAL_VALUE = 'ordinal';
+const OMIT_STALE_VALUE = 'omit-stale';
+const TIMED_VALUE = 'timed';
+const ONCE_VALUE = 'once';
+const COMPLETED_VALUE = 'completed';
+const ACTIVE_VALUE = 'active';
+
 // oxlint-disable max-lines -- orchestration façade; queue and inspection concerns live separately
 import {
   and, asc, desc, eq, isNull, lte, max, min, or, sql,
@@ -81,7 +111,7 @@ export class MessageScheduler {
     input: SchedulerMessageInput,
     lane: OutgoingCommandLane,
     priority = DEFAULT_PRIORITY,
-    position: 'head' | 'tail' = 'tail',
+    position: 'head' | 'tail' = TAIL_VALUE,
   ): string {
     const message = resolveMessage(input);
     const bounds = this.db.select({
@@ -105,7 +135,7 @@ export class MessageScheduler {
     }).returning({ id: outgoingCommands.id }).get();
     if (!result) throw new Error('Failed to persist outgoing command.');
     if (message.skipCommandSending) {
-      this.recordAttempt(result.id, 0, 'skipped');
+      this.recordAttempt(result.id, 0, SKIPPED_VALUE);
     }
     this.notifyChange();
     return commandId(result.id);
@@ -121,7 +151,7 @@ export class MessageScheduler {
         eq(outgoingCommands.status, 'pending'),
       )).run();
       this.notifyChange();
-      return result.changes > 0 ? 'removed' : 'conflict';
+      return result.changes > 0 ? REMOVED_VALUE : CONFLICT_VALUE;
     }
     return this.timed.remove(id);
   }
@@ -131,7 +161,7 @@ export class MessageScheduler {
   }
 
   async pauseUntil(reason: string, until: Date): Promise<void> {
-    validateDate(until, 'Pause deadline');
+    validateDate(until, PAUSE_DEADLINE_VALUE);
     this.setPause(reason, until.toISOString());
   }
 
@@ -151,12 +181,12 @@ export class MessageScheduler {
 
   recoverClaims(): void {
     this.db.update(outgoingCommands).set({
-      status: 'pending',
+      status: PENDING_VALUE,
       updated_at: sql`CURRENT_TIMESTAMP`,
-    }).where(eq(outgoingCommands.status, 'sending')).run();
+    }).where(eq(outgoingCommands.status, SENDING_VALUE)).run();
   }
 
-  materializeDueActions(limit = 100): number {
+  materializeDueActions(limit = DEFAULT_PROCESSING_BATCH_SIZE): number {
     const now = this.nowMs();
     let materialized = 0;
     while (materialized < limit) {
@@ -183,8 +213,8 @@ export class MessageScheduler {
       if (!candidate) continue;
       if (this.isConsecutiveDuplicate(candidate.message)) {
         this.db.update(outgoingCommands).set({
-          status: 'rejected',
-          rejection_reason: 'consecutive_duplicate',
+          status: REJECTED_VALUE,
+          rejection_reason: CONSECUTIVE_DUPLICATE_VALUE,
           updated_at: sql`CURRENT_TIMESTAMP`,
         }).where(eq(outgoingCommands.id, candidate.id)).run();
         continue;
@@ -200,8 +230,8 @@ export class MessageScheduler {
         eq(outgoingCommands.status, 'pending'),
       )).run();
       if (result.changes === 0) continue;
-      this.setState('last_attempt_at', toIso(this.nowMs()));
-      this.recordAttempt(candidate.id, attempt, 'claimed');
+      this.setState(LAST_ATTEMPT_AT_VALUE, toIso(this.nowMs()));
+      this.recordAttempt(candidate.id, attempt, CLAIMED_VALUE);
       return this.toClaimed(candidate, attempt);
     }
     return null;
@@ -230,25 +260,25 @@ export class MessageScheduler {
     if (!id) return;
     const now = toIso(this.nowMs());
     this.db.update(outgoingCommands).set({
-      status: 'sent', sent_at: now, last_error: null, updated_at: sql`CURRENT_TIMESTAMP`,
+      status: SENT_VALUE, sent_at: now, last_error: null, updated_at: sql`CURRENT_TIMESTAMP`,
     }).where(eq(outgoingCommands.id, id)).run();
-    this.recordAttempt(id, message.attemptCount, 'sent');
+    this.recordAttempt(id, message.attemptCount, SENT_VALUE);
     this.notifyChange();
   }
 
   markFailed(message: ClaimedSchedulerMessage, error: string): void {
     const id = this.resolveCommandId(message.id);
     if (!id) return;
-    const terminal = message.attemptCount >= 3;
+    const terminal = message.attemptCount >= MAXIMUM_DELIVERY_ATTEMPTS;
     this.db.update(outgoingCommands).set({
-      status: terminal ? 'failed' : 'pending',
+      status: terminal ? FAILED_VALUE : PENDING_VALUE,
       last_error: error,
       next_attempt_at: terminal
         ? null
-        : toIso(this.nowMs() + (message.attemptCount === 1 ? 1_000 : 2_000)),
+        : toIso(this.nowMs() + (message.attemptCount === 1 ? MILLISECONDS_PER_SECOND : SECOND_RETRY_DELAY_MS)),
       updated_at: sql`CURRENT_TIMESTAMP`,
     }).where(eq(outgoingCommands.id, id)).run();
-    this.recordAttempt(id, message.attemptCount, 'failed', error);
+    this.recordAttempt(id, message.attemptCount, FAILED_VALUE, error);
     this.notifyChange();
   }
 
@@ -256,12 +286,12 @@ export class MessageScheduler {
     const id = this.resolveCommandId(message.id);
     if (!id) return;
     this.db.update(outgoingCommands).set({
-      status: 'delivery_unknown', last_error: error, updated_at: sql`CURRENT_TIMESTAMP`,
+      status: DELIVERY_UNKNOWN_VALUE, last_error: error, updated_at: sql`CURRENT_TIMESTAMP`,
     }).where(and(
       eq(outgoingCommands.id, id),
-      eq(outgoingCommands.status, 'sending'),
+      eq(outgoingCommands.status, SENDING_VALUE),
     )).run();
-    this.recordAttempt(id, message.attemptCount, 'delivery_unknown', error);
+    this.recordAttempt(id, message.attemptCount, DELIVERY_UNKNOWN_VALUE, error);
     this.notifyChange();
   }
 
@@ -269,16 +299,16 @@ export class MessageScheduler {
     const id = this.resolveCommandId(message.id);
     if (!id) return;
     this.db.update(outgoingCommands).set({
-      status: 'pending',
+      status: PENDING_VALUE,
       attempt_count: sql`max(0, ${outgoingCommands.attempt_count} - 1)`,
       last_error: reason,
       next_attempt_at: null,
       updated_at: sql`CURRENT_TIMESTAMP`,
     }).where(and(
       eq(outgoingCommands.id, id),
-      eq(outgoingCommands.status, 'sending'),
+      eq(outgoingCommands.status, SENDING_VALUE),
     )).run();
-    this.recordAttempt(id, message.attemptCount, 'released', reason);
+    this.recordAttempt(id, message.attemptCount, RELEASED_VALUE, reason);
     this.notifyChange();
   }
 
@@ -296,7 +326,7 @@ export class MessageScheduler {
     return result.changes > 0;
   }
 
-  processSentOutcomes(limit = 100): number {
+  processSentOutcomes(limit = DEFAULT_PROCESSING_BATCH_SIZE): number {
     const rows = this.db.select().from(outgoingCommands).where(and(
       eq(outgoingCommands.status, 'sent'),
       isNull(outgoingCommands.bot_processed_at),
@@ -323,10 +353,10 @@ export class MessageScheduler {
     paused: PauseState[];
   } {
     return {
-      emergency: this.listLane('emergency'),
-      urgent: this.listLane('urgent'),
+      emergency: this.listLane(EMERGENCY_VALUE),
+      urgent: this.listLane(URGENT_VALUE),
       timed: this.timed.list(),
-      ordinal: this.listLane('ordinal'),
+      ordinal: this.listLane(ORDINAL_VALUE),
       paused: this.getPauseState(),
     };
   }
@@ -356,32 +386,32 @@ export class MessageScheduler {
     const occurrenceId = `occ:${action.id}:${scheduledAt}`;
     const stale = scheduledAt < now - RECONSIDERATION_HORIZON_MS;
     this.db.transaction((tx): void => {
-      if (!(stale && action.missed_policy === 'omit-stale')) {
+      if (!(stale && action.missed_policy === OMIT_STALE_VALUE)) {
         tx.insert(outgoingCommands).values({
           channel: action.channel,
           message: action.message,
           skip_command_sending: action.skip_command_sending,
-          lane: 'timed',
+          lane: TIMED_VALUE,
           priority: DEFAULT_PRIORITY,
           queue_position: scheduledAt,
           available_at: action.next_run_at,
           origin_occurrence_id: occurrenceId,
           origin_series_id: action.id,
-          status: action.skip_command_sending === 1 ? 'skipped' : 'pending',
+          status: action.skip_command_sending === 1 ? SKIPPED_VALUE : PENDING_VALUE,
         }).onConflictDoNothing().run();
       }
-      if (action.schedule_type === 'once' || action.every_seconds === null) {
+      if (action.schedule_type === ONCE_VALUE || action.every_seconds === null) {
         tx.update(scheduledActions).set({
-          status: 'completed', updated_at: sql`CURRENT_TIMESTAMP`,
+          status: COMPLETED_VALUE, updated_at: sql`CURRENT_TIMESTAMP`,
         }).where(and(
           eq(scheduledActions.id, action.id),
           eq(scheduledActions.next_run_at, action.next_run_at),
         )).run();
       } else {
-        const next = scheduledAt + action.every_seconds * 1_000;
+        const next = scheduledAt + action.every_seconds * MILLISECONDS_PER_SECOND;
         tx.update(scheduledActions).set({
           next_run_at: toIso(next),
-          status: action.end_at && next > Date.parse(action.end_at) ? 'completed' : 'active',
+          status: action.end_at && next > Date.parse(action.end_at) ? COMPLETED_VALUE : ACTIVE_VALUE,
           updated_at: sql`CURRENT_TIMESTAMP`,
         }).where(and(
           eq(scheduledActions.id, action.id),
@@ -450,7 +480,7 @@ export class MessageScheduler {
   listLane(lane: OutgoingCommandLane): OutgoingCommandRow[] {
     return this.db.select().from(outgoingCommands).where(and(
       eq(outgoingCommands.lane, lane),
-      eq(outgoingCommands.status, 'pending'),
+      eq(outgoingCommands.status, PENDING_VALUE),
     )).orderBy(asc(outgoingCommands.queue_position), asc(outgoingCommands.id)).all();
   }
 

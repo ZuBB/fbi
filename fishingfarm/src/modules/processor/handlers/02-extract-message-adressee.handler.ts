@@ -1,6 +1,9 @@
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
 import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
 
+const ADDRESSEE_PREFIX = '@';
+
+
 const HANDLER_NAME = 'extract-message-adressee';
 const ADDRESSEE_REGEX = /@(\b[A-Za-z0-9_]+\b)/u;
 
@@ -29,7 +32,7 @@ export const extractMessageAdresseeHandler: MessageHandler = {
   handle(data: MessageEventEnvelope): MessageHandlerResult {
     const { message } = data.transformedEvent;
 
-    if (!message.includes('@')) {
+    if (!message.includes(ADDRESSEE_PREFIX)) {
       return data;
     }
 

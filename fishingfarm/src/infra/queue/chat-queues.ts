@@ -3,10 +3,13 @@ import { Queue, Worker, type ConnectionOptions, type JobsOptions } from 'bullmq'
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import type { IncomingIrcMessageJobData } from '../../shared/protocol/chatter.js';
 
+const DEFAULT_JOB_ATTEMPTS = 3;
+const RETAINED_JOB_COUNT = 100;
+
 const defaultJobOptions: JobsOptions = {
-  attempts: 3,
-  removeOnComplete: 100,
-  removeOnFail: 100,
+  attempts: DEFAULT_JOB_ATTEMPTS,
+  removeOnComplete: RETAINED_JOB_COUNT,
+  removeOnFail: RETAINED_JOB_COUNT,
 };
 
 const connection: ConnectionOptions = {

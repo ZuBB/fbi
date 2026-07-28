@@ -7,6 +7,9 @@ import {
   type UnknownGoodsCatalogCandidate,
 } from './goods-catalog-resolver.js';
 
+const FIELD_SEPARATOR = '|';
+
+
 export type InventoryItem = {
   internalName: string;
   quantity: number;
@@ -62,7 +65,7 @@ const parseInventoryItem = (
 };
 
 const parseLegacyInventorySegments = (details: string): string[] => {
-  return details.split('|');
+  return details.split(FIELD_SEPARATOR);
 };
 
 const parseCompactInventorySegments = (details: string): string[] => {

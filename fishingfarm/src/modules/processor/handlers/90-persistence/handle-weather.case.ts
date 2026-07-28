@@ -3,8 +3,11 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { WeatherMeaningState } from '../../../../shared/protocol/weather.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
+const HANDLE_WEATHER_VALUE = 'handle-weather';
+
+
 export const createHandleWeatherHandler = (weatherRepository: WeatherRepository): MessageHandler => ({
-  name: 'handle-weather',
+  name: HANDLE_WEATHER_VALUE,
   handle(data): MessageHandlerResult {
     const meaning = data.transformedEvent.meaning;
     if (meaning?.objectType === BotsMessageType.WEATHER) {

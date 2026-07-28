@@ -1,5 +1,16 @@
 import { and, desc, eq, lte } from 'drizzle-orm';
 
+const ANSWER_VALUE = 'answer';
+const COMPUTED_AT_VALUE = 'computedAt';
+const STATUS_VALUE = 'status';
+const PENDING_VALUE = 'pending';
+const SENT_VALUE = 'sent';
+const REJECTED_VALUE = 'rejected';
+const QUEUED_VALUE = 'queued';
+const ANSWERED_VALUE = 'answered';
+const FAILED_VALUE = 'failed';
+
+
 import type { AppDatabase } from '../client.js';
 import { fishingPoliceQuestions } from '../schema.js';
 import type {
@@ -19,9 +30,9 @@ const parseAnswers = (answers: string): FishingPoliceQuestionAnswer[] => {
     return (
       typeof answer === 'object' &&
       answer !== null &&
-      'answer' in answer &&
-      'computedAt' in answer &&
-      'status' in answer &&
+      ANSWER_VALUE in answer &&
+      COMPUTED_AT_VALUE in answer &&
+      STATUS_VALUE in answer &&
       typeof answer.answer === 'string' &&
       typeof answer.computedAt === 'string' &&
       typeof answer.status === 'string'
@@ -114,13 +125,13 @@ export class FishingPoliceQuestionsRepository {
   async markSentAttemptRejected(questionId: number, sentAt: string): Promise<boolean> {
     const question = await this.findQuestionById(questionId);
 
-    if (!question || question.status !== 'pending') {
+    if (!question || question.status !== PENDING_VALUE) {
       return false;
     }
 
     const answers = parseAnswers(question.answers);
     const index = answers.findLastIndex((answer): boolean => {
-      return answer.status === 'sent' && answer.sentAt === sentAt;
+      return answer.status === SENT_VALUE && answer.sentAt === sentAt;
     });
 
     if (index === -1) {
@@ -129,7 +140,7 @@ export class FishingPoliceQuestionsRepository {
 
     answers[index] = {
       ...answers[index],
-      status: 'rejected',
+      status: REJECTED_VALUE,
     };
 
     await this.db
@@ -143,12 +154,12 @@ export class FishingPoliceQuestionsRepository {
   async markLatestSentAttemptRejected(questionId: number): Promise<boolean> {
     const question = await this.findQuestionById(questionId);
 
-    if (!question || question.status !== 'pending') {
+    if (!question || question.status !== PENDING_VALUE) {
       return false;
     }
 
     const answers = parseAnswers(question.answers);
-    const index = answers.findLastIndex((answer): boolean => answer.status === 'sent');
+    const index = answers.findLastIndex((answer): boolean => answer.status === SENT_VALUE);
 
     if (index === -1) {
       return false;
@@ -156,7 +167,7 @@ export class FishingPoliceQuestionsRepository {
 
     answers[index] = {
       ...answers[index],
-      status: 'rejected',
+      status: REJECTED_VALUE,
     };
 
     await this.db
@@ -176,10 +187,10 @@ export class FishingPoliceQuestionsRepository {
     for (const question of rows) {
       const answers = parseAnswers(question.answers);
       const index = answers.findIndex((answer): boolean => {
-        return answer.status === 'queued' && answer.outgoingMessageId === outgoingMessageId;
+        return answer.status === QUEUED_VALUE && answer.outgoingMessageId === outgoingMessageId;
       });
       if (index === -1) continue;
-      answers[index] = { ...answers[index], status: 'sent', sentAt };
+      answers[index] = { ...answers[index], status: SENT_VALUE, sentAt };
       await this.db
         .update(fishingPoliceQuestions)
         .set({ answers: JSON.stringify(answers) })
@@ -203,13 +214,13 @@ export class FishingPoliceQuestionsRepository {
     await this.db
       .update(fishingPoliceQuestions)
       .set({
-        status: 'answered',
+        status: ANSWERED_VALUE,
         closed_at: closedAt,
       })
       .where(
         and(
           eq(fishingPoliceQuestions.id, question.id),
-          eq(fishingPoliceQuestions.status, 'pending'),
+          eq(fishingPoliceQuestions.status, PENDING_VALUE),
         ),
       );
 
@@ -230,13 +241,13 @@ export class FishingPoliceQuestionsRepository {
     await this.db
       .update(fishingPoliceQuestions)
       .set({
-        status: 'failed',
+        status: FAILED_VALUE,
         closed_at: closedAt,
       })
       .where(
         and(
           eq(fishingPoliceQuestions.id, questionId),
-          eq(fishingPoliceQuestions.status, 'pending'),
+          eq(fishingPoliceQuestions.status, PENDING_VALUE),
         ),
       );
   }
@@ -245,12 +256,12 @@ export class FishingPoliceQuestionsRepository {
     return this.db
       .update(fishingPoliceQuestions)
       .set({
-        status: 'failed',
+        status: FAILED_VALUE,
         closed_at: now,
       })
       .where(
         and(
-          eq(fishingPoliceQuestions.status, 'pending'),
+          eq(fishingPoliceQuestions.status, PENDING_VALUE),
           lte(fishingPoliceQuestions.deadline_at, now),
         ),
       )

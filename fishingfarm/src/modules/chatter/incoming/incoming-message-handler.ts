@@ -1,5 +1,8 @@
 import type { Queue } from 'bullmq';
 
+const INCOMING_MESSAGE_VALUE = 'incoming-message';
+
+
 import { BoundedIdSet, type Logger } from '../../../shared/index.js';
 import type { IncomingIrcMessageJobData } from '../../../shared/protocol/chatter.js';
 import type { MessageEvent, TmiClient } from '../chatter-types.js';
@@ -48,7 +51,7 @@ export class IncomingMessageHandler {
     incoming: IncomingIrcMessageJobData,
   ): Promise<void> {
     try {
-      await this.options.queue.add('incoming-message', incoming);
+      await this.options.queue.add(INCOMING_MESSAGE_VALUE, incoming);
     } catch (error) {
       this.options.logger.error('Failed to enqueue incoming IRC message', { event: 'chat.enqueue_failed', error });
     }

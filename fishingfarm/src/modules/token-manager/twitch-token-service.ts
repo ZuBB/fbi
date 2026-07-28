@@ -1,7 +1,13 @@
+import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import { getLogger, type Logger } from '@logtape/logtape';
 import type { AuthCredentialRow } from '../../infra/db/schema.js';
+
+const MISSING_TWITCH_CREDENTIAL_AND_TWITCH_INITIAL_REFRES_F250CFC6_VALUE = 'Missing Twitch credential and TWITCH_INITIAL_REFRESH_TOKEN is not set';
+const FISHINGFARM_VALUE = 'fishingfarm';
+const TOKEN_MANAGER_VALUE = 'token-manager';
+
 
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 
@@ -25,7 +31,7 @@ type RefreshTokenOptions = {
 
 export class MissingTwitchCredentialError extends Error {
   constructor() {
-    super('Missing Twitch credential and TWITCH_INITIAL_REFRESH_TOKEN is not set');
+    super(MISSING_TWITCH_CREDENTIAL_AND_TWITCH_INITIAL_REFRES_F250CFC6_VALUE);
   }
 }
 
@@ -49,7 +55,7 @@ export class TwitchTokenService {
   private readonly logger: Logger;
 
   constructor(private readonly options: TwitchTokenServiceOptions) {
-    this.logger = options.logger ?? getLogger(['fishingfarm', 'token-manager']);
+    this.logger = options.logger ?? getLogger([FISHINGFARM_VALUE, TOKEN_MANAGER_VALUE]);
   }
 
   async getCredential(): Promise<AuthCredentialRow | null> {
@@ -108,7 +114,7 @@ export class TwitchTokenService {
     }
 
     const payload = (await response.json()) as TwitchRefreshResponse;
-    const expiresAt = new Date(Date.now() + payload.expires_in * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + payload.expires_in * MILLISECONDS_PER_SECOND).toISOString();
     const scopes = payload.scope ?? parseScopes(existingCredential);
 
     await this.options.repository.upsertCredential({

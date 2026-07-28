@@ -6,6 +6,9 @@ import type { MessageHandler, MessageHandlerResult } from '../_handler.interface
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 
+const FISHING_POLICE_VALUE = 'fishing-police';
+
+
 type CreateCloseFishingPoliceQuestionHandlerOptions = {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
   logger?: Logger;
@@ -35,7 +38,7 @@ export function createCloseFishingPoliceQuestionHandler(
       }
 
       if (addressee === `@${runtimeConfig.chatter.senderUsername}`) {
-        await scheduler.resume('fishing-police');
+        await scheduler.resume(FISHING_POLICE_VALUE);
       }
 
       return data;

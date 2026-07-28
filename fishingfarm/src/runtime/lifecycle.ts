@@ -12,6 +12,12 @@ import {
   type ServiceLifecycle,
 } from '../shared/index.js';
 
+const SIGINT_VALUE = 'SIGINT';
+const SIGTERM_VALUE = 'SIGTERM';
+const SIGHUP_VALUE = 'SIGHUP';
+const SIGUSR2_VALUE = 'SIGUSR2';
+
+
 const logger = getLogger(['fishingfarm', 'system']);
 
 export type RuntimeService = { name: string; service: ServiceLifecycle };
@@ -94,7 +100,7 @@ export const registerRuntimeShutdown = (
     process.exit(0);
   };
 
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGUSR2'] as const) {
+  for (const signal of [SIGINT_VALUE, SIGTERM_VALUE, SIGHUP_VALUE, SIGUSR2_VALUE] as const) {
     process.once(signal, (): void => { void shutdown(signal); });
   }
 };

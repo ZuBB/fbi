@@ -12,6 +12,11 @@ import { createHandlersDispatcher } from './handlers/index.js';
 import { toMessageJobData } from './processor-ingress.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 
+const FAILED_VALUE = 'failed';
+const ERROR_VALUE = 'error';
+const STALLED_VALUE = 'stalled';
+
+
 export function createProcessorService({
   db,
   logger,
@@ -35,7 +40,7 @@ export function createProcessorService({
   const incomingWorker = createChatterIncomingWorker(async (job): Promise<void> => {
     await dispatcher.process(toMessageJobData(job.data));
   });
-  incomingWorker.on('failed', (job, error): void => {
+  incomingWorker.on(FAILED_VALUE, (job, error): void => {
     logger.error('Incoming message job failed', {
       event: 'processor.job_failed',
       jobId: job?.id,
@@ -44,10 +49,10 @@ export function createProcessorService({
       error,
     });
   });
-  incomingWorker.on('error', (error): void => {
+  incomingWorker.on(ERROR_VALUE, (error): void => {
     logger.error('Incoming message worker error', { event: 'processor.worker_error', error });
   });
-  incomingWorker.on('stalled', (jobId): void => {
+  incomingWorker.on(STALLED_VALUE, (jobId): void => {
     logger.warn('Incoming message job stalled', { event: 'processor.job_stalled', jobId });
   });
 

@@ -1,3 +1,4 @@
+import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../../../shared/constants/time.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import {
@@ -9,6 +10,9 @@ import type { Logger } from '../../../../shared/services/logger.js';
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+
+const FISHING_POLICE_VALUE = 'fishing-police';
+
 
 type OllamaQuestionQueue = {
   add(
@@ -25,7 +29,7 @@ type CreateEnqueueOllamaQuestionHandlerOptions = {
 };
 
 const HANDLER_NAME = 'enqueue-ollama-question';
-const MINUTE_MS = 60 * 1000;
+const MINUTE_MS = SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 const DEADLINE_SUFFIX_REGEX = /\s*\((\d+)\s*хв\)\s*$/u;
 
 const getDeadlineAt = (occuredAt: string, deadlineMs: number): string => {
@@ -64,7 +68,7 @@ export function createEnqueueOllamaQuestionHandler({
       const jobId = `ollama-question-${data.messageId}`;
 
       const isOwnQuestion = addressee === `@${runtimeConfig.chatter.senderUsername}`;
-      if (isOwnQuestion) scheduler.pause('fishing-police');
+      if (isOwnQuestion) scheduler.pause(FISHING_POLICE_VALUE);
       try {
         await ollamaQuestionQueue.add(
           FISHING_POLICE_QUESTION_JOB_NAME,
@@ -79,7 +83,7 @@ export function createEnqueueOllamaQuestionHandler({
           { jobId },
         );
       } catch (error) {
-        if (isOwnQuestion) await scheduler.resume('fishing-police');
+        if (isOwnQuestion) await scheduler.resume(FISHING_POLICE_VALUE);
         throw error;
       }
 

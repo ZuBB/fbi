@@ -1,3 +1,4 @@
+import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../constants/time.js';
 import path from 'node:path';
 import {
   readAppEnv,
@@ -10,6 +11,20 @@ import { FishingCommands } from '../protocol/commands/fishing.js';
 import { SocialCommands } from '../protocol/commands/social.js';
 import type { Commands } from '../protocol/commands/commands.js';
 import { formatWarsawTimestamp } from '../utils/local-time.js';
+
+const MAXIMUM_PORT = 65535;
+const DEFAULT_API_PORT = 8081;
+const DEFAULT_TOKEN_REFRESH_MINUTES = 5;
+const DEFAULT_DECIDER_POLL_INTERVAL_MS = 2000;
+const DEFAULT_CONTROL_PORT = 8082;
+const DEFAULT_REDIS_PORT = 6379;
+
+
+const TEXT__VALUE = ',';
+const DEVELOPMENT_VALUE = 'development';
+const SQLITE_APPLY_MIGRATIONS_VALUE = 'SQLITE_APPLY_MIGRATIONS';
+const PRODUCTION_VALUE = 'production';
+
 
 const cwd = process.cwd();
 const appEnv = readAppEnv();
@@ -25,7 +40,7 @@ const sqliteFilePath = path.resolve(
 const dataDir = path.dirname(sqliteFilePath);
 const logsDir = path.resolve(readOptionalString('LOG_DIR', defaultLogsDir));
 
-const portOptions = { integer: true, min: 1, max: 65535 };
+const portOptions = { integer: true, min: 1, max: MAXIMUM_PORT };
 const intervalOptions = { integer: true, min: 1 };
 const twitch = {
   senderUsername: 'gazdazubb',
@@ -42,7 +57,7 @@ const developmentSkipCommandSendingCommands = [
 const parseSkipCommandSendingCommandIds = (value: string): Set<Commands> => {
   return new Set(
     value
-      .split(',')
+      .split(TEXT__VALUE)
       .map((part): string => part.trim())
       .filter((part): part is Commands => part.length > 0),
   );
@@ -59,7 +74,7 @@ export const readSkipCommandSendingCommandIds = (
   }
 
   return new Set<Commands>(
-    resolvedAppEnv === 'development' ? developmentSkipCommandSendingCommands : [],
+    resolvedAppEnv === DEVELOPMENT_VALUE ? developmentSkipCommandSendingCommands : [],
   );
 };
 
@@ -68,8 +83,8 @@ export const readApplySqliteMigrations = (
   resolvedAppEnv = readAppEnv(env),
 ): boolean => {
   return readOptionalBoolean(
-    'SQLITE_APPLY_MIGRATIONS',
-    resolvedAppEnv === 'production',
+    SQLITE_APPLY_MIGRATIONS_VALUE,
+    resolvedAppEnv === PRODUCTION_VALUE,
     env,
   );
 };
@@ -80,7 +95,7 @@ export const runtimeConfig = {
   host: readOptionalString('APP_HOST', appEnv === 'production' ? '0.0.0.0' : '127.0.0.1'),
   listener: {
     name: 'listener',
-    port: 8081,
+    port: DEFAULT_API_PORT,
     websocketPath: '/chat',
   },
   chatter: {
@@ -97,18 +112,18 @@ export const runtimeConfig = {
     initialRefreshToken: process.env.TWITCH_INITIAL_REFRESH_TOKEN ?? '',
     refreshSkewMs: readOptionalNumber(
       'TWITCH_TOKEN_REFRESH_SKEW_MS',
-      5 * 60 * 1000,
+      DEFAULT_TOKEN_REFRESH_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND,
       intervalOptions,
     ),
     pollIntervalMs: readOptionalNumber(
       'TOKEN_MANAGER_POLL_INTERVAL_MS',
-      60 * 1000,
+      SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND,
       intervalOptions,
     ),
   },
   decider: {
     name: 'decider',
-    pollIntervalMs: readOptionalNumber('DECIDER_POLL_INTERVAL_MS', 2000, intervalOptions),
+    pollIntervalMs: readOptionalNumber('DECIDER_POLL_INTERVAL_MS', DEFAULT_DECIDER_POLL_INTERVAL_MS, intervalOptions),
   },
   commands: {
     skipCommandSendingCommandIds: readSkipCommandSendingCommandIds(process.env, appEnv),
@@ -120,13 +135,13 @@ export const runtimeConfig = {
   },
   main: {
     name: 'main',
-    port: readOptionalNumber('CONTROL_WS_PORT', 8082, portOptions),
+    port: readOptionalNumber('CONTROL_WS_PORT', DEFAULT_CONTROL_PORT, portOptions),
     websocketPath: '/control',
-    tickIntervalMs: 1000,
+    tickIntervalMs: MILLISECONDS_PER_SECOND,
   },
   redis: {
     host: readOptionalString('REDIS_HOST', '127.0.0.1'),
-    port: readOptionalNumber('REDIS_PORT', 6379, portOptions),
+    port: readOptionalNumber('REDIS_PORT', DEFAULT_REDIS_PORT, portOptions),
     maxRetriesPerRequest: null,
   },
   sqlite: {

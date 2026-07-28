@@ -1,3 +1,4 @@
+import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import { type Logger } from '../../shared/index.js';
 import { formatLocalHourKey, formatLocalTimestamp } from '../../shared/utils/local-time.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
@@ -8,6 +9,13 @@ import { withCommandSendingPolicy } from './command-sending-policy.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import type { CurrentBuffRow } from '../../infra/db/schema.js';
 import { calculateDynamicFishingCooldownMs } from './fishing-cooldown.js';
+
+const HOURLY_SLOT_CUTOFF_MINUTE = 56;
+const HOURLY_SLOT_PREVIOUS_MINUTE = 55;
+
+
+const PERMANENTLY_CANCELLED_VALUE = 'permanently cancelled';
+
 
 const HOURLY_COMMAND_MINUTE = 0;
 const HOURLY_COMMAND_SECOND = 1;
@@ -68,8 +76,8 @@ export const getInitialHourlyWeatherRunAtMs = (now = new Date()): number => {
 export const shouldIssueWeatherOnStart = (now = new Date()): boolean => {
   const minute = now.getMinutes();
   const second = now.getSeconds();
-  const isBeforeHourlySlot = minute >= 56 || (
-    minute === 55 && second >= WEATHER_COMMAND_SECOND
+  const isBeforeHourlySlot = minute >= HOURLY_SLOT_CUTOFF_MINUTE || (
+    minute === HOURLY_SLOT_PREVIOUS_MINUTE && second >= WEATHER_COMMAND_SECOND
   );
   const isAtHourlySlot = minute === HOURLY_COMMAND_MINUTE && second <= WEATHER_COMMAND_SECOND;
 
@@ -82,11 +90,11 @@ export const calculateCommandRepeatIntervalMs = (
 ): number => {
   if (command.id === FishingCommands.FISHING) {
     return calculateDynamicFishingCooldownMs({
-      baseCooldownMs: command.cooldownSeconds * 1000,
+      baseCooldownMs: command.cooldownSeconds * MILLISECONDS_PER_SECOND,
       buffs,
     });
   }
-  const intervalMs = command.cooldownSeconds * 1000;
+  const intervalMs = command.cooldownSeconds * MILLISECONDS_PER_SECOND;
 
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
     throw new Error(`Invalid repeat interval for command ${command.text}`);
@@ -113,7 +121,7 @@ export const schedulePermanentMessageSchedules = ({
         id: PERMANENT_SCHEDULE_IDS.hourlyWeather,
         schedule: {
           type: 'series',
-          everySeconds: 60 * 60,
+          everySeconds: SECONDS_PER_MINUTE * SECONDS_PER_MINUTE,
           startAt: new Date(getInitialHourlyWeatherRunAtMs()),
         },
       },
@@ -134,7 +142,7 @@ export const schedulePermanentMessageSchedules = ({
     });
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('permanently cancelled')) {
+    if (error instanceof Error && error.message.includes(PERMANENTLY_CANCELLED_VALUE)) {
       logger.info('Skipped permanently cancelled hourly weather series');
       return false;
     }

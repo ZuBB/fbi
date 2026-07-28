@@ -1,3 +1,4 @@
+import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import type { BuffsRepository, StatesRepository } from '../../infra/db/index.js';
 import type { StatesTable } from '../../infra/db/schema.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
@@ -10,6 +11,9 @@ import {
 import type { Logger } from '../../shared/services/logger.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { decideLocationMovement } from './location-movement-policy.js';
+
+const SCOUT_RESULT_TTL_MINUTES = 3;
+
 
 const getCandidate = (states: StatesTable[]): {
   player: string;
@@ -68,7 +72,7 @@ export const syncLocationMovementDecision = async ({
     changedAt: candidate.state.observedAt,
     objectType: LOCATION_SCOUT_CANDIDATE_STATE,
     player: candidate.player,
-    validTill: new Date(Date.parse(candidate.state.observedAt) + 3 * 60 * 1000).toISOString(),
+    validTill: new Date(Date.parse(candidate.state.observedAt) + SCOUT_RESULT_TTL_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND).toISOString(),
     state: JSON.stringify({
       ...candidate.state,
       handledAt,

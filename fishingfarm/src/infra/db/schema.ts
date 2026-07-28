@@ -10,6 +10,9 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import type { BuffOperation } from '../../shared/protocol/current-buffs.js';
 
+const DEFAULT_OUTGOING_PRIORITY = 5;
+
+
 export const authCredentials = sqliteTable(
   'auth_credentials',
   {
@@ -56,7 +59,7 @@ export const outgoingCommands = sqliteTable(
     message: text('message').notNull(),
     skip_command_sending: integer('skip_command_sending').notNull().default(0),
     lane: text('lane', { enum: outgoingCommandLanes }).notNull().default('ordinal'),
-    priority: integer('priority').notNull().default(5),
+    priority: integer('priority').notNull().default(DEFAULT_OUTGOING_PRIORITY),
     queue_position: integer('queue_position').notNull().default(0),
     available_at: text('available_at'),
     origin_occurrence_id: text('origin_occurrence_id'),
@@ -148,7 +151,7 @@ export const outgoingMessages = sqliteTable(
     message: text('message').notNull(),
     skip_command_sending: integer('skip_command_sending').notNull().default(0),
     backend: text('backend', { enum: ['urgent', 'ordinal'] }).notNull().default('ordinal'),
-    priority: integer('priority').notNull().default(5),
+    priority: integer('priority').notNull().default(DEFAULT_OUTGOING_PRIORITY),
     queue_position: integer('queue_position').notNull().default(0),
     origin_occurrence_id: text('origin_occurrence_id'),
     origin_series_id: text('origin_series_id'),

@@ -1,4 +1,8 @@
+import { SECONDS_PER_MINUTE } from '../../constants/time.js';
 import { CommandDefinition } from "./command-definition.js";
+
+const DEFAULT_COMMAND_COOLDOWN_MINUTES = 5;
+
 
 export enum FishingCommands {
   FISHING = 'fishing',
@@ -12,7 +16,7 @@ export const commands: Record<FishingCommands, CommandDefinition> = {
     id: FishingCommands.FISHING,
     text: 'р',
     aliases: ['рибалка', 'h'],
-    cooldownSeconds: 5 * 60,
+    cooldownSeconds: DEFAULT_COMMAND_COOLDOWN_MINUTES * SECONDS_PER_MINUTE,
   },
   [FishingCommands.SAIL]: {
     id: FishingCommands.SAIL,

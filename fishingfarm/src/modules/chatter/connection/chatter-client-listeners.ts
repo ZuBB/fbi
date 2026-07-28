@@ -1,5 +1,21 @@
 import { AuthenticationError, type Channel } from '@tmi.js/chat';
 
+const MESSAGE_VALUE = 'message';
+const CONNECT_VALUE = 'connect';
+const STATE_CHANGE_VALUE = 'stateChange';
+const JOIN_VALUE = 'join';
+const JOINING_VALUE = 'joining';
+const PART_VALUE = 'part';
+const DISCONNECTED_VALUE = 'disconnected';
+const CLOSE_VALUE = 'close';
+const RECOVERING_VALUE = 'recovering';
+const RECONNECTING_VALUE = 'reconnecting';
+const SOCKET_ERROR_VALUE = 'socketError';
+const READY_VALUE = 'ready';
+const ERROR_VALUE = 'error';
+const PONG_VALUE = 'pong';
+
+
 import type { Logger } from '../../../shared/index.js';
 import { toChatterConnectionState } from '../decisions/connection-state.decision.js';
 import type { MessageEvent, TmiClient } from '../chatter-types.js';
@@ -25,8 +41,8 @@ const registerMessage = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (event: MessageEvent): void => {
     if (handlers.connection.isActive(client)) void handlers.handleMessage(client, event);
   };
-  client.on('message', listener);
-  return (): void => { client.off('message', listener); };
+  client.on(MESSAGE_VALUE, listener);
+  return (): void => { client.off(MESSAGE_VALUE, listener); };
 };
 
 const registerConnect = (client: TmiClient, handlers: Handlers): Disposer => {
@@ -35,8 +51,8 @@ const registerConnect = (client: TmiClient, handlers: Handlers): Disposer => {
       handlers.connectionLogger.debug('Twitch IRC connected', { event: 'twitch.connected' });
     }
   };
-  client.on('connect', listener);
-  return (): void => { client.off('connect', listener); };
+  client.on(CONNECT_VALUE, listener);
+  return (): void => { client.off(CONNECT_VALUE, listener); };
 };
 
 const registerStateChange = (client: TmiClient, handlers: Handlers): Disposer => {
@@ -46,8 +62,8 @@ const registerStateChange = (client: TmiClient, handlers: Handlers): Disposer =>
     const joined = handlers.connection.getSnapshot().joinedExpectedChannel;
     handlers.connection.transition(toChatterConnectionState(current, joined));
   };
-  client.on('stateChange', listener);
-  return (): void => { client.off('stateChange', listener); };
+  client.on(STATE_CHANGE_VALUE, listener);
+  return (): void => { client.off(STATE_CHANGE_VALUE, listener); };
 };
 
 const registerJoin = (client: TmiClient, handlers: Handlers): Disposer => {
@@ -59,8 +75,8 @@ const registerJoin = (client: TmiClient, handlers: Handlers): Disposer => {
     handlers.markRecoveryReady();
     handlers.wakeSender();
   };
-  client.on('join', listener);
-  return (): void => { client.off('join', listener); };
+  client.on(JOIN_VALUE, listener);
+  return (): void => { client.off(JOIN_VALUE, listener); };
 };
 
 const registerPart = (client: TmiClient, handlers: Handlers): Disposer => {
@@ -69,11 +85,11 @@ const registerPart = (client: TmiClient, handlers: Handlers): Disposer => {
     handlers.connectionLogger.warn('Twitch IRC left channel', { event: 'twitch.channel_left', channel: channel.toString() });
     if (channel.login !== handlers.expectedChannelLogin) return;
     handlers.connection.markNotJoined();
-    handlers.connection.transition('joining');
+    handlers.connection.transition(JOINING_VALUE);
     handlers.armWatchdog(`parted ${channel.toString()}`);
   };
-  client.on('part', listener);
-  return (): void => { client.off('part', listener); };
+  client.on(PART_VALUE, listener);
+  return (): void => { client.off(PART_VALUE, listener); };
 };
 
 type CloseEvent = {
@@ -84,7 +100,7 @@ const registerClose = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (event: CloseEvent): void => {
     if (!handlers.connection.isActive(client)) return;
     handlers.connection.markNotJoined();
-    handlers.connection.transition('disconnected');
+    handlers.connection.transition(DISCONNECTED_VALUE);
     handlers.connectionLogger.warn('Twitch IRC disconnected', {
       event: 'twitch.disconnected',
       reason: event.reason, code: event.code, wasCloseCalled: event.wasCloseCalled,
@@ -95,8 +111,8 @@ const registerClose = (client: TmiClient, handlers: Handlers): Disposer => {
     handlers.armWatchdog(reason);
     if (!event.wasCloseCalled) void handlers.recover(reason);
   };
-  client.on('close', listener);
-  return (): void => { client.off('close', listener); };
+  client.on(CLOSE_VALUE, listener);
+  return (): void => { client.off(CLOSE_VALUE, listener); };
 };
 
 type ReconnectingEvent = {
@@ -106,13 +122,13 @@ const registerReconnecting = (client: TmiClient, handlers: Handlers): Disposer =
   const listener = (event: ReconnectingEvent): void => {
     if (!handlers.connection.isActive(client)) return;
     handlers.connection.markNotJoined();
-    handlers.connection.transition('recovering');
+    handlers.connection.transition(RECOVERING_VALUE);
     handlers.connectionLogger.warn('Twitch IRC reconnecting', { event: 'twitch.reconnecting', ...event });
     handlers.armWatchdog(event.reason);
     void handlers.recover(event.reason);
   };
-  client.on('reconnecting', listener);
-  return (): void => { client.off('reconnecting', listener); };
+  client.on(RECONNECTING_VALUE, listener);
+  return (): void => { client.off(RECONNECTING_VALUE, listener); };
 };
 
 const registerSocketError = (client: TmiClient, handlers: Handlers): Disposer => {
@@ -124,8 +140,8 @@ const registerSocketError = (client: TmiClient, handlers: Handlers): Disposer =>
       state: client.connectionStatus.state,
     });
   };
-  client.on('socketError', listener);
-  return (): void => { client.off('socketError', listener); };
+  client.on(SOCKET_ERROR_VALUE, listener);
+  return (): void => { client.off(SOCKET_ERROR_VALUE, listener); };
 };
 
 const registerError = (client: TmiClient, handlers: Handlers): Disposer => {
@@ -136,13 +152,13 @@ const registerError = (client: TmiClient, handlers: Handlers): Disposer => {
       name: error.name, message: getErrorMessage(error), generation: client.connectionStatus.generation,
       state: client.connectionStatus.state, error,
     });
-    if (!(error instanceof AuthenticationError) && handlers.connection.getSnapshot().state === 'ready') return;
+    if (!(error instanceof AuthenticationError) && handlers.connection.getSnapshot().state === READY_VALUE) return;
     const replace = error instanceof AuthenticationError
       && !(error as AuthenticationError).transient;
     void handlers.recover(getErrorMessage(error), replace);
   };
-  client.on('error', listener);
-  return (): void => { client.off('error', listener); };
+  client.on(ERROR_VALUE, listener);
+  return (): void => { client.off(ERROR_VALUE, listener); };
 };
 
 const registerPong = (client: TmiClient, handlers: Handlers): Disposer => {
@@ -159,8 +175,8 @@ const registerPong = (client: TmiClient, handlers: Handlers): Disposer => {
     });
   };
 
-  client.on('pong', listener);
-  return (): void => { client.off('pong', listener); };
+  client.on(PONG_VALUE, listener);
+  return (): void => { client.off(PONG_VALUE, listener); };
 };
 
 export const attachChatterClientListeners = (client: TmiClient, handlers: Handlers): Disposer => {

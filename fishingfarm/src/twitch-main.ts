@@ -2,10 +2,13 @@ import { getLogger } from '@logtape/logtape';
 import { bootstrapTwitchRuntime } from './runtime/twitch-runtime.js';
 import { initializeLogging, shutdownLogging } from './shared/index.js';
 
+const TWITCH_VALUE = 'twitch';
+
+
 const logger = getLogger(['fishingfarm', 'system']);
 
 async function main(): Promise<void> {
-  await initializeLogging({ serviceName: 'twitch' });
+  await initializeLogging({ serviceName: TWITCH_VALUE });
   await bootstrapTwitchRuntime();
 }
 

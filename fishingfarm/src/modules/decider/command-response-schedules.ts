@@ -13,6 +13,13 @@ import { withCommandSendingPolicy } from './command-sending-policy.js';
 import { calculateCommandRepeatIntervalMs, PERMANENT_SCHEDULE_IDS } from './permanent-schedules.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 
+const UNCHANGED_VALUE = 'unchanged';
+const REMOVE_VALUE = 'remove';
+const SPECIAL_RESPONSE_COOLDOWN_MS = 300_000;
+const UPSERT_VALUE = 'upsert';
+const ONCE_VALUE = 'once';
+
+
 const COMMAND_SPACING_MS = 2000;
 const MORNING_CUTOFF_HOUR = 7;
 const SCHEDULE_SOON_MS = 1;
@@ -95,7 +102,7 @@ const findCommandResponseState = (
 
 const getScheduleKey = (lastResponseAt: string | null, cooldownMs: number): string => {
   const responseKey = lastResponseAt ?? 'missing-response';
-  return cooldownMs === 300_000 ? responseKey : `${responseKey}:${cooldownMs}`;
+  return cooldownMs === SPECIAL_RESPONSE_COOLDOWN_MS ? responseKey : `${responseKey}:${cooldownMs}`;
 };
 
 const getNextMorningCutoffAtMs = (nowMs: number): number => {
@@ -148,16 +155,16 @@ const planCommandResponseSchedule = async (options: {
   const response = findCommandResponseState(options.states, options.rule.command.id);
   const cooldownMs = calculateCommandRepeatIntervalMs(options.rule.command, options.buffs);
   const key = getScheduleKey(response?.lastResponseAt ?? null, cooldownMs);
-  if (options.memory.issuedKeys.get(options.rule.scheduleId) === key) return { type: 'unchanged' };
-  if (options.memory.pendingKeys.get(options.rule.scheduleId) === key) return { type: 'unchanged' };
+  if (options.memory.issuedKeys.get(options.rule.scheduleId) === key) return { type: UNCHANGED_VALUE };
+  if (options.memory.pendingKeys.get(options.rule.scheduleId) === key) return { type: UNCHANGED_VALUE };
   const nextRunAtMs = await getNextRunAtMs(
     options.rule, response?.lastResponseAt ?? null, options.nowMs, cooldownMs,
   );
   if (nextRunAtMs === null || nextRunAtMs > getNextMorningCutoffAtMs(options.nowMs)) {
-    return { type: 'remove', scheduleId: options.rule.scheduleId };
+    return { type: REMOVE_VALUE, scheduleId: options.rule.scheduleId };
   }
   return {
-    type: 'upsert', key, rule: options.rule,
+    type: UPSERT_VALUE, key, rule: options.rule,
     runAtMs: Math.max(nextRunAtMs, options.nowMs + SCHEDULE_SOON_MS),
   };
 };
@@ -166,8 +173,8 @@ const applySchedulePlan = async (
   plan: SchedulePlan,
   options: SyncMessageSchedulerCommandResponsesOptions,
 ): Promise<void> => {
-  if (plan.type === 'unchanged') return;
-  if (plan.type === 'remove') {
+  if (plan.type === UNCHANGED_VALUE) return;
+  if (plan.type === REMOVE_VALUE) {
     await options.scheduler.remove(plan.scheduleId);
     options.memory.pendingKeys.delete(plan.scheduleId);
     return;
@@ -175,7 +182,7 @@ const applySchedulePlan = async (
   const { rule, runAtMs } = plan;
   const current = options.scheduler.timed.list().find((entry): boolean => entry.id === rule.scheduleId);
   if (current) {
-    options.scheduler.timed.reschedule(rule.scheduleId, { type: 'once', at: new Date(runAtMs) });
+    options.scheduler.timed.reschedule(rule.scheduleId, { type: ONCE_VALUE, at: new Date(runAtMs) });
   } else {
     scheduleCommandResponse(rule, runAtMs, options.scheduler);
   }
@@ -195,7 +202,7 @@ const scheduleCommandResponse = (
   const command = withCommandSendingPolicy(rule.command);
   scheduler.timed.scheduleMessage(
     { message: command.text, skipCommandSending: command.skipCommandSending },
-    { id: rule.scheduleId, schedule: { type: 'once', at: new Date(runAtMs) } },
+    { id: rule.scheduleId, schedule: { type: ONCE_VALUE, at: new Date(runAtMs) } },
     ({ occurrenceId }): void => {
       scheduler.urgent.appendMessage({
         message: command.text,

@@ -1,3 +1,5 @@
+const UK_UA_VALUE = 'uk-UA';
+
 const OPTION_REGEX = /(\d+)\)([^\s?]+)/gu;
 
 export type FishingPoliceOption = {
@@ -15,5 +17,5 @@ export const parseOptions = (question: string): FishingPoliceOption[] => {
 };
 
 export const normalizeOptionValue = (value: string): string => {
-  return value.toLocaleLowerCase('uk-UA').replace(/[^\p{L}]/gu, '');
+  return value.toLocaleLowerCase(UK_UA_VALUE).replace(/[^\p{L}]/gu, '');
 };

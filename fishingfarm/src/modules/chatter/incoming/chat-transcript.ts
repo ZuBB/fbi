@@ -1,6 +1,11 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
+const CHAT_LOG_VALUE = 'chat.log';
+const UTF8_VALUE = 'utf8';
+const A_VALUE = 'a';
+
+
 import {
   formatWarsawTimestamp,
   getRunLogDirectoryName,
@@ -37,9 +42,9 @@ export class ChatTranscript {
     );
     mkdirSync(directory, { recursive: true });
     appendFileSync(
-      path.join(directory, 'chat.log'),
+      path.join(directory, CHAT_LOG_VALUE),
       line,
-      { encoding: 'utf8', flag: 'a' },
+      { encoding: UTF8_VALUE, flag: A_VALUE },
     );
   }
 }

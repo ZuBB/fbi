@@ -5,6 +5,9 @@ import type { Logger } from '../../../../shared/services/logger.js';
 import type { InventoryState } from '../08-meaning-extractors/inventory-meaning.extractor.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
+const ADDRESSEE_PREFIX = '@';
+
+
 type CreateSaveInventoryGoodsHandlerOptions = {
   goodsRepository: GoodsRepository;
   logger?: Logger;
@@ -17,7 +20,7 @@ const isInventoryState = (value: Record<string, unknown>): value is InventorySta
 };
 
 const stripAddresseePrefix = (addressee: string): string => {
-  return addressee.startsWith('@') ? addressee.slice(1) : addressee;
+  return addressee.startsWith(ADDRESSEE_PREFIX) ? addressee.slice(1) : addressee;
 };
 
 type InventorySnapshot = {

@@ -1,4 +1,5 @@
 {
+  "jsPlugins": ["./lint-rules/no-magic-strings.js"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn"
@@ -7,6 +8,20 @@
     "typeAware": true
   },
   "rules": {
+    "no-magic-numbers": [
+      "error",
+      {
+        "detectObjects": true,
+        "enforceConst": true,
+        "ignore": [-1, 0, 1],
+        "ignoreArrayIndexes": true,
+        "ignoreEnums": true,
+        "ignoreNumericLiteralTypes": true,
+        "ignoreReadonlyClassProperties": true,
+        "ignoreTypeIndexes": true
+      }
+    ],
+    "local/no-magic-strings": "error",
     "max-lines-per-function": [
       "warn",
       {
@@ -42,8 +57,15 @@
   },
   "overrides": [
     {
-      "files": ["src/**/__tests__/**/*.ts"],
+      "files": [
+        "src/**/__tests__/**/*.ts",
+        "src/**/*.test.ts",
+        "src/**/*.spec.ts",
+        "src/**/*.ollama.test.ts"
+      ],
       "rules": {
+        "no-magic-numbers": "off",
+        "local/no-magic-strings": "off",
         "max-lines": "off",
         "max-lines-per-function": "off",
         "typescript/await-thenable": "off",
@@ -54,7 +76,8 @@
     {
       "files": ["src/infra/db/migrate.ts", "src/infra/db/schema.ts"],
       "rules": {
-        "max-lines": "off"
+        "max-lines": "off",
+        "local/no-magic-strings": "off"
       }
     },
     {

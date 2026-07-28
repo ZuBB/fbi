@@ -10,6 +10,9 @@ import { createEventLoopDriftMonitor } from './monitoring/event-loop-drift-monit
 import { createChatterSender } from './sender/chatter-sender.js';
 import type { TmiClient } from './chatter-types.js';
 
+const INITIAL_CONNECT_DID_NOT_JOIN_CONFIGURED_CHANNEL_VALUE = 'initial connect did not join configured channel';
+
+
 type RuntimeDependencies = {
   createClient(): TmiClient;
   ensureCredential(): Promise<unknown>;
@@ -64,7 +67,7 @@ export class ChatterRuntime {
     client.connect();
 
     if (!this.connection.isReady()) {
-      this.recovery.armWatchdog('initial connect did not join configured channel');
+      this.recovery.armWatchdog(INITIAL_CONNECT_DID_NOT_JOIN_CONFIGURED_CHANNEL_VALUE);
     }
 
     this.monitor.start();

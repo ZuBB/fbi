@@ -1,5 +1,17 @@
 import { Ollama, ChatRequest } from 'ollama';
 
+const OBJECT_VALUE = 'object';
+const STRING_VALUE = 'string';
+const ANSWER_VALUE = 'answer';
+const SYSTEM_VALUE = 'system';
+const TEXT__VALUE = ' ';
+const USER_VALUE = 'user';
+const PREVIOUS_ATTEMPTS_VALUE = 'Previous attempts:';
+const THE_GAME_DID_NOT_CONFIRM_THESE_ANSWERS_VALUE = 'The game did not confirm these answers:';
+const DO_NOT_RETURN_ANY_ANSWER_FROM_THIS_LIST_RE_CHECK_TH_BE316CC9_VALUE = 'Do not return any answer from this list. Re-check the puzzle and choose another valid answer.';
+const TEXT__VALUE_2 = '\n';
+
+
 import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
 import { runtimeConfig } from '../../../shared/index.js';
 
@@ -46,20 +58,20 @@ const buildOllamaOptions = (
     stream: false,
     think: false,
     format: {
-      type: 'object',
+      type: OBJECT_VALUE,
       properties: {
         answer: {
-          type: 'string',
+          type: STRING_VALUE,
         },
       },
-      required: ['answer'],
+      required: [ANSWER_VALUE],
     },
     options: {
       temperature: 0,
     },
     messages: [
-      { role: 'system', content: SYSTEM_PROMPT.join(' ') },
-      { role: 'user', content },
+      { role: SYSTEM_VALUE, content: SYSTEM_PROMPT.join(TEXT__VALUE) },
+      { role: USER_VALUE, content },
     ],
   };
 };
@@ -75,7 +87,7 @@ const parseAnswer = (content: string): string | null => {
     if (
       typeof parsed === 'object' &&
       parsed !== null &&
-      'answer' in parsed &&
+      ANSWER_VALUE in parsed &&
       (typeof parsed.answer === 'number' || typeof parsed.answer === 'string')
     ) {
       return stripAnswerPrefix(String(parsed.answer)) || null;
@@ -115,11 +127,11 @@ const createRetryPromptSection = (rejectedAnswers: string[]): string => {
   }
 
   return [
-    'Previous attempts:',
-    'The game did not confirm these answers:',
+    PREVIOUS_ATTEMPTS_VALUE,
+    THE_GAME_DID_NOT_CONFIRM_THESE_ANSWERS_VALUE,
     ...normalizedAnswers.map((answer): string => `- ${answer}`),
-    'Do not return any answer from this list. Re-check the puzzle and choose another valid answer.',
-  ].join('\n');
+    DO_NOT_RETURN_ANY_ANSWER_FROM_THIS_LIST_RE_CHECK_TH_BE316CC9_VALUE,
+  ].join(TEXT__VALUE_2);
 };
 
 export class FishingPoliceAnswerService {

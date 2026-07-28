@@ -1,3 +1,4 @@
+import { SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import {
   createOllamaQuestionQueue,
   createOllamaQuestionWorker,
@@ -42,6 +43,15 @@ import {
   enqueueFishingPoliceConfirmation,
   type FishingPoliceQueue,
 } from '../fishing-police/fishing-police-jobs.js';
+
+const CALM_WEATHER_NAME = 'Штиль';
+
+
+const BOAT_VALUE = 'boat';
+const SERIES_VALUE = 'series';
+const FAILED_VALUE = 'failed';
+const ERROR_VALUE = 'error';
+
 
 type DeciderStateContext = {
   buffs: ReturnType<BuffsRepository['findAllCurrent']>;
@@ -105,11 +115,11 @@ const rebuildBuffProjections = (
   }
   const boat = parseStoredState(states.find((row): boolean => row.object_type === BOAT_STATE));
   if (boat && typeof boat === 'object' && Array.isArray((boat as { effects?: unknown }).effects)) {
-    sourceEffects.set('boat', (boat as { effects: SourceBuffsState['effects'] }).effects);
+    sourceEffects.set(BOAT_VALUE, (boat as { effects: SourceBuffsState['effects'] }).effects);
   }
   for (const [source, effects] of sourceEffects) repository.replaceSourceProjection(source, effects);
   const event = parseStoredState(states.find((row): boolean => row.object_type === TWO_DAY_EVENT_STATE));
-  repository.replaceTwoDayEventProjection(isTwoDayEventState(event) && event.name === 'Штиль');
+  repository.replaceTwoDayEventProjection(isTwoDayEventState(event) && event.name === CALM_WEATHER_NAME);
   return repository.findAllCurrent();
 };
 
@@ -122,7 +132,7 @@ const startPermanentSchedules = async (options: {
   if (!schedulePermanentMessageSchedules(options)) return;
   if (!await issuePermanentCommandsDueOnStart(options)) return;
   options.scheduler.timed.reschedule(PERMANENT_SCHEDULE_IDS.hourlyWeather, {
-    type: 'series', everySeconds: 60 * 60,
+    type: SERIES_VALUE, everySeconds: SECONDS_PER_MINUTE * SECONDS_PER_MINUTE,
     startAt: new Date(getNextHourlyWeatherRunAtMs()),
   });
 };
@@ -198,11 +208,11 @@ const attachWorkerLogging = (
   worker: ReturnType<typeof createOllamaQuestionWorker>,
   logger: ServiceDependencies['logger'],
 ): void => {
-  worker.on('failed', (job, error): void => logger.error('Ollama question job failed', {
+  worker.on(FAILED_VALUE, (job, error): void => logger.error('Ollama question job failed', {
     event: 'ollama.job_failed', error, jobId: job?.id, messageId: job?.data.messageId,
     attemptsMade: job?.attemptsMade, deadlineAt: job?.data.deadlineAt,
   }));
-  worker.on('error', (error): void => logger.error(
+  worker.on(ERROR_VALUE, (error): void => logger.error(
     'Ollama question worker error', { event: 'ollama.worker_error', error }));
 };
 

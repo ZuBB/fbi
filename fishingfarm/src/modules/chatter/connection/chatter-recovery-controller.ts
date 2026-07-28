@@ -2,6 +2,10 @@ import type { Logger } from '../../../shared/index.js';
 import type { TmiClient } from '../chatter-types.js';
 import type { ChatterConnectionController } from './chatter-connection-controller.js';
 
+const RECOVERING_VALUE = 'recovering';
+const READY_VALUE = 'ready';
+
+
 type RecoveryOptions = {
   connection: ChatterConnectionController;
   createClient(): TmiClient;
@@ -27,7 +31,7 @@ export class ChatterRecoveryController {
   recover = (reason: string, replaceImmediately = false): Promise<void> => {
     if (this.options.connection.isStopping()) return Promise.resolve();
     if (this.recoveryPromise) return this.recoveryPromise;
-    this.options.connection.transition('recovering');
+    this.options.connection.transition(RECOVERING_VALUE);
     this.recoveryPromise = this.runRecovery(reason, replaceImmediately).finally((): void => {
       this.recoveryPromise = null;
     });
@@ -71,7 +75,7 @@ export class ChatterRecoveryController {
         throw new Error('Transport became ready without joining the expected channel');
       }
       this.options.connection.setGeneration(client.connectionStatus.generation);
-      this.options.connection.transition('ready');
+      this.options.connection.transition(READY_VALUE);
     } catch (error) {
       if (!this.options.connection.isStopping()) await this.replaceClient(getErrorMessage(error));
     }
@@ -81,7 +85,7 @@ export class ChatterRecoveryController {
     if (this.options.connection.isStopping()) return;
     this.clearWatchdog();
     this.options.connection.markNotJoined();
-    this.options.connection.transition('recovering');
+    this.options.connection.transition(RECOVERING_VALUE);
     this.options.connectionLogger.warn('Restarting Twitch IRC client', { event: 'twitch.client_restarting', reason });
     this.closePreviousClient();
     const next = this.options.createClient();

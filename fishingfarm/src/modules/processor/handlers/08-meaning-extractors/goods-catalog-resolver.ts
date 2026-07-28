@@ -1,3 +1,5 @@
+const FIELD_SEPARATOR = '|';
+
 export type GoodsCatalogEntry = {
   internalName: string;
   icon: string | null;
@@ -105,5 +107,5 @@ export const createGoodsCandidateKey = (
     ? [candidate.icon ?? '', candidate.externalName ?? ''].join('|')
     : normalizedRawSegment;
 
-  return [messageType, candidateKey].join('|');
+  return [messageType, candidateKey].join(FIELD_SEPARATOR);
 };

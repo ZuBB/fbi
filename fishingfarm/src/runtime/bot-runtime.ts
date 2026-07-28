@@ -13,29 +13,37 @@ import {
   type RuntimeService,
 } from './lifecycle.js';
 
+const FISHINGFARM_VALUE = 'fishingfarm';
+const PROCESSOR_VALUE = 'processor';
+const DECIDER_VALUE = 'decider';
+const SCHEDULE_PLANNER_AND_DELIVERY_OUTCOMES_VALUE = 'schedule planner and delivery outcomes';
+const CONTROL_WEBSOCKET_VALUE = 'control websocket';
+const BOT_VALUE = 'bot';
+
+
 const logger = getLogger(['fishingfarm', 'system']);
-const scopedLogger = (scope: string): Logger => getLogger(['fishingfarm', scope]);
+const scopedLogger = (scope: string): Logger => getLogger([FISHINGFARM_VALUE, scope]);
 
 export async function bootstrapBotRuntime(): Promise<void> {
   const db = await prepareRuntimeDatabase();
   const scheduler = new MessageScheduler(db, scopedLogger('scheduler'));
   const services: RuntimeService[] = [];
   services.push(await startRuntimeService({
-    name: 'processor',
-    service: createProcessorService({ db, logger: scopedLogger('processor'), scheduler }),
+    name: PROCESSOR_VALUE,
+    service: createProcessorService({ db, logger: scopedLogger(PROCESSOR_VALUE), scheduler }),
   }));
   services.push(await startRuntimeService({
-    name: 'decider',
-    service: createDeciderService({ db, logger: scopedLogger('decider'), scheduler }),
+    name: DECIDER_VALUE,
+    service: createDeciderService({ db, logger: scopedLogger(DECIDER_VALUE), scheduler }),
   }));
   services.push(await startRuntimeService({
-    name: 'schedule planner and delivery outcomes',
+    name: SCHEDULE_PLANNER_AND_DELIVERY_OUTCOMES_VALUE,
     service: createDeliveryOutcomeService(scheduler, db),
   }));
   services.push(await startRuntimeService({
-    name: 'control websocket',
+    name: CONTROL_WEBSOCKET_VALUE,
     service: createControlService({ logger, scheduler }),
   }));
-  registerRuntimeShutdown('bot', { db, services });
+  registerRuntimeShutdown(BOT_VALUE, { db, services });
   logger.info('Bot runtime started', { event: 'runtime.bot_started' });
 }

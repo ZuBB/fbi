@@ -1,6 +1,12 @@
 import { BotsMessageType } from './bots-message-type.js';
+import {
+  MILLISECONDS_PER_SECOND,
+  SECONDS_PER_MINUTE,
+} from '../constants/time.js';
 
-export const FISHING_POLICE_OLLAMA_DEADLINE_MS = 3 * 60 * 1000;
+const OLLAMA_DEADLINE_MINUTES = 3;
+export const FISHING_POLICE_OLLAMA_DEADLINE_MS =
+  OLLAMA_DEADLINE_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 export const FISHING_POLICE_CONFIRMATION_DELAY_MS = 6_000;
 export const FISHING_POLICE_ANSWER_PREFIX = '!';
 export const FISHING_POLICE_CONFIRMATION_JOB_NAME = 'fishing-police-confirmation';

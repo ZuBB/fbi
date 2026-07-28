@@ -7,6 +7,9 @@ import {
   type OllamaQuestionQueue,
 } from './80-fishing-police/index.js';
 
+const FISHING_POLICE_VALUE = 'fishing-police';
+
+
 export function createFishingPoliceHandler(options: {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
   logger?: Logger;
@@ -16,7 +19,7 @@ export function createFishingPoliceHandler(options: {
   const cases = createFishingPoliceCases(options);
 
   return {
-    name: 'fishing-police',
+    name: FISHING_POLICE_VALUE,
     async handle(data) {
       for (const handler of cases) {
         await handler.handle(data);

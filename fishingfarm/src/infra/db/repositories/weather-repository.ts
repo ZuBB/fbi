@@ -1,4 +1,9 @@
+import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../../shared/constants/time.js';
 import { and, asc, eq, gte, lt, sql } from 'drizzle-orm';
+
+const WEATHER_VALUE = 'weather';
+const PERCENT_VALUE = 'percent';
+
 
 import type { AppDatabase } from '../client.js';
 import {
@@ -214,9 +219,9 @@ export class WeatherRepository {
   }
 
   private wasPreviouslyStored(interval: string): boolean {
-    const nextInterval = new Date(Date.parse(interval) + 60 * 60 * 1000).toISOString();
+    const nextInterval = new Date(Date.parse(interval) + SECONDS_PER_MINUTE * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND).toISOString();
     return this.db.select({ found: sql<number>`1` }).from(states).where(and(
-      eq(states.object_type, 'weather'),
+      eq(states.object_type, WEATHER_VALUE),
       gte(states.changed_at, interval),
       lt(states.changed_at, nextInterval),
     )).limit(1).get() !== undefined;
@@ -228,7 +233,7 @@ export class WeatherRepository {
     for (const type of WEATHER_BUFF_TYPES) db.insert(currentBuffs).values({
       buff_source: WEATHER_BUFF_SOURCE,
       buff_type: type,
-      buff_operation: 'percent',
+      buff_operation: PERCENT_VALUE,
       buff_value: buffs[type] ?? 0,
     }).onConflictDoUpdate({
       target: [currentBuffs.buff_source, currentBuffs.buff_type],

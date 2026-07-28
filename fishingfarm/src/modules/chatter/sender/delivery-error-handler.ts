@@ -1,4 +1,11 @@
+import { MILLISECONDS_PER_SECOND } from '../../../shared/constants/time.js';
 import { CommandTimeoutError, ConnectionClosedError } from '@tmi.js/chat';
+
+const RECOVERING_VALUE = 'recovering';
+const DEGRADED_VALUE = 'degraded';
+const DELIVERY_UNKNOWN_VALUE = 'delivery-unknown';
+const FAILED_VALUE = 'failed';
+
 
 import type { Logger } from '../../../shared/index.js';
 import type { ClaimedSchedulerMessage, MessageScheduler } from '../../scheduler/index.js';
@@ -20,12 +27,12 @@ const handleConnectionFailure = (
   options: Options,
 ): void => {
   if (error instanceof ConnectionClosedError) {
-    options.connection.transition('recovering');
+    options.connection.transition(RECOVERING_VALUE);
     void options.recover(getErrorMessage(error));
     return;
   }
 
-  options.connection.transition('degraded');
+  options.connection.transition(DEGRADED_VALUE);
   const failures = options.connection.markAcknowledgementFailure();
   const snapshot = options.connection.getSnapshot();
   const status = target.client.connectionStatus;
@@ -35,7 +42,7 @@ const handleConnectionFailure = (
   ) || undefined;
   const keepaliveWindowMs = (
     target.client.keepalive.pingIntervalSeconds + target.client.keepalive.pingTimeoutSeconds
-  ) * 1000;
+  ) * MILLISECONDS_PER_SECOND;
   if (shouldRecoverAfterSendFailure(error, failures, lastActivity, options.now(), keepaliveWindowMs)) {
     void options.recover(getErrorMessage(error));
   }
@@ -56,5 +63,5 @@ export const handleDeliveryError = (
     options.scheduler.markFailed(message, errorMessage);
   }
   options.logger.error('Failed to send scheduled outgoing message', { event: 'chat.send_failed', messageId: message.id, error });
-  return connectionFailure ? 'delivery-unknown' : 'failed';
+  return connectionFailure ? DELIVERY_UNKNOWN_VALUE : FAILED_VALUE;
 };

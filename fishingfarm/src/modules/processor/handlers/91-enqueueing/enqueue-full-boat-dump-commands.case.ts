@@ -5,6 +5,9 @@ import type { MessageHandler, MessageHandlerResult } from '../_handler.interface
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import { commands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 
+const CAUGHT_MESSAGE_FRAGMENT = 'зловив ';
+
+
 type CreateEnqueueFullBoatDumpCommandsHandlerOptions = {
   logger?: Logger;
   scheduler: MessageScheduler;
@@ -38,7 +41,7 @@ const isCatchForConfiguredPlayer = (event: MessageEventEnvelope): boolean => {
 
   return (
     addressee?.toLowerCase() === configuredAddressee &&
-    message.toLowerCase().startsWith('зловив ')
+    message.toLowerCase().startsWith(CAUGHT_MESSAGE_FRAGMENT)
   );
 };
 

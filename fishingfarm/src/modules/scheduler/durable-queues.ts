@@ -1,4 +1,23 @@
+import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import { and, asc, eq, sql } from 'drizzle-orm';
+
+const LEGACY_ID_PREFIX_LENGTH = 4;
+
+
+const EMERGENCY_VALUE = 'emergency';
+const URGENT_VALUE = 'urgent';
+const HEAD_VALUE = 'head';
+const TAIL_VALUE = 'tail';
+const ORDINAL_VALUE = 'ordinal';
+const PENDING_VALUE = 'pending';
+const CANCELLED_VALUE = 'cancelled';
+const SERIES_VALUE = 'series';
+const ACTIVE_VALUE = 'active';
+const ONCE_VALUE = 'once';
+const OCC_VALUE = 'occ:';
+const NOT_FOUND_VALUE = 'not-found';
+const REMOVED_VALUE = 'removed';
+
 
 import {
   outgoingCommands,
@@ -27,7 +46,7 @@ import {
 export class DurableEmergencyQueue {
   constructor(private readonly scheduler: MessageScheduler) {}
   appendMessage(input: SchedulerMessageInput): string {
-    return this.scheduler.enqueue(input, 'emergency', 0);
+    return this.scheduler.enqueue(input, EMERGENCY_VALUE, 0);
   }
   list(): OutgoingCommandRow[] { return this.scheduler.list().emergency; }
 }
@@ -35,10 +54,10 @@ export class DurableEmergencyQueue {
 export class DurableUrgentQueue {
   constructor(private readonly scheduler: MessageScheduler) {}
   prependMessageToHead(input: SchedulerMessageInput): string {
-    return this.scheduler.enqueue(input, 'urgent', DEFAULT_PRIORITY, 'head');
+    return this.scheduler.enqueue(input, URGENT_VALUE, DEFAULT_PRIORITY, HEAD_VALUE);
   }
   appendMessage(input: SchedulerMessageInput): string {
-    return this.scheduler.enqueue(input, 'urgent', DEFAULT_PRIORITY, 'tail');
+    return this.scheduler.enqueue(input, URGENT_VALUE, DEFAULT_PRIORITY, TAIL_VALUE);
   }
   list(): OutgoingCommandRow[] { return this.scheduler.list().urgent; }
 }
@@ -47,7 +66,7 @@ export class DurableOrdinalQueue {
   constructor(private readonly scheduler: MessageScheduler) {}
   appendMessage(input: SchedulerMessageInput, priority: OrdinalPriority = DEFAULT_PRIORITY): string {
     validatePriority(priority);
-    return this.scheduler.enqueue(input, 'ordinal', priority);
+    return this.scheduler.enqueue(input, ORDINAL_VALUE, priority);
   }
   reprioritize(id: SchedulerId, priority: OrdinalPriority): boolean {
     validatePriority(priority);
@@ -57,8 +76,8 @@ export class DurableOrdinalQueue {
       priority, updated_at: sql`CURRENT_TIMESTAMP`,
     }).where(and(
       eq(outgoingCommands.id, persistentId),
-      eq(outgoingCommands.lane, 'ordinal'),
-      eq(outgoingCommands.status, 'pending'),
+      eq(outgoingCommands.lane, ORDINAL_VALUE),
+      eq(outgoingCommands.status, PENDING_VALUE),
     )).run().changes > 0;
   }
   list(): OutgoingCommandRow[] { return this.scheduler.list().ordinal; }
@@ -77,13 +96,13 @@ export class DurableTimedQueue {
     const id = options.id ?? `timed:${crypto.randomUUID()}`;
     validateSchedule(options.schedule);
     const existing = this.get(id);
-    if (existing?.status === 'cancelled') {
+    if (existing?.status === CANCELLED_VALUE) {
       throw new Error(`Timed series ${id} was permanently cancelled.`);
     }
     const nextRun = options.schedule.type === 'once'
       ? options.schedule.at
       : options.schedule.startAt ?? new Date(
-        this.scheduler.nowMs() + options.schedule.everySeconds * 1_000,
+        this.scheduler.nowMs() + options.schedule.everySeconds * MILLISECONDS_PER_SECOND,
       );
     this.scheduler.db.insert(scheduledActions).values({
       id,
@@ -92,9 +111,9 @@ export class DurableTimedQueue {
       skip_command_sending: message.skipCommandSending ? 1 : 0,
       schedule_type: options.schedule.type,
       next_run_at: nextRun.toISOString(),
-      every_seconds: options.schedule.type === 'series' ? options.schedule.everySeconds : null,
-      end_at: options.schedule.type === 'series' ? options.schedule.endAt?.toISOString() ?? null : null,
-      status: 'active',
+      every_seconds: options.schedule.type === SERIES_VALUE ? options.schedule.everySeconds : null,
+      end_at: options.schedule.type === SERIES_VALUE ? options.schedule.endAt?.toISOString() ?? null : null,
+      status: ACTIVE_VALUE,
     }).onConflictDoUpdate({
       target: scheduledActions.id,
       set: {
@@ -102,11 +121,11 @@ export class DurableTimedQueue {
         message: message.message,
         skip_command_sending: message.skipCommandSending ? 1 : 0,
         schedule_type: options.schedule.type,
-        every_seconds: options.schedule.type === 'series' ? options.schedule.everySeconds : null,
-        end_at: options.schedule.type === 'series'
+        every_seconds: options.schedule.type === SERIES_VALUE ? options.schedule.everySeconds : null,
+        end_at: options.schedule.type === SERIES_VALUE
           ? options.schedule.endAt?.toISOString() ?? null
           : null,
-        status: 'active',
+        status: ACTIVE_VALUE,
         updated_at: sql`CURRENT_TIMESTAMP`,
       },
     }).run();
@@ -123,13 +142,13 @@ export class DurableTimedQueue {
       throw new Error('Timed schedule delay must be a non-negative integer number of seconds.');
     }
     return this.scheduleMessage(input, {
-      schedule: { type: 'once', at: new Date(this.scheduler.nowMs() + seconds * 1_000) },
+      schedule: { type: ONCE_VALUE, at: new Date(this.scheduler.nowMs() + seconds * MILLISECONDS_PER_SECOND) },
     }, reconsider);
   }
 
   list(): TimedEntry[] {
     return this.scheduler.db.select().from(scheduledActions)
-      .where(eq(scheduledActions.status, 'active'))
+      .where(eq(scheduledActions.status, ACTIVE_VALUE))
       .orderBy(asc(scheduledActions.next_run_at), asc(scheduledActions.id)).all()
       .map((row): TimedEntry => this.snapshot(row));
   }
@@ -138,7 +157,7 @@ export class DurableTimedQueue {
     validateSchedule(schedule);
     const next = schedule.type === 'once'
       ? schedule.at
-      : schedule.startAt ?? new Date(this.scheduler.nowMs() + schedule.everySeconds * 1_000);
+      : schedule.startAt ?? new Date(this.scheduler.nowMs() + schedule.everySeconds * MILLISECONDS_PER_SECOND);
     const result = this.scheduler.db.update(scheduledActions).set({
       schedule_type: schedule.type,
       next_run_at: next.toISOString(),
@@ -157,13 +176,13 @@ export class DurableTimedQueue {
   cancelSeries(id: SchedulerId): RemoveResult { return this.cancel(id); }
 
   cancelSeriesByOccurrenceId(occurrenceId: SchedulerId): RemoveResult {
-    if (!occurrenceId.startsWith('occ:')) return 'not-found';
+    if (!occurrenceId.startsWith(OCC_VALUE)) return NOT_FOUND_VALUE;
     const separator = occurrenceId.lastIndexOf(':');
-    return separator > 4 ? this.cancel(occurrenceId.slice(4, separator)) : 'not-found';
+    return separator > LEGACY_ID_PREFIX_LENGTH ? this.cancel(occurrenceId.slice(LEGACY_ID_PREFIX_LENGTH, separator)) : NOT_FOUND_VALUE;
   }
 
   remove(id: SchedulerId): RemoveResult {
-    return id.startsWith('occ:') ? this.cancelSeriesByOccurrenceId(id) : this.cancel(id);
+    return id.startsWith(OCC_VALUE) ? this.cancelSeriesByOccurrenceId(id) : this.cancel(id);
   }
 
   private cancel(id: SchedulerId): RemoveResult {
@@ -174,13 +193,13 @@ export class DurableTimedQueue {
       eq(scheduledActions.status, 'active'),
     )).run();
     this.scheduler.db.update(outgoingCommands).set({
-      status: 'cancelled', updated_at: sql`CURRENT_TIMESTAMP`,
+      status: CANCELLED_VALUE, updated_at: sql`CURRENT_TIMESTAMP`,
     }).where(and(
       eq(outgoingCommands.origin_series_id, id),
-      eq(outgoingCommands.status, 'pending'),
+      eq(outgoingCommands.status, PENDING_VALUE),
     )).run();
     this.scheduler.notifyChange();
-    return result.changes > 0 ? 'removed' : 'not-found';
+    return result.changes > 0 ? REMOVED_VALUE : NOT_FOUND_VALUE;
   }
 
   private get(id: string): ScheduledActionRow | null {
@@ -197,10 +216,10 @@ export class DurableTimedQueue {
         message: row.message,
         skipCommandSending: row.skip_command_sending === 1,
       },
-      schedule: row.schedule_type === 'once'
-        ? { type: 'once', at: nextAt }
+      schedule: row.schedule_type === ONCE_VALUE
+        ? { type: ONCE_VALUE, at: nextAt }
         : {
-          type: 'series',
+          type: SERIES_VALUE,
           everySeconds: row.every_seconds!,
           startAt: nextAt,
           endAt: row.end_at ? new Date(row.end_at) : undefined,

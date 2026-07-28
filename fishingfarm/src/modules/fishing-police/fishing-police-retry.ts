@@ -5,6 +5,9 @@ import {
   type FishingPoliceQueue,
 } from './fishing-police-jobs.js';
 
+const REJECTED_VALUE = 'rejected';
+
+
 type RetryOptions = {
   jobIdSuffix: string;
   queue: FishingPoliceQueue;
@@ -19,7 +22,7 @@ export const rejectAttemptAndEnqueueFishingPoliceRetry = async (
   if (!await options.rejectAttempt()) return null;
   const rejectedAnswerCount = options.questionsRepository
     .parseAnswers(options.question)
-    .filter((answer): boolean => answer.status === 'rejected')
+    .filter((answer): boolean => answer.status === REJECTED_VALUE)
     .length + 1;
   return enqueueFishingPoliceRetry({
     queue: options.queue,

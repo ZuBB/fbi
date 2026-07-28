@@ -6,6 +6,9 @@ import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler } from '../_handler.interface.js';
 
+const ENQUEUE_STATE_REFRESH_VALUE = 'enqueue-state-refresh';
+
+
 const REFRESH_DEBOUNCE_MS = 2_000;
 
 export const createEnqueueStateRefreshHandler = ({
@@ -19,7 +22,7 @@ export const createEnqueueStateRefreshHandler = ({
   const configuredPlayer = runtimeConfig.chatter.senderUsername.toLowerCase();
 
   return {
-    name: 'enqueue-state-refresh',
+    name: ENQUEUE_STATE_REFRESH_VALUE,
     handle(data) {
       const { addressee, messageType } = data.transformedEvent;
       const isConfiguredPlayer =
