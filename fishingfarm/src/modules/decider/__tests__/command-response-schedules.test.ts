@@ -6,6 +6,7 @@ import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { getCommandResponseStateObjectType } from '../../../shared/protocol/command-response-state.js';
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { SocialCommands } from '../../../shared/protocol/commands/social.js';
+import { FILLER_COMMANDS } from '../../../shared/protocol/commands/filler.js';
 import { MessageScheduler } from '../../scheduler/index.js';
 import {
   createCommandResponseScheduleMemory,
@@ -174,9 +175,10 @@ describe('syncMessageSchedulerCommandResponses', () => {
       id: PERMANENT_SCHEDULE_IDS.continuousScout,
       nextAt: new Date(nowMs + 21_000),
     }));
-    expect(scheduler.urgent.list()).toEqual([
-      expect.objectContaining({ message: 'профіль' }),
-    ]);
+    expect(scheduler.urgent.list()).toHaveLength(1);
+    expect(FILLER_COMMANDS).toContain(
+      scheduler.urgent.list()[0]?.message as typeof FILLER_COMMANDS[number],
+    );
   });
 
   test('does not issue a filler when the corrected scout is over 30 seconds away', async () => {

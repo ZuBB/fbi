@@ -6,6 +6,7 @@ import { FishingCommands } from './fishing.js';
 import { SocialCommands } from './social.js';
 import { ProfileCommands } from './profile.js';
 import { FarmingCommands } from './farming.js';
+import { FillerCommands } from './filler.js';
 
 import { commands as othersCommands } from './others.js';
 import { commands as resourcesCommands } from './resources.js';
@@ -13,6 +14,7 @@ import { commands as fishingCommands } from './fishing.js';
 import { commands as socialCommands } from './social.js';
 import { commands as profileCommands } from './profile.js';
 import { commands as farmingCommands } from './farming.js';
+import { commands as fillerCommands } from './filler.js';
 
 export type Commands =
   | ResourcesCommands
@@ -20,7 +22,8 @@ export type Commands =
   | FishingCommands
   | SocialCommands
   | ProfileCommands
-  | FarmingCommands;
+  | FarmingCommands
+  | FillerCommands;
 
 export const commands= {
   ...othersCommands,
@@ -29,4 +32,5 @@ export const commands= {
   ...socialCommands,
   ...profileCommands,
   ...farmingCommands,
+  ...fillerCommands,
 } satisfies Record<Commands, CommandDefinition>;

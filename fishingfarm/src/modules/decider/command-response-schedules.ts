@@ -9,7 +9,7 @@ import {
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands as socialCommands, SocialCommands } from '../../shared/protocol/commands/social.js';
-import { commands as profileCommands, ProfileCommands } from '../../shared/protocol/commands/profile.js';
+import { commands as fillerCommands, FillerCommands } from '../../shared/protocol/commands/filler.js';
 import { withCommandSendingPolicy } from './command-sending-policy.js';
 import { calculateCommandRepeatIntervalMs, PERMANENT_SCHEDULE_IDS } from './permanent-schedules.js';
 import type { MessageScheduler } from '../scheduler/index.js';
@@ -194,8 +194,7 @@ const issueScoutFillerIfNeeded = async (
     return;
   }
 
-  // TODO: replace this temporary fixed filler with a varied, context-aware policy.
-  const filler = withCommandSendingPolicy(profileCommands[ProfileCommands.PROFILE]);
+  const filler = withCommandSendingPolicy(fillerCommands[FillerCommands.FILLER]);
   options.scheduler.urgent.appendMessage({
     message: filler.text,
     skipCommandSending: filler.skipCommandSending,
