@@ -1,7 +1,7 @@
 import { getLogger } from '@logtape/logtape';
 import { ensureDirectory, initializeLogging, runtimeConfig, shutdownLogging } from '../../shared/index.js';
 import { closeDatabase, createDatabase } from './client.js';
-import { runDatabaseMigrations } from './migrate.js';
+import { getPendingDatabaseMigrationNames, runDatabaseMigrations } from './migrate.js';
 
 const MIGRATION_VALUE = 'migration';
 
@@ -17,9 +17,19 @@ async function main(): Promise<void> {
   let exitCode = 0;
 
   try {
-    logger.info('Applying sqlite migrations');
+    const pendingMigrations = getPendingDatabaseMigrationNames(db);
+
+    if (pendingMigrations.length === 0) {
+      logger.info('No pending sqlite migrations');
+    } else {
+      logger.info(`Applying sqlite migrations: ${pendingMigrations.join(', ')}`);
+    }
+
     runDatabaseMigrations(db);
-    logger.info('Applied sqlite migrations');
+
+    if (pendingMigrations.length > 0) {
+      logger.info(`Applied sqlite migrations: ${pendingMigrations.join(', ')}`);
+    }
   } catch (error) {
     exitCode = 1;
     logger.fatal(`Failed to apply sqlite migrations: ${String(error)}`);
