@@ -142,6 +142,29 @@ describe('MessageScheduler', () => {
     )).toThrow('permanently cancelled');
   });
 
+  test('allows explicitly renewable schedules to reuse a cancelled id', () => {
+    scheduler.timed.scheduleMessage(
+      'renewable',
+      { id: 'renewable-1', schedule: { type: 'once', at: new Date(nowMs - 1_000) } },
+      () => {},
+    );
+    expect(scheduler.timed.remove('renewable-1')).toBe('removed');
+
+    expect(scheduler.timed.scheduleMessage(
+      'renewed',
+      {
+        id: 'renewable-1',
+        reviveCancelled: true,
+        schedule: { type: 'once', at: new Date(nowMs + 1_000) },
+      },
+      () => {},
+    )).toMatchObject({
+      id: 'renewable-1',
+      message: expect.objectContaining({ message: 'renewed' }),
+      nextAt: new Date(nowMs + 1_000),
+    });
+  });
+
   test('pause prevents selection until resume', async () => {
     scheduler.ordinal.appendMessage('waiting');
     scheduler.pause('maintenance');

@@ -22,9 +22,13 @@ export type TimedSchedule =
   | { type: 'once'; at: Date }
   | { type: 'series'; everySeconds: number; startAt?: Date; endAt?: Date };
 
-export type TimedMessageOptions =
+// TODO 'series' thing is bad/deprecated thing. need to get rid of it
+export type TimedMessageOptions = (
   | { id?: string; schedule: Extract<TimedSchedule, { type: 'once' }> }
-  | { id: string; schedule: Extract<TimedSchedule, { type: 'series' }> };
+  | { id: string; schedule: Extract<TimedSchedule, { type: 'series' }> }
+) & {
+  reviveCancelled?: boolean;
+};
 
 export type ReconsiderReason =
   | 'urgent-took-opportunity' | 'maintenance' | 'ban' | 'restart' | 'runtime-delay';

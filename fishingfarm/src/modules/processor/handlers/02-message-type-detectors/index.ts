@@ -65,14 +65,17 @@ import { detectCaughtFishRareDetector } from './detect-caught-fish-rare.detector
 import { detectCaughtFishRegularDetector } from './detect-caught-fish-regular.detector.js';
 import { detectCaughtTrashDetector } from './detect-caught-fish-trash.detector.js';
 import { detectEquipmentBoughtDetector } from './detect-equipment-bought.detector.js';
+import { detectRepositionToScoutedLocationDetector } from './detect-reposition-to-scouted-locatation.detector.js';
 
+// NOTE & ATTENTION: new detectors should not be added at start of the list
+// unless you 1000% sure about it.
 export const MESSAGE_TYPE_DETECTORS = [
   detectByOriginalTypeDetector,
   detectGoodsAvailabilityDetector,
   detectEquipmentBoughtDetector,
   detectByMessagePrefixDetector,
   detectProfileResponseDetector,
-  // new detectors should not be added before this comment unless you 1000% sure about it
+  // MARKER: new detectors should only added after this comment
   detectCaughtFishLegendaryDetector,
   detectCaughtFishEpicDetector,
   detectCaughtFishRareDetector,
@@ -94,6 +97,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectGatheringNotReadyDetector,
   detectGullStealFishDetector,
   detectPushedToShoreDetector,
+  detectRepositionToScoutedLocationDetector,
   detectCookMealDetector,
   detectCookPotionDetector,
   detectPotionCookedDetector,

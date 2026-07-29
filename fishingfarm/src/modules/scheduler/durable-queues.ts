@@ -96,7 +96,7 @@ export class DurableTimedQueue {
     const id = options.id ?? `timed:${crypto.randomUUID()}`;
     validateSchedule(options.schedule);
     const existing = this.get(id);
-    if (existing?.status === CANCELLED_VALUE) {
+    if (existing?.status === CANCELLED_VALUE && !options.reviveCancelled) {
       throw new Error(`Timed series ${id} was permanently cancelled.`);
     }
     const nextRun = options.schedule.type === 'once'
@@ -121,6 +121,7 @@ export class DurableTimedQueue {
         message: message.message,
         skip_command_sending: message.skipCommandSending ? 1 : 0,
         schedule_type: options.schedule.type,
+        next_run_at: nextRun.toISOString(),
         every_seconds: options.schedule.type === SERIES_VALUE ? options.schedule.everySeconds : null,
         end_at: options.schedule.type === SERIES_VALUE
           ? options.schedule.endAt?.toISOString() ?? null

@@ -30,7 +30,6 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🛒':  BotsMessageType.GOODS_BOUGHT,
   '✨':  BotsMessageType.BUFFS_SUMMARY,
   '🎒':  BotsMessageType.INVENTORY,
-  '⚓':  BotsMessageType.REPOSITION,
   '⛏️':  BotsMessageType.START_MINING,
   '💎⛏️':  BotsMessageType.START_MINING,
   '🌿':  BotsMessageType.START_GATHERING,

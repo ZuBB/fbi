@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
 import { detectPushedToShoreDetector } from '../detect-pushed-to-shore.detector.js';
+import { detectBotMessageTypeHandler } from '../../04-detect-bot-message-type.handler.js';
+import type { MessageEventEnvelope } from '../../../../../shared/protocol/chat.js';
 
 describe('detectPushedToShoreDetector', () => {
   test('detects pushed-to-shore and flipped-boat messages', () => {
@@ -12,5 +14,32 @@ describe('detectPushedToShoreDetector', () => {
       true,
     );
     expect(detectPushedToShoreDetector.type).toBe(BotsMessageType.PUSHED_TO_SHORE);
+  });
+
+  test('classifies an anchor-prefixed sleep message as pushed to shore', () => {
+    const data = {
+      messageId: 'message-1',
+      occuredAt: '2026-07-29T00:00:00.000Z',
+      originalEvent: {
+        channel: '#homkasfishingbot',
+        tags: {},
+        message: '⚓ @gazdazubb заснув на воді! Човен прибило до берега порожнім 😴🚣',
+        self: false,
+      },
+      transformedEvent: {
+        author: 'homkasfishingbot',
+        addressee: '@gazdazubb',
+        messageTypeString: '⚓',
+        messageType: null,
+        message: 'заснув на воді! Човен прибило до берега порожнім 😴🚣',
+        meaning: null,
+      },
+    } satisfies MessageEventEnvelope;
+
+    const result = detectBotMessageTypeHandler.handle(data);
+
+    expect(result && !(result instanceof Promise)
+      ? result.transformedEvent.messageType
+      : null).toBe(BotsMessageType.PUSHED_TO_SHORE);
   });
 });

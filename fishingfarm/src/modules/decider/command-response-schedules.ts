@@ -201,7 +201,11 @@ const scheduleCommandResponse = (
   const command = withCommandSendingPolicy(rule.command);
   scheduler.timed.scheduleMessage(
     { message: command.text, skipCommandSending: command.skipCommandSending },
-    { id: rule.scheduleId, schedule: { type: ONCE_VALUE, at: new Date(runAtMs) } },
+    {
+      id: rule.scheduleId,
+      reviveCancelled: true,
+      schedule: { type: ONCE_VALUE, at: new Date(runAtMs) },
+    },
     ({ occurrenceId }): void => {
       scheduler.urgent.appendMessage({
         message: command.text,

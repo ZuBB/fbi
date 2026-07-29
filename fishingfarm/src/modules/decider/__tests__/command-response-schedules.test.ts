@@ -80,4 +80,32 @@ describe('syncMessageSchedulerCommandResponses', () => {
       }),
     ]);
   });
+
+  test('restores fishing and exploration loops after their previous schedules were cancelled', async () => {
+    const nowMs = new Date(2026, 6, 8, 5, 30, 0, 0).getTime();
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    const scheduleIds = [
+      PERMANENT_SCHEDULE_IDS.temporaryRepeatFishingUntilMorning,
+      PERMANENT_SCHEDULE_IDS.repeatExplorationUntilMorning,
+    ];
+
+    for (const id of scheduleIds) {
+      scheduler.timed.scheduleMessage(
+        id,
+        { id, schedule: { type: 'once', at: new Date(nowMs - 1_000) } },
+        () => {},
+      );
+      expect(await scheduler.remove(id)).toBe('removed');
+    }
+
+    await syncMessageSchedulerCommandResponses({
+      logger,
+      memory: createCommandResponseScheduleMemory(),
+      nowMs,
+      scheduler,
+      states: [],
+    });
+
+    expect(scheduler.timed.list().map(({ id }) => id)).toEqual(scheduleIds);
+  });
 });
