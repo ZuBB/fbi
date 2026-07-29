@@ -35,7 +35,7 @@ export function createPersistenceCases({
     createHandleWeatherHandler(weatherRepository),
     createVerifyCurrentBuffsHandler({ buffsRepository, logger }),
     createProjectCurrentBuffsHandler(buffsRepository),
-    createSaveCommandResponseStateHandler({ statesRepository }),
+    createSaveCommandResponseStateHandler({ logger, statesRepository }),
     createSaveStateHandler({ statesRepository }),
   ];
 }

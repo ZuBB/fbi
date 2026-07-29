@@ -8,6 +8,7 @@ import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meani
 import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
 import { extractWeatherMeaning } from './08-meaning-extractors/weather-meaning.extractor.js';
 import { extractLocationBuffMeaning } from './08-meaning-extractors/location-buff-meaning.extractor.js';
+import { extractIntelligenceNotReadyMeaning } from './08-meaning-extractors/intelligence-not-ready-meaning.extractor.js';
 import { extractBuffsSummaryMeaning } from './08-meaning-extractors/buffs-summary-meaning.extractor.js';
 import { extractTwoDayEventMeaning } from './08-meaning-extractors/two-day-event-meaning.extractor.js';
 import { extractProfileMeaning } from './08-meaning-extractors/profile-meaning.extractor.js';
@@ -107,6 +108,8 @@ const extractSimpleMeaning = (
     case BotsMessageType.POTION_COOKED: return extractCookedBuffMeaning(message, occuredAt);
     case BotsMessageType.INTELLIGENCE_RESULT:
     case BotsMessageType.REPOSITION: return extractLocationBuffMeaning(message, messageType);
+    case BotsMessageType.INTELLIGENCE_NOT_READY:
+      return extractIntelligenceNotReadyMeaning(message, occuredAt);
     case BotsMessageType.WEATHER: return extractWeatherMeaning(message);
     default: return null;
   }

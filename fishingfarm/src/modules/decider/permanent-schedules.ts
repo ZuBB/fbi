@@ -23,8 +23,10 @@ const WEATHER_COMMAND_SECOND = 20;
 
 export const PERMANENT_SCHEDULE_IDS = {
   hourlyWeather: 'hourly-weather',
-  temporaryRepeatFishingUntilMorning: 'temporary-repeat-fishing-until-morning',
-  repeatExplorationUntilMorning: 'repeat-exploration-until-morning',
+  continuousScout: 'continuous-scout',
+
+  // TODO: this is temporarily
+  continuousFishing: 'continuous-fishing',
 } as const;
 
 type StartupPermanentCommandsOptions = {

@@ -118,7 +118,7 @@ describe('00 filterOutMessageHandler', () => {
 
   test('exploration cooldown minutes and seconds', () => {
     const message = '@gazdazubb, зачекай 4хв 43с перед наступною розвідкою!';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(filterOutMessageHandler.handle(createEnvelope(message))).not.toBeNull();
   });
 
   test('unknown item with bazaar hint', () => {

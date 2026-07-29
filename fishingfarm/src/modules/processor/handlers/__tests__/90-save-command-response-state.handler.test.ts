@@ -14,6 +14,7 @@ const channelName = `#${FISHING_BOT_NAME}`;
 const createEnvelope = (
   messageType: BotsMessageType,
   addressee = '@gazdazubb',
+  nextAllowedAt?: string,
 ): MessageEventEnvelope => ({
   messageId: 'message-1',
   occuredAt: '2026-07-07T01:04:47.016Z',
@@ -29,7 +30,10 @@ const createEnvelope = (
     messageTypeString: null,
     messageType,
     message: '',
-    meaning: null,
+    meaning: nextAllowedAt ? {
+      objectType: BotsMessageType.INTELLIGENCE_NOT_READY,
+      state: { nextAllowedAt },
+    } : null,
   },
 });
 
@@ -96,6 +100,30 @@ describe('90 persistence: command response state', () => {
     expect(JSON.parse((rows[0] as { state: string }).state)).toEqual({
       commandId: SocialCommands.SCOUT,
       lastResponseAt: '2026-07-07T01:04:47.016Z',
+    });
+  });
+
+  test('stores the authoritative retry time from an early scout response', async () => {
+    const rows: unknown[] = [];
+    const nextAllowedAt = '2026-07-07T01:05:06.016Z';
+    const handler = createSaveCommandResponseStateHandler({
+      statesRepository: {
+        async upsertPlayerState(row: unknown) {
+          rows.push(row);
+        },
+      } as unknown as StatesRepository,
+    });
+
+    await handler.handle(createEnvelope(
+      BotsMessageType.INTELLIGENCE_NOT_READY,
+      '@gazdazubb',
+      nextAllowedAt,
+    ));
+
+    expect(JSON.parse((rows[0] as { state: string }).state)).toEqual({
+      commandId: SocialCommands.SCOUT,
+      lastResponseAt: '2026-07-07T01:04:47.016Z',
+      nextAllowedAt,
     });
   });
 

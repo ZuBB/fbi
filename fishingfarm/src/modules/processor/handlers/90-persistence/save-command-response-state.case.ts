@@ -4,9 +4,11 @@ import { FishingCommands } from '../../../../shared/protocol/commands/fishing.js
 import { SocialCommands } from '../../../../shared/protocol/commands/social.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { StatesRepository } from '../../../../infra/db/index.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 
 type CreateSaveCommandResponseStateHandlerOptions = {
+  logger?: Logger;
   statesRepository: StatesRepository;
 };
 
@@ -29,9 +31,11 @@ const COMMAND_BY_RESPONSE_TYPE = new Map<BotsMessageType, string>([
     (messageType) => [messageType, FishingCommands.FISHING] as const,
   ),
   [BotsMessageType.INTELLIGENCE_RESULT, SocialCommands.SCOUT],
+  [BotsMessageType.INTELLIGENCE_NOT_READY, SocialCommands.SCOUT],
 ]);
 
 export function createSaveCommandResponseStateHandler({
+  logger,
   statesRepository,
 }: CreateSaveCommandResponseStateHandlerOptions): MessageHandler {
   return {
@@ -49,6 +53,20 @@ export function createSaveCommandResponseStateHandler({
         return data;
       }
 
+      const nextAllowedAt = messageType === BotsMessageType.INTELLIGENCE_NOT_READY
+        ? data.transformedEvent.meaning?.state.nextAllowedAt
+        : undefined;
+      if (
+        messageType === BotsMessageType.INTELLIGENCE_NOT_READY &&
+        typeof nextAllowedAt !== 'string'
+      ) {
+        logger?.warn('Ignored malformed scout cooldown response', {
+          messageId: data.messageId,
+          message: data.transformedEvent.message,
+        });
+        return data;
+      }
+
       await statesRepository.upsertPlayerState({
         changedAt: data.occuredAt,
         objectType: getCommandResponseStateObjectType(commandId),
@@ -56,6 +74,7 @@ export function createSaveCommandResponseStateHandler({
         state: JSON.stringify({
           commandId,
           lastResponseAt: data.occuredAt,
+          ...(typeof nextAllowedAt === 'string' ? { nextAllowedAt } : {}),
         }),
       });
 

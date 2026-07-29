@@ -9,9 +9,11 @@ import {
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { commands as socialCommands, SocialCommands } from '../../shared/protocol/commands/social.js';
+import { commands as profileCommands, ProfileCommands } from '../../shared/protocol/commands/profile.js';
 import { withCommandSendingPolicy } from './command-sending-policy.js';
 import { calculateCommandRepeatIntervalMs, PERMANENT_SCHEDULE_IDS } from './permanent-schedules.js';
 import type { MessageScheduler } from '../scheduler/index.js';
+import type { StatesRepository } from '../../infra/db/index.js';
 
 const UNCHANGED_VALUE = 'unchanged';
 const REMOVE_VALUE = 'remove';
@@ -21,8 +23,8 @@ const ONCE_VALUE = 'once';
 
 
 const COMMAND_SPACING_MS = 2000;
-const MORNING_CUTOFF_HOUR = 7;
 const SCHEDULE_SOON_MS = 1;
+const SCOUT_FILLER_THRESHOLD_MS = 30_000;
 
 type CommandResponseScheduleRule = {
   command: CommandDefinition;
@@ -42,17 +44,18 @@ type SyncMessageSchedulerCommandResponsesOptions = {
   scheduler: MessageScheduler;
   states: StatesTable[];
   buffs?: CurrentBuffRow[];
+  statesRepository?: StatesRepository;
 };
 
 const rules: CommandResponseScheduleRule[] = [
   {
     command: fishingCommands[FishingCommands.FISHING],
-    scheduleId: PERMANENT_SCHEDULE_IDS.temporaryRepeatFishingUntilMorning,
+    scheduleId: PERMANENT_SCHEDULE_IDS.continuousFishing,
   },
   {
     command: socialCommands[SocialCommands.SCOUT],
     firstRunOffsetMs: COMMAND_SPACING_MS,
-    scheduleId: PERMANENT_SCHEDULE_IDS.repeatExplorationUntilMorning,
+    scheduleId: PERMANENT_SCHEDULE_IDS.continuousScout,
   },
 ];
 
@@ -100,36 +103,34 @@ const findCommandResponseState = (
   }
 };
 
-const getScheduleKey = (lastResponseAt: string | null, cooldownMs: number): string => {
+const getScheduleKey = (
+  lastResponseAt: string | null,
+  cooldownMs: number,
+  nextAllowedAt?: string,
+): string => {
   const responseKey = lastResponseAt ?? 'missing-response';
+  if (nextAllowedAt) return `${responseKey}:retry:${nextAllowedAt}`;
   return cooldownMs === SPECIAL_RESPONSE_COOLDOWN_MS ? responseKey : `${responseKey}:${cooldownMs}`;
-};
-
-const getNextMorningCutoffAtMs = (nowMs: number): number => {
-  const cutoff = new Date(nowMs);
-
-  cutoff.setHours(MORNING_CUTOFF_HOUR, 0, 0, 0);
-
-  if (cutoff.getTime() <= nowMs) {
-    cutoff.setDate(cutoff.getDate() + 1);
-  }
-
-  return cutoff.getTime();
 };
 
 const getNextRunAtMs = async (
   rule: CommandResponseScheduleRule,
-  lastResponseAt: string | null,
+  response: CommandResponseState | null,
   nowMs: number,
   cooldownMs: number,
 ): Promise<number | null> => {
   const offsetMs = rule.firstRunOffsetMs ?? 0;
+  if (response?.nextAllowedAt) {
+    const nextAllowedAtMs = Date.parse(response.nextAllowedAt);
+    if (!Number.isFinite(nextAllowedAtMs)) return null;
+    return Math.max(nextAllowedAtMs + offsetMs, nowMs + SCHEDULE_SOON_MS);
+  }
 
-  if (!lastResponseAt) {
+  if (!response?.lastResponseAt) {
     return nowMs + SCHEDULE_SOON_MS + offsetMs;
   }
 
-  const lastResponseAtMs = Date.parse(lastResponseAt);
+  const lastResponseAtMs = Date.parse(response.lastResponseAt);
 
   if (!Number.isFinite(lastResponseAtMs)) {
     return null;
@@ -143,7 +144,13 @@ const getNextRunAtMs = async (
 type SchedulePlan =
   | { type: 'unchanged' }
   | { type: 'remove'; scheduleId: string }
-  | { type: 'upsert'; key: string; rule: CommandResponseScheduleRule; runAtMs: number };
+  | {
+    type: 'upsert';
+    key: string;
+    response: CommandResponseState | null;
+    rule: CommandResponseScheduleRule;
+    runAtMs: number;
+  };
 
 const planCommandResponseSchedule = async (options: {
   buffs: CurrentBuffRow[];
@@ -154,19 +161,58 @@ const planCommandResponseSchedule = async (options: {
 }): Promise<SchedulePlan> => {
   const response = findCommandResponseState(options.states, options.rule.command.id);
   const cooldownMs = calculateCommandRepeatIntervalMs(options.rule.command, options.buffs);
-  const key = getScheduleKey(response?.lastResponseAt ?? null, cooldownMs);
+  const key = getScheduleKey(
+    response?.lastResponseAt ?? null,
+    cooldownMs,
+    response?.nextAllowedAt,
+  );
   if (options.memory.issuedKeys.get(options.rule.scheduleId) === key) return { type: UNCHANGED_VALUE };
   if (options.memory.pendingKeys.get(options.rule.scheduleId) === key) return { type: UNCHANGED_VALUE };
   const nextRunAtMs = await getNextRunAtMs(
-    options.rule, response?.lastResponseAt ?? null, options.nowMs, cooldownMs,
+    options.rule, response, options.nowMs, cooldownMs,
   );
-  if (nextRunAtMs === null || nextRunAtMs > getNextMorningCutoffAtMs(options.nowMs)) {
+  if (nextRunAtMs === null) {
     return { type: REMOVE_VALUE, scheduleId: options.rule.scheduleId };
   }
   return {
-    type: UPSERT_VALUE, key, rule: options.rule,
+    type: UPSERT_VALUE, key, response, rule: options.rule,
     runAtMs: Math.max(nextRunAtMs, options.nowMs + SCHEDULE_SOON_MS),
   };
+};
+
+const issueScoutFillerIfNeeded = async (
+  plan: Extract<SchedulePlan, { type: 'upsert' }>,
+  options: SyncMessageSchedulerCommandResponsesOptions,
+): Promise<void> => {
+  const { response, rule, runAtMs } = plan;
+  if (
+    rule.command.id !== SocialCommands.SCOUT ||
+    !response?.nextAllowedAt ||
+    response.fillerIssuedFor === response.nextAllowedAt ||
+    runAtMs - (options.nowMs ?? Date.now()) > SCOUT_FILLER_THRESHOLD_MS
+  ) {
+    return;
+  }
+
+  // TODO: replace this temporary fixed filler with a varied, context-aware policy.
+  const filler = withCommandSendingPolicy(profileCommands[ProfileCommands.PROFILE]);
+  options.scheduler.urgent.appendMessage({
+    message: filler.text,
+    skipCommandSending: filler.skipCommandSending,
+    originOccurrenceId: `filler:scout:${response.nextAllowedAt}`,
+    originSeriesId: rule.scheduleId,
+  });
+  if (options.statesRepository) {
+    await options.statesRepository.upsertPlayerState({
+      changedAt: response.lastResponseAt,
+      objectType: getCommandResponseStateObjectType(SocialCommands.SCOUT),
+      player: getTargetPlayer(),
+      state: JSON.stringify({
+        ...response,
+        fillerIssuedFor: response.nextAllowedAt,
+      }),
+    });
+  }
 };
 
 const applySchedulePlan = async (
@@ -187,6 +233,7 @@ const applySchedulePlan = async (
     scheduleCommandResponse(rule, runAtMs, options.scheduler);
   }
   options.memory.pendingKeys.set(rule.scheduleId, plan.key);
+  await issueScoutFillerIfNeeded(plan, options);
   options.logger.info('Scheduled command response message', {
     scheduleId: rule.scheduleId, command: rule.command.text,
     nextRunAt: formatLocalTimestamp(new Date(runAtMs)),

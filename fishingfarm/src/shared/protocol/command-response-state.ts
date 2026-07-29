@@ -1,6 +1,8 @@
 export type CommandResponseState = {
   commandId: string;
   lastResponseAt: string;
+  nextAllowedAt?: string;
+  fillerIssuedFor?: string;
 };
 
 export const getCommandResponseStateObjectType = (commandId: string): string =>
@@ -15,5 +17,10 @@ export const isCommandResponseState = (value: unknown): value is CommandResponse
     return false;
   }
 
-  return typeof value.commandId === 'string' && typeof value.lastResponseAt === 'string';
+  return (
+    typeof value.commandId === 'string' &&
+    typeof value.lastResponseAt === 'string' &&
+    (value.nextAllowedAt === undefined || typeof value.nextAllowedAt === 'string') &&
+    (value.fillerIssuedFor === undefined || typeof value.fillerIssuedFor === 'string')
+  );
 };

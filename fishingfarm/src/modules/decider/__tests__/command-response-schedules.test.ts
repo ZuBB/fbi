@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import type { AppDatabase } from '../../../infra/db/client.js';
 import { closeInMemoryDatabase, createInMemoryDatabase } from '../../../infra/db/test-utils.js';
 import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
+import { getCommandResponseStateObjectType } from '../../../shared/protocol/command-response-state.js';
+import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
+import { SocialCommands } from '../../../shared/protocol/commands/social.js';
 import { MessageScheduler } from '../../scheduler/index.js';
 import {
   createCommandResponseScheduleMemory,
@@ -35,11 +38,11 @@ describe('syncMessageSchedulerCommandResponses', () => {
 
     expect(scheduler.timed.list()).toEqual([
       expect.objectContaining({
-        id: PERMANENT_SCHEDULE_IDS.temporaryRepeatFishingUntilMorning,
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
         nextAt: new Date(nowMs + 1),
       }),
       expect.objectContaining({
-        id: PERMANENT_SCHEDULE_IDS.repeatExplorationUntilMorning,
+        id: PERMANENT_SCHEDULE_IDS.continuousScout,
         nextAt: new Date(nowMs + 2001),
       }),
     ]);
@@ -62,7 +65,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
     const scheduler = new MessageScheduler(db, logger, () => nowMs);
     const memory = createCommandResponseScheduleMemory();
     memory.pendingKeys.set(
-      PERMANENT_SCHEDULE_IDS.temporaryRepeatFishingUntilMorning,
+      PERMANENT_SCHEDULE_IDS.continuousFishing,
       'missing-response',
     );
 
@@ -76,7 +79,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
 
     expect(scheduler.timed.list()).toEqual([
       expect.objectContaining({
-        id: PERMANENT_SCHEDULE_IDS.repeatExplorationUntilMorning,
+        id: PERMANENT_SCHEDULE_IDS.continuousScout,
       }),
     ]);
   });
@@ -85,8 +88,8 @@ describe('syncMessageSchedulerCommandResponses', () => {
     const nowMs = new Date(2026, 6, 8, 5, 30, 0, 0).getTime();
     const scheduler = new MessageScheduler(db, logger, () => nowMs);
     const scheduleIds = [
-      PERMANENT_SCHEDULE_IDS.temporaryRepeatFishingUntilMorning,
-      PERMANENT_SCHEDULE_IDS.repeatExplorationUntilMorning,
+      PERMANENT_SCHEDULE_IDS.continuousFishing,
+      PERMANENT_SCHEDULE_IDS.continuousScout,
     ];
 
     for (const id of scheduleIds) {
@@ -107,5 +110,97 @@ describe('syncMessageSchedulerCommandResponses', () => {
     });
 
     expect(scheduler.timed.list().map(({ id }) => id)).toEqual(scheduleIds);
+  });
+
+  test('keeps fishing and scout schedules running across 07:00', async () => {
+    const nowMs = new Date(2026, 6, 7, 6, 59, 0, 0).getTime();
+    const responseAt = new Date(nowMs).toISOString();
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    const states = [FishingCommands.FISHING, SocialCommands.SCOUT].map((commandId) => ({
+      changed_at: responseAt,
+      valid_till: null,
+      object_type: getCommandResponseStateObjectType(commandId),
+      player: '@gazdazubb',
+      state: JSON.stringify({ commandId, lastResponseAt: responseAt }),
+    }));
+
+    await syncMessageSchedulerCommandResponses({
+      logger,
+      memory: createCommandResponseScheduleMemory(),
+      nowMs,
+      scheduler,
+      states,
+    });
+
+    expect(scheduler.timed.list()).toEqual([
+      expect.objectContaining({
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+        nextAt: new Date(nowMs + 300_000),
+      }),
+      expect.objectContaining({
+        id: PERMANENT_SCHEDULE_IDS.continuousScout,
+        nextAt: new Date(nowMs + 302_000),
+      }),
+    ]);
+  });
+
+  test('corrects an early scout retry and issues one idempotent filler within 30 seconds', async () => {
+    const nowMs = Date.parse('2026-07-28T19:46:53.305Z');
+    const nextAllowedAt = new Date(nowMs + 19_000).toISOString();
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    const states = [{
+      changed_at: new Date(nowMs).toISOString(),
+      valid_till: null,
+      object_type: getCommandResponseStateObjectType(SocialCommands.SCOUT),
+      player: '@gazdazubb',
+      state: JSON.stringify({
+        commandId: SocialCommands.SCOUT,
+        lastResponseAt: new Date(nowMs).toISOString(),
+        nextAllowedAt,
+      }),
+    }];
+
+    for (let run = 0; run < 2; run += 1) {
+      await syncMessageSchedulerCommandResponses({
+        logger,
+        memory: createCommandResponseScheduleMemory(),
+        nowMs,
+        scheduler,
+        states,
+      });
+    }
+
+    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
+      id: PERMANENT_SCHEDULE_IDS.continuousScout,
+      nextAt: new Date(nowMs + 21_000),
+    }));
+    expect(scheduler.urgent.list()).toEqual([
+      expect.objectContaining({ message: 'профіль' }),
+    ]);
+  });
+
+  test('does not issue a filler when the corrected scout is over 30 seconds away', async () => {
+    const nowMs = Date.parse('2026-07-28T19:46:53.305Z');
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+
+    await syncMessageSchedulerCommandResponses({
+      logger,
+      memory: createCommandResponseScheduleMemory(),
+      nowMs,
+      scheduler,
+      states: [{
+        changed_at: new Date(nowMs).toISOString(),
+        valid_till: null,
+        object_type: getCommandResponseStateObjectType(SocialCommands.SCOUT),
+        player: '@gazdazubb',
+        state: JSON.stringify({
+          commandId: SocialCommands.SCOUT,
+          lastResponseAt: new Date(nowMs).toISOString(),
+          nextAllowedAt: new Date(nowMs + 31_000).toISOString(),
+        }),
+      }],
+    });
+
+    expect(scheduler.urgent.list()).toEqual([]);
   });
 });

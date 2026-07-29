@@ -81,6 +81,7 @@ const decideSchedulesFromStates = async (context: DeciderStateContext): Promise<
     scheduler: context.scheduler,
     states: context.states,
     buffs: context.buffs,
+    statesRepository: context.statesRepository,
   });
 
   await syncLocationMovementDecision({

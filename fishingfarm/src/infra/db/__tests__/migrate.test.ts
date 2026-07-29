@@ -376,6 +376,46 @@ describe('runDatabaseMigrations', (): void => {
     expect(column).toMatchObject({ notnull: 1, dflt_value: '0' });
   });
 
+  test('renames legacy command schedules and their outgoing references', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run(`
+      DELETE FROM __drizzle_migrations
+      WHERE name = '20260730120000_continuous_command_schedules'
+    `);
+    db.$client.run(`
+      INSERT INTO scheduled_actions (
+        id, channel, message, schedule_type, next_run_at
+      ) VALUES
+        ('temporary-repeat-fishing-until-morning', '#channel', 'риба', 'once',
+          '2026-07-30T12:00:00.000Z'),
+        ('repeat-exploration-until-morning', '#channel', 'розвідка', 'once',
+          '2026-07-30T12:00:00.000Z')
+    `);
+    db.$client.run(`
+      INSERT INTO outgoing_commands (
+        channel, message, origin_series_id
+      ) VALUES
+        ('#channel', 'риба', 'temporary-repeat-fishing-until-morning'),
+        ('#channel', 'розвідка', 'repeat-exploration-until-morning')
+    `);
+
+    runDatabaseMigrations(db);
+
+    expect(db.$client.query<{ id: string }, []>(`
+      SELECT id FROM scheduled_actions ORDER BY id
+    `).all()).toEqual([
+      { id: 'continuous-fishing' },
+      { id: 'continuous-scout' },
+    ]);
+    expect(db.$client.query<{ origin_series_id: string }, []>(`
+      SELECT origin_series_id FROM outgoing_commands ORDER BY id
+    `).all()).toEqual([
+      { origin_series_id: 'continuous-fishing' },
+      { origin_series_id: 'continuous-scout' },
+    ]);
+  });
+
   test('rejects an older partial custom schema', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     db.$client.run(`

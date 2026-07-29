@@ -370,6 +370,19 @@ describe('MessageScheduler', () => {
     expect(row).toEqual({ status: 'delivery_unknown', last_error: 'acknowledgement lost' });
   });
 
+  test('idempotently returns an existing command for the same occurrence', () => {
+    const input = {
+      message: 'profile filler',
+      originOccurrenceId: 'filler:scout:2026-07-30T12:00:00.000Z',
+    };
+
+    const first = scheduler.urgent.appendMessage(input);
+    const second = scheduler.urgent.appendMessage(input);
+
+    expect(second).toBe(first);
+    expect(scheduler.urgent.list()).toHaveLength(1);
+  });
+
   test('allows only one claim across separate SQLite connections', async () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'scheduler-claim-'));
     const filename = path.join(directory, 'scheduler.sqlite');

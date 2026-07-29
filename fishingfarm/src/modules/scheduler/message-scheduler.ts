@@ -132,13 +132,20 @@ export class MessageScheduler {
       origin_occurrence_id: message.originOccurrenceId ?? null,
       origin_series_id: message.originSeriesId ?? null,
       status: message.skipCommandSending ? 'skipped' : 'pending',
-    }).returning({ id: outgoingCommands.id }).get();
-    if (!result) throw new Error('Failed to persist outgoing command.');
+    }).onConflictDoNothing().returning({ id: outgoingCommands.id }).get();
+    const persisted = result ?? (
+      message.originOccurrenceId
+        ? this.db.select({ id: outgoingCommands.id }).from(outgoingCommands)
+          .where(eq(outgoingCommands.origin_occurrence_id, message.originOccurrenceId))
+          .limit(1).get()
+        : null
+    );
+    if (!persisted) throw new Error('Failed to persist outgoing command.');
     if (message.skipCommandSending) {
-      this.recordAttempt(result.id, 0, SKIPPED_VALUE);
+      if (result) this.recordAttempt(result.id, 0, SKIPPED_VALUE);
     }
     this.notifyChange();
-    return commandId(result.id);
+    return commandId(persisted.id);
   }
 
   async remove(id: SchedulerId): Promise<RemoveResult> {
