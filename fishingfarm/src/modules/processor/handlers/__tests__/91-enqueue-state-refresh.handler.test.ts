@@ -1,0 +1,54 @@
+import { describe, expect, test } from 'bun:test';
+import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import type { MessageScheduler } from '../../../scheduler/index.js';
+import { createEnqueueStateRefreshHandler } from '../91-enqueueing/enqueue-state-refresh.case.js';
+
+const event = (
+  messageType: BotsMessageType,
+  addressee = '@gazdazubb',
+): MessageEventEnvelope => ({
+  messageId: 'message-1',
+  occuredAt: '2026-07-29T08:58:57.675Z',
+  originalEvent: {} as MessageEventEnvelope['originalEvent'],
+  transformedEvent: {
+    addressee,
+    author: 'homkasfishingbot',
+    meaning: null,
+    message: 'покращив човен до рівня 2 — 🚣 Баркас! Ємність: 35 🎉',
+    messageType,
+    messageTypeString: '⬆️🚢',
+  },
+});
+
+describe('enqueue state refresh', () => {
+  test('requests the authoritative buffs summary after a boat upgrade', () => {
+    const messages: unknown[] = [];
+    const handler = createEnqueueStateRefreshHandler({
+      scheduler: {
+        urgent: {
+          appendMessage(message: unknown) { messages.push(message); },
+        },
+      } as unknown as MessageScheduler,
+    });
+
+    handler.handle(event(BotsMessageType.BOAT_IMPROVED));
+
+    expect(messages).toEqual(['бафивсе']);
+  });
+
+  test('does not refresh buffs for another player boat upgrade', () => {
+    const messages: unknown[] = [];
+    const handler = createEnqueueStateRefreshHandler({
+      scheduler: {
+        urgent: {
+          appendMessage(message: unknown) { messages.push(message); },
+        },
+      } as unknown as MessageScheduler,
+    });
+
+    handler.handle(event(BotsMessageType.BOAT_IMPROVED, '@someone-else'));
+
+    expect(messages).toEqual([]);
+  });
+});

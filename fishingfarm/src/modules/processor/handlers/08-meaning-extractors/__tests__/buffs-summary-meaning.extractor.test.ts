@@ -18,5 +18,10 @@ describe('buffs summary meaning', () => {
     expect(potion).toMatchObject({ value: 45, perStackValue: 15, stackCount: 3, usableForCooldown: true });
     const elixir = state.effects.find((effect) => effect.source === 'consumable:rare-elixir');
     expect(elixir).toMatchObject({ value: 40, perStackValue: 20, stackCount: 2 });
+    expect(state.effects.filter((effect) => effect.source === 'boat')).toMatchObject([
+      { type: 'money', value: 34, validTill: null },
+      { type: 'cooldown', value: 30, validTill: null },
+      { type: 'rareness', value: 4, validTill: null },
+    ]);
   });
 });

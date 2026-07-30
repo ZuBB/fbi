@@ -1,7 +1,6 @@
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import { commands as profileCommands, ProfileCommands } from '../../../../shared/protocol/commands/profile.js';
-import { commands as fishingCommands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler } from '../_handler.interface.js';
@@ -27,11 +26,13 @@ export const createEnqueueStateRefreshHandler = ({
       const { addressee, messageType } = data.transformedEvent;
       const isConfiguredPlayer =
         addressee?.replace(/^@/u, '').toLowerCase() === configuredPlayer;
-      const command = messageType === BotsMessageType.BOAT_IMPROVED && isConfiguredPlayer
-        ? fishingCommands[FishingCommands.BOAT_DETAILS]
-        : messageType === BotsMessageType.REPOSITION && isConfiguredPlayer
-          ? profileCommands[ProfileCommands.BUFFS_ALL]
-          : null;
+      const needsBuffsRefresh = isConfiguredPlayer && (
+        messageType === BotsMessageType.BOAT_IMPROVED ||
+        messageType === BotsMessageType.REPOSITION
+      );
+      const command = needsBuffsRefresh
+        ? profileCommands[ProfileCommands.BUFFS_ALL]
+        : null;
 
       if (!command) return data;
       const now = Date.now();
