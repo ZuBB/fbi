@@ -27,6 +27,8 @@ const TIMED_VALUE = 'timed';
 const ONCE_VALUE = 'once';
 const COMPLETED_VALUE = 'completed';
 const ACTIVE_VALUE = 'active';
+const NORMAL_PAUSE_SCOPE = 'normal';
+const ALL_PAUSE_SCOPE = 'all';
 
 // oxlint-disable max-lines -- orchestration façade; queue and inspection concerns live separately
 import {
@@ -164,12 +166,26 @@ export class MessageScheduler {
   }
 
   pause(reason: string): void {
-    this.setPause(reason, null);
+    this.setPause(reason, null, NORMAL_PAUSE_SCOPE);
   }
 
   async pauseUntil(reason: string, until: Date): Promise<void> {
     validateDate(until, PAUSE_DEADLINE_VALUE);
-    this.setPause(reason, until.toISOString());
+    this.setPause(reason, until.toISOString(), NORMAL_PAUSE_SCOPE);
+  }
+
+  async pauseAllUntil(reason: string, until: Date): Promise<void> {
+    validateDate(until, PAUSE_DEADLINE_VALUE);
+    const existing = this.db.select().from(schedulerPauses)
+      .where(eq(schedulerPauses.reason, reason)).get();
+    const existingUntilMs = existing?.until ? Date.parse(existing.until) : NaN;
+    const requestedUntilMs = until.getTime();
+    const effectiveUntilMs = Number.isFinite(existingUntilMs)
+      ? Math.max(existingUntilMs, requestedUntilMs)
+      : requestedUntilMs;
+
+    this.advanceRecurringSchedules(effectiveUntilMs);
+    this.setPause(reason, toIso(effectiveUntilMs), ALL_PAUSE_SCOPE);
   }
 
   async resume(reason: string): Promise<void> {
@@ -182,6 +198,7 @@ export class MessageScheduler {
     return this.db.select().from(schedulerPauses).orderBy(asc(schedulerPauses.reason)).all()
       .map((row): PauseState => ({
         reason: row.reason,
+        scope: row.scope,
         until: row.until === null ? null : new Date(row.until),
       }));
   }
@@ -194,6 +211,13 @@ export class MessageScheduler {
   }
 
   materializeDueActions(limit = DEFAULT_PROCESSING_BATCH_SIZE): number {
+    this.clearExpiredPauses();
+    const hardPaused = this.db.select({ reason: schedulerPauses.reason })
+      .from(schedulerPauses)
+      .where(eq(schedulerPauses.scope, ALL_PAUSE_SCOPE))
+      .limit(1).get() != null;
+    if (hardPaused) return 0;
+
     const now = this.nowMs();
     let materialized = 0;
     while (materialized < limit) {
@@ -210,9 +234,11 @@ export class MessageScheduler {
 
   async claimNext(): Promise<ClaimedSchedulerMessage | null> {
     this.clearExpiredPauses();
-    const paused = this.db.select({ reason: schedulerPauses.reason }).from(schedulerPauses)
-      .limit(1).get() != null;
-    const lanes: OutgoingCommandLane[] = paused
+    const pauses = this.db.select({ scope: schedulerPauses.scope }).from(schedulerPauses).all();
+    const hardPaused = pauses.some((pause): boolean => pause.scope === ALL_PAUSE_SCOPE);
+    const lanes: OutgoingCommandLane[] = hardPaused
+      ? []
+      : pauses.length > 0
       ? ['emergency']
       : ['emergency', 'urgent', 'timed', 'ordinal'];
     for (const lane of lanes) {
@@ -372,15 +398,54 @@ export class MessageScheduler {
     return createSchedulerInspection(this);
   }
 
-  private setPause(reason: string, until: string | null): void {
-    this.db.insert(schedulerPauses).values({ reason, until }).onConflictDoUpdate({
+  private setPause(reason: string, until: string | null, scope: 'normal' | 'all'): void {
+    this.db.insert(schedulerPauses).values({ reason, scope, until }).onConflictDoUpdate({
       target: schedulerPauses.reason,
-      set: { until, updated_at: sql`CURRENT_TIMESTAMP` },
+      set: { scope, until, updated_at: sql`CURRENT_TIMESTAMP` },
     }).run();
     this.notifyChange();
   }
 
+  private advanceRecurringSchedules(untilMs: number): void {
+    const actions = this.db.select().from(scheduledActions).where(and(
+      eq(scheduledActions.status, ACTIVE_VALUE),
+      eq(scheduledActions.schedule_type, 'series'),
+    )).all();
+
+    for (const action of actions) {
+      if (action.every_seconds === null) continue;
+      const currentMs = Date.parse(action.next_run_at);
+      const intervalMs = action.every_seconds * MILLISECONDS_PER_SECOND;
+      if (!Number.isFinite(currentMs) || currentMs >= untilMs || intervalMs <= 0) continue;
+
+      const intervalsToSkip = Math.ceil((untilMs - currentMs) / intervalMs);
+      const nextMs = currentMs + intervalsToSkip * intervalMs;
+      this.db.update(scheduledActions).set({
+        next_run_at: toIso(nextMs),
+        status: action.end_at && nextMs > Date.parse(action.end_at)
+          ? COMPLETED_VALUE
+          : ACTIVE_VALUE,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      }).where(and(
+        eq(scheduledActions.id, action.id),
+        eq(scheduledActions.next_run_at, action.next_run_at),
+      )).run();
+    }
+  }
+
   private clearExpiredPauses(): void {
+    const expiredHardPauseDeadlines = this.db.select({ until: schedulerPauses.until })
+      .from(schedulerPauses).where(and(
+        eq(schedulerPauses.scope, ALL_PAUSE_SCOPE),
+        sql`${schedulerPauses.until} IS NOT NULL`,
+        lte(schedulerPauses.until, toIso(this.nowMs())),
+      )).all()
+      .map((pause): number => Date.parse(pause.until ?? ''))
+      .filter(Number.isFinite);
+    if (expiredHardPauseDeadlines.length > 0) {
+      this.advanceRecurringSchedules(Math.max(...expiredHardPauseDeadlines));
+    }
+
     this.db.delete(schedulerPauses).where(and(
       sql`${schedulerPauses.until} IS NOT NULL`,
       lte(schedulerPauses.until, toIso(this.nowMs())),

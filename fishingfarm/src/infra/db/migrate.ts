@@ -283,6 +283,13 @@ const repairGoodsCatalogTables = (sqlite: Database): void => {
 };
 
 const repairMessageSchedulerSchema = (sqlite: Database): void => {
+  if (hasTable(sqlite, 'scheduler_pauses')) {
+    const pauseColumns = new Set(getTableColumns(sqlite, 'scheduler_pauses'));
+    if (!pauseColumns.has('scope')) {
+      sqlite.run("ALTER TABLE scheduler_pauses ADD scope text DEFAULT 'normal' NOT NULL");
+    }
+  }
+
   if (hasTable(sqlite, 'outgoing_messages')) {
     const columns = new Set(getTableColumns(sqlite, 'outgoing_messages'));
     const additions = [

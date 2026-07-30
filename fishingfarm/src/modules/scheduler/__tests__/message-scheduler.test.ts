@@ -192,6 +192,50 @@ describe('MessageScheduler', () => {
     expect((await scheduler.claimNext())?.message).toBe('normal');
   });
 
+  test('hard pause blocks every lane, survives recreation, and releases queued work', async () => {
+    scheduler.emergency.appendMessage('emergency');
+    scheduler.urgent.appendMessage('urgent');
+    scheduler.ordinal.appendMessage('ordinary');
+    await scheduler.pauseAllUntil('mute', new Date(nowMs + 60_000));
+
+    expect(await scheduler.claimNext()).toBeNull();
+    expect(scheduler.inspect().emergency[0]?.blockedBy).toEqual(['pause:mute']);
+    expect(scheduler.inspect().nextCandidate).toBeNull();
+
+    const recreated = new MessageScheduler(db, logger, () => nowMs);
+    expect(await recreated.claimNext()).toBeNull();
+
+    nowMs += 60_000;
+    expect((await recreated.claimNext())?.message).toBe('emergency');
+  });
+
+  test('hard pause advances recurring schedules without materializing missed occurrences', async () => {
+    await scheduler.pauseAllUntil('mute', new Date(nowMs + 5 * 60_000));
+    scheduler.timed.scheduleMessage(
+      'repeat',
+      {
+        id: 'repeat-during-mute',
+        schedule: {
+          type: 'series',
+          everySeconds: 60,
+          startAt: new Date(nowMs + 30_000),
+        },
+      },
+      () => {},
+    );
+
+    expect(scheduler.timed.list()[0]?.nextAt).toEqual(new Date(nowMs + 30_000));
+
+    nowMs += 5 * 60_000;
+    expect(scheduler.materializeDueActions()).toBe(0);
+    expect(scheduler.timed.list()[0]?.nextAt).toEqual(new Date(nowMs + 30_000));
+    expect(scheduler.listLane('timed')).toHaveLength(0);
+
+    nowMs += 30_000;
+    expect(scheduler.materializeDueActions()).toBe(1);
+    expect(scheduler.listLane('timed')).toHaveLength(1);
+  });
+
   test('stores and retries emergency messages in the consolidated command table', async () => {
     const id = scheduler.emergency.appendMessage('answer');
     const claimed = await scheduler.claimNext();

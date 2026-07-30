@@ -62,7 +62,8 @@ export type ClaimedSchedulerMessage = {
 };
 
 export type RemoveResult = 'removed' | 'conflict' | 'not-found';
-export type PauseState = { reason: string; until: Date | null };
+export type PauseScope = 'normal' | 'all';
+export type PauseState = { reason: string; scope: PauseScope; until: Date | null };
 export type SchedulerInspectionEntry = {
   id: SchedulerId;
   backend: 'emergency' | 'urgent' | 'timed' | 'ordinal';

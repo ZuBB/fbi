@@ -5,12 +5,14 @@ import { createControlMessageSchedulerHandler } from './control-message-schedule
 import { createEnqueueFlippedBoatSailCommandHandler } from './enqueue-flipped-boat-sail-command.case.js';
 import { createEnqueueFullBoatDumpCommandsHandler } from './enqueue-full-boat-dump-commands.case.js';
 import { createEnqueueStateRefreshHandler } from './enqueue-state-refresh.case.js';
+import { createPauseForFishingSadnessHandler } from './pause-for-fishing-sadness.case.js';
 
 export function createEnqueueingCases(options: {
   logger?: Logger;
   scheduler: MessageScheduler;
 }): MessageHandler[] {
   return [
+    createPauseForFishingSadnessHandler(options),
     createEnqueueFullBoatDumpCommandsHandler(options),
     createEnqueueFlippedBoatSailCommandHandler(options),
     createControlMessageSchedulerHandler(options),

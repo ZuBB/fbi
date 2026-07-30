@@ -6,6 +6,7 @@ const TIMED_VALUE = 'timed';
 const NOT_DUE_VALUE = 'not-due';
 const URGENT_PRECEDENCE_VALUE = 'urgent-precedence';
 const TIMED_PRECEDENCE_VALUE = 'timed-precedence';
+const ALL_PAUSE_SCOPE = 'all';
 
 
 import { scheduledActions } from '../../infra/db/schema.js';
@@ -30,8 +31,14 @@ const inspectLane = (
   eligibleAt: row.available_at ? new Date(row.available_at) : undefined,
   originOccurrenceId: row.origin_occurrence_id ?? undefined,
   originSeriesId: row.origin_series_id ?? undefined,
-  blockedBy: lane !== EMERGENCY_VALUE && paused.length > 0
-    ? paused.map((item): string => `pause:${item.reason}`)
+  blockedBy: (lane === EMERGENCY_VALUE
+    ? paused.filter((item): boolean => item.scope === ALL_PAUSE_SCOPE)
+    : paused
+  ).length > 0
+    ? (lane === EMERGENCY_VALUE
+      ? paused.filter((item): boolean => item.scope === ALL_PAUSE_SCOPE)
+      : paused
+    ).map((item): string => `pause:${item.reason}`)
     : [],
 }));
 
@@ -76,7 +83,9 @@ export const createSchedulerInspection = (scheduler: MessageScheduler): Schedule
       remainingMs,
       nextAttemptAt: new Date(scheduler.nowMs() + remainingMs),
     },
-    nextCandidate: emergency[0] ?? (paused.length > 0
+    nextCandidate: paused.some((item): boolean => item.scope === ALL_PAUSE_SCOPE)
+      ? null
+      : emergency[0] ?? (paused.length > 0
       ? null
       : urgent[0] ?? timed[0] ?? ordinal[0] ?? null),
     emergency,

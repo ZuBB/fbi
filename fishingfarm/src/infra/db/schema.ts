@@ -139,6 +139,7 @@ export const deliveryAttempts = sqliteTable(
 export const schedulerPauses = sqliteTable('scheduler_pauses', {
   reason: text('reason').primaryKey(),
   until: text('until'),
+  scope: text('scope', { enum: ['normal', 'all'] }).notNull().default('normal'),
   created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
   updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 });

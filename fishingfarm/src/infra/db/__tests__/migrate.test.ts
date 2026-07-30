@@ -55,6 +55,7 @@ describe('runDatabaseMigrations', (): void => {
     expect(hasTable(db.$client, 'weather_history')).toBe(true);
     expect(hasTable(db.$client, 'weather_condition_stats')).toBe(true);
     expect(hasTable(db.$client, 'weather_buff_stats')).toBe(true);
+    expect(getColumnNames(db.$client, 'scheduler_pauses')).toContain('scope');
     expect(getColumnNames(db.$client, 'weather_history')).toEqual([
       'interval',
       'details',
