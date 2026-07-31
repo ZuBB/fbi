@@ -10,6 +10,8 @@ export type SessionLogEntry = {
 export type SessionState = {
   controlConnection: ConnectionState;
   botState: string;
+  nextCommand: string | null;
+  nextCommandSendAt: string | null;
   logs: SessionLogEntry[];
 };
 
@@ -23,6 +25,8 @@ export function createSessionStore(initial?: Partial<SessionState>) {
   let state: SessionState = {
     controlConnection: 'idle',
     botState: 'unknown',
+    nextCommand: null,
+    nextCommandSendAt: null,
     logs: [],
     ...initial,
   };

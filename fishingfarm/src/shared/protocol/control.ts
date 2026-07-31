@@ -9,4 +9,9 @@ export type ControlCommand =
 export type ControlEvent =
   | { type: 'connection.state'; state: 'connecting' | 'open' | 'closed' | 'error' }
   | { type: 'bot.state'; state: string; details?: unknown }
-  | { type: 'bot.log'; level: 'info' | 'warn' | 'error'; message: string };
+  | { type: 'bot.log'; level: 'info' | 'warn' | 'error'; message: string }
+  | {
+      type: 'scheduler.next-command';
+      command: string | null;
+      sendAt: string | null;
+    };

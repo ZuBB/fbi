@@ -1,6 +1,7 @@
-import { useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 
 import type { SessionStore } from '@/src/content/state/session-store';
+import { getCountdownDisplay } from '@/src/content/overlay/countdown';
 
 type OverlayAppProps = {
   store: SessionStore;
@@ -10,6 +11,13 @@ type OverlayAppProps = {
 export function OverlayApp({ store, sendCommand }: OverlayAppProps) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [command, setCommand] = useState('');
+  const [nowMs, setNowMs] = useState(Date.now());
+  useEffect(() => {
+    setNowMs(Date.now());
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [state.nextCommandSendAt]);
+  const countdown = getCountdownDisplay(state.nextCommandSendAt, nowMs);
   const submitCommand = (event: FormEvent) => {
     event.preventDefault();
     const nextCommand = command.trim();
@@ -24,6 +32,16 @@ export function OverlayApp({ store, sendCommand }: OverlayAppProps) {
         <div className="fisherman-heading">
           <strong>Fisherman</strong>
           <span data-state={state.controlConnection}>{state.controlConnection}</span>
+        </div>
+
+        <div className="fisherman-next-command">
+          <span>Next command</span>
+          <div>
+            <time>{countdown.text}</time>
+            {!countdown.expired && state.nextCommand && (
+              <strong>{state.nextCommand}</strong>
+            )}
+          </div>
         </div>
 
         <form className="fisherman-command" onSubmit={submitCommand}>

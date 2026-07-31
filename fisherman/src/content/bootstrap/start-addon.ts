@@ -16,6 +16,12 @@ export async function startAddon(ctx: ContentScriptContext) {
   controlSocket.onMessage((event) => {
     if (event.type === 'bot.state') store.patch({ botState: event.state });
     if (event.type === 'bot.log') store.pushLog(event.level, event.message);
+    if (event.type === 'scheduler.next-command') {
+      store.patch({
+        nextCommand: event.command,
+        nextCommandSendAt: event.sendAt,
+      });
+    }
   });
 
   store.pushLog('info', 'Starting overlay');

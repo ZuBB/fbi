@@ -72,6 +72,49 @@
     linear-gradient(180deg, rgba(5, 20, 13, 0.92), rgba(4, 12, 8, 0.98));
 }
 
+.fisherman-next-command {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid rgba(164, 220, 186, 0.12);
+  border-radius: 10px;
+  padding: 9px 10px;
+  background: rgba(1, 10, 5, 0.58);
+}
+
+.fisherman-next-command > span {
+  color: rgba(227, 244, 233, 0.58);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fisherman-next-command > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.fisherman-next-command time {
+  color: #89f0ab;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.fisherman-next-command strong {
+  overflow: hidden;
+  color: #f5fff7;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .fisherman-section {
   display: grid;
   gap: 8px;

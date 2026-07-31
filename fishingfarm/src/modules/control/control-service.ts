@@ -10,6 +10,7 @@ const FISHINGFARM_VALUE = 'fishingfarm';
 const SYSTEM_VALUE = 'system';
 const ELYSIA_VALUE = 'elysia';
 const HEALTH_VALUE = '/health';
+const SCHEDULER_NEXT_COMMAND_VALUE = 'scheduler.next-command';
 
 
 import { runtimeConfig } from '../../shared/config/runtime.js';
@@ -24,6 +25,28 @@ type ControlServiceOptions = { logger: Logger; scheduler: MessageScheduler };
 type ControlAppHandle = {
   listen(options: { hostname: string; port: number }): unknown;
   stop(): Promise<unknown>;
+};
+
+export const createNextCommandEvent = (
+  scheduler: MessageScheduler,
+): Extract<ControlEvent, { type: typeof SCHEDULER_NEXT_COMMAND_VALUE }> => {
+  const inspection = scheduler.inspect();
+  const candidate = inspection.nextCandidate;
+  if (!candidate) {
+    return { type: SCHEDULER_NEXT_COMMAND_VALUE, command: null, sendAt: null };
+  }
+
+  const sendAt = Math.max(
+    inspection.inspectedAt.getTime(),
+    inspection.throttle.nextAttemptAt.getTime(),
+    candidate.eligibleAt?.getTime() ?? 0,
+    candidate.scheduledAt?.getTime() ?? 0,
+  );
+  return {
+    type: SCHEDULER_NEXT_COMMAND_VALUE,
+    command: candidate.message,
+    sendAt: new Date(sendAt).toISOString(),
+  };
 };
 
 const createBroadcaster = (sockets: Set<LiveSocket>) => {
@@ -75,6 +98,7 @@ const createControlApp = (options: {
       open(ws): void {
         options.sockets.add(ws as LiveSocket);
         ws.send(options.engine.currentState());
+        ws.send(createNextCommandEvent(options.scheduler));
         options.logger.info(`Control websocket client connected; clients: ${options.sockets.size}`);
       },
       message(ws, message: ControlCommand): void {
@@ -93,21 +117,28 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
   const broadcast = createBroadcaster(sockets);
   let app: ControlAppHandle | null = null;
   let tickTimer: ReturnType<typeof setInterval> | null = null;
+  let unsubscribeScheduler: (() => boolean) | null = null;
   return {
     async start(): Promise<void> {
       if (app) return;
       const nextApp = createControlApp({ broadcast, engine, logger, scheduler, sockets });
       nextApp.listen({ hostname: runtimeConfig.host, port: runtimeConfig.main.port });
       app = nextApp;
+      unsubscribeScheduler = scheduler.onChange((): void => {
+        broadcast(createNextCommandEvent(scheduler));
+      });
       tickTimer = setInterval((): void => {
         const event = engine.tick();
         if (event) broadcast(event);
+        broadcast(createNextCommandEvent(scheduler));
       }, runtimeConfig.main.tickIntervalMs);
       logger.info('Main control service listening', { host: runtimeConfig.host, port: runtimeConfig.main.port });
     },
     async stop(): Promise<void> {
       if (tickTimer) clearInterval(tickTimer);
       tickTimer = null;
+      unsubscribeScheduler?.();
+      unsubscribeScheduler = null;
       sockets.clear();
       if (app) await app.stop();
       app = null;
