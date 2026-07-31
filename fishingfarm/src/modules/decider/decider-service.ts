@@ -54,7 +54,6 @@ const ERROR_VALUE = 'error';
 
 
 type DeciderStateContext = {
-  buffs: ReturnType<BuffsRepository['findAllCurrent']>;
   buffsRepository: BuffsRepository;
   commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
   logger: ServiceDependencies['logger'];
@@ -80,7 +79,8 @@ const decideSchedulesFromStates = async (context: DeciderStateContext): Promise<
     memory: context.commandResponseScheduleMemory,
     scheduler: context.scheduler,
     states: context.states,
-    buffs: context.buffs,
+    findCurrentBuffs: (): ReturnType<BuffsRepository['findAllCurrent']> =>
+      context.buffsRepository.findAllCurrent(),
     statesRepository: context.statesRepository,
   });
 
@@ -99,7 +99,7 @@ const decideSchedulesFromStates = async (context: DeciderStateContext): Promise<
 const rebuildBuffProjections = (
   states: StatesTable[],
   repository: BuffsRepository,
-): ReturnType<BuffsRepository['findAllCurrent']> => {
+): void => {
   const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
   const player = parseStoredState(states.find((row): boolean =>
     row.object_type === PLAYER_BUFFS_STATE && row.player?.toLowerCase() === targetPlayer,
@@ -121,7 +121,6 @@ const rebuildBuffProjections = (
   for (const [source, effects] of sourceEffects) repository.replaceSourceProjection(source, effects);
   const event = parseStoredState(states.find((row): boolean => row.object_type === TWO_DAY_EVENT_STATE));
   repository.replaceTwoDayEventProjection(isTwoDayEventState(event) && event.name === CALM_WEATHER_NAME);
-  return repository.findAllCurrent();
 };
 
 const startPermanentSchedules = async (options: {
@@ -156,8 +155,9 @@ const createStatePoller = (options: {
         .markExpiredPendingQuestionsFailed(new Date().toISOString());
       if (count > 0) options.logger.info(`Marked expired fishing police questions as failed: ${count}`);
       const states = await options.statesRepository.findCurrentStates();
+      rebuildBuffProjections(states, options.buffsRepository);
       await decideSchedulesFromStates({
-        ...options, buffs: rebuildBuffProjections(states, options.buffsRepository), states,
+        ...options, states,
       });
     } finally {
       polling = false;

@@ -145,6 +145,63 @@ describe('syncMessageSchedulerCommandResponses', () => {
     ]);
   });
 
+  test('rereads current buffs when calculating each next fishing cycle', async () => {
+    const firstResponseMs = Date.parse('2026-07-30T20:00:00.000Z');
+    const secondResponseMs = firstResponseMs + 300_000;
+    const scheduler = new MessageScheduler(db, logger, () => secondResponseMs);
+    const memory = createCommandResponseScheduleMemory();
+    let cooldownBuffValue = 30;
+    let readCount = 0;
+    const findCurrentBuffs = () => {
+      readCount += 1;
+      return [{
+        buff_source: 'boat',
+        buff_type: 'cooldown',
+        buff_operation: 'percent' as const,
+        buff_value: cooldownBuffValue,
+      }];
+    };
+    const createStates = (lastResponseAtMs: number) => [{
+      changed_at: new Date(lastResponseAtMs).toISOString(),
+      valid_till: null,
+      object_type: getCommandResponseStateObjectType(FishingCommands.FISHING),
+      player: '@gazdazubb',
+      state: JSON.stringify({
+        commandId: FishingCommands.FISHING,
+        lastResponseAt: new Date(lastResponseAtMs).toISOString(),
+      }),
+    }];
+
+    await syncMessageSchedulerCommandResponses({
+      findCurrentBuffs,
+      logger,
+      memory,
+      nowMs: firstResponseMs,
+      scheduler,
+      states: createStates(firstResponseMs),
+    });
+    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
+      id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+      nextAt: new Date(firstResponseMs + 210_000),
+    }));
+
+    cooldownBuffValue = 50;
+    await syncMessageSchedulerCommandResponses({
+      findCurrentBuffs,
+      logger,
+      memory,
+      nowMs: secondResponseMs,
+      scheduler,
+      states: createStates(secondResponseMs),
+    });
+
+    expect(readCount).toBe(2);
+    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
+      id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+      nextAt: new Date(secondResponseMs + 150_000),
+    }));
+  });
+
   test('corrects an early scout retry and issues one idempotent filler within 30 seconds', async () => {
     const nowMs = Date.parse('2026-07-28T19:46:53.305Z');
     const nextAllowedAt = new Date(nowMs + 19_000).toISOString();

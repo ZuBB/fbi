@@ -38,12 +38,12 @@ export type CommandResponseScheduleMemory = {
 };
 
 type SyncMessageSchedulerCommandResponsesOptions = {
+  findCurrentBuffs?: () => CurrentBuffRow[];
   logger: Logger;
   memory: CommandResponseScheduleMemory;
   nowMs?: number;
   scheduler: MessageScheduler;
   states: StatesTable[];
-  buffs?: CurrentBuffRow[];
   statesRepository?: StatesRepository;
 };
 
@@ -153,14 +153,17 @@ type SchedulePlan =
   };
 
 const planCommandResponseSchedule = async (options: {
-  buffs: CurrentBuffRow[];
+  findCurrentBuffs: () => CurrentBuffRow[];
   memory: CommandResponseScheduleMemory;
   nowMs: number;
   rule: CommandResponseScheduleRule;
   states: StatesTable[];
 }): Promise<SchedulePlan> => {
   const response = findCommandResponseState(options.states, options.rule.command.id);
-  const cooldownMs = calculateCommandRepeatIntervalMs(options.rule.command, options.buffs);
+  const buffs = options.rule.command.id === FishingCommands.FISHING
+    ? options.findCurrentBuffs()
+    : [];
+  const cooldownMs = calculateCommandRepeatIntervalMs(options.rule.command, buffs);
   const key = getScheduleKey(
     response?.lastResponseAt ?? null,
     cooldownMs,
@@ -269,11 +272,13 @@ export const syncMessageSchedulerCommandResponses = async ({
   nowMs = Date.now(),
   scheduler,
   states,
-  buffs = [],
+  findCurrentBuffs = (): CurrentBuffRow[] => [],
 }: SyncMessageSchedulerCommandResponsesOptions): Promise<void> => {
-  const options = { logger, memory, nowMs, scheduler, states, buffs };
+  const options = { findCurrentBuffs, logger, memory, nowMs, scheduler, states };
   for (const rule of rules) {
-    const plan = await planCommandResponseSchedule({ buffs, memory, nowMs, rule, states });
+    const plan = await planCommandResponseSchedule({
+      findCurrentBuffs, memory, nowMs, rule, states,
+    });
     await applySchedulePlan(plan, options);
   }
 };
