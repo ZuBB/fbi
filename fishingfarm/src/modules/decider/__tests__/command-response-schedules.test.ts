@@ -63,12 +63,19 @@ describe('syncMessageSchedulerCommandResponses', () => {
 
   test('does not recreate a consumed timed schedule while its command is pending', async () => {
     const nowMs = new Date(2026, 6, 7, 5, 30, 0, 0).getTime();
-    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    let clockMs = nowMs;
+    const scheduler = new MessageScheduler(db, logger, () => clockMs);
     const memory = createCommandResponseScheduleMemory();
-    memory.pendingKeys.set(
-      PERMANENT_SCHEDULE_IDS.continuousFishing,
-      'missing-response',
-    );
+
+    await syncMessageSchedulerCommandResponses({
+      logger,
+      memory,
+      nowMs,
+      scheduler,
+      states: [],
+    });
+    clockMs += 1;
+    scheduler.materializeDueActions();
 
     await syncMessageSchedulerCommandResponses({
       logger,
@@ -83,6 +90,29 @@ describe('syncMessageSchedulerCommandResponses', () => {
         id: PERMANENT_SCHEDULE_IDS.continuousScout,
       }),
     ]);
+    expect(scheduler.inspect().timed.filter(
+      ({ originSeriesId }) => originSeriesId === PERMANENT_SCHEDULE_IDS.continuousFishing,
+    )).toHaveLength(1);
+  });
+
+  test('recreates a pending schedule when no durable work remains', async () => {
+    const nowMs = new Date(2026, 6, 7, 5, 30, 0, 0).getTime();
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    const memory = createCommandResponseScheduleMemory();
+    memory.pendingKeys.set(PERMANENT_SCHEDULE_IDS.continuousFishing, 'missing-response');
+
+    await syncMessageSchedulerCommandResponses({
+      logger,
+      memory,
+      nowMs,
+      scheduler,
+      states: [],
+    });
+
+    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
+      id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+      nextAt: new Date(nowMs + 1),
+    }));
   });
 
   test('restores fishing and exploration loops after their previous schedules were cancelled', async () => {

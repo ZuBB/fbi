@@ -141,6 +141,13 @@ const getNextRunAtMs = async (
   return dueAtMs <= nowMs ? nowMs + SCHEDULE_SOON_MS + offsetMs : dueAtMs;
 };
 
+const hasDurableScheduleWork = (
+  scheduler: MessageScheduler,
+  scheduleId: string,
+): boolean => scheduler.inspect().timed.some(
+  (entry): boolean => entry.originSeriesId === scheduleId,
+);
+
 type SchedulePlan =
   | { type: 'unchanged' }
   | { type: 'remove'; scheduleId: string }
@@ -157,6 +164,7 @@ const planCommandResponseSchedule = async (options: {
   memory: CommandResponseScheduleMemory;
   nowMs: number;
   rule: CommandResponseScheduleRule;
+  scheduler: MessageScheduler;
   states: StatesTable[];
 }): Promise<SchedulePlan> => {
   const response = findCommandResponseState(options.states, options.rule.command.id);
@@ -170,7 +178,12 @@ const planCommandResponseSchedule = async (options: {
     response?.nextAllowedAt,
   );
   if (options.memory.issuedKeys.get(options.rule.scheduleId) === key) return { type: UNCHANGED_VALUE };
-  if (options.memory.pendingKeys.get(options.rule.scheduleId) === key) return { type: UNCHANGED_VALUE };
+  if (
+    options.memory.pendingKeys.get(options.rule.scheduleId) === key &&
+    hasDurableScheduleWork(options.scheduler, options.rule.scheduleId)
+  ) {
+    return { type: UNCHANGED_VALUE };
+  }
   const nextRunAtMs = await getNextRunAtMs(
     options.rule, response, options.nowMs, cooldownMs,
   );
@@ -277,7 +290,7 @@ export const syncMessageSchedulerCommandResponses = async ({
   const options = { findCurrentBuffs, logger, memory, nowMs, scheduler, states };
   for (const rule of rules) {
     const plan = await planCommandResponseSchedule({
-      findCurrentBuffs, memory, nowMs, rule, states,
+      findCurrentBuffs, memory, nowMs, rule, scheduler, states,
     });
     await applySchedulePlan(plan, options);
   }
