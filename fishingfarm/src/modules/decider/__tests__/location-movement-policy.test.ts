@@ -26,4 +26,10 @@ describe('location movement policy', () => {
     expect(decideLocationMovement(current, [{ type: 'cooldown', value: 10 }, { type: 'money', value: 20 }], NOW).shouldMove).toBe(true);
     expect(scoreLocationBuffs([{ type: 'money', value: 0 }])).toBe(0);
   });
+
+  test('prioritizes cooldown, then rareness, then money', () => {
+    expect(scoreLocationBuffs([{ type: 'cooldown', value: 10 }])).toBe(10);
+    expect(scoreLocationBuffs([{ type: 'rareness', value: 10 }])).toBe(6);
+    expect(scoreLocationBuffs([{ type: 'money', value: 10 }])).toBe(2);
+  });
 });

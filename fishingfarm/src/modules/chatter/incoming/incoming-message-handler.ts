@@ -50,7 +50,9 @@ export class IncomingMessageHandler {
     incoming: IncomingIrcMessageJobData,
   ): Promise<void> {
     try {
-      await this.options.queue.add(INCOMING_MESSAGE_VALUE, incoming);
+      await this.options.queue.add(INCOMING_MESSAGE_VALUE, incoming, {
+        ...(event.message.id ? { jobId: event.message.id } : {}),
+      });
     } catch (error) {
       this.options.logger.error(`Failed to enqueue incoming IRC message: ${String(error)}`);
     }

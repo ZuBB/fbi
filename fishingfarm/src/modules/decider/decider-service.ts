@@ -96,25 +96,32 @@ const decideSchedulesFromStates = async (context: DeciderStateContext): Promise<
   // the same state does not create duplicate timers.
 };
 
-const rebuildBuffProjections = (
+export const rebuildBuffProjections = (
   states: StatesTable[],
   repository: BuffsRepository,
 ): void => {
   const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
-  const player = parseStoredState(states.find((row): boolean =>
+  const playerRow = states.find((row): boolean =>
     row.object_type === PLAYER_BUFFS_STATE && row.player?.toLowerCase() === targetPlayer,
-  ));
+  );
+  const player = parseStoredState(playerRow);
   repository.replacePlayerProjection(isPlayerBuffsState(player) ? player.effects : []);
   const sourceEffects = new Map<string, SourceBuffsState['effects']>();
   for (const row of states) {
     if (!row.object_type.startsWith(SOURCE_BUFFS_STATE_PREFIX)) continue;
+    if (playerRow && row.changed_at <= playerRow.changed_at) continue;
     const source = parseStoredState(row);
     if (!isSourceBuffsState(source)) continue;
     sourceEffects.set(source.source, [
       ...(sourceEffects.get(source.source) ?? []), ...source.effects,
     ]);
   }
-  const boat = parseStoredState(states.find((row): boolean => row.object_type === BOAT_STATE));
+  const boatRow = states.find((row): boolean =>
+    row.object_type === BOAT_STATE &&
+    row.player?.toLowerCase() === targetPlayer &&
+    (!playerRow || row.changed_at > playerRow.changed_at),
+  );
+  const boat = parseStoredState(boatRow);
   if (boat && typeof boat === 'object' && Array.isArray((boat as { effects?: unknown }).effects)) {
     sourceEffects.set(BOAT_VALUE, (boat as { effects: SourceBuffsState['effects'] }).effects);
   }
@@ -183,7 +190,11 @@ const subscribeToSentMessages = (options: {
   scheduler: MessageScheduler;
 }): (() => void) => options.scheduler.onSent((message): void => {
   if (message.originSeriesId) {
-    markIssuedCommandResponseSchedule(options.commandResponseScheduleMemory, message.originSeriesId);
+    markIssuedCommandResponseSchedule(
+      options.commandResponseScheduleMemory,
+      message.originSeriesId,
+      options.scheduler.nowMs(),
+    );
   }
   void (async (): Promise<void> => {
     const sentAt = new Date().toISOString();

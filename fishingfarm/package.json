@@ -12,6 +12,7 @@
     "dev:bot": "bun run --watch src/bot-main.ts",
     "lint": "oxlint src",
     "lint:fix": "oxlint --fix src",
+    "maintenance:schedule": "bun run src/maintenance/import-one-time-schedule.ts",
     "start:twitch": "bun run dist/twitch-main.js",
     "start:bot": "bun run dist/bot-main.js",
     "test": "bun test --path-ignore-patterns='**/*.ollama.test.ts' src",

@@ -3,6 +3,7 @@ import type { CurrentBuffRow } from '../../infra/db/schema.js';
 
 const COOLDOWN_VALUE = 'cooldown';
 const PERCENT_SCALE = 100;
+const MINIMUM_FISHING_COOLDOWN_SECONDS = 60;
 
 export const calculateDynamicFishingCooldownMs = ({
   baseCooldownMs,
@@ -16,5 +17,9 @@ export const calculateDynamicFishingCooldownMs = ({
     if (buff.buff_type !== COOLDOWN_VALUE || buff.buff_value <= 0 || buff.buff_value >= PERCENT_SCALE) continue;
     cooldownMs *= 1 - buff.buff_value / PERCENT_SCALE;
   }
-  return Math.ceil(cooldownMs / MILLISECONDS_PER_SECOND) * MILLISECONDS_PER_SECOND;
+  const roundedCooldownMs = Math.ceil(cooldownMs / MILLISECONDS_PER_SECOND) * MILLISECONDS_PER_SECOND;
+  return Math.max(
+    MINIMUM_FISHING_COOLDOWN_SECONDS * MILLISECONDS_PER_SECOND,
+    roundedCooldownMs,
+  );
 };

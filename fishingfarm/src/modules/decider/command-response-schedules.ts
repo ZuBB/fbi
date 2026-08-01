@@ -33,6 +33,7 @@ type CommandResponseScheduleRule = {
 };
 
 export type CommandResponseScheduleMemory = {
+  issuedAtMs: Map<string, number>;
   issuedKeys: Map<string, string>;
   pendingKeys: Map<string, string>;
 };
@@ -60,6 +61,7 @@ const rules: CommandResponseScheduleRule[] = [
 ];
 
 export const createCommandResponseScheduleMemory = (): CommandResponseScheduleMemory => ({
+  issuedAtMs: new Map(),
   issuedKeys: new Map(),
   pendingKeys: new Map(),
 });
@@ -67,11 +69,13 @@ export const createCommandResponseScheduleMemory = (): CommandResponseScheduleMe
 export const markIssuedCommandResponseSchedule = (
   memory: CommandResponseScheduleMemory,
   scheduleId: string,
+  issuedAtMs = Date.now(),
 ): void => {
   const pendingKey = memory.pendingKeys.get(scheduleId);
 
   if (pendingKey) {
     memory.issuedKeys.set(scheduleId, pendingKey);
+    memory.issuedAtMs.set(scheduleId, issuedAtMs);
   }
 };
 
@@ -177,12 +181,22 @@ const planCommandResponseSchedule = async (options: {
     cooldownMs,
     response?.nextAllowedAt,
   );
-  if (options.memory.issuedKeys.get(options.rule.scheduleId) === key) return { type: UNCHANGED_VALUE };
   if (
     options.memory.pendingKeys.get(options.rule.scheduleId) === key &&
     hasDurableScheduleWork(options.scheduler, options.rule.scheduleId)
   ) {
     return { type: UNCHANGED_VALUE };
+  }
+  if (options.memory.issuedKeys.get(options.rule.scheduleId) === key) {
+    const issuedAtMs = options.memory.issuedAtMs.get(options.rule.scheduleId);
+    if (issuedAtMs === undefined) return { type: UNCHANGED_VALUE };
+    return {
+      type: UPSERT_VALUE,
+      key,
+      response,
+      rule: options.rule,
+      runAtMs: Math.max(issuedAtMs + cooldownMs, options.nowMs + SCHEDULE_SOON_MS),
+    };
   }
   const nextRunAtMs = await getNextRunAtMs(
     options.rule, response, options.nowMs, cooldownMs,

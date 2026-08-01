@@ -15,12 +15,16 @@ const event = (id: string, login = 'viewer'): MessageEvent => ({
 describe('IncomingMessageHandler', (): void => {
   test('tracks activity but queues neither self messages nor duplicates', async (): Promise<void> => {
     const queued: unknown[] = [];
+    const jobOptions: unknown[] = [];
     let inboundCount = 0;
     let closeCount = 0;
     const transcript: MessageEvent[] = [];
     const handler = createIncomingMessageHandler({
       queue: {
-        add: async (_name: string, value: unknown): Promise<void> => { queued.push(value); },
+        add: async (_name: string, value: unknown, options: unknown): Promise<void> => {
+          queued.push(value);
+          jobOptions.push(options);
+        },
         close: async (): Promise<void> => { closeCount++; },
       } as never,
       logger, senderUsername: 'sender', dedupeLimit: 10,
@@ -36,6 +40,7 @@ describe('IncomingMessageHandler', (): void => {
     expect(inboundCount).toBe(3);
     expect(transcript).toHaveLength(3);
     expect(queued).toHaveLength(1);
+    expect(jobOptions).toEqual([{ jobId: 'one' }]);
     expect(closeCount).toBe(1);
   });
 });

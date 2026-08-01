@@ -14,6 +14,7 @@ x-fishingfarm-service: &fishingfarm-service
     REDIS_HOST: redis
     REDIS_PORT: 6379
     QUEUE_PREFIX: fbi.local
+    SKIP_COMMAND_SENDING_COMMANDS: ""
     SQLITE_FILE_PATH: /app/app-state/local/data/fishingfarm.sqlite
     LOG_DIR: /app/app-state/local/logs
   volumes:
@@ -28,7 +29,7 @@ services:
 
   migrate:
     <<: *fishingfarm-service
-    command: ["bun", "run", "db:migrate"]
+    command: ["bun", "run", "dist/infra/db/migrate-cli.js"]
 
   twitch:
     <<: *fishingfarm-service

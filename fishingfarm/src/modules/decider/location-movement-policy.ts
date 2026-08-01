@@ -3,7 +3,8 @@ import type { LocationBuff } from '../../shared/protocol/location-buffs.js';
 import type { LocationState } from '../../infra/db/repositories/buffs-repository.js';
 
 const NEAR_EXPIRY_MINUTES = 10;
-const COOLDOWN_SCORE_WEIGHT = 0.6;
+const COOLDOWN_SCORE_WEIGHT = 1;
+const RARENESS_SCORE_WEIGHT = 0.6;
 const MONEY_SCORE_WEIGHT = 0.2;
 
 
@@ -17,7 +18,7 @@ const CURRENT_LOCATION_NEAR_EXPIRY_VALUE = 'current-location-near-expiry';
 
 const NEAR_EXPIRY_MS = NEAR_EXPIRY_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 const WEIGHTS: Record<LocationBuff['type'], number> = {
-  rareness: 1,
+  rareness: RARENESS_SCORE_WEIGHT,
   cooldown: COOLDOWN_SCORE_WEIGHT,
   money: MONEY_SCORE_WEIGHT,
 };

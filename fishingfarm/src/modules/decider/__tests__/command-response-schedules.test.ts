@@ -10,6 +10,7 @@ import { FILLER_COMMANDS } from '../../../shared/protocol/commands/filler.js';
 import { MessageScheduler } from '../../scheduler/index.js';
 import {
   createCommandResponseScheduleMemory,
+  markIssuedCommandResponseSchedule,
   syncMessageSchedulerCommandResponses,
 } from '../command-response-schedules.js';
 import { PERMANENT_SCHEDULE_IDS } from '../permanent-schedules.js';
@@ -112,6 +113,31 @@ describe('syncMessageSchedulerCommandResponses', () => {
     expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
       id: PERMANENT_SCHEDULE_IDS.continuousFishing,
       nextAt: new Date(nowMs + 1),
+    }));
+  });
+
+  test('schedules a fallback scout cycle when a sent command receives no response', async () => {
+    const sentAtMs = Date.parse('2026-08-01T06:25:31.485Z');
+    const scheduler = new MessageScheduler(db, logger, () => sentAtMs);
+    const memory = createCommandResponseScheduleMemory();
+    memory.pendingKeys.set(PERMANENT_SCHEDULE_IDS.continuousScout, 'missing-response');
+    markIssuedCommandResponseSchedule(
+      memory,
+      PERMANENT_SCHEDULE_IDS.continuousScout,
+      sentAtMs,
+    );
+
+    await syncMessageSchedulerCommandResponses({
+      logger,
+      memory,
+      nowMs: sentAtMs + 1_000,
+      scheduler,
+      states: [],
+    });
+
+    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
+      id: PERMANENT_SCHEDULE_IDS.continuousScout,
+      nextAt: new Date(sentAtMs + 300_000),
     }));
   });
 
