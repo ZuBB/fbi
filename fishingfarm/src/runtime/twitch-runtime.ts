@@ -1,11 +1,4 @@
 import { getLogger, type Logger } from '@logtape/logtape';
-
-const FISHINGFARM_VALUE = 'fishingfarm';
-const TOKEN_MANAGER_VALUE = 'token manager';
-const TOKEN_MANAGER_VALUE_2 = 'token-manager';
-const CHATTER_VALUE = 'chatter';
-const TWITCH_VALUE = 'twitch';
-
 import { createChatterService } from '../modules/chatter/chatter-service.js';
 import { MessageScheduler } from '../modules/scheduler/index.js';
 import { createTokenManagerService } from '../modules/token-manager/token-manager-service.js';
@@ -16,6 +9,11 @@ import {
   type RuntimeService,
 } from './lifecycle.js';
 
+const FISHINGFARM_VALUE = 'fishingfarm';
+const TOKEN_MANAGER_VALUE = 'token-manager';
+const CHATTER_VALUE = 'chatter';
+const TWITCH_VALUE = 'twitch';
+
 const logger = getLogger(['fishingfarm', 'system']);
 const scopedLogger = (scope: string): Logger =>
   getLogger([FISHINGFARM_VALUE, scope]);
@@ -23,14 +21,15 @@ const scopedLogger = (scope: string): Logger =>
 export async function bootstrapTwitchRuntime(): Promise<void> {
   const db = await prepareRuntimeDatabase();
   const scheduler = new MessageScheduler(db, scopedLogger('scheduler'));
-  scheduler.recoverClaims();
   const services: RuntimeService[] = [];
+
+  scheduler.recoverClaims();
   services.push(
     await startRuntimeService({
       name: TOKEN_MANAGER_VALUE,
       service: createTokenManagerService({
         db,
-        logger: scopedLogger(TOKEN_MANAGER_VALUE_2),
+        logger: scopedLogger(TOKEN_MANAGER_VALUE),
       }),
     }),
   );
@@ -44,6 +43,7 @@ export async function bootstrapTwitchRuntime(): Promise<void> {
       }),
     }),
   );
+
   registerRuntimeShutdown(TWITCH_VALUE, { db, services });
 
   logger.info('Twitch runtime started');

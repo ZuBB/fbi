@@ -17,6 +17,7 @@ const SIGINT_VALUE = 'SIGINT';
 const SIGTERM_VALUE = 'SIGTERM';
 const SIGHUP_VALUE = 'SIGHUP';
 const SIGUSR2_VALUE = 'SIGUSR2';
+const signals = [SIGINT_VALUE, SIGTERM_VALUE, SIGHUP_VALUE, SIGUSR2_VALUE];
 
 const logger = getLogger(['fishingfarm', 'system']);
 
@@ -103,14 +104,7 @@ export const registerRuntimeShutdown = (
     process.exit(0);
   };
 
-  for (const signal of [
-    SIGINT_VALUE,
-    SIGTERM_VALUE,
-    SIGHUP_VALUE,
-    SIGUSR2_VALUE,
-  ] as const) {
-    process.once(signal, (): void => {
-      void shutdown(signal);
-    });
+  for (const signal of signals) {
+    process.once(signal, (): void => { void shutdown(signal); });
   }
 };
