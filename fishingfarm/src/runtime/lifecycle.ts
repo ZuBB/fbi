@@ -40,6 +40,7 @@ export const startRuntimeService = async (
 ): Promise<RuntimeService> => {
   const { name, service } = runtimeService;
   logger.info(`Starting service: ${name}`);
+
   try {
     await service.start();
     logger.info(`Started service: ${name}`);
@@ -53,6 +54,7 @@ export const startRuntimeService = async (
         error: cleanupError,
       });
     }
+
     throw error;
   }
 };
