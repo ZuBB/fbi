@@ -1,4 +1,4 @@
-import { CommandDefinition } from "./command-definition.js";
+import { CommandDefinition } from './command-definition.js';
 
 export enum ResourcesCommands {
   Market = 'market',

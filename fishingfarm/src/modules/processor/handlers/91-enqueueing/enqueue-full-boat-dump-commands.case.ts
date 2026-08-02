@@ -1,12 +1,17 @@
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import {
+  commands,
+  FishingCommands,
+} from '../../../../shared/protocol/commands/fishing.js';
 import type { Logger } from '../../../../shared/services/logger.js';
-import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
-import { commands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
 
 const CAUGHT_MESSAGE_FRAGMENT = 'зловив ';
-
 
 type CreateEnqueueFullBoatDumpCommandsHandlerOptions = {
   logger?: Logger;
@@ -22,7 +27,9 @@ const DUMP_COMMANDS = [
   commands[FishingCommands.SAIL].text,
 ] as const;
 
-export const parseBoatLoad = (message: string): { current: number; max: number; } | null => {
+export const parseBoatLoad = (
+  message: string,
+): { current: number; max: number } | null => {
   const match = message.match(BOAT_LOAD_REGEX);
 
   if (!match) {
@@ -37,7 +44,8 @@ export const parseBoatLoad = (message: string): { current: number; max: number; 
 
 const isCatchForConfiguredPlayer = (event: MessageEventEnvelope): boolean => {
   const { addressee, message } = event.transformedEvent;
-  const configuredAddressee = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+  const configuredAddressee =
+    `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 
   return (
     addressee?.toLowerCase() === configuredAddressee &&

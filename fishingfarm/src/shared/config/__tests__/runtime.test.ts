@@ -1,21 +1,20 @@
 import { describe, expect, test } from 'bun:test';
 
+import { FishingCommands } from '../../protocol/commands/fishing.js';
+import { OthersCommands } from '../../protocol/commands/others.js';
+import { SocialCommands } from '../../protocol/commands/social.js';
 import {
   readApplySqliteMigrations,
   readSkipCommandSendingCommandIds,
 } from '../runtime.js';
-import { FishingCommands } from '../../protocol/commands/fishing.js';
-import { OthersCommands } from '../../protocol/commands/others.js';
-import { SocialCommands } from '../../protocol/commands/social.js';
 
 describe('runtime command sending skip config', () => {
   test('defaults fishing and scout to skip command sending in development', () => {
     const ids = readSkipCommandSendingCommandIds({}, 'development');
 
-    expect([...ids].toSorted()).toEqual([
-      FishingCommands.FISHING,
-      SocialCommands.SCOUT,
-    ].toSorted());
+    expect([...ids].toSorted()).toEqual(
+      [FishingCommands.FISHING, SocialCommands.SCOUT].toSorted(),
+    );
   });
 
   test('defaults to no skipped command sending in production', () => {
@@ -30,10 +29,9 @@ describe('runtime command sending skip config', () => {
       'production',
     );
 
-    expect([...ids].toSorted()).toEqual([
-      SocialCommands.SCOUT,
-      OthersCommands.WEATHER,
-    ].toSorted());
+    expect([...ids].toSorted()).toEqual(
+      [SocialCommands.SCOUT, OthersCommands.WEATHER].toSorted(),
+    );
   });
 
   test('allows an explicit empty value to disable development defaults', () => {
@@ -57,13 +55,19 @@ describe('runtime sqlite migration config', () => {
 
   test('allows enabling sqlite migrations explicitly in development', () => {
     expect(
-      readApplySqliteMigrations({ SQLITE_APPLY_MIGRATIONS: 'true' }, 'development'),
+      readApplySqliteMigrations(
+        { SQLITE_APPLY_MIGRATIONS: 'true' },
+        'development',
+      ),
     ).toBe(true);
   });
 
   test('allows disabling sqlite migrations explicitly in production', () => {
     expect(
-      readApplySqliteMigrations({ SQLITE_APPLY_MIGRATIONS: 'false' }, 'production'),
+      readApplySqliteMigrations(
+        { SQLITE_APPLY_MIGRATIONS: 'false' },
+        'production',
+      ),
     ).toBe(false);
   });
 });

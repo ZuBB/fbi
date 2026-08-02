@@ -2,10 +2,10 @@
   "jsPlugins": ["./lint-rules/no-magic-strings.js"],
   "categories": {
     "correctness": "error",
-    "suspicious": "warn"
+    "suspicious": "warn",
   },
   "options": {
-    "typeAware": true
+    "typeAware": true,
   },
   "rules": {
     "no-magic-numbers": [
@@ -18,8 +18,8 @@
         "ignoreEnums": true,
         "ignoreNumericLiteralTypes": true,
         "ignoreReadonlyClassProperties": true,
-        "ignoreTypeIndexes": true
-      }
+        "ignoreTypeIndexes": true,
+      },
     ],
     "local/no-magic-strings": "error",
     "max-lines-per-function": [
@@ -27,16 +27,16 @@
       {
         "max": 50,
         "skipBlankLines": true,
-        "skipComments": true
-      }
+        "skipComments": true,
+      },
     ],
     "max-lines": [
       "error",
       {
         "max": 300,
         "skipBlankLines": true,
-        "skipComments": true
-      }
+        "skipComments": true,
+      },
     ],
     "complexity": ["error", { "max": 12, "variant": "classic" }],
     "max-depth": ["error", 4],
@@ -53,7 +53,7 @@
     "typescript/only-throw-error": "error",
     "typescript/prefer-promise-reject-errors": "error",
     "typescript/require-await": "off",
-    "typescript/return-await": ["error", "in-try-catch"]
+    "typescript/return-await": ["error", "in-try-catch"],
   },
   "overrides": [
     {
@@ -61,7 +61,7 @@
         "src/**/__tests__/**/*.ts",
         "src/**/*.test.ts",
         "src/**/*.spec.ts",
-        "src/**/*.ollama.test.ts"
+        "src/**/*.ollama.test.ts",
       ],
       "rules": {
         "no-magic-numbers": "off",
@@ -70,30 +70,30 @@
         "max-lines-per-function": "off",
         "typescript/await-thenable": "off",
         "typescript/no-unsafe-type-assertion": "off",
-        "typescript/require-await": "off"
-      }
+        "typescript/require-await": "off",
+      },
     },
     {
       "files": ["src/infra/db/migrate.ts", "src/infra/db/schema.ts"],
       "rules": {
         "max-lines": "off",
-        "local/no-magic-strings": "off"
-      }
+        "local/no-magic-strings": "off",
+      },
     },
     {
       "files": ["src/infra/db/migrate.ts"],
       "rules": {
-        "max-lines-per-function": "off"
-      }
+        "max-lines-per-function": "off",
+      },
     },
     {
       // temporary disable for logger.ts
       "files": ["src/shared/services/logger.ts"],
       "rules": {
-        "max-lines-per-function": "off"
-      }
-    }
-  ]
+        "max-lines-per-function": "off",
+      },
+    },
+  ],
 
   // TODO: Enforce an 80-character maximum when Oxlint supports max-len.
   // TODO: Enforce blank lines around control-flow statements when Oxlint

@@ -12,6 +12,7 @@ export const getFishingPoliceAnswerDelayMs = (
 export const delayFishingPoliceAnswer = (
   random: () => number = Math.random,
   setTimer: typeof globalThis.setTimeout = globalThis.setTimeout,
-): Promise<void> => new Promise((resolve) => {
-  setTimer(resolve, getFishingPoliceAnswerDelayMs(random));
-});
+): Promise<void> =>
+  new Promise((resolve) => {
+    setTimer(resolve, getFishingPoliceAnswerDelayMs(random));
+  });

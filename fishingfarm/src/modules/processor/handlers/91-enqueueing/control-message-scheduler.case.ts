@@ -2,11 +2,13 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
-import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
 
 const CONTROL_MESSAGE_SCHEDULER_VALUE = 'control-message-scheduler';
 const MAINTENANCE_VALUE = 'maintenance';
-
 
 type CreateControlMessageSchedulerHandlerOptions = {
   logger?: Logger;
@@ -14,7 +16,7 @@ type CreateControlMessageSchedulerHandlerOptions = {
 };
 
 export function createControlMessageSchedulerHandler(
-  params: CreateControlMessageSchedulerHandlerOptions
+  params: CreateControlMessageSchedulerHandlerOptions,
 ): MessageHandler {
   const { scheduler } = params;
 

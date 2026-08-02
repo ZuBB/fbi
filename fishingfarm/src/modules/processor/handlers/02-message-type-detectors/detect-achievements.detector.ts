@@ -10,10 +10,7 @@ const INCLUDES = 'отримав досягнення';
 
 export const detectAchievementsDetector: MessageTypeDetector = {
   check: (message: string, messageType: string | null) => {
-    return (
-      messageType === MESSAGE_TYPE &&
-      message.includes(INCLUDES)
-    );
+    return messageType === MESSAGE_TYPE && message.includes(INCLUDES);
   },
   type: BotsMessageType.ACHIEVEMENTS,
 };

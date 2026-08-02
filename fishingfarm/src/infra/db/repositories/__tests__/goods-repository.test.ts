@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { AppDatabase } from '../../client.js';
-import { closeInMemoryDatabase, createInMemoryDatabase } from '../../test-utils.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../test-utils.js';
 import { GoodsRepository } from '../goods-repository.js';
 
 describe('GoodsRepository', () => {
@@ -30,9 +33,7 @@ describe('GoodsRepository', () => {
     await repository.saveMarketSnapshot({
       ownedBy: 'bot',
       observedAt: '2026-07-08T10:05:00.000Z',
-      items: [
-        { internal_name: 'mushroom', quantity: 12, price: 600 },
-      ],
+      items: [{ internal_name: 'mushroom', quantity: 12, price: 600 }],
     });
 
     const rows = await repository.findGoodsByOwner('bot');
@@ -51,17 +52,13 @@ describe('GoodsRepository', () => {
     await repository.saveMarketSnapshot({
       ownedBy: 'player',
       observedAt: '2026-07-08T10:00:00.000Z',
-      items: [
-        { internal_name: 'lotus', quantity: 1, price: null },
-      ],
+      items: [{ internal_name: 'lotus', quantity: 1, price: null }],
     });
 
     await repository.saveMarketSnapshot({
       ownedBy: 'bot',
       observedAt: '2026-07-08T10:05:00.000Z',
-      items: [
-        { internal_name: 'mushroom', quantity: 12, price: 600 },
-      ],
+      items: [{ internal_name: 'mushroom', quantity: 12, price: 600 }],
     });
 
     const rows = await repository.findGoodsByOwner('player');
@@ -80,9 +77,7 @@ describe('GoodsRepository', () => {
     await repository.saveMarketSnapshot({
       ownedBy: 'bot',
       observedAt: '2026-07-08T10:00:00.000Z',
-      items: [
-        { internal_name: 'mushroom', quantity: 47, price: 540 },
-      ],
+      items: [{ internal_name: 'mushroom', quantity: 47, price: 540 }],
     });
 
     await repository.saveMarketSnapshot({

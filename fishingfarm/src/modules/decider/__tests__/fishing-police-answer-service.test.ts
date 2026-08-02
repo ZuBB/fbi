@@ -18,7 +18,9 @@ describe('FishingPoliceAnswerService', () => {
       model: 'qwen3:8b',
     });
 
-    await expect(service.answer('Скільки буде 7 помножити на 7?')).resolves.toBe('!49');
+    await expect(
+      service.answer('Скільки буде 7 помножити на 7?'),
+    ).resolves.toBe('!49');
   });
 
   test('returns a bang-prefixed word answer from Ollama JSON', async () => {
@@ -54,7 +56,9 @@ describe('FishingPoliceAnswerService', () => {
       model: 'qwen3:8b',
     });
 
-    await expect(service.answer('Скільки буде 9 додати 18?')).resolves.toBe('!27');
+    await expect(service.answer('Скільки буде 9 додати 18?')).resolves.toBe(
+      '!27',
+    );
   });
 
   test('falls back to extracting a plain text answer', async () => {

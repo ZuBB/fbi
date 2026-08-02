@@ -1,5 +1,6 @@
 export const LOCATION_BUFF_SOURCE = 'location' as const;
-export const LOCATION_SCOUT_CANDIDATE_STATE = 'location-scout-candidate' as const;
+export const LOCATION_SCOUT_CANDIDATE_STATE =
+  'location-scout-candidate' as const;
 
 export type LocationBuffType = 'rareness' | 'cooldown' | 'money';
 
@@ -32,6 +33,7 @@ export const isLocationScoutCandidateState = (
     Array.isArray(candidate.buffs) &&
     (candidate.handledAt === null || typeof candidate.handledAt === 'string') &&
     typeof candidate.observedAt === 'string' &&
-    (candidate.relocationQueuedAt === null || typeof candidate.relocationQueuedAt === 'string')
+    (candidate.relocationQueuedAt === null ||
+      typeof candidate.relocationQueuedAt === 'string')
   );
 };

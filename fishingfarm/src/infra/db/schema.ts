@@ -8,10 +8,10 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
+
 import type { BuffOperation } from '../../shared/protocol/current-buffs.js';
 
 const DEFAULT_OUTGOING_PRIORITY = 5;
-
 
 export const authCredentials = sqliteTable(
   'auth_credentials',
@@ -25,8 +25,12 @@ export const authCredentials = sqliteTable(
     refresh_token: text('refresh_token').notNull(),
     expires_at: text('expires_at').notNull(),
     scopes: text('scopes').notNull().default('[]'),
-    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    created_at: text('created_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
     uniqueIndex('auth_credentials_provider_user_purpose_unique').on(
@@ -48,7 +52,12 @@ const outgoingMessageStatuses = [
   'cancelled',
 ] as const;
 
-const outgoingCommandLanes = ['emergency', 'urgent', 'timed', 'ordinal'] as const;
+const outgoingCommandLanes = [
+  'emergency',
+  'urgent',
+  'timed',
+  'ordinal',
+] as const;
 
 export const outgoingCommands = sqliteTable(
   'outgoing_commands',
@@ -58,20 +67,28 @@ export const outgoingCommands = sqliteTable(
     channel: text('channel').notNull(),
     message: text('message').notNull(),
     skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    lane: text('lane', { enum: outgoingCommandLanes }).notNull().default('ordinal'),
+    lane: text('lane', { enum: outgoingCommandLanes })
+      .notNull()
+      .default('ordinal'),
     priority: integer('priority').notNull().default(DEFAULT_OUTGOING_PRIORITY),
     queue_position: integer('queue_position').notNull().default(0),
     available_at: text('available_at'),
     origin_occurrence_id: text('origin_occurrence_id'),
     origin_series_id: text('origin_series_id'),
-    status: text('status', { enum: outgoingMessageStatuses }).notNull().default('pending'),
+    status: text('status', { enum: outgoingMessageStatuses })
+      .notNull()
+      .default('pending'),
     attempt_count: integer('attempt_count').notNull().default(0),
     last_error: text('last_error'),
     rejection_reason: text('rejection_reason'),
     next_attempt_at: text('next_attempt_at'),
     last_attempt_at: text('last_attempt_at'),
-    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    created_at: text('created_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
     sent_at: text('sent_at'),
     bot_processed_at: text('bot_processed_at'),
   },
@@ -99,21 +116,31 @@ export const scheduledActions = sqliteTable(
     channel: text('channel').notNull(),
     message: text('message').notNull(),
     skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    schedule_type: text('schedule_type', { enum: ['once', 'series'] }).notNull(),
+    schedule_type: text('schedule_type', {
+      enum: ['once', 'series'],
+    }).notNull(),
     next_run_at: text('next_run_at').notNull(),
     every_seconds: integer('every_seconds'),
     end_at: text('end_at'),
-    target_lane: text('target_lane', { enum: ['timed'] }).notNull().default('timed'),
+    target_lane: text('target_lane', { enum: ['timed'] })
+      .notNull()
+      .default('timed'),
     missed_policy: text('missed_policy', { enum: ['enqueue', 'omit-stale'] })
       .notNull()
       .default('omit-stale'),
     status: text('status', { enum: ['active', 'cancelled', 'completed'] })
       .notNull()
       .default('active'),
-    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    created_at: text('created_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
-  (table) => [index('scheduled_actions_due_idx').on(table.status, table.next_run_at)],
+  (table) => [
+    index('scheduled_actions_due_idx').on(table.status, table.next_run_at),
+  ],
 );
 
 export const deliveryAttempts = sqliteTable(
@@ -123,10 +150,19 @@ export const deliveryAttempts = sqliteTable(
     outgoing_command_id: integer('outgoing_command_id').notNull(),
     attempt_number: integer('attempt_number').notNull(),
     outcome: text('outcome', {
-      enum: ['claimed', 'sent', 'failed', 'delivery_unknown', 'released', 'skipped'],
+      enum: [
+        'claimed',
+        'sent',
+        'failed',
+        'delivery_unknown',
+        'released',
+        'skipped',
+      ],
     }).notNull(),
     error: text('error'),
-    occurred_at: text('occurred_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    occurred_at: text('occurred_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
     index('delivery_attempts_command_idx').on(
@@ -139,9 +175,15 @@ export const deliveryAttempts = sqliteTable(
 export const schedulerPauses = sqliteTable('scheduler_pauses', {
   reason: text('reason').primaryKey(),
   until: text('until'),
-  scope: text('scope', { enum: ['normal', 'all'] }).notNull().default('normal'),
-  created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
-  updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  scope: text('scope', { enum: ['normal', 'all'] })
+    .notNull()
+    .default('normal'),
+  created_at: text('created_at')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  updated_at: text('updated_at')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const outgoingMessages = sqliteTable(
@@ -151,19 +193,27 @@ export const outgoingMessages = sqliteTable(
     channel: text('channel').notNull(),
     message: text('message').notNull(),
     skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    backend: text('backend', { enum: ['urgent', 'ordinal'] }).notNull().default('ordinal'),
+    backend: text('backend', { enum: ['urgent', 'ordinal'] })
+      .notNull()
+      .default('ordinal'),
     priority: integer('priority').notNull().default(DEFAULT_OUTGOING_PRIORITY),
     queue_position: integer('queue_position').notNull().default(0),
     origin_occurrence_id: text('origin_occurrence_id'),
     origin_series_id: text('origin_series_id'),
-    status: text('status', { enum: outgoingMessageStatuses }).notNull().default('pending'),
+    status: text('status', { enum: outgoingMessageStatuses })
+      .notNull()
+      .default('pending'),
     attempt_count: integer('attempt_count').notNull().default(0),
     last_error: text('last_error'),
     rejection_reason: text('rejection_reason'),
     next_attempt_at: text('next_attempt_at'),
     last_attempt_at: text('last_attempt_at'),
-    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    created_at: text('created_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
     sent_at: text('sent_at'),
   },
   (table) => [
@@ -184,35 +234,52 @@ export const emergencyOutgoingMessages = sqliteTable(
     channel: text('channel').notNull(),
     message: text('message').notNull(),
     skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    status: text('status', { enum: outgoingMessageStatuses }).notNull().default('pending'),
+    status: text('status', { enum: outgoingMessageStatuses })
+      .notNull()
+      .default('pending'),
     attempt_count: integer('attempt_count').notNull().default(0),
     last_error: text('last_error'),
     rejection_reason: text('rejection_reason'),
     next_attempt_at: text('next_attempt_at'),
     last_attempt_at: text('last_attempt_at'),
-    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    created_at: text('created_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
     sent_at: text('sent_at'),
   },
   (table) => [
-    index('emergency_outgoing_messages_status_id_idx').on(table.status, table.id),
+    index('emergency_outgoing_messages_status_id_idx').on(
+      table.status,
+      table.id,
+    ),
   ],
 );
 
 export const messageSchedulerState = sqliteTable('message_scheduler_state', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
-  updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  updated_at: text('updated_at')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const timedSeriesState = sqliteTable('timed_series_state', {
   series_id: text('series_id').primaryKey(),
   last_processed_at: text('last_processed_at'),
   cancelled_at: text('cancelled_at'),
-  updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  updated_at: text('updated_at')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
 });
 
-const fishingPoliceQuestionStatuses = ['pending', 'answered', 'failed'] as const;
+const fishingPoliceQuestionStatuses = [
+  'pending',
+  'answered',
+  'failed',
+] as const;
 
 export const fishingPoliceQuestions = sqliteTable(
   'fishing_police_questions',
@@ -231,7 +298,9 @@ export const fishingPoliceQuestions = sqliteTable(
     closed_at: text('closed_at'),
   },
   (table) => [
-    uniqueIndex('fishing_police_questions_message_id_unique').on(table.message_id),
+    uniqueIndex('fishing_police_questions_message_id_unique').on(
+      table.message_id,
+    ),
     index('fishing_police_questions_status_addressee_deadline_idx').on(
       table.status,
       table.addressee,
@@ -287,14 +356,21 @@ export const goodsCatalog = sqliteTable(
     icon: text('icon'),
     external_name: text('external_name'),
     note: text('note'),
-    created_at: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    created_at: text('created_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updated_at: text('updated_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
     uniqueIndex('goods_catalog_internal_name_unique').on(table.internal_name),
     index('goods_catalog_icon_idx').on(table.icon),
     index('goods_catalog_external_name_idx').on(table.external_name),
-    index('goods_catalog_icon_external_name_idx').on(table.icon, table.external_name),
+    index('goods_catalog_icon_external_name_idx').on(
+      table.icon,
+      table.external_name,
+    ),
   ],
 );
 
@@ -324,7 +400,10 @@ export const currentBuffs = sqliteTable(
   {
     buff_source: text('buff_source').notNull(),
     buff_type: text('buff_type').notNull(),
-    buff_operation: text('buff_operation').$type<BuffOperation>().notNull().default('percent'),
+    buff_operation: text('buff_operation')
+      .$type<BuffOperation>()
+      .notNull()
+      .default('percent'),
     buff_value: integer('buff_value').notNull().default(0),
   },
   (table) => [
@@ -359,7 +438,9 @@ export const weatherHistory = sqliteTable(
     details: text('details').notNull(),
     is_blank: integer('is_blank', { mode: 'boolean' }).notNull(),
   },
-  (table) => [check('weather_history_is_blank_check', sql`${table.is_blank} IN (0, 1)`)],
+  (table) => [
+    check('weather_history_is_blank_check', sql`${table.is_blank} IN (0, 1)`),
+  ],
 );
 
 export const weatherConditionStats = sqliteTable(
@@ -372,9 +453,18 @@ export const weatherConditionStats = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.hour, table.condition] }),
-    check('weather_condition_stats_hour_check', sql`${table.hour} BETWEEN 0 AND 23`),
-    check('weather_condition_stats_occurred_check', sql`${table.occurred} >= 0`),
-    check('weather_condition_stats_blanks_check', sql`${table.blanks} BETWEEN 0 AND ${table.occurred}`),
+    check(
+      'weather_condition_stats_hour_check',
+      sql`${table.hour} BETWEEN 0 AND 23`,
+    ),
+    check(
+      'weather_condition_stats_occurred_check',
+      sql`${table.occurred} >= 0`,
+    ),
+    check(
+      'weather_condition_stats_blanks_check',
+      sql`${table.blanks} BETWEEN 0 AND ${table.occurred}`,
+    ),
   ],
 );
 
@@ -420,15 +510,24 @@ export type OutgoingCommandRow = typeof outgoingCommands.$inferSelect;
 export type ScheduledActionRow = typeof scheduledActions.$inferSelect;
 
 export type OutgoingMessagesTable = typeof outgoingMessages.$inferSelect;
-export type EmergencyOutgoingMessagesTable = typeof emergencyOutgoingMessages.$inferSelect;
+export type EmergencyOutgoingMessagesTable =
+  typeof emergencyOutgoingMessages.$inferSelect;
 
 export type OutgoingMessageRow = OutgoingMessagesTable;
-export type NewOutgoingMessageRow = Pick<OutgoingMessagesTable, 'channel' | 'message'> & {
+export type NewOutgoingMessageRow = Pick<
+  OutgoingMessagesTable,
+  'channel' | 'message'
+> & {
   skipCommandSending?: boolean;
 };
 
-export type FishingPoliceQuestionStatus = (typeof fishingPoliceQuestionStatuses)[number];
-export type FishingPoliceQuestionAnswerStatus = 'computed' | 'queued' | 'sent' | 'rejected';
+export type FishingPoliceQuestionStatus =
+  (typeof fishingPoliceQuestionStatuses)[number];
+export type FishingPoliceQuestionAnswerStatus =
+  | 'computed'
+  | 'queued'
+  | 'sent'
+  | 'rejected';
 
 export type FishingPoliceQuestionAnswer = {
   answer: string;
@@ -438,7 +537,8 @@ export type FishingPoliceQuestionAnswer = {
   status: FishingPoliceQuestionAnswerStatus;
 };
 
-export type FishingPoliceQuestionsTable = typeof fishingPoliceQuestions.$inferSelect;
+export type FishingPoliceQuestionsTable =
+  typeof fishingPoliceQuestions.$inferSelect;
 
 export type FishingPoliceQuestionRow = FishingPoliceQuestionsTable;
 export type NewFishingPoliceQuestionRow = Pick<

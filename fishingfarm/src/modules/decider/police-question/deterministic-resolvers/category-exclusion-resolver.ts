@@ -2,24 +2,52 @@ import { normalizeOptionValue, parseOptions } from './options.js';
 import type { FishingPoliceResolver } from './types.js';
 
 const EXCLUSION_WORDS = new Set([
-  'табуретка', 'soup', 'цегла', 'цвях', 'стілець', 'сокира', 'ключ', 'дах', 'мітла',
-  'лампа', 'ложка', 'камінь', 'каструля', 'праска', 'стіл', 'подушка', 'молоток', 'сніг', 'борщ',
+  'табуретка',
+  'soup',
+  'цегла',
+  'цвях',
+  'стілець',
+  'сокира',
+  'ключ',
+  'дах',
+  'мітла',
+  'лампа',
+  'ложка',
+  'камінь',
+  'каструля',
+  'праска',
+  'стіл',
+  'подушка',
+  'молоток',
+  'сніг',
+  'борщ',
 ]);
 const EXCLUSION_BY_HEADING = new Map([
-  ['інструмент', 'подушка'], ['фрукт', 'молоток'], ['гаряче', 'сніг'],
-  ['тварина', 'праска'], ['планета', 'борщ'],
+  ['інструмент', 'подушка'],
+  ['фрукт', 'молоток'],
+  ['гаряче', 'сніг'],
+  ['тварина', 'праска'],
+  ['планета', 'борщ'],
 ]);
 
 export const categoryExclusionResolver: FishingPoliceResolver = {
   puzzleType: 'category-exclusion',
   resolve(question) {
-    if (!/що[^:?!]*\sне(?:\s|:)|what is not/iu.test(question)) return { answer: null, puzzleType: this.puzzleType };
+    if (!/що[^:?!]*\sне(?:\s|:)|what is not/iu.test(question))
+      return { answer: null, puzzleType: this.puzzleType };
 
     const normalizedQuestion = question.toLocaleLowerCase('uk-UA');
-    const expected = [...EXCLUSION_BY_HEADING].find(([heading]) => normalizedQuestion.includes(heading))?.[1];
+    const expected = [...EXCLUSION_BY_HEADING].find(([heading]) =>
+      normalizedQuestion.includes(heading),
+    )?.[1];
     const options = parseOptions(question);
-    const option = (expected ? options.find((item) => normalizeOptionValue(item.value) === expected) : undefined)
-      ?? options.find((item) => EXCLUSION_WORDS.has(normalizeOptionValue(item.value)));
+    const option =
+      (expected
+        ? options.find((item) => normalizeOptionValue(item.value) === expected)
+        : undefined) ??
+      options.find((item) =>
+        EXCLUSION_WORDS.has(normalizeOptionValue(item.value)),
+      );
 
     return { answer: option?.index ?? null, puzzleType: this.puzzleType };
   },

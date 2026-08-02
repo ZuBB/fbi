@@ -132,4 +132,4 @@ export enum BotsMessageType {
   WEATHER = 'weather',
   APP_RESTARTING = 'app-restarting',
   APP_RESTARTED = 'app-restarted',
-};
+}

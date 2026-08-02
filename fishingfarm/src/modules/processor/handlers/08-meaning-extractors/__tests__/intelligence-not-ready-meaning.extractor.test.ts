@@ -24,9 +24,11 @@ describe('extractIntelligenceNotReadyMeaning', () => {
   });
 
   test('rejects malformed cooldowns', () => {
-    expect(extractIntelligenceNotReadyMeaning(
-      '@gazdazubb, зачекай трохи перед наступною розвідкою!',
-      OBSERVED_AT,
-    )).toBeNull();
+    expect(
+      extractIntelligenceNotReadyMeaning(
+        '@gazdazubb, зачекай трохи перед наступною розвідкою!',
+        OBSERVED_AT,
+      ),
+    ).toBeNull();
   });
 });

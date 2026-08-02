@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { AppDatabase } from '../../client.js';
-import { closeInMemoryDatabase, createInMemoryDatabase } from '../../test-utils.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../test-utils.js';
 import { FishingPoliceQuestionsRepository } from '../fishing-police-questions-repository.js';
 
 describe('FishingPoliceQuestionsRepository', () => {
@@ -55,10 +58,12 @@ describe('FishingPoliceQuestionsRepository', () => {
       status: 'sent',
     });
 
-    expect(await repository.markSentAttemptRejected(
-      question.id,
-      '2026-07-07T03:05:07.100Z',
-    )).toBe(true);
+    expect(
+      await repository.markSentAttemptRejected(
+        question.id,
+        '2026-07-07T03:05:07.100Z',
+      ),
+    ).toBe(true);
 
     const updated = await repository.findQuestionById(question.id);
 
@@ -94,7 +99,9 @@ describe('FishingPoliceQuestionsRepository', () => {
       status: 'sent',
     });
 
-    expect(await repository.markLatestSentAttemptRejected(question.id)).toBe(true);
+    expect(await repository.markLatestSentAttemptRejected(question.id)).toBe(
+      true,
+    );
 
     const updated = await repository.findQuestionById(question.id);
 
@@ -109,7 +116,6 @@ describe('FishingPoliceQuestionsRepository', () => {
       },
     ]);
   });
-
 
   test('marks latest pending question for addressee as answered', async () => {
     await repository.createQuestion({
@@ -127,10 +133,11 @@ describe('FishingPoliceQuestionsRepository', () => {
       question: 'second',
     });
 
-    const answered = await repository.markLatestPendingQuestionAnsweredForAddressee(
-      '@gazdazubb',
-      '2026-07-07T03:05:10.000Z',
-    );
+    const answered =
+      await repository.markLatestPendingQuestionAnsweredForAddressee(
+        '@gazdazubb',
+        '2026-07-07T03:05:10.000Z',
+      );
 
     expect(answered?.id).toBe(latest.id);
     expect(answered?.status).toBe('answered');
@@ -153,11 +160,17 @@ describe('FishingPoliceQuestionsRepository', () => {
       question: 'active',
     });
 
-    expect(await repository.markExpiredPendingQuestionsFailed(
-      '2026-07-07T03:05:00.000Z',
-    )).toBe(1);
+    expect(
+      await repository.markExpiredPendingQuestionsFailed(
+        '2026-07-07T03:05:00.000Z',
+      ),
+    ).toBe(1);
 
-    expect((await repository.findQuestionById(expired.id))?.status).toBe('failed');
-    expect((await repository.findQuestionById(active.id))?.status).toBe('pending');
+    expect((await repository.findQuestionById(expired.id))?.status).toBe(
+      'failed',
+    );
+    expect((await repository.findQuestionById(active.id))?.status).toBe(
+      'pending',
+    );
   });
 });

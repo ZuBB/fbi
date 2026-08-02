@@ -5,7 +5,8 @@ export const profileStateWriter: StateWriter = {
   name: 'profile-state',
   async write({ data, statesRepository }) {
     const { addressee, meaning } = data.transformedEvent;
-    if (meaning?.objectType !== PLAYER_PROFILE_STATE || !addressee) return false;
+    if (meaning?.objectType !== PLAYER_PROFILE_STATE || !addressee)
+      return false;
     await statesRepository.upsertPlayerState({
       changedAt: data.occuredAt,
       objectType: PLAYER_PROFILE_STATE,

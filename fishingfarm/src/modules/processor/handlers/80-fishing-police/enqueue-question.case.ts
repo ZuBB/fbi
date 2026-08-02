@@ -1,4 +1,8 @@
-import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../../../shared/constants/time.js';
+import { runtimeConfig } from '../../../../shared/config/runtime.js';
+import {
+  MILLISECONDS_PER_SECOND,
+  SECONDS_PER_MINUTE,
+} from '../../../../shared/constants/time.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import {
@@ -7,12 +11,13 @@ import {
   type FishingPoliceQuestionJobData,
 } from '../../../../shared/protocol/fishing-police-challenge.js';
 import type { Logger } from '../../../../shared/services/logger.js';
-import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
-import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
 
 const FISHING_POLICE_VALUE = 'fishing-police';
-
 
 type OllamaQuestionQueue = {
   add(
@@ -37,7 +42,9 @@ const getDeadlineAt = (occuredAt: string, deadlineMs: number): string => {
   return new Date(date).toISOString();
 };
 
-export const normalizeFishingPoliceQuestion = (message: string): { deadlineMs: number; question: string; } => {
+export const normalizeFishingPoliceQuestion = (
+  message: string,
+): { deadlineMs: number; question: string } => {
   const deadlineMatch = message.match(DEADLINE_SUFFIX_REGEX);
   const deadlineMs = deadlineMatch
     ? Number(deadlineMatch[1]) * MINUTE_MS
@@ -64,10 +71,14 @@ export function createEnqueueOllamaQuestionHandler({
       }
 
       const normalizedQuestion = normalizeFishingPoliceQuestion(message);
-      const deadlineAt = getDeadlineAt(data.occuredAt, normalizedQuestion.deadlineMs);
+      const deadlineAt = getDeadlineAt(
+        data.occuredAt,
+        normalizedQuestion.deadlineMs,
+      );
       const jobId = `ollama-question-${data.messageId}`;
 
-      const isOwnQuestion = addressee === `@${runtimeConfig.chatter.senderUsername}`;
+      const isOwnQuestion =
+        addressee === `@${runtimeConfig.chatter.senderUsername}`;
       if (isOwnQuestion) scheduler.pause(FISHING_POLICE_VALUE);
       try {
         await ollamaQuestionQueue.add(

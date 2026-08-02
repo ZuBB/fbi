@@ -8,10 +8,7 @@ const INCLUDES2 = 'для рейду (зараз';
 
 export const detectNotEnoughMembersForRaidDetector: MessageTypeDetector = {
   check: (message: string, _messageType: string | null) => {
-    return (
-      message.includes(INCLUDES1) &&
-      message.includes(INCLUDES2)
-    );
+    return message.includes(INCLUDES1) && message.includes(INCLUDES2);
   },
   type: BotsMessageType.NOT_ENOUGH_MEMBERS_FOR_RAID,
 };

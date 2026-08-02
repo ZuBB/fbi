@@ -3,10 +3,12 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { InventoryState } from '../08-meaning-extractors/inventory-meaning.extractor.js';
-import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
 
 const ADDRESSEE_PREFIX = '@';
-
 
 type CreateSaveInventoryGoodsHandlerOptions = {
   goodsRepository: GoodsRepository;
@@ -15,12 +17,16 @@ type CreateSaveInventoryGoodsHandlerOptions = {
 
 const HANDLER_NAME = 'save-inventory-goods';
 
-const isInventoryState = (value: Record<string, unknown>): value is InventoryState => {
+const isInventoryState = (
+  value: Record<string, unknown>,
+): value is InventoryState => {
   return Array.isArray(value.items) && Array.isArray(value.malformedSegments);
 };
 
 const stripAddresseePrefix = (addressee: string): string => {
-  return addressee.startsWith(ADDRESSEE_PREFIX) ? addressee.slice(1) : addressee;
+  return addressee.startsWith(ADDRESSEE_PREFIX)
+    ? addressee.slice(1)
+    : addressee;
 };
 
 type InventorySnapshot = {
@@ -35,11 +41,16 @@ const parseInventorySnapshot = (
 ): InventorySnapshot | null => {
   const { addressee, meaning } = data.transformedEvent;
   if (!addressee) {
-    logger?.warn('Skipped inventory goods snapshot without addressee', { reason: 'missing_addressee' });
+    logger?.warn('Skipped inventory goods snapshot without addressee', {
+      reason: 'missing_addressee',
+    });
     return null;
   }
   if (!meaning || !isInventoryState(meaning.state)) {
-    logger?.warn('Skipped inventory goods snapshot with unexpected state shape', { reason: 'unexpected_state', addressee });
+    logger?.warn(
+      'Skipped inventory goods snapshot with unexpected state shape',
+      { reason: 'unexpected_state', addressee },
+    );
     return null;
   }
   return {
@@ -51,11 +62,12 @@ const parseInventorySnapshot = (
 
 const toGoodsSnapshotItems = (
   items: InventoryState['items'],
-): { internal_name: string; quantity: number; price: null }[] => items.map((item) => ({
-  internal_name: item.internalName,
-  quantity: item.quantity,
-  price: null,
-}));
+): { internal_name: string; quantity: number; price: null }[] =>
+  items.map((item) => ({
+    internal_name: item.internalName,
+    quantity: item.quantity,
+    price: null,
+  }));
 
 export function createSaveInventoryGoodsHandler({
   goodsRepository,

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
+import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
-import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import {
   createEnqueueOllamaQuestionHandler,
   normalizeFishingPoliceQuestion,
@@ -68,7 +68,9 @@ describe('80 fishing police: enqueue Ollama question', () => {
         jobId: 'ollama-question-message-1',
       },
     });
-    expect((jobs[0] as { options: { jobId: string } }).options.jobId).not.toContain(':');
+    expect(
+      (jobs[0] as { options: { jobId: string } }).options.jobId,
+    ).not.toContain(':');
   });
 
   test('uses the police question minute suffix as the deadline window', async () => {
@@ -105,7 +107,8 @@ describe('80 fishing police: enqueue Ollama question', () => {
       ),
     ).toEqual({
       deadlineMs: 180_000,
-      question: 'капітан Судаков питає: 3 разів по 6 — скільки? Відповідь: !<число>',
+      question:
+        'капітан Судаков питає: 3 разів по 6 — скільки? Відповідь: !<число>',
     });
   });
 
@@ -129,8 +132,12 @@ describe('80 fishing police: enqueue Ollama question', () => {
     const calls: string[] = [];
     const handler = createEnqueueOllamaQuestionHandler({
       scheduler: {
-        pause(reason: string) { calls.push(`pause:${reason}`); },
-        async resume(reason: string) { calls.push(`resume:${reason}`); },
+        pause(reason: string) {
+          calls.push(`pause:${reason}`);
+        },
+        async resume(reason: string) {
+          calls.push(`resume:${reason}`);
+        },
       } as unknown as MessageScheduler,
       ollamaQuestionQueue: { async add() {} },
     });
@@ -151,10 +158,18 @@ describe('80 fishing police: enqueue Ollama question', () => {
     const failure = new Error('queue unavailable');
     const handler = createEnqueueOllamaQuestionHandler({
       scheduler: {
-        pause(reason: string) { calls.push(`pause:${reason}`); },
-        async resume(reason: string) { calls.push(`resume:${reason}`); },
+        pause(reason: string) {
+          calls.push(`pause:${reason}`);
+        },
+        async resume(reason: string) {
+          calls.push(`resume:${reason}`);
+        },
       } as unknown as MessageScheduler,
-      ollamaQuestionQueue: { async add() { throw failure; } },
+      ollamaQuestionQueue: {
+        async add() {
+          throw failure;
+        },
+      },
     });
     const event = createEnvelope(BotsMessageType.FISHING_POLICE);
     event.transformedEvent.addressee = `@${runtimeConfig.chatter.senderUsername}`;
@@ -163,5 +178,4 @@ describe('80 fishing police: enqueue Ollama question', () => {
     await Promise.resolve();
     expect(calls).toEqual(['pause:fishing-police', 'resume:fishing-police']);
   });
-
 });

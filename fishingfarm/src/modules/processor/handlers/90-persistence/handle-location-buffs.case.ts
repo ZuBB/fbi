@@ -1,6 +1,12 @@
-import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../../../shared/constants/time.js';
-import type { BuffsRepository, StatesRepository } from '../../../../infra/db/index.js';
+import type {
+  BuffsRepository,
+  StatesRepository,
+} from '../../../../infra/db/index.js';
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
+import {
+  MILLISECONDS_PER_SECOND,
+  SECONDS_PER_MINUTE,
+} from '../../../../shared/constants/time.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import {
@@ -8,20 +14,25 @@ import {
   type LocationBuffMeaningState,
 } from '../../../../shared/protocol/location-buffs.js';
 import type { Logger } from '../../../../shared/services/logger.js';
-import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
 
 const SCOUT_CANDIDATE_TTL_MINUTES = 3;
 
-
 const PERSIST_LOCATION_BUFFS_VALUE = 'persist-location-buffs';
 
-
-const SCOUT_CANDIDATE_TTL_MS = SCOUT_CANDIDATE_TTL_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
+const SCOUT_CANDIDATE_TTL_MS =
+  SCOUT_CANDIDATE_TTL_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 
 const isConfiguredPlayer = (addressee: string | null): boolean =>
-  addressee?.toLowerCase() === `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+  addressee?.toLowerCase() ===
+  `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 
-const asLocationMeaning = (data: MessageEventEnvelope): LocationBuffMeaningState | undefined =>
+const asLocationMeaning = (
+  data: MessageEventEnvelope,
+): LocationBuffMeaningState | undefined =>
   data.transformedEvent.meaning?.state as LocationBuffMeaningState | undefined;
 
 const persistScoutCandidate = async (
@@ -30,12 +41,19 @@ const persistScoutCandidate = async (
   addressee: string,
   statesRepository: StatesRepository,
 ): Promise<string> => {
-  const validTill = new Date(Date.parse(data.occuredAt) + SCOUT_CANDIDATE_TTL_MS).toISOString();
+  const validTill = new Date(
+    Date.parse(data.occuredAt) + SCOUT_CANDIDATE_TTL_MS,
+  ).toISOString();
   await statesRepository.upsertPlayerState({
-    changedAt: data.occuredAt, objectType: LOCATION_SCOUT_CANDIDATE_STATE,
-    player: addressee, validTill,
+    changedAt: data.occuredAt,
+    objectType: LOCATION_SCOUT_CANDIDATE_STATE,
+    player: addressee,
+    validTill,
     state: JSON.stringify({
-      ...meaning, handledAt: null, observedAt: data.occuredAt, relocationQueuedAt: null,
+      ...meaning,
+      handledAt: null,
+      observedAt: data.occuredAt,
+      relocationQueuedAt: null,
     }),
   });
   return validTill;
@@ -66,10 +84,22 @@ export function createHandleLocationBuffsPersistenceCase({
       if (!meaning) return data;
 
       if (messageType === BotsMessageType.REPOSITION) {
-        buffsRepository.confirmArrival(meaning.spotName, meaning.buffs, data.occuredAt);
-        logger?.info('Confirmed location buffs', { spotName: meaning.spotName, buffs: meaning.buffs });
+        buffsRepository.confirmArrival(
+          meaning.spotName,
+          meaning.buffs,
+          data.occuredAt,
+        );
+        logger?.info('Confirmed location buffs', {
+          spotName: meaning.spotName,
+          buffs: meaning.buffs,
+        });
       } else if (messageType === BotsMessageType.INTELLIGENCE_RESULT) {
-        const validTill = await persistScoutCandidate(data, meaning, addressee!, statesRepository);
+        const validTill = await persistScoutCandidate(
+          data,
+          meaning,
+          addressee!,
+          statesRepository,
+        );
         logger?.info('Persisted scouted location candidate', {
           spotName: meaning.spotName,
           validTill,

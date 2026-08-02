@@ -9,10 +9,12 @@ export type FishingPoliceOption = {
 
 export const parseOptions = (question: string): FishingPoliceOption[] => {
   return [...question.matchAll(OPTION_REGEX)]
-    .map((match): FishingPoliceOption => ({
-      index: match[1] ?? '',
-      value: (match[2] ?? '').trim(),
-    }))
+    .map(
+      (match): FishingPoliceOption => ({
+        index: match[1] ?? '',
+        value: (match[2] ?? '').trim(),
+      }),
+    )
     .filter((option): boolean => Boolean(option.index && option.value));
 };
 

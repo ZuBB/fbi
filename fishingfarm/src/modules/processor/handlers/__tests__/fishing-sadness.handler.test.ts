@@ -60,19 +60,24 @@ describe('fishing sadness handling', () => {
         messageTypeString: '🎣💀',
         messageType: BotsMessageType.FISHING_SADNESS,
         message: 'зачепив токсичну водорість! Мут 1 хв!',
-        meaning: extractFishingSadnessMeaning('зачепив токсичну водорість! Мут 1 хв!'),
+        meaning: extractFishingSadnessMeaning(
+          'зачепив токсичну водорість! Мут 1 хв!',
+        ),
       },
     } satisfies MessageEventEnvelope;
 
     await handler.handle(event);
-    expect(scheduler.getPauseState()).toEqual([{
-      reason: BotsMessageType.FISHING_SADNESS,
-      scope: 'all',
-      until: new Date(nowMs + 60_000),
-    }]);
+    expect(scheduler.getPauseState()).toEqual([
+      {
+        reason: BotsMessageType.FISHING_SADNESS,
+        scope: 'all',
+        until: new Date(nowMs + 60_000),
+      },
+    ]);
 
     nowMs += 10_000;
-    event.transformedEvent.meaning = extractFishingSadnessMeaning('Мут 0.5 хв!');
+    event.transformedEvent.meaning =
+      extractFishingSadnessMeaning('Мут 0.5 хв!');
     await handler.handle(event);
     expect(scheduler.getPauseState()[0]?.until).toEqual(
       new Date(Date.parse('2026-07-30T10:01:00.000Z')),

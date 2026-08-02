@@ -41,14 +41,25 @@ export class StatesRepository {
       });
   }
 
-  async findCurrentStates(now = new Date().toISOString()): Promise<{ changed_at: string; valid_till: string | null; object_type: string; player: string | null; state: string; }[]> {
+  async findCurrentStates(now = new Date().toISOString()): Promise<
+    {
+      changed_at: string;
+      valid_till: string | null;
+      object_type: string;
+      player: string | null;
+      state: string;
+    }[]
+  > {
     const rows = await this.db
       .select()
       .from(states)
       .where(or(isNull(states.valid_till), gt(states.valid_till, now)))
-      .orderBy(asc(states.object_type), asc(states.player), desc(states.changed_at));
+      .orderBy(
+        asc(states.object_type),
+        asc(states.player),
+        desc(states.changed_at),
+      );
 
     return rows satisfies StatesTable[];
   }
-
 }

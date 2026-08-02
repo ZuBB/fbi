@@ -2,13 +2,15 @@ export type OrdinalPriority = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type SchedulerId = string;
 export type PersistentBackend = 'urgent' | 'ordinal';
 
-export type SchedulerMessageInput = string | {
-  channel?: string;
-  message: string;
-  skipCommandSending?: boolean;
-  originOccurrenceId?: string;
-  originSeriesId?: string;
-};
+export type SchedulerMessageInput =
+  | string
+  | {
+      channel?: string;
+      message: string;
+      skipCommandSending?: boolean;
+      originOccurrenceId?: string;
+      originSeriesId?: string;
+    };
 
 export type ResolvedMessage = {
   channel: string;
@@ -31,7 +33,11 @@ export type TimedMessageOptions = (
 };
 
 export type ReconsiderReason =
-  | 'urgent-took-opportunity' | 'maintenance' | 'ban' | 'restart' | 'runtime-delay';
+  | 'urgent-took-opportunity'
+  | 'maintenance'
+  | 'ban'
+  | 'restart'
+  | 'runtime-delay';
 export type ReconsiderContext = {
   reason: ReconsiderReason;
   occurrenceId: string;
@@ -40,7 +46,9 @@ export type ReconsiderContext = {
   reconsideredAt: Date;
   blockedUntil?: Date;
 };
-export type ReconsiderHandler = (context: ReconsiderContext) => void | Promise<void>;
+export type ReconsiderHandler = (
+  context: ReconsiderContext,
+) => void | Promise<void>;
 
 export type TimedEntry = {
   id: string;
@@ -63,7 +71,11 @@ export type ClaimedSchedulerMessage = {
 
 export type RemoveResult = 'removed' | 'conflict' | 'not-found';
 export type PauseScope = 'normal' | 'all';
-export type PauseState = { reason: string; scope: PauseScope; until: Date | null };
+export type PauseState = {
+  reason: string;
+  scope: PauseScope;
+  until: Date | null;
+};
 export type SchedulerInspectionEntry = {
   id: SchedulerId;
   backend: 'emergency' | 'urgent' | 'timed' | 'ordinal';

@@ -22,14 +22,21 @@ const question = {
 describe('fishing police job builders', () => {
   test('builds the stable retry payload and sanitized job id', async () => {
     const calls: unknown[][] = [];
-    const queue = { add: async (...args: unknown[]): Promise<void> => { calls.push(args); } };
+    const queue = {
+      add: async (...args: unknown[]): Promise<void> => {
+        calls.push(args);
+      },
+    };
     const result = await enqueueFishingPoliceRetry({
       queue,
       question,
       rejectedAnswerCount: 2,
       jobIdSuffix: 'retry/7:now',
     });
-    expect(result).toEqual({ delayMs: 0, jobId: 'ollama-question-retry-7-now' });
+    expect(result).toEqual({
+      delayMs: 0,
+      jobId: 'ollama-question-retry-7-now',
+    });
     expect(calls[0]).toEqual([
       'fishing-police-question',
       expect.objectContaining({ messageId: 'message-1', questionId: 7 }),
@@ -39,7 +46,11 @@ describe('fishing police job builders', () => {
 
   test('builds confirmation jobs with the configured delay', async () => {
     const calls: unknown[][] = [];
-    const queue = { add: async (...args: unknown[]): Promise<void> => { calls.push(args); } };
+    const queue = {
+      add: async (...args: unknown[]): Promise<void> => {
+        calls.push(args);
+      },
+    };
     await enqueueFishingPoliceConfirmation(queue, {
       addressee: '@player',
       deadlineAt: question.deadline_at,

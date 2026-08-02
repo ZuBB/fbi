@@ -1,5 +1,8 @@
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
-import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from './_handler.interface.js';
 
 const HANDLER_NAME = 'normalize-message';
 const PREFIXES_TO_TRIM = [', ', ' !', ': '];

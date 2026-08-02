@@ -8,12 +8,14 @@ const FISH_COUNT_REGEXES = [
 export const fishCountResolver: FishingPoliceResolver = {
   puzzleType: 'fish-count',
   resolve(question) {
-    const match = FISH_COUNT_REGEXES
-      .map((regex): RegExpMatchArray | null => question.match(regex))
-      .find((value): boolean => value !== null);
+    const match = FISH_COUNT_REGEXES.map((regex): RegExpMatchArray | null =>
+      question.match(regex),
+    ).find((value): boolean => value !== null);
 
     return {
-      answer: match ? String([...(match[1] ?? '').matchAll(/🐟/gu)].length) : null,
+      answer: match
+        ? String([...(match[1] ?? '').matchAll(/🐟/gu)].length)
+        : null,
       puzzleType: this.puzzleType,
     };
   },

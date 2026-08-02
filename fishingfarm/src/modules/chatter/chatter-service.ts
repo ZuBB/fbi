@@ -2,13 +2,17 @@ import { Client } from '@tmi.js/chat';
 
 import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import { createChatterIncomingQueue } from '../../infra/queue/chat-queues.js';
-import { runtimeConfig, type Logger, type ServiceDependencies } from '../../shared/index.js';
+import {
+  runtimeConfig,
+  type Logger,
+  type ServiceDependencies,
+} from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
 import { chatterConfig } from './chatter-config.js';
 import { ChatterRuntime } from './chatter-runtime.js';
-import { ChatTranscript } from './incoming/chat-transcript.js';
 import type { TmiClient } from './chatter-types.js';
+import { ChatTranscript } from './incoming/chat-transcript.js';
 
 type IncomingQueue = ReturnType<typeof createChatterIncomingQueue>;
 type TokenProvider = Pick<TwitchTokenService, 'ensureFreshCredential'>;
@@ -35,10 +39,15 @@ const productionDependencies = (
 ): ChatterServiceDependencies => ({
   createClient: (options): Client => new Client(options),
   createIncomingQueue: createChatterIncomingQueue,
-  createTokenProvider: (): TwitchTokenService => new TwitchTokenService({ repository, logger }),
-  createTranscript: (): ChatTranscript => new ChatTranscript(runtimeConfig.logs.dir),
-  now: Date.now, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout,
-  setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval,
+  createTokenProvider: (): TwitchTokenService =>
+    new TwitchTokenService({ repository, logger }),
+  createTranscript: (): ChatTranscript =>
+    new ChatTranscript(runtimeConfig.logs.dir),
+  now: Date.now,
+  setTimeout: globalThis.setTimeout,
+  clearTimeout: globalThis.clearTimeout,
+  setInterval: globalThis.setInterval,
+  clearInterval: globalThis.clearInterval,
 });
 
 export function createChatterService(
@@ -47,14 +56,19 @@ export function createChatterService(
 ): { start(): Promise<void>; stop(): Promise<void> } {
   const { db, logger, scheduler } = options;
   const repository = new AuthCredentialsRepository(db);
-  const dependencies = { ...productionDependencies(repository, logger), ...overrides };
+  const dependencies = {
+    ...productionDependencies(repository, logger),
+    ...overrides,
+  };
   const tokenProvider = dependencies.createTokenProvider();
 
   return new ChatterRuntime({
-    createClient: (): TmiClient => dependencies.createClient({
-      token: async (): Promise<string> => (await tokenProvider.ensureFreshCredential()).access_token,
-      channels: chatterConfig.channels,
-    }),
+    createClient: (): TmiClient =>
+      dependencies.createClient({
+        token: async (): Promise<string> =>
+          (await tokenProvider.ensureFreshCredential()).access_token,
+        channels: chatterConfig.channels,
+      }),
     ensureCredential: tokenProvider.ensureFreshCredential.bind(tokenProvider),
     queue: dependencies.createIncomingQueue(),
     now: dependencies.now,

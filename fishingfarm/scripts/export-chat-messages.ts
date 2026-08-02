@@ -24,14 +24,20 @@ type LegacyChatRow = {
   message: string;
 };
 
-const tableExists = (db: Database): boolean => db.query<{ found: number }, []>(`
+const tableExists = (db: Database): boolean =>
+  db
+    .query<{ found: number }, []>(`
   SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = 'chat_messages'
-`).get() !== null;
+`)
+    .get() !== null;
 
 const main = (): void => {
   mkdirSync(runtimeConfig.logs.dir, { recursive: true });
   const suffix = formatLocalTimestamp().replaceAll(':', '-');
-  const outputPath = path.join(runtimeConfig.logs.dir, `chat-messages-export-${suffix}.jsonl`);
+  const outputPath = path.join(
+    runtimeConfig.logs.dir,
+    `chat-messages-export-${suffix}.jsonl`,
+  );
   const temporaryPath = `${outputPath}.tmp`;
   if (existsSync(outputPath) || existsSync(temporaryPath)) {
     throw new Error(`Refusing to overwrite an existing export: ${outputPath}`);
@@ -40,9 +46,19 @@ const main = (): void => {
   const db = new Database(runtimeConfig.sqlite.filePath, { readonly: true });
   let fileDescriptor: number | null = null;
   try {
-    if (!tableExists(db)) throw new Error('chat_messages does not exist; export must run before its drop migration');
-    const rows = db.query<LegacyChatRow, []>('SELECT * FROM chat_messages ORDER BY id').all();
-    const expectedCount = db.query<{ count: number }, []>('SELECT count(*) AS count FROM chat_messages').get()?.count ?? 0;
+    if (!tableExists(db))
+      throw new Error(
+        'chat_messages does not exist; export must run before its drop migration',
+      );
+    const rows = db
+      .query<LegacyChatRow, []>('SELECT * FROM chat_messages ORDER BY id')
+      .all();
+    const expectedCount =
+      db
+        .query<{ count: number }, []>(
+          'SELECT count(*) AS count FROM chat_messages',
+        )
+        .get()?.count ?? 0;
     fileDescriptor = openSync(temporaryPath, 'wx');
     for (const row of rows) {
       const record = {
@@ -62,13 +78,17 @@ const main = (): void => {
       writeSync(fileDescriptor, `${JSON.stringify(record)}\n`);
     }
     if (rows.length !== expectedCount) {
-      throw new Error(`Export count mismatch: wrote ${rows.length}, expected ${expectedCount}`);
+      throw new Error(
+        `Export count mismatch: wrote ${rows.length}, expected ${expectedCount}`,
+      );
     }
     fsyncSync(fileDescriptor);
     closeSync(fileDescriptor);
     fileDescriptor = null;
     renameSync(temporaryPath, outputPath);
-    process.stdout.write(`Exported ${rows.length} chat messages to ${outputPath}\n`);
+    process.stdout.write(
+      `Exported ${rows.length} chat messages to ${outputPath}\n`,
+    );
   } catch (error) {
     if (fileDescriptor !== null) closeSync(fileDescriptor);
     if (existsSync(temporaryPath)) unlinkSync(temporaryPath);
@@ -81,6 +101,8 @@ const main = (): void => {
 try {
   main();
 } catch (error) {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(
+    `${error instanceof Error ? error.message : String(error)}\n`,
+  );
   process.exit(1);
 }

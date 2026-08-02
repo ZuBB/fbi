@@ -2,9 +2,7 @@
   "version": "7",
   "dialect": "sqlite",
   "id": "1c4bbf25-d790-46cb-8f11-c84fc8f001bc",
-  "prevIds": [
-    "33bcd543-bf76-46f5-a99a-89ba8fe11e55"
-  ],
+  "prevIds": ["33bcd543-bf76-46f5-a99a-89ba8fe11e55"],
   "ddl": [
     {
       "name": "auth_credentials",
@@ -521,45 +519,35 @@
       "table": "states"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "auth_credentials_pk",
       "table": "auth_credentials",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "chat_messages_pk",
       "table": "chat_messages",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "fishing_police_questions_pk",
       "table": "fishing_police_questions",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "goods_pk",
       "table": "goods",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "outgoing_messages_pk",
       "table": "outgoing_messages",

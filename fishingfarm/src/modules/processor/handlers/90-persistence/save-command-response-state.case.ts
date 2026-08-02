@@ -1,11 +1,14 @@
+import type { StatesRepository } from '../../../../infra/db/index.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { getCommandResponseStateObjectType } from '../../../../shared/protocol/command-response-state.js';
 import { FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 import { SocialCommands } from '../../../../shared/protocol/commands/social.js';
-import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import type { StatesRepository } from '../../../../infra/db/index.js';
 import type { Logger } from '../../../../shared/services/logger.js';
-import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
 
 type CreateSaveCommandResponseStateHandlerOptions = {
   logger?: Logger;
@@ -53,9 +56,10 @@ export function createSaveCommandResponseStateHandler({
         return data;
       }
 
-      const nextAllowedAt = messageType === BotsMessageType.INTELLIGENCE_NOT_READY
-        ? data.transformedEvent.meaning?.state.nextAllowedAt
-        : undefined;
+      const nextAllowedAt =
+        messageType === BotsMessageType.INTELLIGENCE_NOT_READY
+          ? data.transformedEvent.meaning?.state.nextAllowedAt
+          : undefined;
       if (
         messageType === BotsMessageType.INTELLIGENCE_NOT_READY &&
         typeof nextAllowedAt !== 'string'

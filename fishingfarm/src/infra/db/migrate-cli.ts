@@ -1,10 +1,18 @@
 import { getLogger } from '@logtape/logtape';
-import { ensureDirectory, initializeLogging, runtimeConfig, shutdownLogging } from '../../shared/index.js';
+
+import {
+  ensureDirectory,
+  initializeLogging,
+  runtimeConfig,
+  shutdownLogging,
+} from '../../shared/index.js';
 import { closeDatabase, createDatabase } from './client.js';
-import { getPendingDatabaseMigrationNames, runDatabaseMigrations } from './migrate.js';
+import {
+  getPendingDatabaseMigrationNames,
+  runDatabaseMigrations,
+} from './migrate.js';
 
 const MIGRATION_VALUE = 'migration';
-
 
 const logger = getLogger(['fishingfarm', 'system']);
 
@@ -22,7 +30,9 @@ async function main(): Promise<void> {
     if (pendingMigrations.length === 0) {
       logger.info('No pending sqlite migrations');
     } else {
-      logger.info(`Applying sqlite migrations: ${pendingMigrations.join(', ')}`);
+      logger.info(
+        `Applying sqlite migrations: ${pendingMigrations.join(', ')}`,
+      );
     }
 
     runDatabaseMigrations(db);

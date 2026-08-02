@@ -12,7 +12,7 @@ export const commands: Record<SocialCommands, CommandDefinition> = {
   [SocialCommands.SCOUT]: {
     id: SocialCommands.SCOUT,
     text: 'розвідка',
-    cooldownSeconds: DEFAULT_COMMAND_COOLDOWN_MINUTES * SECONDS_PER_MINUTE
+    cooldownSeconds: DEFAULT_COMMAND_COOLDOWN_MINUTES * SECONDS_PER_MINUTE,
   },
   [SocialCommands.RELOCATE]: {
     id: SocialCommands.RELOCATE,

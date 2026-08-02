@@ -2,7 +2,6 @@ import type { JobsOptions } from 'bullmq';
 
 const REPLACEMENT_SEPARATOR = '-';
 
-
 import type { FishingPoliceQuestionRow } from '../../infra/db/schema.js';
 import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
 import {

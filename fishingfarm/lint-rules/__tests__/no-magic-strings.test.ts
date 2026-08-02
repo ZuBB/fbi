@@ -14,10 +14,13 @@ const lint = (source: string): { code: string; message: string }[] => {
   const sourcePath = path.join(directory, 'sample.ts');
   const configPath = path.join(directory, '.oxlintrc.json');
   writeFileSync(sourcePath, source);
-  writeFileSync(configPath, JSON.stringify({
-    jsPlugins: [pluginPath],
-    rules: { 'local/no-magic-strings': 'error' },
-  }));
+  writeFileSync(
+    configPath,
+    JSON.stringify({
+      jsPlugins: [pluginPath],
+      rules: { 'local/no-magic-strings': 'error' },
+    }),
+  );
   const result = Bun.spawnSync([
     oxlintPath,
     '--config',
@@ -69,14 +72,19 @@ describe('local/no-magic-strings', () => {
     const sourcePath = path.join(directory, 'sample.test.ts');
     const configPath = path.join(directory, '.oxlintrc.json');
     writeFileSync(sourcePath, `expect(status).toBe('active');`);
-    writeFileSync(configPath, JSON.stringify({
-      jsPlugins: [pluginPath],
-      rules: { 'local/no-magic-strings': 'error' },
-      overrides: [{
-        files: ['*.test.ts'],
-        rules: { 'local/no-magic-strings': 'off' },
-      }],
-    }));
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        jsPlugins: [pluginPath],
+        rules: { 'local/no-magic-strings': 'error' },
+        overrides: [
+          {
+            files: ['*.test.ts'],
+            rules: { 'local/no-magic-strings': 'off' },
+          },
+        ],
+      }),
+    );
 
     const result = Bun.spawnSync([
       oxlintPath,

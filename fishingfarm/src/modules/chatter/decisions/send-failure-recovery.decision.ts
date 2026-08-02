@@ -8,8 +8,9 @@ export const shouldRecoverAfterSendFailure = (
   lastActivityAt: number | undefined,
   now: number,
   keepaliveWindowMs: number,
-): boolean => error instanceof ConnectionClosedError
-  || (error instanceof CommandTimeoutError
-    && (consecutiveTimeouts >= TIMEOUTS_BEFORE_RESTART
-      || lastActivityAt === undefined
-      || now - lastActivityAt > keepaliveWindowMs));
+): boolean =>
+  error instanceof ConnectionClosedError ||
+  (error instanceof CommandTimeoutError &&
+    (consecutiveTimeouts >= TIMEOUTS_BEFORE_RESTART ||
+      lastActivityAt === undefined ||
+      now - lastActivityAt > keepaliveWindowMs));

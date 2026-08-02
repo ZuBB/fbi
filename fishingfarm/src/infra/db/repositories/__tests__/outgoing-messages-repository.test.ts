@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import type { AppDatabase } from '../../client.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
-import { closeInMemoryDatabase, createInMemoryDatabase } from '../../test-utils.js';
+import type { AppDatabase } from '../../client.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../test-utils.js';
 import { OutgoingMessagesRepository } from '../outgoing-messages-repository.js';
 
 describe('OutgoingMessagesRepository', () => {

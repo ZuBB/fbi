@@ -1,15 +1,16 @@
 import { describe, expect, test } from 'bun:test';
-import { Channel } from '@tmi.js/chat';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { Channel } from '@tmi.js/chat';
+
+import type { MessageEvent } from '../chatter-types.js';
 import {
   ChatTranscript,
   formatTranscriptLine,
   getObservedAt,
 } from '../incoming/chat-transcript.js';
-import type { MessageEvent } from '../chatter-types.js';
 
 const event = (overrides: Partial<MessageEvent> = {}): MessageEvent => ({
   channel: new Channel('1', 'channel'),
@@ -31,14 +32,20 @@ describe('chat transcript', (): void => {
 
   test('uses receipt time when Twitch does not provide a timestamp', (): void => {
     const value = event({ tags: {} });
-    expect(getObservedAt(value, Date.parse('2026-07-08T21:06:30.327Z')).toISOString())
-      .toBe('2026-07-08T21:06:30.327Z');
+    expect(
+      getObservedAt(
+        value,
+        Date.parse('2026-07-08T21:06:30.327Z'),
+      ).toISOString(),
+    ).toBe('2026-07-08T21:06:30.327Z');
   });
 
   test('writes chat.log inside the run-specific Warsaw ISO-week directory', (): void => {
     const directory = mkdtempSync(path.join(tmpdir(), 'fbi-chat-transcript-'));
     try {
-      new ChatTranscript(directory, Date.now, 'JUL08T22:00:00.000').write(event());
+      new ChatTranscript(directory, Date.now, 'JUL08T22:00:00.000').write(
+        event(),
+      );
       const filename = path.join(
         directory,
         'logs-2026-W28-started-at-JUL08T22:00:00.000',

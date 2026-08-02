@@ -1,17 +1,24 @@
 import type { Logger } from '../../../shared/index.js';
-import type { ClaimedSchedulerMessage, MessageScheduler } from '../../scheduler/index.js';
-import type { ChatterConnectionController, SendTarget } from '../connection/chatter-connection-controller.js';
+import type {
+  ClaimedSchedulerMessage,
+  MessageScheduler,
+} from '../../scheduler/index.js';
+import type {
+  ChatterConnectionController,
+  SendTarget,
+} from '../connection/chatter-connection-controller.js';
 import { handleDeliveryError } from './delivery-error-handler.js';
 
-const CONNECTION_CHANGED_BEFORE_TRANSMISSION_VALUE = 'connection changed before transmission';
+const CONNECTION_CHANGED_BEFORE_TRANSMISSION_VALUE =
+  'connection changed before transmission';
 const RELEASED_VALUE = 'released';
-const CONNECTION_CHANGED_BEFORE_ACKNOWLEDGEMENT_VALUE = 'connection changed before acknowledgement';
+const CONNECTION_CHANGED_BEFORE_ACKNOWLEDGEMENT_VALUE =
+  'connection changed before acknowledgement';
 const DELIVERY_UNKNOWN_VALUE = 'delivery-unknown';
 const SENT_VALUE = 'sent';
 const IDLE_VALUE = 'idle';
 const IDLE_POLL_DELAY_MS = 250;
 const MINIMUM_RETRY_DELAY_MS = 10;
-
 
 type SenderResult =
   | { kind: 'idle'; nextDelayMs: number }
@@ -36,7 +43,10 @@ const deliver = async (
   options: Options,
 ): Promise<SenderResult> => {
   if (!options.connection.isCurrentSendTarget(target)) {
-    options.scheduler.releaseClaim(message, CONNECTION_CHANGED_BEFORE_TRANSMISSION_VALUE);
+    options.scheduler.releaseClaim(
+      message,
+      CONNECTION_CHANGED_BEFORE_TRANSMISSION_VALUE,
+    );
     return { kind: RELEASED_VALUE };
   }
 
@@ -56,7 +66,10 @@ const acknowledge = (
   options: Options,
 ): SenderResult => {
   if (!options.connection.isCurrentSendTarget(target)) {
-    options.scheduler.markDeliveryUnknown(message, CONNECTION_CHANGED_BEFORE_ACKNOWLEDGEMENT_VALUE);
+    options.scheduler.markDeliveryUnknown(
+      message,
+      CONNECTION_CHANGED_BEFORE_ACKNOWLEDGEMENT_VALUE,
+    );
     return { kind: DELIVERY_UNKNOWN_VALUE };
   }
 
@@ -76,15 +89,21 @@ export class ChatterSender {
     this.unsubscribe = options.scheduler.onChange((): void => this.wake());
   }
 
-  start(): void { this.stopped = false; this.wake(); }
+  start(): void {
+    this.stopped = false;
+    this.wake();
+  }
 
   wake = (delayMs = 0): void => {
     if (this.stopped) return;
     if (this.timer) this.options.clearTimeout(this.timer);
-    this.timer = this.options.setTimeout((): void => {
-      this.timer = null;
-      void this.run();
-    }, Math.max(0, delayMs));
+    this.timer = this.options.setTimeout(
+      (): void => {
+        this.timer = null;
+        void this.run();
+      },
+      Math.max(0, delayMs),
+    );
   };
 
   stop(): void {
@@ -113,8 +132,13 @@ export class ChatterSender {
       result = await this.attempt();
     } finally {
       this.running = false;
-      const delay = result?.kind === 'idle' ? result.nextDelayMs
-      : Math.max(MINIMUM_RETRY_DELAY_MS, this.options.scheduler.millisecondsUntilNextAttempt());
+      const delay =
+        result?.kind === 'idle'
+          ? result.nextDelayMs
+          : Math.max(
+              MINIMUM_RETRY_DELAY_MS,
+              this.options.scheduler.millisecondsUntilNextAttempt(),
+            );
       this.wake(delay);
     }
   }
@@ -127,4 +151,5 @@ export class ChatterSender {
   }
 }
 
-export const createChatterSender = (options: Options): ChatterSender => new ChatterSender(options);
+export const createChatterSender = (options: Options): ChatterSender =>
+  new ChatterSender(options);

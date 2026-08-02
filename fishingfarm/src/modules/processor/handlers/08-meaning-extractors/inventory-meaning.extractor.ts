@@ -9,7 +9,6 @@ import {
 
 const FIELD_SEPARATOR = '|';
 
-
 export type InventoryItem = {
   internalName: string;
   quantity: number;
@@ -87,14 +86,17 @@ export const extractInventoryMeaning = (
   const details = message.slice(detailsStart + 1);
   const capacityMatch = summary.match(/(?<used>\d+)\/(?<total>\d+)/u);
   const used = Number(capacityMatch?.groups?.used ?? 0);
-  const total = Number(capacityMatch?.groups?.total ?? INVENTORY_CAPACITY_TOTAL);
+  const total = Number(
+    capacityMatch?.groups?.total ?? INVENTORY_CAPACITY_TOTAL,
+  );
   const isLegacyFormat = details.includes('|') || /\sx\d+/u.test(details);
   const itemRegex = isLegacyFormat
     ? LEGACY_INVENTORY_ITEM_REGEX
     : COMPACT_INVENTORY_ITEM_REGEX;
-  const segments = (isLegacyFormat
-    ? parseLegacyInventorySegments(details)
-    : parseCompactInventorySegments(details)
+  const segments = (
+    isLegacyFormat
+      ? parseLegacyInventorySegments(details)
+      : parseCompactInventorySegments(details)
   )
     .map((segment): string => segment.trim())
     .filter((segment): boolean => segment.length > 0);

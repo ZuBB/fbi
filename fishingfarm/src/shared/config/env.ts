@@ -24,7 +24,9 @@ export function readAppEnv(env = process.env): AppEnv {
     return value as AppEnv;
   }
 
-  throw new Error(`Invalid APP_ENV "${value}". Expected one of: ${appEnvs.join(', ')}`);
+  throw new Error(
+    `Invalid APP_ENV "${value}". Expected one of: ${appEnvs.join(', ')}`,
+  );
 }
 
 export function readOptionalString(
@@ -84,11 +86,15 @@ export function readOptionalNumber(
   }
 
   if (options.min !== undefined && value < options.min) {
-    throw new Error(`Invalid ${name} "${rawValue}". Expected at least ${options.min}.`);
+    throw new Error(
+      `Invalid ${name} "${rawValue}". Expected at least ${options.min}.`,
+    );
   }
 
   if (options.max !== undefined && value > options.max) {
-    throw new Error(`Invalid ${name} "${rawValue}". Expected at most ${options.max}.`);
+    throw new Error(
+      `Invalid ${name} "${rawValue}". Expected at most ${options.max}.`,
+    );
   }
 
   return value;

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
-import { filterOutMessageHandler } from '../00-filter-out-message.handler.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import { filterOutMessageHandler } from '../00-filter-out-message.handler.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
 
@@ -27,7 +27,8 @@ const createEnvelope = (message: string): MessageEventEnvelope => ({
 
 describe('00 filterOutMessageHandler', () => {
   test('unknown recipe with recipes hint', () => {
-    const message = '@gazdazubb, невідомий рецепт! !рецепти щоб побачити список';
+    const message =
+      '@gazdazubb, невідомий рецепт! !рецепти щоб побачити список';
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
@@ -37,12 +38,14 @@ describe('00 filterOutMessageHandler', () => {
   });
 
   test('unknown crop with available crops list', () => {
-    const message = '@gazdazubb, невідома культура! Доступні: морква, картопля, цибуля, помідор, перець, часник, гарбуз';
+    const message =
+      '@gazdazubb, невідома культура! Доступні: морква, картопля, цибуля, помідор, перець, часник, гарбуз';
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
   test('ready crops with harvest hint', () => {
-    const message = '🌾 @gazdazubb, у тебе 1 дозрілих культур! !врожай (зігниють через ~23г)';
+    const message =
+      '🌾 @gazdazubb, у тебе 1 дозрілих культур! !врожай (зігниють через ~23г)';
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
@@ -67,7 +70,8 @@ describe('00 filterOutMessageHandler', () => {
   });
 
   test('slot required', () => {
-    const message = '@gazdazubb, вкажи слот: вудка, капелюх, чоботи, штани, стілець, рукавички, гарпун, амулет, перстень';
+    const message =
+      '@gazdazubb, вкажи слот: вудка, капелюх, чоботи, штани, стілець, рукавички, гарпун, амулет, перстень';
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
@@ -77,12 +81,14 @@ describe('00 filterOutMessageHandler', () => {
   });
 
   test('no seeds with bazaar or activity hint', () => {
-    const message = '@gazdazubb, немає насіння! Купи на базарі або знайди під час активностей';
+    const message =
+      '@gazdazubb, немає насіння! Купи на базарі або знайди під час активностей';
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
   test('daily bonus already claimed', () => {
-    const message = '@gazdazubb, ти вже отримав бонус сьогодні! Приходь завтра 🌅';
+    const message =
+      '@gazdazubb, ти вже отримав бонус сьогодні! Приходь завтра 🌅';
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
@@ -92,7 +98,8 @@ describe('00 filterOutMessageHandler', () => {
   });
 
   test('guide link', () => {
-    const message = '@gazdazubb, 📖 Повний гайд по рибалці: https://bot.neohomka.com/guide';
+    const message =
+      '@gazdazubb, 📖 Повний гайд по рибалці: https://bot.neohomka.com/guide';
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
@@ -118,7 +125,9 @@ describe('00 filterOutMessageHandler', () => {
 
   test('exploration cooldown minutes and seconds', () => {
     const message = '@gazdazubb, зачекай 4хв 43с перед наступною розвідкою!';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).not.toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
   test('unknown item with bazaar hint', () => {
@@ -147,7 +156,8 @@ describe('00 filterOutMessageHandler', () => {
   });
 
   test('daily quest already completed with tomorrow hint', () => {
-    const message = '@gazdazubb, ти вже виконав дейлі квест сьогодні! Завтра буде новий 📋✅';
+    const message =
+      '@gazdazubb, ти вже виконав дейлі квест сьогодні! Завтра буде новий 📋✅';
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 });

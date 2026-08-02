@@ -1,5 +1,5 @@
-import { Elysia, t } from 'elysia';
 import { elysiaLogger } from '@logtape/elysia';
+import { Elysia, t } from 'elysia';
 
 const CHAT_COMMAND_VALUE = 'chat.command';
 const BOT_LOG_VALUE = 'bot.log';
@@ -12,9 +12,11 @@ const ELYSIA_VALUE = 'elysia';
 const HEALTH_VALUE = '/health';
 const SCHEDULER_NEXT_COMMAND_VALUE = 'scheduler.next-command';
 
-
 import { runtimeConfig } from '../../shared/config/runtime.js';
-import type { ControlCommand, ControlEvent } from '../../shared/protocol/control.js';
+import type {
+  ControlCommand,
+  ControlEvent,
+} from '../../shared/protocol/control.js';
 import type { Logger } from '../../shared/services/logger.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
 import type { MessageScheduler } from '../scheduler/index.js';
@@ -50,29 +52,41 @@ export const createNextCommandEvent = (
 };
 
 const createBroadcaster = (sockets: Set<LiveSocket>) => {
-  return (event: ControlEvent): void => sockets.forEach((socket): void => socket.send(event));
+  return (event: ControlEvent): void =>
+    sockets.forEach((socket): void => socket.send(event));
 };
 
-export const createControlMessageHandler = (options: {
-  broadcast(event: ControlEvent): void;
-  engine: ControlEngine;
-  logger: Logger;
-  scheduler: MessageScheduler;
-}) => (socket: LiveSocket, message: ControlCommand): void => {
-  if (message.type === CHAT_COMMAND_VALUE) {
-    const command = message.command?.trim();
-    if (!command) {
-      socket.send({ type: BOT_LOG_VALUE, level: WARN_VALUE, message: IGNORED_EMPTY_MANUAL_COMMAND_VALUE });
+export const createControlMessageHandler =
+  (options: {
+    broadcast(event: ControlEvent): void;
+    engine: ControlEngine;
+    logger: Logger;
+    scheduler: MessageScheduler;
+  }) =>
+  (socket: LiveSocket, message: ControlCommand): void => {
+    if (message.type === CHAT_COMMAND_VALUE) {
+      const command = message.command?.trim();
+      if (!command) {
+        socket.send({
+          type: BOT_LOG_VALUE,
+          level: WARN_VALUE,
+          message: IGNORED_EMPTY_MANUAL_COMMAND_VALUE,
+        });
+        return;
+      }
+      const id = options.scheduler.urgent.prependMessageToHead(command);
+      options.logger.info(`Manual chat command queued: ${id}`);
+      socket.send({
+        type: BOT_LOG_VALUE,
+        level: INFO_VALUE,
+        message: `Queued manual command: ${command}`,
+      });
       return;
     }
-    const id = options.scheduler.urgent.prependMessageToHead(command);
-    options.logger.info(`Manual chat command queued: ${id}`);
-    socket.send({ type: BOT_LOG_VALUE, level: INFO_VALUE, message: `Queued manual command: ${command}` });
-    return;
-  }
-  for (const event of options.engine.applyCommand(message)) options.broadcast(event);
-  socket.send(options.engine.currentState());
-};
+    for (const event of options.engine.applyCommand(message))
+      options.broadcast(event);
+    socket.send(options.engine.currentState());
+  };
 
 const createControlApp = (options: {
   broadcast(event: ControlEvent): void;
@@ -83,35 +97,47 @@ const createControlApp = (options: {
 }): ControlAppHandle => {
   const handleMessage = createControlMessageHandler(options);
   return new Elysia()
-    .use(elysiaLogger({
-      category: [FISHINGFARM_VALUE, SYSTEM_VALUE, ELYSIA_VALUE],
-      context: false,
-    }))
+    .use(
+      elysiaLogger({
+        category: [FISHINGFARM_VALUE, SYSTEM_VALUE, ELYSIA_VALUE],
+        context: false,
+      }),
+    )
     .get(HEALTH_VALUE, (): { ok: boolean; service: string } => ({
-      ok: true, service: runtimeConfig.main.name,
+      ok: true,
+      service: runtimeConfig.main.name,
     }))
     .ws(runtimeConfig.main.websocketPath, {
       body: t.Object({
-        type: t.String(), command: t.Optional(t.String()),
-        action: t.Optional(t.String()), payload: t.Optional(t.Any()),
+        type: t.String(),
+        command: t.Optional(t.String()),
+        action: t.Optional(t.String()),
+        payload: t.Optional(t.Any()),
       }),
       open(ws): void {
         options.sockets.add(ws as LiveSocket);
         ws.send(options.engine.currentState());
         ws.send(createNextCommandEvent(options.scheduler));
-        options.logger.info(`Control websocket client connected; clients: ${options.sockets.size}`);
+        options.logger.info(
+          `Control websocket client connected; clients: ${options.sockets.size}`,
+        );
       },
       message(ws, message: ControlCommand): void {
         handleMessage(ws as LiveSocket, message);
       },
       close(ws): void {
         options.sockets.delete(ws as LiveSocket);
-        options.logger.info(`Control websocket client disconnected; clients: ${options.sockets.size}`);
+        options.logger.info(
+          `Control websocket client disconnected; clients: ${options.sockets.size}`,
+        );
       },
     });
 };
 
-export function createControlService({ logger, scheduler }: ControlServiceOptions): ServiceLifecycle {
+export function createControlService({
+  logger,
+  scheduler,
+}: ControlServiceOptions): ServiceLifecycle {
   const engine = new ControlEngine();
   const sockets = new Set<LiveSocket>();
   const broadcast = createBroadcaster(sockets);
@@ -121,8 +147,17 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
   return {
     async start(): Promise<void> {
       if (app) return;
-      const nextApp = createControlApp({ broadcast, engine, logger, scheduler, sockets });
-      nextApp.listen({ hostname: runtimeConfig.host, port: runtimeConfig.main.port });
+      const nextApp = createControlApp({
+        broadcast,
+        engine,
+        logger,
+        scheduler,
+        sockets,
+      });
+      nextApp.listen({
+        hostname: runtimeConfig.host,
+        port: runtimeConfig.main.port,
+      });
       app = nextApp;
       unsubscribeScheduler = scheduler.onChange((): void => {
         broadcast(createNextCommandEvent(scheduler));
@@ -132,7 +167,10 @@ export function createControlService({ logger, scheduler }: ControlServiceOption
         if (event) broadcast(event);
         broadcast(createNextCommandEvent(scheduler));
       }, runtimeConfig.main.tickIntervalMs);
-      logger.info('Main control service listening', { host: runtimeConfig.host, port: runtimeConfig.main.port });
+      logger.info('Main control service listening', {
+        host: runtimeConfig.host,
+        port: runtimeConfig.main.port,
+      });
     },
     async stop(): Promise<void> {
       if (tickTimer) clearInterval(tickTimer);

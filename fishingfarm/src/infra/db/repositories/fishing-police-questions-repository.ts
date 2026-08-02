@@ -10,7 +10,6 @@ const QUEUED_VALUE = 'queued';
 const ANSWERED_VALUE = 'answered';
 const FAILED_VALUE = 'failed';
 
-
 import type { AppDatabase } from '../client.js';
 import { fishingPoliceQuestions } from '../schema.js';
 import type {
@@ -43,7 +42,18 @@ const parseAnswers = (answers: string): FishingPoliceQuestionAnswer[] => {
 export class FishingPoliceQuestionsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async createQuestion(row: NewFishingPoliceQuestionRow): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }> {
+  async createQuestion(row: NewFishingPoliceQuestionRow): Promise<{
+    id: number;
+    message_id: string;
+    addressee: string | null;
+    question: string;
+    status: 'pending' | 'answered' | 'failed';
+    puzzle_type: string | null;
+    answers: string;
+    asked_at: string;
+    deadline_at: string;
+    closed_at: string | null;
+  }> {
     await this.db
       .insert(fishingPoliceQuestions)
       .values({
@@ -59,13 +69,26 @@ export class FishingPoliceQuestionsRepository {
     const created = await this.findQuestionByMessageId(row.message_id);
 
     if (!created) {
-      throw new Error(`Fishing police question was not created: ${row.message_id}`);
+      throw new Error(
+        `Fishing police question was not created: ${row.message_id}`,
+      );
     }
 
     return created;
   }
 
-  async findQuestionById(id: number): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }> {
+  async findQuestionById(id: number): Promise<{
+    id: number;
+    message_id: string;
+    addressee: string | null;
+    question: string;
+    status: 'pending' | 'answered' | 'failed';
+    puzzle_type: string | null;
+    answers: string;
+    asked_at: string;
+    deadline_at: string;
+    closed_at: string | null;
+  }> {
     const [row] = await this.db
       .select()
       .from(fishingPoliceQuestions)
@@ -75,7 +98,18 @@ export class FishingPoliceQuestionsRepository {
     return row ?? null;
   }
 
-  async findQuestionByMessageId(messageId: string): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }> {
+  async findQuestionByMessageId(messageId: string): Promise<{
+    id: number;
+    message_id: string;
+    addressee: string | null;
+    question: string;
+    status: 'pending' | 'answered' | 'failed';
+    puzzle_type: string | null;
+    answers: string;
+    asked_at: string;
+    deadline_at: string;
+    closed_at: string | null;
+  }> {
     const [row] = await this.db
       .select()
       .from(fishingPoliceQuestions)
@@ -85,7 +119,18 @@ export class FishingPoliceQuestionsRepository {
     return row ?? null;
   }
 
-  async findLatestPendingQuestionForAddressee(addressee: string): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }> {
+  async findLatestPendingQuestionForAddressee(addressee: string): Promise<{
+    id: number;
+    message_id: string;
+    addressee: string | null;
+    question: string;
+    status: 'pending' | 'answered' | 'failed';
+    puzzle_type: string | null;
+    answers: string;
+    asked_at: string;
+    deadline_at: string;
+    closed_at: string | null;
+  }> {
     const [row] = await this.db
       .select()
       .from(fishingPoliceQuestions)
@@ -95,7 +140,10 @@ export class FishingPoliceQuestionsRepository {
           eq(fishingPoliceQuestions.addressee, addressee),
         ),
       )
-      .orderBy(desc(fishingPoliceQuestions.asked_at), desc(fishingPoliceQuestions.id))
+      .orderBy(
+        desc(fishingPoliceQuestions.asked_at),
+        desc(fishingPoliceQuestions.id),
+      )
       .limit(1);
 
     return row ?? null;
@@ -122,7 +170,10 @@ export class FishingPoliceQuestionsRepository {
     return attempt;
   }
 
-  async markSentAttemptRejected(questionId: number, sentAt: string): Promise<boolean> {
+  async markSentAttemptRejected(
+    questionId: number,
+    sentAt: string,
+  ): Promise<boolean> {
     const question = await this.findQuestionById(questionId);
 
     if (!question || question.status !== PENDING_VALUE) {
@@ -159,7 +210,9 @@ export class FishingPoliceQuestionsRepository {
     }
 
     const answers = parseAnswers(question.answers);
-    const index = answers.findLastIndex((answer): boolean => answer.status === SENT_VALUE);
+    const index = answers.findLastIndex(
+      (answer): boolean => answer.status === SENT_VALUE,
+    );
 
     if (index === -1) {
       return false;
@@ -178,7 +231,24 @@ export class FishingPoliceQuestionsRepository {
     return true;
   }
 
-  async markQueuedAttemptSent(outgoingMessageId: string, sentAt: string): Promise<{ question: { id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; }; answer: FishingPoliceQuestionAnswer; } | null> {
+  async markQueuedAttemptSent(
+    outgoingMessageId: string,
+    sentAt: string,
+  ): Promise<{
+    question: {
+      id: number;
+      message_id: string;
+      addressee: string | null;
+      question: string;
+      status: 'pending' | 'answered' | 'failed';
+      puzzle_type: string | null;
+      answers: string;
+      asked_at: string;
+      deadline_at: string;
+      closed_at: string | null;
+    };
+    answer: FishingPoliceQuestionAnswer;
+  } | null> {
     const rows = await this.db
       .select()
       .from(fishingPoliceQuestions)
@@ -187,7 +257,10 @@ export class FishingPoliceQuestionsRepository {
     for (const question of rows) {
       const answers = parseAnswers(question.answers);
       const index = answers.findIndex((answer): boolean => {
-        return answer.status === QUEUED_VALUE && answer.outgoingMessageId === outgoingMessageId;
+        return (
+          answer.status === QUEUED_VALUE &&
+          answer.outgoingMessageId === outgoingMessageId
+        );
       });
       if (index === -1) continue;
       answers[index] = { ...answers[index], status: SENT_VALUE, sentAt };
@@ -204,8 +277,20 @@ export class FishingPoliceQuestionsRepository {
   async markLatestPendingQuestionAnsweredForAddressee(
     addressee: string,
     closedAt: string,
-  ): Promise<{ id: number; message_id: string; addressee: string | null; question: string; status: "pending" | "answered" | "failed"; puzzle_type: string | null; answers: string; asked_at: string; deadline_at: string; closed_at: string | null; } | null> {
-    const question = await this.findLatestPendingQuestionForAddressee(addressee);
+  ): Promise<{
+    id: number;
+    message_id: string;
+    addressee: string | null;
+    question: string;
+    status: 'pending' | 'answered' | 'failed';
+    puzzle_type: string | null;
+    answers: string;
+    asked_at: string;
+    deadline_at: string;
+    closed_at: string | null;
+  } | null> {
+    const question =
+      await this.findLatestPendingQuestionForAddressee(addressee);
 
     if (!question) {
       return null;
@@ -231,7 +316,8 @@ export class FishingPoliceQuestionsRepository {
     addressee: string,
     closedAt: string,
   ): Promise<FishingPoliceQuestionRow | null> {
-    const question = await this.findLatestPendingQuestionForAddressee(addressee);
+    const question =
+      await this.findLatestPendingQuestionForAddressee(addressee);
     if (!question) return null;
     await this.markFailed(question.id, closedAt);
     return this.findQuestionById(question.id);

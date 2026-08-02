@@ -1,5 +1,8 @@
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
-import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from './_handler.interface.js';
 
 const HANDLER_NAME = 'filter-out';
 const FILTERED_OUT_MESSAGE_PARTS = new Set<string>([

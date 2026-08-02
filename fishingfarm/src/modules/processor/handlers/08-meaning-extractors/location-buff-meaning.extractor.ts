@@ -1,17 +1,21 @@
-import type { StateMeaning } from '../../../../shared/protocol/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
-import type { LocationBuff, LocationBuffMeaningState, LocationBuffType } from '../../../../shared/protocol/location-buffs.js';
+import type { StateMeaning } from '../../../../shared/protocol/chat.js';
+import type {
+  LocationBuff,
+  LocationBuffMeaningState,
+  LocationBuffType,
+} from '../../../../shared/protocol/location-buffs.js';
 
 const TEXT__VALUE = ',';
 
-
 const LABELS: Record<string, LocationBuffType> = {
-  'рідкісність': 'rareness',
-  'кулдаун': 'cooldown',
-  'хутро': 'money',
+  рідкісність: 'rareness',
+  кулдаун: 'cooldown',
+  хутро: 'money',
 };
 
-const SPOT_REGEX = /(?:знайшов|переміщується на)\s+(\p{Extended_Pictographic}(?:\uFE0F)?\s*)?([^()!]+?)\s*\(([^)]+)\)/u;
+const SPOT_REGEX =
+  /(?:знайшов|переміщується на)\s+(\p{Extended_Pictographic}(?:\uFE0F)?\s*)?([^()!]+?)\s*\(([^)]+)\)/u;
 const BUFF_REGEX = /^([+-])\s*(\d+)\s*%\s*(\p{L}+)$/u;
 const SEED_REGEX = /(Насіння\s+[\p{L}'’]+)/u;
 

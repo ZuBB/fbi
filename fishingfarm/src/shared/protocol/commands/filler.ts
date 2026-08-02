@@ -5,7 +5,7 @@ export enum FillerCommands {
 }
 
 export const FILLER_COMMANDS = [
-  'На безриб\'ї і рак риба',
+  "На безриб'ї і рак риба",
   'Рибальське щастя — як погода у квітні',
   'О, диви, в мене клюнуло.',
   'Робота – це спосіб не нудьгувати між рибалками.',
@@ -14,14 +14,16 @@ export const FILLER_COMMANDS = [
   'Чим довші руки у рибалки, тим менше віри його розповіді.',
   'Який ти рибалка в 21-му столітті, якщо не володієш «Фотошопом»?',
   'Найбільшими з пійманих риб завжди бувають ті, що зірвалися з гачка.',
-  'П\'яні рибалки вночі зловили русалку. На ранок виявилося, що це був сом, і всім стало соромно.',
+  "П'яні рибалки вночі зловили русалку. На ранок виявилося, що це був сом, і всім стало соромно.",
   'То де ти кажеш що зловив цю рибу?',
   'На шо ловите?',
   'Хлопці, щось клює?',
   'Щось зловили?',
 ] as const;
 
-export const selectFillerCommand = (random: () => number = Math.random): string => {
+export const selectFillerCommand = (
+  random: () => number = Math.random,
+): string => {
   const index = Math.floor(random() * FILLER_COMMANDS.length);
   return FILLER_COMMANDS[Math.min(index, FILLER_COMMANDS.length - 1)];
 };

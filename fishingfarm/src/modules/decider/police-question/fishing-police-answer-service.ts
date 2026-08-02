@@ -7,10 +7,11 @@ const SYSTEM_VALUE = 'system';
 const TEXT__VALUE = ' ';
 const USER_VALUE = 'user';
 const PREVIOUS_ATTEMPTS_VALUE = 'Previous attempts:';
-const THE_GAME_DID_NOT_CONFIRM_THESE_ANSWERS_VALUE = 'The game did not confirm these answers:';
-const DO_NOT_RETURN_ANY_ANSWER_FROM_THIS_LIST_RE_CHECK_TH_BE316CC9_VALUE = 'Do not return any answer from this list. Re-check the puzzle and choose another valid answer.';
+const THE_GAME_DID_NOT_CONFIRM_THESE_ANSWERS_VALUE =
+  'The game did not confirm these answers:';
+const DO_NOT_RETURN_ANY_ANSWER_FROM_THIS_LIST_RE_CHECK_TH_BE316CC9_VALUE =
+  'Do not return any answer from this list. Re-check the puzzle and choose another valid answer.';
 const TEXT__VALUE_2 = '\n';
-
 
 import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
 import { runtimeConfig } from '../../../shared/index.js';
@@ -49,9 +50,9 @@ const buildOllamaOptions = (
   model: string,
   keepAlive: string,
   question: string,
-  retryHint: string
+  retryHint: string,
 ): ChatRequest => {
-  const content = [question, retryHint].filter(Boolean).join('\n\n'); 
+  const content = [question, retryHint].filter(Boolean).join('\n\n');
   return {
     model,
     keep_alive: keepAlive,
@@ -97,9 +98,7 @@ const parseAnswer = (content: string): string | null => {
   }
 
   const answer = stripAnswerPrefix(
-    content
-      .replace(/^відповідь\s*:\s*/iu, '')
-      .replace(/^answer\s*:\s*/iu, ''),
+    content.replace(/^відповідь\s*:\s*/iu, '').replace(/^answer\s*:\s*/iu, ''),
   );
 
   return answer || null;
@@ -140,26 +139,38 @@ export class FishingPoliceAnswerService {
   private readonly model: string;
 
   constructor(options: FishingPoliceAnswerServiceOptions = {}) {
-    const host= options.host ?? runtimeConfig.ollama.host;
+    const host = options.host ?? runtimeConfig.ollama.host;
 
     this.client = options.client ?? new Ollama({ host });
     this.keepAlive = options.keepAlive ?? runtimeConfig.ollama.keepAlive;
     this.model = options.model ?? runtimeConfig.ollama.fishingPoliceModel;
   }
 
-  async answer(question: string, rejectedAnswers: string[] = []): Promise<string> {
+  async answer(
+    question: string,
+    rejectedAnswers: string[] = [],
+  ): Promise<string> {
     const retryHint = createRetryPromptSection(rejectedAnswers);
 
-    const options = buildOllamaOptions(this.model, this.keepAlive, question, retryHint);
+    const options = buildOllamaOptions(
+      this.model,
+      this.keepAlive,
+      question,
+      retryHint,
+    );
     const response = await this.client.chat({ ...options, stream: false });
     const answer = parseAnswer(response.message.content.trim());
 
     if (!answer) {
-      throw new Error(`Ollama did not return an answer: ${response.message.content}`);
+      throw new Error(
+        `Ollama did not return an answer: ${response.message.content}`,
+      );
     }
 
     if (requiresWordAnswer(question) && isNumericAnswer(answer)) {
-      throw new Error(`Ollama returned numeric answer for word puzzle: ${response.message.content}`);
+      throw new Error(
+        `Ollama returned numeric answer for word puzzle: ${response.message.content}`,
+      );
     }
 
     return `!${answer}`;

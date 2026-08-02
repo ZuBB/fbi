@@ -89,10 +89,14 @@ describe('80 fishing police: retry question', () => {
         },
       },
     ]);
-    expect((jobs[0] as { options: { delay: number; jobId: string } }).options).toMatchObject({
+    expect(
+      (jobs[0] as { options: { delay: number; jobId: string } }).options,
+    ).toMatchObject({
       delay: 0,
     });
-    expect((jobs[0] as { options: { jobId: string } }).options.jobId).not.toContain(':');
+    expect(
+      (jobs[0] as { options: { jobId: string } }).options.jobId,
+    ).not.toContain(':');
   });
 
   test('does not retry when warning has no pending sent attempt', async () => {

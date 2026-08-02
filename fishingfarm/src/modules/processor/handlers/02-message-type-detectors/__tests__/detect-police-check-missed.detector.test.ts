@@ -5,11 +5,14 @@ import { detectPoliceCheckMissedDetector } from '../detect-police-check-missed.d
 import { detectRobberyBustedDetector } from '../detect-robbery-busted.detector.js';
 
 describe('detectPoliceCheckMissedDetector', () => {
-  const message = '🚨 @gazdazubb проігнорував інспектора! Записано в протокол 📋🎣';
+  const message =
+    '🚨 @gazdazubb проігнорував інспектора! Записано в протокол 📋🎣';
 
   test('detects the addressed missed police check', () => {
     expect(detectPoliceCheckMissedDetector.check(message, '🚨')).toBe(true);
-    expect(detectPoliceCheckMissedDetector.type).toBe(BotsMessageType.POLICE_CHECK_MISSED);
+    expect(detectPoliceCheckMissedDetector.type).toBe(
+      BotsMessageType.POLICE_CHECK_MISSED,
+    );
   });
 
   test('does not overlap robbery or another original message type', () => {

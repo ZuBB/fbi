@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { AppDatabase } from '../../../infra/db/client.js';
 import type { CurrentBuffRow, StatesTable } from '../../../infra/db/schema.js';
-import { closeInMemoryDatabase, createInMemoryDatabase } from '../../../infra/db/test-utils.js';
-import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../../infra/db/test-utils.js';
 import { getCommandResponseStateObjectType } from '../../../shared/protocol/command-response-state.js';
+import { FILLER_COMMANDS } from '../../../shared/protocol/commands/filler.js';
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { SocialCommands } from '../../../shared/protocol/commands/social.js';
-import { FILLER_COMMANDS } from '../../../shared/protocol/commands/filler.js';
+import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../../scheduler/index.js';
 import {
   createCommandResponseScheduleMemory,
@@ -18,16 +21,20 @@ import { PERMANENT_SCHEDULE_IDS } from '../permanent-schedules.js';
 
 const logger = createNoopLogger();
 
-const createFishingResponseStates = (lastResponseAtMs: number): StatesTable[] => [{
-  changed_at: new Date(lastResponseAtMs).toISOString(),
-  valid_till: null,
-  object_type: getCommandResponseStateObjectType(FishingCommands.FISHING),
-  player: '@gazdazubb',
-  state: JSON.stringify({
-    commandId: FishingCommands.FISHING,
-    lastResponseAt: new Date(lastResponseAtMs).toISOString(),
-  }),
-}];
+const createFishingResponseStates = (
+  lastResponseAtMs: number,
+): StatesTable[] => [
+  {
+    changed_at: new Date(lastResponseAtMs).toISOString(),
+    valid_till: null,
+    object_type: getCommandResponseStateObjectType(FishingCommands.FISHING),
+    player: '@gazdazubb',
+    state: JSON.stringify({
+      commandId: FishingCommands.FISHING,
+      lastResponseAt: new Date(lastResponseAtMs).toISOString(),
+    }),
+  },
+];
 
 describe('syncMessageSchedulerCommandResponses', () => {
   let db: AppDatabase;
@@ -103,16 +110,24 @@ describe('syncMessageSchedulerCommandResponses', () => {
         id: PERMANENT_SCHEDULE_IDS.continuousScout,
       }),
     ]);
-    expect(scheduler.inspect().timed.filter(
-      ({ originSeriesId }) => originSeriesId === PERMANENT_SCHEDULE_IDS.continuousFishing,
-    )).toHaveLength(1);
+    expect(
+      scheduler
+        .inspect()
+        .timed.filter(
+          ({ originSeriesId }) =>
+            originSeriesId === PERMANENT_SCHEDULE_IDS.continuousFishing,
+        ),
+    ).toHaveLength(1);
   });
 
   test('recreates a pending schedule when no durable work remains', async () => {
     const nowMs = new Date(2026, 6, 7, 5, 30, 0, 0).getTime();
     const scheduler = new MessageScheduler(db, logger, () => nowMs);
     const memory = createCommandResponseScheduleMemory();
-    memory.pendingKeys.set(PERMANENT_SCHEDULE_IDS.continuousFishing, 'missing-response');
+    memory.pendingKeys.set(
+      PERMANENT_SCHEDULE_IDS.continuousFishing,
+      'missing-response',
+    );
 
     await syncMessageSchedulerCommandResponses({
       logger,
@@ -122,17 +137,22 @@ describe('syncMessageSchedulerCommandResponses', () => {
       states: [],
     });
 
-    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
-      id: PERMANENT_SCHEDULE_IDS.continuousFishing,
-      nextAt: new Date(nowMs + 1),
-    }));
+    expect(scheduler.timed.list()).toContainEqual(
+      expect.objectContaining({
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+        nextAt: new Date(nowMs + 1),
+      }),
+    );
   });
 
   test('does not rearm a command-response series while its occurrence is unsettled', async () => {
     const nowMs = new Date(2026, 6, 7, 5, 30, 0, 0).getTime();
     const scheduler = new MessageScheduler(db, logger, () => nowMs);
     const memory = createCommandResponseScheduleMemory();
-    memory.pendingKeys.set(PERMANENT_SCHEDULE_IDS.continuousFishing, 'missing-response');
+    memory.pendingKeys.set(
+      PERMANENT_SCHEDULE_IDS.continuousFishing,
+      'missing-response',
+    );
     scheduler.timed.scheduleMessage(
       'р',
       {
@@ -144,29 +164,46 @@ describe('syncMessageSchedulerCommandResponses', () => {
     scheduler.materializeDueActions();
 
     const claimed = await scheduler.claimNext();
-    expect(claimed?.originSeriesId).toBe(PERMANENT_SCHEDULE_IDS.continuousFishing);
+    expect(claimed?.originSeriesId).toBe(
+      PERMANENT_SCHEDULE_IDS.continuousFishing,
+    );
 
     await syncMessageSchedulerCommandResponses({
-      logger, memory, nowMs, scheduler, states: [],
+      logger,
+      memory,
+      nowMs,
+      scheduler,
+      states: [],
     });
-    expect(scheduler.timed.list().filter(
-      ({ id }) => id === PERMANENT_SCHEDULE_IDS.continuousFishing,
-    )).toHaveLength(0);
+    expect(
+      scheduler.timed
+        .list()
+        .filter(({ id }) => id === PERMANENT_SCHEDULE_IDS.continuousFishing),
+    ).toHaveLength(0);
 
     scheduler.markSent(claimed!);
     await syncMessageSchedulerCommandResponses({
-      logger, memory, nowMs, scheduler, states: [],
+      logger,
+      memory,
+      nowMs,
+      scheduler,
+      states: [],
     });
-    expect(scheduler.timed.list().filter(
-      ({ id }) => id === PERMANENT_SCHEDULE_IDS.continuousFishing,
-    )).toHaveLength(0);
+    expect(
+      scheduler.timed
+        .list()
+        .filter(({ id }) => id === PERMANENT_SCHEDULE_IDS.continuousFishing),
+    ).toHaveLength(0);
   });
 
   test('schedules a fallback scout cycle when a sent command receives no response', async () => {
     const sentAtMs = Date.parse('2026-08-01T06:25:31.485Z');
     const scheduler = new MessageScheduler(db, logger, () => sentAtMs);
     const memory = createCommandResponseScheduleMemory();
-    memory.pendingKeys.set(PERMANENT_SCHEDULE_IDS.continuousScout, 'missing-response');
+    memory.pendingKeys.set(
+      PERMANENT_SCHEDULE_IDS.continuousScout,
+      'missing-response',
+    );
     markIssuedCommandResponseSchedule(
       memory,
       PERMANENT_SCHEDULE_IDS.continuousScout,
@@ -181,10 +218,12 @@ describe('syncMessageSchedulerCommandResponses', () => {
       states: [],
     });
 
-    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
-      id: PERMANENT_SCHEDULE_IDS.continuousScout,
-      nextAt: new Date(sentAtMs + 300_000),
-    }));
+    expect(scheduler.timed.list()).toContainEqual(
+      expect.objectContaining({
+        id: PERMANENT_SCHEDULE_IDS.continuousScout,
+        nextAt: new Date(sentAtMs + 300_000),
+      }),
+    );
   });
 
   test('restores fishing and exploration loops after their previous schedules were cancelled', async () => {
@@ -219,13 +258,15 @@ describe('syncMessageSchedulerCommandResponses', () => {
     const nowMs = new Date(2026, 6, 7, 6, 59, 0, 0).getTime();
     const responseAt = new Date(nowMs).toISOString();
     const scheduler = new MessageScheduler(db, logger, () => nowMs);
-    const states = [FishingCommands.FISHING, SocialCommands.SCOUT].map((commandId) => ({
-      changed_at: responseAt,
-      valid_till: null,
-      object_type: getCommandResponseStateObjectType(commandId),
-      player: '@gazdazubb',
-      state: JSON.stringify({ commandId, lastResponseAt: responseAt }),
-    }));
+    const states = [FishingCommands.FISHING, SocialCommands.SCOUT].map(
+      (commandId) => ({
+        changed_at: responseAt,
+        valid_till: null,
+        object_type: getCommandResponseStateObjectType(commandId),
+        player: '@gazdazubb',
+        state: JSON.stringify({ commandId, lastResponseAt: responseAt }),
+      }),
+    );
 
     await syncMessageSchedulerCommandResponses({
       logger,
@@ -250,18 +291,24 @@ describe('syncMessageSchedulerCommandResponses', () => {
   test('rereads current buffs when calculating each next fishing cycle', async () => {
     const firstResponseMs = Date.parse('2026-07-30T20:00:00.000Z');
     const secondResponseMs = firstResponseMs + 300_000;
-    const scheduler = new MessageScheduler(db, logger, (): number => secondResponseMs);
+    const scheduler = new MessageScheduler(
+      db,
+      logger,
+      (): number => secondResponseMs,
+    );
     const memory = createCommandResponseScheduleMemory();
     let cooldownBuffValue = 30;
     let readCount = 0;
     const findCurrentBuffs = (): CurrentBuffRow[] => {
       readCount += 1;
-      return [{
-        buff_source: 'boat',
-        buff_type: 'cooldown',
-        buff_operation: 'percent' as const,
-        buff_value: cooldownBuffValue,
-      }];
+      return [
+        {
+          buff_source: 'boat',
+          buff_type: 'cooldown',
+          buff_operation: 'percent' as const,
+          buff_value: cooldownBuffValue,
+        },
+      ];
     };
     await syncMessageSchedulerCommandResponses({
       findCurrentBuffs,
@@ -271,10 +318,12 @@ describe('syncMessageSchedulerCommandResponses', () => {
       scheduler,
       states: createFishingResponseStates(firstResponseMs),
     });
-    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
-      id: PERMANENT_SCHEDULE_IDS.continuousFishing,
-      nextAt: new Date(firstResponseMs + 210_000),
-    }));
+    expect(scheduler.timed.list()).toContainEqual(
+      expect.objectContaining({
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+        nextAt: new Date(firstResponseMs + 210_000),
+      }),
+    );
 
     cooldownBuffValue = 50;
     await syncMessageSchedulerCommandResponses({
@@ -287,27 +336,31 @@ describe('syncMessageSchedulerCommandResponses', () => {
     });
 
     expect(readCount).toBe(2);
-    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
-      id: PERMANENT_SCHEDULE_IDS.continuousFishing,
-      nextAt: new Date(secondResponseMs + 150_000),
-    }));
+    expect(scheduler.timed.list()).toContainEqual(
+      expect.objectContaining({
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+        nextAt: new Date(secondResponseMs + 150_000),
+      }),
+    );
   });
 
   test('corrects an early scout retry and issues one idempotent filler within 30 seconds', async () => {
     const nowMs = Date.parse('2026-07-28T19:46:53.305Z');
     const nextAllowedAt = new Date(nowMs + 19_000).toISOString();
     const scheduler = new MessageScheduler(db, logger, () => nowMs);
-    const states = [{
-      changed_at: new Date(nowMs).toISOString(),
-      valid_till: null,
-      object_type: getCommandResponseStateObjectType(SocialCommands.SCOUT),
-      player: '@gazdazubb',
-      state: JSON.stringify({
-        commandId: SocialCommands.SCOUT,
-        lastResponseAt: new Date(nowMs).toISOString(),
-        nextAllowedAt,
-      }),
-    }];
+    const states = [
+      {
+        changed_at: new Date(nowMs).toISOString(),
+        valid_till: null,
+        object_type: getCommandResponseStateObjectType(SocialCommands.SCOUT),
+        player: '@gazdazubb',
+        state: JSON.stringify({
+          commandId: SocialCommands.SCOUT,
+          lastResponseAt: new Date(nowMs).toISOString(),
+          nextAllowedAt,
+        }),
+      },
+    ];
 
     for (let run = 0; run < 2; run += 1) {
       await syncMessageSchedulerCommandResponses({
@@ -319,13 +372,15 @@ describe('syncMessageSchedulerCommandResponses', () => {
       });
     }
 
-    expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
-      id: PERMANENT_SCHEDULE_IDS.continuousScout,
-      nextAt: new Date(nowMs + 21_000),
-    }));
+    expect(scheduler.timed.list()).toContainEqual(
+      expect.objectContaining({
+        id: PERMANENT_SCHEDULE_IDS.continuousScout,
+        nextAt: new Date(nowMs + 21_000),
+      }),
+    );
     expect(scheduler.urgent.list()).toHaveLength(1);
     expect(FILLER_COMMANDS).toContain(
-      scheduler.urgent.list()[0]?.message as typeof FILLER_COMMANDS[number],
+      scheduler.urgent.list()[0]?.message as (typeof FILLER_COMMANDS)[number],
     );
   });
 
@@ -338,17 +393,19 @@ describe('syncMessageSchedulerCommandResponses', () => {
       memory: createCommandResponseScheduleMemory(),
       nowMs,
       scheduler,
-      states: [{
-        changed_at: new Date(nowMs).toISOString(),
-        valid_till: null,
-        object_type: getCommandResponseStateObjectType(SocialCommands.SCOUT),
-        player: '@gazdazubb',
-        state: JSON.stringify({
-          commandId: SocialCommands.SCOUT,
-          lastResponseAt: new Date(nowMs).toISOString(),
-          nextAllowedAt: new Date(nowMs + 31_000).toISOString(),
-        }),
-      }],
+      states: [
+        {
+          changed_at: new Date(nowMs).toISOString(),
+          valid_till: null,
+          object_type: getCommandResponseStateObjectType(SocialCommands.SCOUT),
+          player: '@gazdazubb',
+          state: JSON.stringify({
+            commandId: SocialCommands.SCOUT,
+            lastResponseAt: new Date(nowMs).toISOString(),
+            nextAllowedAt: new Date(nowMs + 31_000).toISOString(),
+          }),
+        },
+      ],
     });
 
     expect(scheduler.urgent.list()).toEqual([]);

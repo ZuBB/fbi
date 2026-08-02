@@ -4,7 +4,10 @@ import type {
   FishingPoliceResolverResult,
 } from './deterministic-resolvers/types.js';
 
-export type { FishingPoliceResolver, FishingPoliceResolverResult } from './deterministic-resolvers/types.js';
+export type {
+  FishingPoliceResolver,
+  FishingPoliceResolverResult,
+} from './deterministic-resolvers/types.js';
 
 export type DeterministicFishingPoliceAnswer = {
   answer: string;
@@ -28,12 +31,17 @@ const isRejected = (answer: string, rejectedAnswers: string[]): boolean => {
   return normalizedRejected.has(normalizedAnswer);
 };
 
-const chooseMostPopularAnswer = (candidates: CandidateAnswer[]): DeterministicFishingPoliceAnswer | null => {
+const chooseMostPopularAnswer = (
+  candidates: CandidateAnswer[],
+): DeterministicFishingPoliceAnswer | null => {
   if (candidates.length === 0) {
     return null;
   }
 
-  const byAnswer = new Map<string, { count: number; firstIndex: number; puzzleType: string }>();
+  const byAnswer = new Map<
+    string,
+    { count: number; firstIndex: number; puzzleType: string }
+  >();
 
   for (const candidate of candidates) {
     const current = byAnswer.get(candidate.answer);
@@ -52,7 +60,9 @@ const chooseMostPopularAnswer = (candidates: CandidateAnswer[]): DeterministicFi
   }
 
   const winner = [...byAnswer.entries()].toSorted((left, right): number => {
-    return right[1].count - left[1].count || left[1].firstIndex - right[1].firstIndex;
+    return (
+      right[1].count - left[1].count || left[1].firstIndex - right[1].firstIndex
+    );
   })[0];
 
   return winner
@@ -61,16 +71,23 @@ const chooseMostPopularAnswer = (candidates: CandidateAnswer[]): DeterministicFi
 };
 
 export class FishingPoliceDeterministicAnswerService {
-  constructor(private readonly resolvers: FishingPoliceResolver[] = defaultFishingPoliceResolvers) {}
+  constructor(
+    private readonly resolvers: FishingPoliceResolver[] = defaultFishingPoliceResolvers,
+  ) {}
 
   async answer(
     question: string,
     rejectedAnswers: string[] = [],
   ): Promise<DeterministicFishingPoliceAnswer | null> {
     const results = await Promise.all(
-      this.resolvers.map(async (resolver, index): Promise<{ index: number; result: FishingPoliceResolverResult; }> => {
-        return { index, result: await resolver.resolve(question) };
-      }),
+      this.resolvers.map(
+        async (
+          resolver,
+          index,
+        ): Promise<{ index: number; result: FishingPoliceResolverResult }> => {
+          return { index, result: await resolver.resolve(question) };
+        },
+      ),
     );
     const candidates = results.flatMap<CandidateAnswer>(({ index, result }) => {
       const answer = result.answer ? stripAnswerPrefix(result.answer) : '';

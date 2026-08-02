@@ -1,7 +1,7 @@
 import type { AppDatabase } from '../../../infra/db/index.js';
 import type { Logger } from '../../../shared/services/logger.js';
-import type { MessageHandler } from './_handler.interface.js';
 import { createPersistenceCases } from './90-persistence/index.js';
+import type { MessageHandler } from './_handler.interface.js';
 
 type CreatePersistMessageHandlerOptions = {
   db: AppDatabase;

@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+
 import { getTimeRotatingFileSink } from '@logtape/file';
 import {
   configure,
@@ -10,8 +11,12 @@ import {
   type Logger,
   type Sink,
 } from '@logtape/logtape';
+
 import { runtimeConfig } from '../config/runtime.js';
-import { formatWarsawTimestamp, getRunLogDirectoryName } from '../utils/local-time.js';
+import {
+  formatWarsawTimestamp,
+  getRunLogDirectoryName,
+} from '../utils/local-time.js';
 
 const WARNING_VALUE = 'warning';
 const WARN_VALUE = 'WARN';
@@ -23,7 +28,6 @@ const ELYSIA_VALUE = 'elysia';
 const ERROR_VALUE = 'error';
 const LOGTAPE_VALUE = 'logtape';
 const META_VALUE = 'meta';
-
 
 export type LogScope = (typeof logScopes)[number];
 export type { Logger };
@@ -37,8 +41,10 @@ export const logScopes = [
 ] as const;
 
 const APP_CATEGORY = 'fishingfarm';
-const displayLevel = (level: string): string => level === WARNING_VALUE ? WARN_VALUE : level.toUpperCase();
-const displayScope = (category: readonly string[]): string => category[1] ?? category.at(-1) ?? SYSTEM_VALUE;
+const displayLevel = (level: string): string =>
+  level === WARNING_VALUE ? WARN_VALUE : level.toUpperCase();
+const displayScope = (category: readonly string[]): string =>
+  category[1] ?? category.at(-1) ?? SYSTEM_VALUE;
 
 const humanFormatter = getTextFormatter({
   timestamp: (timestamp): string => formatWarsawTimestamp(new Date(timestamp)),
@@ -102,8 +108,9 @@ export const initializeLogging = async (
       options.logDir,
     ),
   };
-  const mirrorToConsole = options.console
-    ?? (runtimeConfig.env === 'development' && !runtimeConfig.isDocker);
+  const mirrorToConsole =
+    options.console ??
+    (runtimeConfig.env === 'development' && !runtimeConfig.isDocker);
   if (mirrorToConsole) sinks.console = stdoutSink;
 
   const loggers: LoggerConfig<string, string>[] = [];

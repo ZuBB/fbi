@@ -10,6 +10,8 @@
     "db:migrate": "bun run src/infra/db/migrate-cli.ts",
     "dev:twitch": "bun run --watch src/twitch-main.ts",
     "dev:bot": "bun run --watch src/bot-main.ts",
+    "format": "oxfmt --check '**/*.{js,jsx,ts,tsx,json,jsonc,css}'",
+    "format:write": "oxfmt '**/*.{js,jsx,ts,tsx,json,jsonc,css}'",
     "lint": "oxlint src",
     "lint:fix": "oxlint --fix src",
     "maintenance:schedule": "bun run src/maintenance/import-one-time-schedule.ts",
@@ -19,7 +21,7 @@
     "test": "bun test --path-ignore-patterns='**/*.ollama.test.ts' src",
     "test:ollama": "bun test src/modules/processor/handlers/__tests__/80-enqueue-ollama-question.ollama.test.ts",
     "typecheck": "tsc --noEmit",
-    "check": "bun run db:check-access && bun run lint && bun run typecheck && bun run test"
+    "check": "bun run db:check-access && bun run lint && bun run typecheck && bun run test && bun run format"
   },
   "dependencies": {
     "@logtape/elysia": "2.2.4",
@@ -35,6 +37,7 @@
     "@logtape/testing": "2.2.4",
     "bun-types": "1.3.14",
     "drizzle-kit": "1.0.0-rc.4",
+    "oxfmt": "0.61.0",
     "oxlint": "1.73.0",
     "oxlint-tsgolint": "0.24.0",
     "typescript": "7.0.2"

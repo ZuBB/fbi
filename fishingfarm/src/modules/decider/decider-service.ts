@@ -1,15 +1,15 @@
-import { SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
-import {
-  createOllamaQuestionQueue,
-  createOllamaQuestionWorker,
-} from '../../infra/queue/ollama-queues.js';
-import { runtimeConfig } from '../../shared/config/runtime.js';
 import {
   FishingPoliceQuestionsRepository,
   BuffsRepository,
   StatesRepository,
 } from '../../infra/db/index.js';
 import type { StatesTable } from '../../infra/db/schema.js';
+import {
+  createOllamaQuestionQueue,
+  createOllamaQuestionWorker,
+} from '../../infra/queue/ollama-queues.js';
+import { runtimeConfig } from '../../shared/config/runtime.js';
+import { SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import {
   PLAYER_BUFFS_STATE,
   TWO_DAY_EVENT_STATE,
@@ -22,10 +22,16 @@ import {
 } from '../../shared/protocol/current-buffs.js';
 import type { ServiceDependencies } from '../../shared/types/service-dependencies.js';
 import {
+  enqueueFishingPoliceConfirmation,
+  type FishingPoliceQueue,
+} from '../fishing-police/fishing-police-jobs.js';
+import type { MessageScheduler } from '../scheduler/index.js';
+import {
   createCommandResponseScheduleMemory,
   markIssuedCommandResponseSchedule,
   syncMessageSchedulerCommandResponses,
 } from './command-response-schedules.js';
+import { syncLocationMovementDecision } from './location-movement-decision.js';
 import {
   getNextHourlyWeatherRunAtMs,
   issuePermanentCommandsDueOnStart,
@@ -33,19 +39,12 @@ import {
   PERMANENT_SCHEDULE_IDS,
   schedulePermanentMessageSchedules,
 } from './permanent-schedules.js';
-import { FishingPoliceDeterministicAnswerService } from './police-question/fishing-police-deterministic-answer-service.js';
-import { FishingPoliceAnswerService } from './police-question/fishing-police-answer-service.js';
-import { createFishingPoliceQuestionProcessor } from './police-question/fishing-police-question-processor.js';
 import { delayFishingPoliceAnswer } from './police-question/fishing-police-answer-delay.js';
-import type { MessageScheduler } from '../scheduler/index.js';
-import { syncLocationMovementDecision } from './location-movement-decision.js';
-import {
-  enqueueFishingPoliceConfirmation,
-  type FishingPoliceQueue,
-} from '../fishing-police/fishing-police-jobs.js';
+import { FishingPoliceAnswerService } from './police-question/fishing-police-answer-service.js';
+import { FishingPoliceDeterministicAnswerService } from './police-question/fishing-police-deterministic-answer-service.js';
+import { createFishingPoliceQuestionProcessor } from './police-question/fishing-police-question-processor.js';
 
 const CALM_WEATHER_NAME = 'Штиль';
-
 
 const BOAT_VALUE = 'boat';
 const TEMPORARY_VALUE = 'temporary';
@@ -53,10 +52,11 @@ const SERIES_VALUE = 'series';
 const FAILED_VALUE = 'failed';
 const ERROR_VALUE = 'error';
 
-
 type DeciderStateContext = {
   buffsRepository: BuffsRepository;
-  commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
+  commandResponseScheduleMemory: ReturnType<
+    typeof createCommandResponseScheduleMemory
+  >;
   logger: ServiceDependencies['logger'];
   states: StatesTable[];
   scheduler: MessageScheduler;
@@ -78,10 +78,14 @@ const shouldProjectSourceState = (
   source: SourceBuffsState,
   row: StatesTable,
   playerRow: StatesTable | undefined,
-): boolean => source.mode === TEMPORARY_VALUE ||
-  !playerRow || row.changed_at > playerRow.changed_at;
+): boolean =>
+  source.mode === TEMPORARY_VALUE ||
+  !playerRow ||
+  row.changed_at > playerRow.changed_at;
 
-const decideSchedulesFromStates = async (context: DeciderStateContext): Promise<void> => {
+const decideSchedulesFromStates = async (
+  context: DeciderStateContext,
+): Promise<void> => {
   await syncMessageSchedulerCommandResponses({
     logger: context.logger,
     memory: context.commandResponseScheduleMemory,
@@ -109,11 +113,15 @@ export const rebuildBuffProjections = (
   repository: BuffsRepository,
 ): void => {
   const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
-  const playerRow = states.find((row): boolean =>
-    row.object_type === PLAYER_BUFFS_STATE && row.player?.toLowerCase() === targetPlayer,
+  const playerRow = states.find(
+    (row): boolean =>
+      row.object_type === PLAYER_BUFFS_STATE &&
+      row.player?.toLowerCase() === targetPlayer,
   );
   const player = parseStoredState(playerRow);
-  repository.replacePlayerProjection(isPlayerBuffsState(player) ? player.effects : []);
+  repository.replacePlayerProjection(
+    isPlayerBuffsState(player) ? player.effects : [],
+  );
   const sourceEffects = new Map<string, SourceBuffsState['effects']>();
   for (const row of states) {
     if (!row.object_type.startsWith(SOURCE_BUFFS_STATE_PREFIX)) continue;
@@ -121,21 +129,35 @@ export const rebuildBuffProjections = (
     if (!isSourceBuffsState(source)) continue;
     if (!shouldProjectSourceState(source, row, playerRow)) continue;
     sourceEffects.set(source.source, [
-      ...(sourceEffects.get(source.source) ?? []), ...source.effects,
+      ...(sourceEffects.get(source.source) ?? []),
+      ...source.effects,
     ]);
   }
-  const boatRow = states.find((row): boolean =>
-    row.object_type === BOAT_STATE &&
-    row.player?.toLowerCase() === targetPlayer &&
-    (!playerRow || row.changed_at > playerRow.changed_at),
+  const boatRow = states.find(
+    (row): boolean =>
+      row.object_type === BOAT_STATE &&
+      row.player?.toLowerCase() === targetPlayer &&
+      (!playerRow || row.changed_at > playerRow.changed_at),
   );
   const boat = parseStoredState(boatRow);
-  if (boat && typeof boat === 'object' && Array.isArray((boat as { effects?: unknown }).effects)) {
-    sourceEffects.set(BOAT_VALUE, (boat as { effects: SourceBuffsState['effects'] }).effects);
+  if (
+    boat &&
+    typeof boat === 'object' &&
+    Array.isArray((boat as { effects?: unknown }).effects)
+  ) {
+    sourceEffects.set(
+      BOAT_VALUE,
+      (boat as { effects: SourceBuffsState['effects'] }).effects,
+    );
   }
-  for (const [source, effects] of sourceEffects) repository.replaceSourceProjection(source, effects);
-  const event = parseStoredState(states.find((row): boolean => row.object_type === TWO_DAY_EVENT_STATE));
-  repository.replaceTwoDayEventProjection(isTwoDayEventState(event) && event.name === CALM_WEATHER_NAME);
+  for (const [source, effects] of sourceEffects)
+    repository.replaceSourceProjection(source, effects);
+  const event = parseStoredState(
+    states.find((row): boolean => row.object_type === TWO_DAY_EVENT_STATE),
+  );
+  repository.replaceTwoDayEventProjection(
+    isTwoDayEventState(event) && event.name === CALM_WEATHER_NAME,
+  );
 };
 
 const startPermanentSchedules = async (options: {
@@ -145,16 +167,19 @@ const startPermanentSchedules = async (options: {
 }): Promise<void> => {
   await issueBuffsCommandOnStart(options);
   if (!schedulePermanentMessageSchedules(options)) return;
-  if (!await issuePermanentCommandsDueOnStart(options)) return;
+  if (!(await issuePermanentCommandsDueOnStart(options))) return;
   options.scheduler.timed.reschedule(PERMANENT_SCHEDULE_IDS.hourlyWeather, {
-    type: SERIES_VALUE, everySeconds: SECONDS_PER_MINUTE * SECONDS_PER_MINUTE,
+    type: SERIES_VALUE,
+    everySeconds: SECONDS_PER_MINUTE * SECONDS_PER_MINUTE,
     startAt: new Date(getNextHourlyWeatherRunAtMs()),
   });
 };
 
 const createStatePoller = (options: {
   buffsRepository: BuffsRepository;
-  commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
+  commandResponseScheduleMemory: ReturnType<
+    typeof createCommandResponseScheduleMemory
+  >;
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
   logger: ServiceDependencies['logger'];
   scheduler: MessageScheduler;
@@ -166,13 +191,19 @@ const createStatePoller = (options: {
     if (polling) return;
     polling = true;
     try {
-      const count = await options.fishingPoliceQuestionsRepository
-        .markExpiredPendingQuestionsFailed(new Date().toISOString());
-      if (count > 0) options.logger.info(`Marked expired fishing police questions as failed: ${count}`);
+      const count =
+        await options.fishingPoliceQuestionsRepository.markExpiredPendingQuestionsFailed(
+          new Date().toISOString(),
+        );
+      if (count > 0)
+        options.logger.info(
+          `Marked expired fishing police questions as failed: ${count}`,
+        );
       const states = await options.statesRepository.findCurrentStates();
       rebuildBuffProjections(states, options.buffsRepository);
       await decideSchedulesFromStates({
-        ...options, states,
+        ...options,
+        states,
       });
     } finally {
       polling = false;
@@ -182,44 +213,62 @@ const createStatePoller = (options: {
     async start(): Promise<void> {
       await poll();
       timer = setInterval((): void => {
-        void poll().catch((error): void => options.logger.error(
-          'Failed to poll decider states', error));
+        void poll().catch((error): void =>
+          options.logger.error('Failed to poll decider states', error),
+        );
       }, runtimeConfig.decider.pollIntervalMs);
     },
-    stop(): void { if (timer) clearInterval(timer); timer = null; },
+    stop(): void {
+      if (timer) clearInterval(timer);
+      timer = null;
+    },
   };
 };
 
 const subscribeToSentMessages = (options: {
-  commandResponseScheduleMemory: ReturnType<typeof createCommandResponseScheduleMemory>;
+  commandResponseScheduleMemory: ReturnType<
+    typeof createCommandResponseScheduleMemory
+  >;
   logger: ServiceDependencies['logger'];
   queue: FishingPoliceQueue;
   questionsRepository: FishingPoliceQuestionsRepository;
   scheduler: MessageScheduler;
-}): (() => void) => options.scheduler.onSent((message): void => {
-  if (message.originSeriesId) {
-    markIssuedCommandResponseSchedule(
-      options.commandResponseScheduleMemory,
-      message.originSeriesId,
-      options.scheduler.nowMs(),
+}): (() => void) =>
+  options.scheduler.onSent((message): void => {
+    if (message.originSeriesId) {
+      markIssuedCommandResponseSchedule(
+        options.commandResponseScheduleMemory,
+        message.originSeriesId,
+        options.scheduler.nowMs(),
+      );
+    }
+    void (async (): Promise<void> => {
+      const sentAt = new Date().toISOString();
+      const matched = await options.questionsRepository.markQueuedAttemptSent(
+        message.id,
+        sentAt,
+      );
+      if (!matched) return;
+      await enqueueFishingPoliceConfirmation(options.queue, {
+        addressee: matched.question.addressee,
+        deadlineAt: matched.question.deadline_at,
+        messageId: matched.question.message_id,
+        questionId: matched.question.id,
+        sentAt,
+      });
+    })().catch((error): void =>
+      options.logger.error(
+        'Failed to confirm delivered fishing-police answer',
+        error,
+      ),
     );
-  }
-  void (async (): Promise<void> => {
-    const sentAt = new Date().toISOString();
-    const matched = await options.questionsRepository.markQueuedAttemptSent(message.id, sentAt);
-    if (!matched) return;
-    await enqueueFishingPoliceConfirmation(options.queue, {
-      addressee: matched.question.addressee, deadlineAt: matched.question.deadline_at,
-      messageId: matched.question.message_id, questionId: matched.question.id, sentAt,
-    });
-  })().catch((error): void => options.logger.error(
-    'Failed to confirm delivered fishing-police answer', error));
-});
+  });
 
 const createFishingPoliceAnswerScheduler = (scheduler: MessageScheduler) => {
   return async (message: string): Promise<string> => {
     return scheduler.emergency.appendMessage({
-      channel: runtimeConfig.chatter.channelUsername, message,
+      channel: runtimeConfig.chatter.channelUsername,
+      message,
     });
   };
 };
@@ -228,23 +277,35 @@ const attachWorkerLogging = (
   worker: ReturnType<typeof createOllamaQuestionWorker>,
   logger: ServiceDependencies['logger'],
 ): void => {
-  worker.on(FAILED_VALUE, (job, error): void => logger.error('Ollama question job failed', {
-    error, jobId: job?.id, messageId: job?.data.messageId,
-    attemptsMade: job?.attemptsMade, deadlineAt: job?.data.deadlineAt,
-  }));
-  worker.on(ERROR_VALUE, (error): void => logger.error(
-    'Ollama question worker error', error));
+  worker.on(FAILED_VALUE, (job, error): void =>
+    logger.error('Ollama question job failed', {
+      error,
+      jobId: job?.id,
+      messageId: job?.data.messageId,
+      attemptsMade: job?.attemptsMade,
+      deadlineAt: job?.data.deadlineAt,
+    }),
+  );
+  worker.on(ERROR_VALUE, (error): void =>
+    logger.error('Ollama question worker error', error),
+  );
 };
 
 export function createDeciderService({
-  db, logger, scheduler,
-}: ServiceDependencies & { scheduler: MessageScheduler }): { start(): Promise<void>; stop(): Promise<void>; } {
+  db,
+  logger,
+  scheduler,
+}: ServiceDependencies & { scheduler: MessageScheduler }): {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+} {
   const questionsRepository = new FishingPoliceQuestionsRepository(db);
   const queue = createOllamaQuestionQueue();
   const memory = createCommandResponseScheduleMemory();
   const enqueueOutgoingMessage = async (message: string): Promise<string> => {
     return scheduler.ordinal.appendMessage({
-      channel: runtimeConfig.chatter.channelUsername, message,
+      channel: runtimeConfig.chatter.channelUsername,
+      message,
     });
   };
   const handleJob = createFishingPoliceQuestionProcessor({
@@ -252,20 +313,33 @@ export function createDeciderService({
     deterministicAnswerService: new FishingPoliceDeterministicAnswerService(),
     delayAnswer: delayFishingPoliceAnswer,
     enqueueOutgoingMessage: createFishingPoliceAnswerScheduler(scheduler),
-    logger, ollamaQuestionQueue: queue, questionsRepository,
+    logger,
+    ollamaQuestionQueue: queue,
+    questionsRepository,
   });
   const poller = createStatePoller({
-    buffsRepository: new BuffsRepository(db), commandResponseScheduleMemory: memory,
-    fishingPoliceQuestionsRepository: questionsRepository, logger, scheduler,
+    buffsRepository: new BuffsRepository(db),
+    commandResponseScheduleMemory: memory,
+    fishingPoliceQuestionsRepository: questionsRepository,
+    logger,
+    scheduler,
     statesRepository: new StatesRepository(db),
   });
   const unsubscribe = subscribeToSentMessages({
-    commandResponseScheduleMemory: memory, logger, queue, questionsRepository, scheduler,
+    commandResponseScheduleMemory: memory,
+    logger,
+    queue,
+    questionsRepository,
+    scheduler,
   });
   let worker: ReturnType<typeof createOllamaQuestionWorker> | null = null;
   return {
     async start(): Promise<void> {
-      await startPermanentSchedules({ enqueueOutgoingMessage, logger, scheduler });
+      await startPermanentSchedules({
+        enqueueOutgoingMessage,
+        logger,
+        scheduler,
+      });
       worker = createOllamaQuestionWorker(handleJob);
       attachWorkerLogging(worker, logger);
       await poller.start();

@@ -1,26 +1,37 @@
+import type { StatesRepository } from '../../infra/db/index.js';
 import type { CurrentBuffRow, StatesTable } from '../../infra/db/schema.js';
 import { runtimeConfig, type Logger } from '../../shared/index.js';
-import { formatLocalTimestamp } from '../../shared/utils/local-time.js'
 import {
   getCommandResponseStateObjectType,
   isCommandResponseState,
   type CommandResponseState,
 } from '../../shared/protocol/command-response-state.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
-import { commands as fishingCommands, FishingCommands } from '../../shared/protocol/commands/fishing.js';
-import { commands as socialCommands, SocialCommands } from '../../shared/protocol/commands/social.js';
-import { commands as fillerCommands, FillerCommands } from '../../shared/protocol/commands/filler.js';
-import { withCommandSendingPolicy } from './command-sending-policy.js';
-import { calculateCommandRepeatIntervalMs, PERMANENT_SCHEDULE_IDS } from './permanent-schedules.js';
+import {
+  commands as fillerCommands,
+  FillerCommands,
+} from '../../shared/protocol/commands/filler.js';
+import {
+  commands as fishingCommands,
+  FishingCommands,
+} from '../../shared/protocol/commands/fishing.js';
+import {
+  commands as socialCommands,
+  SocialCommands,
+} from '../../shared/protocol/commands/social.js';
+import { formatLocalTimestamp } from '../../shared/utils/local-time.js';
 import type { MessageScheduler } from '../scheduler/index.js';
-import type { StatesRepository } from '../../infra/db/index.js';
+import { withCommandSendingPolicy } from './command-sending-policy.js';
+import {
+  calculateCommandRepeatIntervalMs,
+  PERMANENT_SCHEDULE_IDS,
+} from './permanent-schedules.js';
 
 const UNCHANGED_VALUE = 'unchanged';
 const REMOVE_VALUE = 'remove';
 const SPECIAL_RESPONSE_COOLDOWN_MS = 300_000;
 const UPSERT_VALUE = 'upsert';
 const ONCE_VALUE = 'once';
-
 
 const COMMAND_SPACING_MS = 2000;
 const SCHEDULE_SOON_MS = 1;
@@ -60,11 +71,12 @@ const rules: CommandResponseScheduleRule[] = [
   },
 ];
 
-export const createCommandResponseScheduleMemory = (): CommandResponseScheduleMemory => ({
-  issuedAtMs: new Map(),
-  issuedKeys: new Map(),
-  pendingKeys: new Map(),
-});
+export const createCommandResponseScheduleMemory =
+  (): CommandResponseScheduleMemory => ({
+    issuedAtMs: new Map(),
+    issuedKeys: new Map(),
+    pendingKeys: new Map(),
+  });
 
 export const markIssuedCommandResponseSchedule = (
   memory: CommandResponseScheduleMemory,
@@ -79,7 +91,8 @@ export const markIssuedCommandResponseSchedule = (
   }
 };
 
-const getTargetPlayer = (): string => `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+const getTargetPlayer = (): string =>
+  `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 
 const findCommandResponseState = (
   states: StatesTable[],
@@ -114,7 +127,9 @@ const getScheduleKey = (
 ): string => {
   const responseKey = lastResponseAt ?? 'missing-response';
   if (nextAllowedAt) return `${responseKey}:retry:${nextAllowedAt}`;
-  return cooldownMs === SPECIAL_RESPONSE_COOLDOWN_MS ? responseKey : `${responseKey}:${cooldownMs}`;
+  return cooldownMs === SPECIAL_RESPONSE_COOLDOWN_MS
+    ? responseKey
+    : `${responseKey}:${cooldownMs}`;
 };
 
 const getNextRunAtMs = (
@@ -148,21 +163,22 @@ const getNextRunAtMs = (
 const hasDurableScheduleWork = (
   scheduler: MessageScheduler,
   scheduleId: string,
-): boolean => scheduler.hasOutstandingSeriesWork(scheduleId) ||
-  scheduler.inspect().timed.some(
-    (entry): boolean => entry.originSeriesId === scheduleId,
-  );
+): boolean =>
+  scheduler.hasOutstandingSeriesWork(scheduleId) ||
+  scheduler
+    .inspect()
+    .timed.some((entry): boolean => entry.originSeriesId === scheduleId);
 
 type SchedulePlan =
   | { type: 'unchanged' }
   | { type: 'remove'; scheduleId: string }
   | {
-    type: 'upsert';
-    key: string;
-    response: CommandResponseState | null;
-    rule: CommandResponseScheduleRule;
-    runAtMs: number;
-  };
+      type: 'upsert';
+      key: string;
+      response: CommandResponseState | null;
+      rule: CommandResponseScheduleRule;
+      runAtMs: number;
+    };
 
 const planCommandResponseSchedule = (options: {
   findCurrentBuffs: () => CurrentBuffRow[];
@@ -172,11 +188,18 @@ const planCommandResponseSchedule = (options: {
   scheduler: MessageScheduler;
   states: StatesTable[];
 }): SchedulePlan => {
-  const response = findCommandResponseState(options.states, options.rule.command.id);
-  const buffs = options.rule.command.id === FishingCommands.FISHING
-    ? options.findCurrentBuffs()
-    : [];
-  const cooldownMs = calculateCommandRepeatIntervalMs(options.rule.command, buffs);
+  const response = findCommandResponseState(
+    options.states,
+    options.rule.command.id,
+  );
+  const buffs =
+    options.rule.command.id === FishingCommands.FISHING
+      ? options.findCurrentBuffs()
+      : [];
+  const cooldownMs = calculateCommandRepeatIntervalMs(
+    options.rule.command,
+    buffs,
+  );
   const key = getScheduleKey(
     response?.lastResponseAt ?? null,
     cooldownMs,
@@ -196,17 +219,26 @@ const planCommandResponseSchedule = (options: {
       key,
       response,
       rule: options.rule,
-      runAtMs: Math.max(issuedAtMs + cooldownMs, options.nowMs + SCHEDULE_SOON_MS),
+      runAtMs: Math.max(
+        issuedAtMs + cooldownMs,
+        options.nowMs + SCHEDULE_SOON_MS,
+      ),
     };
   }
   const nextRunAtMs = getNextRunAtMs(
-    options.rule, response, options.nowMs, cooldownMs,
+    options.rule,
+    response,
+    options.nowMs,
+    cooldownMs,
   );
   if (nextRunAtMs === null) {
     return { type: REMOVE_VALUE, scheduleId: options.rule.scheduleId };
   }
   return {
-    type: UPSERT_VALUE, key, response, rule: options.rule,
+    type: UPSERT_VALUE,
+    key,
+    response,
+    rule: options.rule,
     runAtMs: Math.max(nextRunAtMs, options.nowMs + SCHEDULE_SOON_MS),
   };
 };
@@ -225,7 +257,9 @@ const issueScoutFillerIfNeeded = async (
     return;
   }
 
-  const filler = withCommandSendingPolicy(fillerCommands[FillerCommands.FILLER]);
+  const filler = withCommandSendingPolicy(
+    fillerCommands[FillerCommands.FILLER],
+  );
   options.scheduler.urgent.appendMessage({
     message: filler.text,
     skipCommandSending: filler.skipCommandSending,
@@ -256,16 +290,22 @@ const applySchedulePlan = async (
     return;
   }
   const { rule, runAtMs } = plan;
-  const current = options.scheduler.timed.list().find((entry): boolean => entry.id === rule.scheduleId);
+  const current = options.scheduler.timed
+    .list()
+    .find((entry): boolean => entry.id === rule.scheduleId);
   if (current) {
-    options.scheduler.timed.reschedule(rule.scheduleId, { type: ONCE_VALUE, at: new Date(runAtMs) });
+    options.scheduler.timed.reschedule(rule.scheduleId, {
+      type: ONCE_VALUE,
+      at: new Date(runAtMs),
+    });
   } else {
     scheduleCommandResponse(rule, runAtMs, options.scheduler);
   }
   options.memory.pendingKeys.set(rule.scheduleId, plan.key);
   await issueScoutFillerIfNeeded(plan, options);
   options.logger.info('Scheduled command response message', {
-    scheduleId: rule.scheduleId, command: rule.command.text,
+    scheduleId: rule.scheduleId,
+    command: rule.command.text,
     nextRunAt: formatLocalTimestamp(new Date(runAtMs)),
   });
 };
@@ -302,10 +342,22 @@ export const syncMessageSchedulerCommandResponses = async ({
   states,
   findCurrentBuffs = (): CurrentBuffRow[] => [],
 }: SyncMessageSchedulerCommandResponsesOptions): Promise<void> => {
-  const options = { findCurrentBuffs, logger, memory, nowMs, scheduler, states };
+  const options = {
+    findCurrentBuffs,
+    logger,
+    memory,
+    nowMs,
+    scheduler,
+    states,
+  };
   for (const rule of rules) {
     const plan = planCommandResponseSchedule({
-      findCurrentBuffs, memory, nowMs, rule, scheduler, states,
+      findCurrentBuffs,
+      memory,
+      nowMs,
+      rule,
+      scheduler,
+      states,
     });
     await applySchedulePlan(plan, options);
   }

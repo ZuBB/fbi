@@ -5,6 +5,7 @@ export const isCurrentSendAttempt = (
   currentClient: TmiClient | null,
   capturedGeneration: number,
   ready: boolean,
-): boolean => capturedClient === currentClient
-  && capturedClient.connectionStatus.generation === capturedGeneration
-  && ready;
+): boolean =>
+  capturedClient === currentClient &&
+  capturedClient.connectionStatus.generation === capturedGeneration &&
+  ready;

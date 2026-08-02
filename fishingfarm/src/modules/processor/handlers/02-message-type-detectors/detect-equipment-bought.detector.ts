@@ -2,6 +2,7 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageTypeDetector } from './_detector.interface.js';
 
 export const detectEquipmentBoughtDetector: MessageTypeDetector = {
-  check: (message) => /^\s*купив\s+(?:🎣|👑|🎩|🥾|👖|🪑|🧤|🗡️|🪶|💍)/u.test(message),
+  check: (message) =>
+    /^\s*купив\s+(?:🎣|👑|🎩|🥾|👖|🪑|🧤|🗡️|🪶|💍)/u.test(message),
   type: BotsMessageType.EQUIPMENT_BOUGHT,
 };

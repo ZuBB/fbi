@@ -50,17 +50,15 @@ describe('90 persistence: inventory goods', () => {
       } as unknown as GoodsRepository,
     });
 
-    await handler.handle(createEnvelope([
-      { internalName: 'onion', quantity: 4 },
-    ]));
+    await handler.handle(
+      createEnvelope([{ internalName: 'onion', quantity: 4 }]),
+    );
 
     expect(snapshots).toEqual([
       {
         ownedBy: 'gazdazubb',
         observedAt: '2026-07-08T10:00:00.000Z',
-        items: [
-          { internal_name: 'onion', quantity: 4, price: null },
-        ],
+        items: [{ internal_name: 'onion', quantity: 4, price: null }],
       },
     ]);
   });
@@ -81,10 +79,12 @@ describe('90 persistence: inventory goods', () => {
       } as unknown as Logger,
     });
 
-    await handler.handle(createEnvelope(
-      [{ internalName: 'onion', quantity: 4 }],
-      ['без кількості'],
-    ));
+    await handler.handle(
+      createEnvelope(
+        [{ internalName: 'onion', quantity: 4 }],
+        ['без кількості'],
+      ),
+    );
 
     expect(snapshots).toHaveLength(1);
     expect(warnings).toHaveLength(1);
@@ -113,11 +113,9 @@ describe('90 persistence: inventory goods', () => {
       } as unknown as Logger,
     });
 
-    await handler.handle(createEnvelope(
-      [{ internalName: 'onion', quantity: 4 }],
-      [],
-      null,
-    ));
+    await handler.handle(
+      createEnvelope([{ internalName: 'onion', quantity: 4 }], [], null),
+    );
 
     expect(snapshots).toEqual([]);
     expect(warnings).toEqual([

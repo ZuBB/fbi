@@ -1,6 +1,6 @@
+import type { Database } from 'bun:sqlite';
 import path from 'node:path';
 
-import type { Database } from 'bun:sqlite';
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 
@@ -110,14 +110,16 @@ const getIndexes = (sqlite: Database): string[] => {
 };
 
 const hasTable = (sqlite: Database, tableName: string): boolean => {
-  return sqlite
-    .query<SqliteMasterRow, [string]>(`
+  return (
+    sqlite
+      .query<SqliteMasterRow, [string]>(`
       SELECT name
       FROM sqlite_master
       WHERE type = 'table'
         AND name = ?1
     `)
-    .get(tableName) !== null;
+      .get(tableName) !== null
+  );
 };
 
 const addGoodsPriceColumnIfMissing = (sqlite: Database): void => {
@@ -270,7 +272,9 @@ const repairGoodsCatalogTables = (sqlite: Database): void => {
   }
 
   if (hasTable(sqlite, 'goods_catalog_candidates')) {
-    const columns = new Set(getTableColumns(sqlite, 'goods_catalog_candidates'));
+    const columns = new Set(
+      getTableColumns(sqlite, 'goods_catalog_candidates'),
+    );
 
     if (!columns.has('first_seen_in')) {
       sqlite.run('ALTER TABLE goods_catalog_candidates ADD first_seen_in text');
@@ -286,7 +290,9 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
   if (hasTable(sqlite, 'scheduler_pauses')) {
     const pauseColumns = new Set(getTableColumns(sqlite, 'scheduler_pauses'));
     if (!pauseColumns.has('scope')) {
-      sqlite.run("ALTER TABLE scheduler_pauses ADD scope text DEFAULT 'normal' NOT NULL");
+      sqlite.run(
+        "ALTER TABLE scheduler_pauses ADD scope text DEFAULT 'normal' NOT NULL",
+      );
     }
   }
 
@@ -304,7 +310,8 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
       ['last_attempt_at', 'text'],
     ] as const;
     for (const [name, definition] of additions) {
-      if (!columns.has(name)) sqlite.run(`ALTER TABLE outgoing_messages ADD ${name} ${definition}`);
+      if (!columns.has(name))
+        sqlite.run(`ALTER TABLE outgoing_messages ADD ${name} ${definition}`);
     }
     sqlite.run(`
       UPDATE outgoing_messages
@@ -320,7 +327,9 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
   }
 
   if (!hasTable(sqlite, 'outgoing_commands')) return;
-  const outgoingCommandColumns = new Set(getTableColumns(sqlite, 'outgoing_commands'));
+  const outgoingCommandColumns = new Set(
+    getTableColumns(sqlite, 'outgoing_commands'),
+  );
   if (!outgoingCommandColumns.has('bot_processed_at')) {
     sqlite.run('ALTER TABLE outgoing_commands ADD bot_processed_at text');
   }
@@ -333,7 +342,9 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database): void {
     return;
   }
 
-  const missingTables = tableNames.filter((tableName): boolean => !existingTables.has(tableName));
+  const missingTables = tableNames.filter(
+    (tableName): boolean => !existingTables.has(tableName),
+  );
 
   if (missingTables.length > 0) {
     throw new Error(
@@ -360,7 +371,9 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database): void {
   }
 
   const indexes = new Set(getIndexes(sqlite));
-  const missingIndexes = currentIndexes.filter((indexName): boolean => !indexes.has(indexName));
+  const missingIndexes = currentIndexes.filter(
+    (indexName): boolean => !indexes.has(indexName),
+  );
 
   if (missingIndexes.length > 0) {
     throw new Error(
@@ -391,11 +404,12 @@ export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {
   }
 
   if (!getTableColumns(db.$client, '__drizzle_migrations').includes('name')) {
-    const latestApplied = db.$client
-      .query<{ created_at: number | null }, []>(
-        'SELECT max(created_at) AS created_at FROM __drizzle_migrations',
-      )
-      .get()?.created_at ?? 0;
+    const latestApplied =
+      db.$client
+        .query<{ created_at: number | null }, []>(
+          'SELECT max(created_at) AS created_at FROM __drizzle_migrations',
+        )
+        .get()?.created_at ?? 0;
     return available
       .filter((migration): boolean => migration.folderMillis > latestApplied)
       .map((migration): string => migration.name);
@@ -403,7 +417,9 @@ export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {
 
   const applied = new Set(
     db.$client
-      .query<{ name: string | null }, []>('SELECT name FROM __drizzle_migrations')
+      .query<{ name: string | null }, []>(
+        'SELECT name FROM __drizzle_migrations',
+      )
       .all()
       .map((migration): string | null => migration.name)
       .filter((name): name is string => name !== null),

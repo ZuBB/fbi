@@ -1,6 +1,10 @@
 import { Database } from 'bun:sqlite';
 
-import { closeDatabase, createDrizzleDatabase, type AppDatabase } from './client.js';
+import {
+  closeDatabase,
+  createDrizzleDatabase,
+  type AppDatabase,
+} from './client.js';
 import { runDatabaseMigrations } from './migrate.js';
 
 export function createInMemoryDatabase(): AppDatabase {

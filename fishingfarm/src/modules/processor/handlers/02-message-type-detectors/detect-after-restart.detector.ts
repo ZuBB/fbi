@@ -9,7 +9,7 @@ const MESSAGES = [
   'кран полагоджено, потопу вдалось уникнути! Продовжуємо 🔧',
   'воду поміняв, рибки задоволені! Можемо далі ловити 🐟',
   'акваріум блищить чистотою! Риба в захваті, час рибалити ✨',
-]
+];
 
 export const detectAfterRestartDetector: MessageTypeDetector = {
   check: (message: string, _messageType: string | null) => {

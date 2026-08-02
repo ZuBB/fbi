@@ -1,13 +1,11 @@
-import { BuffsRepository } from '../../infra/db/index.js';
 import type { AppDatabase } from '../../infra/db/client.js';
+import { BuffsRepository } from '../../infra/db/index.js';
 import type { ServiceLifecycle } from '../../shared/index.js';
 import type { MessageScheduler } from './message-scheduler.js';
 
 const DELIVERY_OUTCOME_POLL_INTERVAL_MS = 250;
 
-
 const RETURN_COMMAND_FRAGMENT = 'повернутись';
-
 
 const isReturnCommand = (message: string): boolean =>
   message.trim().replace(/^!/, '').toLowerCase() === RETURN_COMMAND_FRAGMENT;
@@ -19,7 +17,8 @@ export const createDeliveryOutcomeService = (
   const buffs = new BuffsRepository(db);
   let timer: ReturnType<typeof setInterval> | null = null;
   const unsubscribe = scheduler.onSent((message): void => {
-    if (isReturnCommand(message.message)) buffs.endLocation(new Date().toISOString());
+    if (isReturnCommand(message.message))
+      buffs.endLocation(new Date().toISOString());
   });
   const tick = (): void => {
     scheduler.materializeDueActions();

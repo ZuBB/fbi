@@ -5,7 +5,6 @@ const CHAT_LOG_VALUE = 'chat.log';
 const UTF8_VALUE = 'utf8';
 const A_VALUE = 'a';
 
-
 import {
   formatWarsawTimestamp,
   getRunLogDirectoryName,
@@ -13,13 +12,20 @@ import {
 } from '../../../shared/index.js';
 import type { MessageEvent } from '../chatter-types.js';
 
-export const getObservedAt = (event: MessageEvent, fallbackMs = Date.now()): Date => {
+export const getObservedAt = (
+  event: MessageEvent,
+  fallbackMs = Date.now(),
+): Date => {
   const raw = event.tags.tmiSentTs ?? event.tags['tmi-sent-ts'];
-  const timestamp = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : NaN;
+  const timestamp =
+    typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : NaN;
   return new Date(Number.isFinite(timestamp) ? timestamp : fallbackMs);
 };
 
-export const formatTranscriptLine = (event: MessageEvent, observedAt: Date): string => {
+export const formatTranscriptLine = (
+  event: MessageEvent,
+  observedAt: Date,
+): string => {
   const text = event.message.text.replace(/[\r\n]+/g, ' ');
   return `[${formatWarsawTimestamp(observedAt)}] <${event.user.login}>: ${text}\n`;
 };
@@ -41,10 +47,9 @@ export class ChatTranscript {
       getRunLogDirectoryName(observedAt, this.startedAt),
     );
     mkdirSync(directory, { recursive: true });
-    appendFileSync(
-      path.join(directory, CHAT_LOG_VALUE),
-      line,
-      { encoding: UTF8_VALUE, flag: A_VALUE },
-    );
+    appendFileSync(path.join(directory, CHAT_LOG_VALUE), line, {
+      encoding: UTF8_VALUE,
+      flag: A_VALUE,
+    });
   }
 }

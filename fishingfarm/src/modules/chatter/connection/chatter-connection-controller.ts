@@ -6,7 +6,6 @@ const READY_VALUE = 'ready';
 const DEGRADED_VALUE = 'degraded';
 const STOPPING_VALUE = 'stopping';
 
-
 export type SendTarget = { client: TmiClient; generation: number };
 export type ConnectionSnapshot = {
   state: ChatterConnectionState;
@@ -30,7 +29,10 @@ export class ChatterConnectionController {
   private recoveryStartedAt: number | null = null;
   private recoveryReason: string | null = null;
 
-  constructor(private readonly now: () => number, private readonly logger: Logger) {
+  constructor(
+    private readonly now: () => number,
+    private readonly logger: Logger,
+  ) {
     this.stateChangedAt = now();
   }
 
@@ -40,42 +42,74 @@ export class ChatterConnectionController {
     const changedAt = this.now();
     this.state = next;
     this.logger.debug('Twitch IRC application state changed', {
-      previous, current: next, previousDurationMs: Math.max(0, changedAt - this.stateChangedAt),
-      generation: this.generation, transportState: this.client?.connectionStatus.state,
-      recoveryStartedAt: this.recoveryStartedAt, recoveryReason: this.recoveryReason,
+      previous,
+      current: next,
+      previousDurationMs: Math.max(0, changedAt - this.stateChangedAt),
+      generation: this.generation,
+      transportState: this.client?.connectionStatus.state,
+      recoveryStartedAt: this.recoveryStartedAt,
+      recoveryReason: this.recoveryReason,
     });
     this.stateChangedAt = changedAt;
   }
 
-  isStopping(): boolean { return this.stopping; }
-  isActive(client: TmiClient): boolean { return this.client === client && !this.stopping; }
-  isReady(): boolean { return this.state === READY_VALUE && this.joined; }
-  getClient(): TmiClient | null { return this.client; }
-  setClient(client: TmiClient | null): void { this.client = client; }
-  setGeneration(generation: number): void { this.generation = generation; }
-  markNotJoined(): void { this.joined = false; }
-  markInbound(): void { this.lastInboundAt = this.now(); }
-  markAcknowledged(): void { this.acknowledgementFailures = 0; }
-  markAcknowledgementFailure(): number { return ++this.acknowledgementFailures; }
+  isStopping(): boolean {
+    return this.stopping;
+  }
+  isActive(client: TmiClient): boolean {
+    return this.client === client && !this.stopping;
+  }
+  isReady(): boolean {
+    return this.state === READY_VALUE && this.joined;
+  }
+  getClient(): TmiClient | null {
+    return this.client;
+  }
+  setClient(client: TmiClient | null): void {
+    this.client = client;
+  }
+  setGeneration(generation: number): void {
+    this.generation = generation;
+  }
+  markNotJoined(): void {
+    this.joined = false;
+  }
+  markInbound(): void {
+    this.lastInboundAt = this.now();
+  }
+  markAcknowledged(): void {
+    this.acknowledgementFailures = 0;
+  }
+  markAcknowledgementFailure(): number {
+    return ++this.acknowledgementFailures;
+  }
 
   getSnapshot(): ConnectionSnapshot {
     return {
-      state: this.state, generation: this.generation, joinedExpectedChannel: this.joined,
-      lastInboundAt: this.lastInboundAt, lastPongAt: this.lastPongAt,
+      state: this.state,
+      generation: this.generation,
+      joinedExpectedChannel: this.joined,
+      lastInboundAt: this.lastInboundAt,
+      lastPongAt: this.lastPongAt,
       consecutiveAcknowledgementFailures: this.acknowledgementFailures,
     };
   }
 
   getSendTarget(): SendTarget | null {
     return this.client && this.isReady()
-      ? { client: this.client, generation: this.client.connectionStatus.generation }
+      ? {
+          client: this.client,
+          generation: this.client.connectionStatus.generation,
+        }
       : null;
   }
 
   isCurrentSendTarget(target: SendTarget): boolean {
-    return target.client === this.client
-      && target.client.connectionStatus.generation === target.generation
-      && this.isReady();
+    return (
+      target.client === this.client &&
+      target.client.connectionStatus.generation === target.generation &&
+      this.isReady()
+    );
   }
 
   markJoined(client: TmiClient): void {
@@ -107,4 +141,5 @@ export class ChatterConnectionController {
 export const createChatterConnectionController = (options: {
   now(): number;
   logger: Logger;
-}): ChatterConnectionController => new ChatterConnectionController((): number => options.now(), options.logger);
+}): ChatterConnectionController =>
+  new ChatterConnectionController((): number => options.now(), options.logger);

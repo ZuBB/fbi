@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { BuffsRepository, StatesRepository } from '../../../../infra/db/index.js';
+import type {
+  BuffsRepository,
+  StatesRepository,
+} from '../../../../infra/db/index.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { createHandleLocationBuffsPersistenceCase } from '../90-persistence/handle-location-buffs.case.js';

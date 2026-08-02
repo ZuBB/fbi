@@ -1,10 +1,10 @@
 import { Database } from 'bun:sqlite';
+
 import { drizzle, type SQLiteBunDatabase } from 'drizzle-orm/bun-sqlite';
 
 const PRAGMA_JOURNAL_MODE_WAL_VALUE = 'PRAGMA journal_mode = WAL;';
 const PRAGMA_SYNCHRONOUS_NORMAL_VALUE = 'PRAGMA synchronous = NORMAL;';
 const PRAGMA_BUSY_TIMEOUT_5000_VALUE = 'PRAGMA busy_timeout = 5000;';
-
 
 import { runtimeConfig } from '../../shared/config/runtime.js';
 

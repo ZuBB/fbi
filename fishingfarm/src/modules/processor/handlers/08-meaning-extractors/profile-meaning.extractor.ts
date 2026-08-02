@@ -6,6 +6,9 @@ export const extractProfileMeaning = (message: string): StateMeaning | null => {
   if (!match) return null;
   return {
     objectType: PLAYER_PROFILE_STATE,
-    state: { prestigeLevel: Array.from(match[1]).length, level: Number(match[2]) },
+    state: {
+      prestigeLevel: Array.from(match[1]).length,
+      level: Number(match[2]),
+    },
   };
 };

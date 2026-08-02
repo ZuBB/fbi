@@ -1,13 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { MessageScheduler } from '../../../scheduler/index.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import {
+  commands,
+  FishingCommands,
+} from '../../../../shared/protocol/commands/fishing.js';
+import type { MessageScheduler } from '../../../scheduler/index.js';
 import {
   createEnqueueFullBoatDumpCommandsHandler,
   parseBoatLoad,
 } from '../91-enqueueing/enqueue-full-boat-dump-commands.case.js';
-import { commands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
 
@@ -55,16 +58,27 @@ describe('createEnqueueFullBoatDumpCommandsHandler', () => {
 
     await handler.handle(createEnvelope());
 
-    expect(messages).toEqual([commands[FishingCommands.RETURN].text, commands[FishingCommands.SAIL].text]);
+    expect(messages).toEqual([
+      commands[FishingCommands.RETURN].text,
+      commands[FishingCommands.SAIL].text,
+    ]);
   });
 
   test('ignores partial boat loads and other players', async () => {
     const messages: unknown[] = [];
     const handler = createEnqueueFullBoatDumpCommandsHandler({
-      scheduler: { urgent: { appendMessage(message: unknown) { messages.push(message); } } } as unknown as MessageScheduler,
+      scheduler: {
+        urgent: {
+          appendMessage(message: unknown) {
+            messages.push(message);
+          },
+        },
+      } as unknown as MessageScheduler,
     });
 
-    await handler.handle(createEnvelope('зловив 🐱 Нічний сомик! 🚣21/110 ⏳00:14'));
+    await handler.handle(
+      createEnvelope('зловив 🐱 Нічний сомик! 🚣21/110 ⏳00:14'),
+    );
     await handler.handle(createEnvelope(undefined, '@someoneelse'));
 
     expect(messages).toEqual([]);

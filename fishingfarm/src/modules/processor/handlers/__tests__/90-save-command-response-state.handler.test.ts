@@ -30,10 +30,12 @@ const createEnvelope = (
     messageTypeString: null,
     messageType,
     message: '',
-    meaning: nextAllowedAt ? {
-      objectType: BotsMessageType.INTELLIGENCE_NOT_READY,
-      state: { nextAllowedAt },
-    } : null,
+    meaning: nextAllowedAt
+      ? {
+          objectType: BotsMessageType.INTELLIGENCE_NOT_READY,
+          state: { nextAllowedAt },
+        }
+      : null,
   },
 });
 
@@ -114,11 +116,13 @@ describe('90 persistence: command response state', () => {
       } as unknown as StatesRepository,
     });
 
-    await handler.handle(createEnvelope(
-      BotsMessageType.INTELLIGENCE_NOT_READY,
-      '@gazdazubb',
-      nextAllowedAt,
-    ));
+    await handler.handle(
+      createEnvelope(
+        BotsMessageType.INTELLIGENCE_NOT_READY,
+        '@gazdazubb',
+        nextAllowedAt,
+      ),
+    );
 
     expect(JSON.parse((rows[0] as { state: string }).state)).toEqual({
       commandId: SocialCommands.SCOUT,
@@ -137,7 +141,9 @@ describe('90 persistence: command response state', () => {
       } as unknown as StatesRepository,
     });
 
-    await handler.handle(createEnvelope(BotsMessageType.CAUGHT_FISH_REGULAR, ''));
+    await handler.handle(
+      createEnvelope(BotsMessageType.CAUGHT_FISH_REGULAR, ''),
+    );
 
     expect(rows).toEqual([]);
   });

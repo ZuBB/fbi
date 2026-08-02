@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { MessageScheduler } from '../../../scheduler/index.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import {
+  commands,
+  FishingCommands,
+} from '../../../../shared/protocol/commands/fishing.js';
+import type { MessageScheduler } from '../../../scheduler/index.js';
 import { createEnqueueFlippedBoatSailCommandHandler } from '../91-enqueueing/enqueue-flipped-boat-sail-command.case.js';
-import { commands, FishingCommands } from '../../../../shared/protocol/commands/fishing.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
 
@@ -18,7 +21,8 @@ const createEnvelope = (
   originalEvent: {
     channel: channelName,
     tags: {},
-    message: '🌊 Хвиля перевернула човен @gazdazubb! Прибило до берега з 27 рибами (+9271💰) 🚣',
+    message:
+      '🌊 Хвиля перевернула човен @gazdazubb! Прибило до берега з 27 рибами (+9271💰) 🚣',
     self: false,
   },
   transformedEvent: {
@@ -26,7 +30,8 @@ const createEnvelope = (
     addressee,
     messageTypeString: '🌊',
     messageType,
-    message: 'Хвиля перевернула човен @gazdazubb! Прибило до берега з 27 рибами (+9271💰) 🚣',
+    message:
+      'Хвиля перевернула човен @gazdazubb! Прибило до берега з 27 рибами (+9271💰) 🚣',
     meaning: null,
   },
 });
@@ -42,7 +47,11 @@ describe('createEnqueueFlippedBoatSailCommandHandler', () => {
           },
         },
         timed: {
-          scheduleMessageAfterSeconds(message: string, _seconds: number, _callback: () => void) {
+          scheduleMessageAfterSeconds(
+            message: string,
+            _seconds: number,
+            _callback: () => void,
+          ) {
             messages.push(message);
           },
         },
@@ -51,13 +60,22 @@ describe('createEnqueueFlippedBoatSailCommandHandler', () => {
 
     await handler.handle(createEnvelope());
 
-    expect(messages).toEqual([commands[FishingCommands.SAIL].text, commands[FishingCommands.FISHING].text]);
+    expect(messages).toEqual([
+      commands[FishingCommands.SAIL].text,
+      commands[FishingCommands.FISHING].text,
+    ]);
   });
 
   test('ignores other players and unrelated messages', async () => {
     const messages: unknown[] = [];
     const handler = createEnqueueFlippedBoatSailCommandHandler({
-      scheduler: { urgent: { prependMessageToHead(message: unknown) { messages.push(message); } } } as unknown as MessageScheduler,
+      scheduler: {
+        urgent: {
+          prependMessageToHead(message: unknown) {
+            messages.push(message);
+          },
+        },
+      } as unknown as MessageScheduler,
     });
 
     await handler.handle(createEnvelope('@someoneelse'));

@@ -1,4 +1,7 @@
-import { PLAYER_BUFFS_STATE, type PlayerBuffsState } from '../../../../../shared/protocol/current-buffs.js';
+import {
+  PLAYER_BUFFS_STATE,
+  type PlayerBuffsState,
+} from '../../../../../shared/protocol/current-buffs.js';
 import type { StateWriter } from './_state-writer.interface.js';
 
 export const playerBuffsStateWriter: StateWriter = {

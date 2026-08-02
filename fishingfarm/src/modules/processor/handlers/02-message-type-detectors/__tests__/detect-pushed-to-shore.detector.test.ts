@@ -1,19 +1,24 @@
 import { describe, expect, test } from 'bun:test';
 
 import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
-import { detectPushedToShoreDetector } from '../detect-pushed-to-shore.detector.js';
-import { detectBotMessageTypeHandler } from '../../04-detect-bot-message-type.handler.js';
 import type { MessageEventEnvelope } from '../../../../../shared/protocol/chat.js';
+import { detectBotMessageTypeHandler } from '../../04-detect-bot-message-type.handler.js';
+import { detectPushedToShoreDetector } from '../detect-pushed-to-shore.detector.js';
 
 describe('detectPushedToShoreDetector', () => {
   test('detects pushed-to-shore and flipped-boat messages', () => {
-    expect(detectPushedToShoreDetector.check('Прибило до берега з 27 рибами', null)).toBe(
-      true,
+    expect(
+      detectPushedToShoreDetector.check('Прибило до берега з 27 рибами', null),
+    ).toBe(true);
+    expect(
+      detectPushedToShoreDetector.check(
+        'Хвиля перевернула човен @gazdazubb!',
+        null,
+      ),
+    ).toBe(true);
+    expect(detectPushedToShoreDetector.type).toBe(
+      BotsMessageType.PUSHED_TO_SHORE,
     );
-    expect(detectPushedToShoreDetector.check('Хвиля перевернула човен @gazdazubb!', null)).toBe(
-      true,
-    );
-    expect(detectPushedToShoreDetector.type).toBe(BotsMessageType.PUSHED_TO_SHORE);
   });
 
   test('classifies an anchor-prefixed sleep message as pushed to shore', () => {
@@ -23,7 +28,8 @@ describe('detectPushedToShoreDetector', () => {
       originalEvent: {
         channel: '#homkasfishingbot',
         tags: {},
-        message: '⚓ @gazdazubb заснув на воді! Човен прибило до берега порожнім 😴🚣',
+        message:
+          '⚓ @gazdazubb заснув на воді! Човен прибило до берега порожнім 😴🚣',
         self: false,
       },
       transformedEvent: {
@@ -38,8 +44,10 @@ describe('detectPushedToShoreDetector', () => {
 
     const result = detectBotMessageTypeHandler.handle(data);
 
-    expect(result && !(result instanceof Promise)
-      ? result.transformedEvent.messageType
-      : null).toBe(BotsMessageType.PUSHED_TO_SHORE);
+    expect(
+      result && !(result instanceof Promise)
+        ? result.transformedEvent.messageType
+        : null,
+    ).toBe(BotsMessageType.PUSHED_TO_SHORE);
   });
 });

@@ -25,7 +25,9 @@ const getAuthor = (tags: Record<string, unknown>): string => {
   return displayName ?? username ?? '';
 };
 
-export const toMessageJobData = (data: IncomingIrcMessageJobData): MessageEventEnvelope => {
+export const toMessageJobData = (
+  data: IncomingIrcMessageJobData,
+): MessageEventEnvelope => {
   const { tags } = data;
   const occuredAt = getSentAt(tags);
   const author = getAuthor(tags);

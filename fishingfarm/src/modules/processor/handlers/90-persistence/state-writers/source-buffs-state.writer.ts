@@ -7,7 +7,6 @@ import type { StateWriter } from './_state-writer.interface.js';
 
 const TEMPORARY_VALUE = 'temporary';
 
-
 export const sourceBuffsStateWriter: StateWriter = {
   name: 'source-buffs-state',
   async write({ data, statesRepository }) {
@@ -16,7 +15,9 @@ export const sourceBuffsStateWriter: StateWriter = {
     if (meaning.objectType === BOAT_STATE) {
       if (!addressee) return false;
       await statesRepository.upsertPlayerState({
-        changedAt: data.occuredAt, objectType: BOAT_STATE, player: addressee,
+        changedAt: data.occuredAt,
+        objectType: BOAT_STATE,
+        player: addressee,
         state: JSON.stringify(meaning.state),
       });
       return true;
@@ -25,15 +26,20 @@ export const sourceBuffsStateWriter: StateWriter = {
     const state = meaning.state as SourceBuffsState;
     if (state.mode === TEMPORARY_VALUE) {
       await statesRepository.insertState({
-        changedAt: data.occuredAt, validTill: state.validTill,
-        objectType: meaning.objectType, player: null, state: JSON.stringify(state),
+        changedAt: data.occuredAt,
+        validTill: state.validTill,
+        objectType: meaning.objectType,
+        player: null,
+        state: JSON.stringify(state),
       });
       return true;
     }
     if (!addressee) return false;
     await statesRepository.upsertPlayerState({
-      changedAt: data.occuredAt, objectType: meaning.objectType,
-      player: addressee, state: JSON.stringify(state),
+      changedAt: data.occuredAt,
+      objectType: meaning.objectType,
+      player: addressee,
+      state: JSON.stringify(state),
     });
     return true;
   },

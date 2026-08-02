@@ -17,7 +17,11 @@ describe('detectGoodsAvailabilityDetector', () => {
   });
 
   test('ignores other shop messages', () => {
-    expect(detectGoodsAvailabilityDetector.check('Щось інше', '🏪')).toBe(false);
-    expect(detectGoodsAvailabilityDetector.check('Базар: 🍄Гриб x47 (540💰)', null)).toBe(false);
+    expect(detectGoodsAvailabilityDetector.check('Щось інше', '🏪')).toBe(
+      false,
+    );
+    expect(
+      detectGoodsAvailabilityDetector.check('Базар: 🍄Гриб x47 (540💰)', null),
+    ).toBe(false);
   });
 });

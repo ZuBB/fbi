@@ -10,10 +10,15 @@ const logger = createNoopLogger();
 class FakeClient {
   readonly listeners = new Map<string, Set<(...args: never[]) => void>>();
   readonly connectionStatus = {
-    generation: 1, state: 'disconnected', lastInboundAt: undefined, lastPongReceivedAt: undefined,
+    generation: 1,
+    state: 'disconnected',
+    lastInboundAt: undefined,
+    lastPongReceivedAt: undefined,
   };
   readonly keepalive = {
-    pingIntervalSeconds: 15, pingTimeoutSeconds: 10, latencyMs: 0,
+    pingIntervalSeconds: 15,
+    pingTimeoutSeconds: 10,
+    latencyMs: 0,
   };
   connectCount = 0;
   closeCount = 0;
@@ -28,17 +33,22 @@ class FakeClient {
     this.listeners.get(event)?.delete(listener);
     return this;
   }
-  connect(): void { this.connectCount++; }
-  close(): void { this.closeCount++; }
+  connect(): void {
+    this.connectCount++;
+  }
+  close(): void {
+    this.closeCount++;
+  }
 }
 
-const createScheduler = (): MessageScheduler => ({
-  onChange: (): (() => boolean) => (): boolean => true,
-  millisecondsUntilNextAttempt: (): number => 0,
-  nextTimedDelayMs: (): null => null,
-  getPauseState: (): [] => [],
-  claimNext: async (): Promise<null> => null,
-} as unknown as MessageScheduler);
+const createScheduler = (): MessageScheduler =>
+  ({
+    onChange: (): (() => boolean) => (): boolean => true,
+    millisecondsUntilNextAttempt: (): number => 0,
+    nextTimedDelayMs: (): null => null,
+    getPauseState: (): [] => [],
+    claimNext: async (): Promise<null> => null,
+  }) as unknown as MessageScheduler;
 
 describe('ChatterRuntime lifecycle', (): void => {
   test('starts once and releases owned resources on idempotent stop', async (): Promise<void> => {
@@ -54,15 +64,21 @@ describe('ChatterRuntime lifecycle', (): void => {
       ensureCredential: async (): Promise<object> => ({}),
       queue: {
         add: async (): Promise<void> => {},
-        close: async (): Promise<void> => { queueCloseCount++; },
+        close: async (): Promise<void> => {
+          queueCloseCount++;
+        },
       } as never,
-      scheduler: createScheduler(), logger, connectionLogger: logger,
+      scheduler: createScheduler(),
+      logger,
+      connectionLogger: logger,
       transcript: { write(): void {} } as never,
       now: (): number => 1000,
       setTimeout: (() => 1) as unknown as typeof globalThis.setTimeout,
       clearTimeout: (): void => {},
       setInterval: (() => 2) as unknown as typeof globalThis.setInterval,
-      clearInterval: (): void => { intervalClearCount++; },
+      clearInterval: (): void => {
+        intervalClearCount++;
+      },
     });
 
     await runtime.start();
@@ -70,12 +86,16 @@ describe('ChatterRuntime lifecycle', (): void => {
     const firstClient = clients[0];
     if (!firstClient) throw new Error('Expected a client');
     expect(firstClient.connectCount).toBe(1);
-    expect([...firstClient.listeners.values()].every((items) => items.size === 1)).toBe(true);
+    expect(
+      [...firstClient.listeners.values()].every((items) => items.size === 1),
+    ).toBe(true);
 
     await runtime.stop();
     await runtime.stop();
     expect(firstClient.closeCount).toBe(1);
-    expect([...firstClient.listeners.values()].every((items) => items.size === 0)).toBe(true);
+    expect(
+      [...firstClient.listeners.values()].every((items) => items.size === 0),
+    ).toBe(true);
     expect(queueCloseCount).toBe(1);
     expect(intervalClearCount).toBe(1);
   });

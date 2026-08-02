@@ -4,5 +4,7 @@ export type MessageHandlerResult = MessageEventEnvelope | null;
 
 export interface MessageHandler {
   name: string;
-  handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> | MessageHandlerResult;
+  handle(
+    data: MessageEventEnvelope,
+  ): Promise<MessageHandlerResult> | MessageHandlerResult;
 }

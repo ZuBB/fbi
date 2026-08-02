@@ -1,8 +1,7 @@
 import { SECONDS_PER_MINUTE } from '../../constants/time.js';
-import { CommandDefinition } from "./command-definition.js";
+import { CommandDefinition } from './command-definition.js';
 
 const DEFAULT_COMMAND_COOLDOWN_MINUTES = 5;
-
 
 export enum FishingCommands {
   FISHING = 'fishing',

@@ -1,10 +1,13 @@
 import type { FishingPoliceQuestionsRepository } from '../../../../infra/db/index.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import type { Logger } from '../../../../shared/services/logger.js';
 import type { FishingPoliceQueue } from '../../../fishing-police/fishing-police-jobs.js';
 import { rejectAttemptAndEnqueueFishingPoliceRetry } from '../../../fishing-police/fishing-police-retry.js';
-import type { Logger } from '../../../../shared/services/logger.js';
-import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
 
 type CreateRetryFishingPoliceQuestionHandlerOptions = {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
@@ -28,8 +31,10 @@ export function createRetryFishingPoliceQuestionHandler({
         return data;
       }
 
-      const question = await fishingPoliceQuestionsRepository
-        .findLatestPendingQuestionForAddressee(addressee);
+      const question =
+        await fishingPoliceQuestionsRepository.findLatestPendingQuestionForAddressee(
+          addressee,
+        );
 
       if (!question) {
         return data;
@@ -40,8 +45,10 @@ export function createRetryFishingPoliceQuestionHandler({
         queue: ollamaQuestionQueue,
         question,
         questionsRepository: fishingPoliceQuestionsRepository,
-        rejectAttempt: (): Promise<boolean> => fishingPoliceQuestionsRepository
-          .markLatestSentAttemptRejected(question.id),
+        rejectAttempt: (): Promise<boolean> =>
+          fishingPoliceQuestionsRepository.markLatestSentAttemptRejected(
+            question.id,
+          ),
       });
       if (!retry) return data;
 

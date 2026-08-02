@@ -2,12 +2,11 @@ import type { Queue } from 'bullmq';
 
 const INCOMING_MESSAGE_VALUE = 'incoming-message';
 
-
 import { BoundedIdSet, type Logger } from '../../../shared/index.js';
 import type { IncomingIrcMessageJobData } from '../../../shared/protocol/chatter.js';
 import type { MessageEvent, TmiClient } from '../chatter-types.js';
-import { toIncomingIrcMessage } from './incoming-message.mapper.js';
 import type { ChatTranscript } from './chat-transcript.js';
+import { toIncomingIrcMessage } from './incoming-message.mapper.js';
 
 type IncomingQueue = Pick<Queue<IncomingIrcMessageJobData>, 'add' | 'close'>;
 type Options = {
@@ -37,12 +36,18 @@ export class IncomingMessageHandler {
       });
     }
     const incoming = toIncomingIrcMessage(event, this.options.senderUsername);
-    if (incoming.self || (event.message.id && this.seenIds.has(event.message.id))) return;
+    if (
+      incoming.self ||
+      (event.message.id && this.seenIds.has(event.message.id))
+    )
+      return;
     if (event.message.id) this.seenIds.add(event.message.id);
     await this.enqueue(client, event, incoming);
   };
 
-  async stop(): Promise<void> { await this.options.queue.close(); }
+  async stop(): Promise<void> {
+    await this.options.queue.close();
+  }
 
   private async enqueue(
     client: TmiClient,
@@ -54,10 +59,13 @@ export class IncomingMessageHandler {
         jobId: event.message.id || undefined,
       });
     } catch (error) {
-      this.options.logger.error(`Failed to enqueue incoming IRC message: ${String(error)}`);
+      this.options.logger.error(
+        `Failed to enqueue incoming IRC message: ${String(error)}`,
+      );
     }
   }
 }
 
-export const createIncomingMessageHandler = (options: Options): IncomingMessageHandler =>
-  new IncomingMessageHandler(options);
+export const createIncomingMessageHandler = (
+  options: Options,
+): IncomingMessageHandler => new IncomingMessageHandler(options);

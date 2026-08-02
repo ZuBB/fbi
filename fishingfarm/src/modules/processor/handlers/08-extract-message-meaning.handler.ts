@@ -1,18 +1,13 @@
 import type { GoodsRepository } from '../../../infra/db/index.js';
-import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
-import type { MessageEventEnvelope, StateMeaning } from '../../../shared/protocol/chat.js';
 import { isFishingBotName } from '../../../shared/constants/chat.js';
+import { BotsMessageType } from '../../../shared/protocol/bots-message-type.js';
+import type {
+  MessageEventEnvelope,
+  StateMeaning,
+} from '../../../shared/protocol/chat.js';
 import type { Logger } from '../../../shared/services/logger.js';
-import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
-import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meaning.extractor.js';
-import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
-import { extractWeatherMeaning } from './08-meaning-extractors/weather-meaning.extractor.js';
-import { extractLocationBuffMeaning } from './08-meaning-extractors/location-buff-meaning.extractor.js';
-import { extractIntelligenceNotReadyMeaning } from './08-meaning-extractors/intelligence-not-ready-meaning.extractor.js';
-import { extractBuffsSummaryMeaning } from './08-meaning-extractors/buffs-summary-meaning.extractor.js';
-import { extractTwoDayEventMeaning } from './08-meaning-extractors/two-day-event-meaning.extractor.js';
-import { extractProfileMeaning } from './08-meaning-extractors/profile-meaning.extractor.js';
 import { extractBoatMeaning } from './08-meaning-extractors/boat-meaning.extractor.js';
+import { extractBuffsSummaryMeaning } from './08-meaning-extractors/buffs-summary-meaning.extractor.js';
 import { extractCookedBuffMeaning } from './08-meaning-extractors/cooked-buff-meaning.extractor.js';
 import { extractEquipmentBoughtMeaning } from './08-meaning-extractors/equipment-bought-meaning.extractor.js';
 import { extractFishingSadnessMeaning } from './08-meaning-extractors/fishing-sadness-meaning.extractor.js';
@@ -21,6 +16,17 @@ import {
   type GoodsCatalogEntry,
   type UnknownGoodsCatalogCandidate,
 } from './08-meaning-extractors/goods-catalog-resolver.js';
+import { extractIntelligenceNotReadyMeaning } from './08-meaning-extractors/intelligence-not-ready-meaning.extractor.js';
+import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meaning.extractor.js';
+import { extractLocationBuffMeaning } from './08-meaning-extractors/location-buff-meaning.extractor.js';
+import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
+import { extractProfileMeaning } from './08-meaning-extractors/profile-meaning.extractor.js';
+import { extractTwoDayEventMeaning } from './08-meaning-extractors/two-day-event-meaning.extractor.js';
+import { extractWeatherMeaning } from './08-meaning-extractors/weather-meaning.extractor.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from './_handler.interface.js';
 
 const HANDLER_NAME = 'extract-message-meaning';
 const DEFAULT_GOODS_CATALOG_CACHE_TTL_MS = 30_000;
@@ -33,7 +39,7 @@ type CreateExtractMessageMeaningHandlerOptions = {
 
 const appendMeaning = (
   data: MessageEventEnvelope,
-  meaning: StateMeaning | null
+  meaning: StateMeaning | null,
 ): MessageHandlerResult => {
   if (!meaning) return data;
 
@@ -71,28 +77,32 @@ const createGoodsCatalogProvider = (
   };
 };
 
-const createUnknownGoodsRecorder = (
-  repository: GoodsRepository,
-  logger?: Logger,
-) => async (
-  messageType: BotsMessageType,
-  observedAt: string,
-  messageId: string,
-  candidates: UnknownGoodsCatalogCandidate[],
-): Promise<void> => {
-  if (candidates.length === 0) return;
-  await repository.recordGoodsCatalogCandidates(candidates.map((candidate) => ({
-    candidate_key: createGoodsCandidateKey(messageType, candidate),
-    icon: candidate.icon,
-    external_name: candidate.externalName,
-    raw_segment: candidate.rawSegment,
-    message_type: messageType,
-    first_seen_at: observedAt,
-    first_seen_in: messageId,
-    last_seen_at: observedAt,
-  })));
-  logger?.warn('Recorded unknown goods catalog candidates', { messageType, candidates });
-};
+const createUnknownGoodsRecorder =
+  (repository: GoodsRepository, logger?: Logger) =>
+  async (
+    messageType: BotsMessageType,
+    observedAt: string,
+    messageId: string,
+    candidates: UnknownGoodsCatalogCandidate[],
+  ): Promise<void> => {
+    if (candidates.length === 0) return;
+    await repository.recordGoodsCatalogCandidates(
+      candidates.map((candidate) => ({
+        candidate_key: createGoodsCandidateKey(messageType, candidate),
+        icon: candidate.icon,
+        external_name: candidate.externalName,
+        raw_segment: candidate.rawSegment,
+        message_type: messageType,
+        first_seen_at: observedAt,
+        first_seen_in: messageId,
+        last_seen_at: observedAt,
+      })),
+    );
+    logger?.warn('Recorded unknown goods catalog candidates', {
+      messageType,
+      candidates,
+    });
+  };
 
 const extractSimpleMeaning = (
   messageType: BotsMessageType,
@@ -100,25 +110,36 @@ const extractSimpleMeaning = (
   occuredAt: string,
 ): StateMeaning | null => {
   switch (messageType) {
-    case BotsMessageType.BUFFS_SUMMARY: return extractBuffsSummaryMeaning(message, occuredAt);
-    case BotsMessageType.TWO_DAY_EVENT: return extractTwoDayEventMeaning(message, occuredAt);
-    case BotsMessageType.PROFILE: return extractProfileMeaning(message);
-    case BotsMessageType.EQUIPMENT_BOUGHT: return extractEquipmentBoughtMeaning(message, occuredAt);
-    case BotsMessageType.BOAT_DETAILS: return extractBoatMeaning(message, occuredAt);
+    case BotsMessageType.BUFFS_SUMMARY:
+      return extractBuffsSummaryMeaning(message, occuredAt);
+    case BotsMessageType.TWO_DAY_EVENT:
+      return extractTwoDayEventMeaning(message, occuredAt);
+    case BotsMessageType.PROFILE:
+      return extractProfileMeaning(message);
+    case BotsMessageType.EQUIPMENT_BOUGHT:
+      return extractEquipmentBoughtMeaning(message, occuredAt);
+    case BotsMessageType.BOAT_DETAILS:
+      return extractBoatMeaning(message, occuredAt);
     case BotsMessageType.MEAL_COOKED:
-    case BotsMessageType.POTION_COOKED: return extractCookedBuffMeaning(message, occuredAt);
+    case BotsMessageType.POTION_COOKED:
+      return extractCookedBuffMeaning(message, occuredAt);
     case BotsMessageType.INTELLIGENCE_RESULT:
-    case BotsMessageType.REPOSITION: return extractLocationBuffMeaning(message, messageType);
+    case BotsMessageType.REPOSITION:
+      return extractLocationBuffMeaning(message, messageType);
     case BotsMessageType.INTELLIGENCE_NOT_READY:
       return extractIntelligenceNotReadyMeaning(message, occuredAt);
-    case BotsMessageType.WEATHER: return extractWeatherMeaning(message);
-    default: return null;
+    case BotsMessageType.WEATHER:
+      return extractWeatherMeaning(message);
+    default:
+      return null;
   }
 };
 
 const isCatalogBackedType = (messageType: BotsMessageType): boolean => {
-  return messageType === BotsMessageType.INVENTORY ||
-    messageType === BotsMessageType.GOODS_AVAILABILITY;
+  return (
+    messageType === BotsMessageType.INVENTORY ||
+    messageType === BotsMessageType.GOODS_AVAILABILITY
+  );
 };
 
 export function createExtractMessageMeaningHandler({
@@ -126,8 +147,14 @@ export function createExtractMessageMeaningHandler({
   goodsCatalogCacheTtlMs = DEFAULT_GOODS_CATALOG_CACHE_TTL_MS,
   logger,
 }: CreateExtractMessageMeaningHandlerOptions): MessageHandler {
-  const getGoodsCatalog = createGoodsCatalogProvider(goodsRepository, goodsCatalogCacheTtlMs);
-  const recordUnknownGoods = createUnknownGoodsRecorder(goodsRepository, logger);
+  const getGoodsCatalog = createGoodsCatalogProvider(
+    goodsRepository,
+    goodsCatalogCacheTtlMs,
+  );
+  const recordUnknownGoods = createUnknownGoodsRecorder(
+    goodsRepository,
+    logger,
+  );
 
   return {
     name: HANDLER_NAME,
@@ -142,18 +169,27 @@ export function createExtractMessageMeaningHandler({
       }
 
       if (isCatalogBackedType(messageType)) {
-          const candidates: UnknownGoodsCatalogCandidate[] = [];
-          const extractor = messageType === BotsMessageType.INVENTORY
+        const candidates: UnknownGoodsCatalogCandidate[] = [];
+        const extractor =
+          messageType === BotsMessageType.INVENTORY
             ? extractInventoryMeaning
             : extractMarketMeaning;
-          const meaning = extractor(message, {
-            goodsCatalog: await getGoodsCatalog(),
-            onUnknownGoods: (candidate): number => candidates.push(candidate),
-          });
-          await recordUnknownGoods(messageType, occuredAt, data.messageId, candidates);
-          return appendMeaning(data, meaning);
+        const meaning = extractor(message, {
+          goodsCatalog: await getGoodsCatalog(),
+          onUnknownGoods: (candidate): number => candidates.push(candidate),
+        });
+        await recordUnknownGoods(
+          messageType,
+          occuredAt,
+          data.messageId,
+          candidates,
+        );
+        return appendMeaning(data, meaning);
       }
-      return appendMeaning(data, extractSimpleMeaning(messageType, message, occuredAt));
+      return appendMeaning(
+        data,
+        extractSimpleMeaning(messageType, message, occuredAt),
+      );
     },
   };
 }

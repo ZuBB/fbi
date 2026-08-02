@@ -3,7 +3,10 @@ import { runtimeConfig } from '../../shared/config/runtime.js';
 import type { ServiceDependencies } from '../../shared/types/service-dependencies.js';
 import { TwitchTokenService } from './twitch-token-service.js';
 
-export function createTokenManagerService({ db, logger }: ServiceDependencies): { start(): Promise<void>; stop(): Promise<void>; } {
+export function createTokenManagerService({
+  db,
+  logger,
+}: ServiceDependencies): { start(): Promise<void>; stop(): Promise<void> } {
   const repository = new AuthCredentialsRepository(db);
   const tokenService = new TwitchTokenService({ repository, logger });
   let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -34,7 +37,9 @@ export function createTokenManagerService({ db, logger }: ServiceDependencies): 
         });
       }, pollIntervalMs);
 
-      logger.info(`Token manager service started; poll interval: ${pollIntervalMs}ms`);
+      logger.info(
+        `Token manager service started; poll interval: ${pollIntervalMs}ms`,
+      );
     },
     async stop(): Promise<void> {
       if (pollTimer) {

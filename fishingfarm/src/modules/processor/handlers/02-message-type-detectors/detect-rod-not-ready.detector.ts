@@ -3,7 +3,6 @@ import type { MessageTypeDetector } from './_detector.interface.js';
 
 const FISHING_ROD_ICON = '🎣';
 
-
 export const detectRodNotReadyDetector: MessageTypeDetector = {
   check: (message: string, _messageType: string | null) => {
     return message.endsWith(FISHING_ROD_ICON);

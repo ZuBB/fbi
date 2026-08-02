@@ -1,8 +1,10 @@
 import type { MessageEventEnvelope } from '../../../shared/protocol/chat.js';
-import type { MessageHandler, MessageHandlerResult } from './_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from './_handler.interface.js';
 
 const ADDRESSEE_PREFIX = '@';
-
 
 const HANDLER_NAME = 'extract-message-adressee';
 const ADDRESSEE_REGEX = /@(\b[A-Za-z0-9_]+\b)/u;

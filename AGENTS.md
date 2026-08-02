@@ -13,6 +13,7 @@ Backend:
 
 ```sh
 cd fishingfarm
+bun run check
 bun run typecheck
 bun run build
 bun run dev:twitch
@@ -28,7 +29,9 @@ bun run build
 bun run dev
 ```
 
-Prefer the narrowest useful verification. For backend-only TypeScript edits, `cd fishingfarm && bun run typecheck` is usually enough. For extension TypeScript edits, use `cd fisherman && bun run compile`.
+Prefer the narrowest useful verification while developing. For backend-only TypeScript edits, `cd fishingfarm && bun run typecheck` is usually enough. For extension TypeScript edits, use `cd fisherman && bun run compile`.
+
+For every bug fix or new feature that affects `fishingfarm`, finish verification by running `cd fishingfarm && bun run check`, even when narrower checks have already passed. Treat this aggregate check as the final verification gate before reporting the work complete.
 
 ## Tests
 

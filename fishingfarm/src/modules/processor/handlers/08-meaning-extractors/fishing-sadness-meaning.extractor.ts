@@ -1,9 +1,11 @@
-import type { StateMeaning } from '../../../../shared/protocol/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type { StateMeaning } from '../../../../shared/protocol/chat.js';
 
 const MUTE_DURATION_PATTERN = /мут\s+(\d+(?:[.,]\d+)?)\s*хв/iu;
 
-export const extractFishingSadnessMeaning = (message: string): StateMeaning | null => {
+export const extractFishingSadnessMeaning = (
+  message: string,
+): StateMeaning | null => {
   const match = message.match(MUTE_DURATION_PATTERN);
   if (!match) return null;
 

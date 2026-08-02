@@ -16,14 +16,30 @@ describe('control message handler', () => {
     const queued: string[] = [];
     const sent: ControlEvent[] = [];
     const scheduler = {
-      urgent: { prependMessageToHead: (message: string): string => { queued.push(message); return '1'; } },
+      urgent: {
+        prependMessageToHead: (message: string): string => {
+          queued.push(message);
+          return '1';
+        },
+      },
     } as MessageScheduler;
     const handle = createControlMessageHandler({
-      broadcast() {}, engine: new ControlEngine(), logger, scheduler,
+      broadcast() {},
+      engine: new ControlEngine(),
+      logger,
+      scheduler,
     });
-    handle({ send: (event): void => { sent.push(event); } }, {
-      type: 'chat.command', command: '  !fish  ',
-    });
+    handle(
+      {
+        send: (event): void => {
+          sent.push(event);
+        },
+      },
+      {
+        type: 'chat.command',
+        command: '  !fish  ',
+      },
+    );
     expect(queued).toEqual(['!fish']);
     expect(sent[0]).toEqual(expect.objectContaining({ level: 'info' }));
   });
@@ -31,14 +47,29 @@ describe('control message handler', () => {
   test('rejects an empty manual command', () => {
     const sent: ControlEvent[] = [];
     const scheduler = {
-      urgent: { prependMessageToHead: (): never => { throw new Error('must not queue'); } },
+      urgent: {
+        prependMessageToHead: (): never => {
+          throw new Error('must not queue');
+        },
+      },
     } as unknown as MessageScheduler;
     const handle = createControlMessageHandler({
-      broadcast() {}, engine: new ControlEngine(), logger, scheduler,
+      broadcast() {},
+      engine: new ControlEngine(),
+      logger,
+      scheduler,
     });
-    handle({ send: (event): void => { sent.push(event); } }, {
-      type: 'chat.command', command: '   ',
-    });
+    handle(
+      {
+        send: (event): void => {
+          sent.push(event);
+        },
+      },
+      {
+        type: 'chat.command',
+        command: '   ',
+      },
+    );
     expect(sent[0]).toEqual(expect.objectContaining({ level: 'warn' }));
   });
 });
@@ -89,6 +120,8 @@ describe('next command event', () => {
       }),
     } as unknown as MessageScheduler;
 
-    expect(createNextCommandEvent(scheduler).sendAt).toBe(eligibleAt.toISOString());
+    expect(createNextCommandEvent(scheduler).sendAt).toBe(
+      eligibleAt.toISOString(),
+    );
   });
 });

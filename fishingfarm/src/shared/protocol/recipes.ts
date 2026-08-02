@@ -35,7 +35,10 @@ export const RECIPE_NAMES: readonly RecipeName[] = [
   ...Object.values(MealName),
 ];
 
-const RECIPE_IDS: Readonly<Record<RecipeName, string>> = { ...POTION_IDS, ...MEAL_IDS };
+const RECIPE_IDS: Readonly<Record<RecipeName, string>> = {
+  ...POTION_IDS,
+  ...MEAL_IDS,
+};
 
 export const recipeId = (name: string): string | undefined =>
   RECIPE_IDS[name as RecipeName];

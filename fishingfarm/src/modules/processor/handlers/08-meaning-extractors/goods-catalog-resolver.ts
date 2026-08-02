@@ -50,7 +50,10 @@ export const parseRawGoodsIdentity = (label: string): RawGoodsIdentity => {
   };
 };
 
-const matchesExternalName = (entry: GoodsCatalogEntry, externalName: string): boolean => {
+const matchesExternalName = (
+  entry: GoodsCatalogEntry,
+  externalName: string,
+): boolean => {
   return normalizeGoodsText(entry.externalName ?? '') === externalName;
 };
 

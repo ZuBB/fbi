@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import {
-  FishingPoliceQuestionsRepository,
-} from '../../../infra/db/index.js';
 import type { AppDatabase } from '../../../infra/db/client.js';
+import { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
 import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
@@ -16,14 +14,17 @@ import {
   getFishingPoliceRetryDelayMs,
   type OllamaQuestionJobData,
 } from '../../../shared/protocol/fishing-police-challenge.js';
-import { createFishingPoliceQuestionProcessor } from '../police-question/fishing-police-question-processor.js';
 import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
+import { createFishingPoliceQuestionProcessor } from '../police-question/fishing-police-question-processor.js';
 
 const logger = createNoopLogger();
 
 const questionJobData = (
   addressee = '@gazdazubb',
-): Extract<OllamaQuestionJobData, { messageType: BotsMessageType.FISHING_POLICE }> => ({
+): Extract<
+  OllamaQuestionJobData,
+  { messageType: BotsMessageType.FISHING_POLICE }
+> => ({
   addressee,
   deadlineAt: '2026-07-07T03:08:06.530Z',
   messageId: `message-${addressee}`,
@@ -51,7 +52,16 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
     answers: string[],
     deterministicAnswer?: { answer: string; puzzleType: string } | null,
     delayAnswer: () => Promise<void> = (): Promise<void> => Promise.resolve(),
-  ): { outgoing: string[]; processor: ReturnType<typeof createFishingPoliceQuestionProcessor>; queuedJobs: { data: OllamaQuestionJobData; name: string; options: { delay?: number; jobId: string; }; }[]; rejectedAnswerCalls: string[][]; } => {
+  ): {
+    outgoing: string[];
+    processor: ReturnType<typeof createFishingPoliceQuestionProcessor>;
+    queuedJobs: {
+      data: OllamaQuestionJobData;
+      name: string;
+      options: { delay?: number; jobId: string };
+    }[];
+    rejectedAnswerCalls: string[][];
+  } => {
     const outgoing: string[] = [];
     const queuedJobs: Array<{
       data: OllamaQuestionJobData;
@@ -66,13 +76,17 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
           return answers.shift() ?? '!0';
         },
       },
-      deterministicAnswerService: deterministicAnswer === undefined
-        ? undefined
-        : {
-            async answer(): Promise<{ answer: string; puzzleType: string; } | null> {
-              return deterministicAnswer;
+      deterministicAnswerService:
+        deterministicAnswer === undefined
+          ? undefined
+          : {
+              async answer(): Promise<{
+                answer: string;
+                puzzleType: string;
+              } | null> {
+                return deterministicAnswer;
+              },
             },
-          },
       delayAnswer,
       async enqueueOutgoingMessage(message): Promise<void> {
         outgoing.push(message);
@@ -92,11 +106,7 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
 
   test('retries immediately after the six-second confirmation window', (): void => {
     expect([1, 2, 3, 4, 5].map(getFishingPoliceRetryDelayMs)).toEqual([
-      0,
-      0,
-      0,
-      0,
-      0,
+      0, 0, 0, 0, 0,
     ]);
   });
 
@@ -136,11 +146,16 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
 
   test('waits before delivery and skips an answer closed during the delay', async (): Promise<void> => {
     let delayed = false;
-    const { outgoing, processor } = createProcessor(['!16'], undefined, async () => {
-      delayed = true;
-      const question = await repository.findQuestionByMessageId('message-@gazdazubb');
-      await repository.markFailed(question.id, currentTime.toISOString());
-    });
+    const { outgoing, processor } = createProcessor(
+      ['!16'],
+      undefined,
+      async () => {
+        delayed = true;
+        const question =
+          await repository.findQuestionByMessageId('message-@gazdazubb');
+        await repository.markFailed(question.id, currentTime.toISOString());
+      },
+    );
 
     await processor({
       data: questionJobData(),
@@ -149,7 +164,9 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
 
     expect(delayed).toBe(true);
     expect(outgoing).toEqual([]);
-    expect((await repository.findQuestionByMessageId('message-@gazdazubb')).status).toBe('failed');
+    expect(
+      (await repository.findQuestionByMessageId('message-@gazdazubb')).status,
+    ).toBe('failed');
   });
 
   test('computes but does not send for another player', async (): Promise<void> => {
@@ -197,12 +214,8 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
   });
 
   test('retries after confirmation delay without passed message', async (): Promise<void> => {
-    const {
-      outgoing,
-      processor,
-      queuedJobs,
-      rejectedAnswerCalls,
-    } = createProcessor(['!27', '!24']);
+    const { outgoing, processor, queuedJobs, rejectedAnswerCalls } =
+      createProcessor(['!27', '!24']);
 
     await processor({
       data: questionJobData(),
@@ -253,14 +266,13 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
   });
 
   test('uses deterministic answer before Ollama', async (): Promise<void> => {
-    const {
-      outgoing,
-      processor,
-      rejectedAnswerCalls,
-    } = createProcessor(['!99'], {
-      answer: '!3',
-      puzzleType: 'fish-count',
-    });
+    const { outgoing, processor, rejectedAnswerCalls } = createProcessor(
+      ['!99'],
+      {
+        answer: '!3',
+        puzzleType: 'fish-count',
+      },
+    );
 
     await processor({
       data: {
@@ -276,15 +288,11 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
   });
 
   test('falls back to Ollama when deterministic answer was already rejected', async (): Promise<void> => {
-    const {
-      outgoing,
-      processor,
-      queuedJobs,
-      rejectedAnswerCalls,
-    } = createProcessor(['!4'], {
-      answer: '!3',
-      puzzleType: 'fish-count',
-    });
+    const { outgoing, processor, queuedJobs, rejectedAnswerCalls } =
+      createProcessor(['!4'], {
+        answer: '!3',
+        puzzleType: 'fish-count',
+      });
 
     await processor({
       data: {
@@ -347,12 +355,16 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
       name: FISHING_POLICE_CONFIRMATION_JOB_NAME,
     });
 
-    const retry = queuedJobs.find((job): boolean => job.name === FISHING_POLICE_QUESTION_JOB_NAME);
+    const retry = queuedJobs.find(
+      (job): boolean => job.name === FISHING_POLICE_QUESTION_JOB_NAME,
+    );
 
-    await expect(processor({
-      data: retry!.data,
-      name: retry!.name,
-    })).rejects.toThrow('Fishing police answer was already rejected: !4');
+    await expect(
+      processor({
+        data: retry!.data,
+        name: retry!.name,
+      }),
+    ).rejects.toThrow('Fishing police answer was already rejected: !4');
     expect(outgoing).toEqual(['!4']);
   });
 
@@ -383,13 +395,17 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
       name: FISHING_POLICE_CONFIRMATION_JOB_NAME,
     });
 
-    expect(queuedJobs.filter((job): boolean => {
-      return job.name === FISHING_POLICE_QUESTION_JOB_NAME;
-    })).toEqual([]);
+    expect(
+      queuedJobs.filter((job): boolean => {
+        return job.name === FISHING_POLICE_QUESTION_JOB_NAME;
+      }),
+    ).toEqual([]);
   });
 
   test('marks expired question failed without solving', async (): Promise<void> => {
-    const { outgoing, processor, rejectedAnswerCalls } = createProcessor(['!16']);
+    const { outgoing, processor, rejectedAnswerCalls } = createProcessor([
+      '!16',
+    ]);
     currentTime = new Date('2026-07-07T03:08:07.000Z');
 
     await processor({

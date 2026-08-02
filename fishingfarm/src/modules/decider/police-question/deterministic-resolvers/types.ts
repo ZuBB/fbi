@@ -5,5 +5,7 @@ export type FishingPoliceResolverResult = {
 
 export type FishingPoliceResolver = {
   puzzleType: string;
-  resolve(question: string): FishingPoliceResolverResult | Promise<FishingPoliceResolverResult>;
+  resolve(
+    question: string,
+  ): FishingPoliceResolverResult | Promise<FishingPoliceResolverResult>;
 };

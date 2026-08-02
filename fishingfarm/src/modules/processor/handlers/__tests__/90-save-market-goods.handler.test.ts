@@ -48,17 +48,15 @@ describe('90 persistence: market goods', () => {
       } as unknown as GoodsRepository,
     });
 
-    await handler.handle(createEnvelope([
-      { internalName: 'mushroom', quantity: 47, price: 540 },
-    ]));
+    await handler.handle(
+      createEnvelope([{ internalName: 'mushroom', quantity: 47, price: 540 }]),
+    );
 
     expect(snapshots).toEqual([
       {
         ownedBy: FISHING_BOT_NAME,
         observedAt: '2026-07-08T10:00:00.000Z',
-        items: [
-          { internal_name: 'mushroom', quantity: 47, price: 540 },
-        ],
+        items: [{ internal_name: 'mushroom', quantity: 47, price: 540 }],
       },
     ]);
   });
@@ -79,10 +77,12 @@ describe('90 persistence: market goods', () => {
       } as unknown as Logger,
     });
 
-    await handler.handle(createEnvelope(
-      [{ internalName: 'mushroom', quantity: 47, price: 540 }],
-      ['без кількості'],
-    ));
+    await handler.handle(
+      createEnvelope(
+        [{ internalName: 'mushroom', quantity: 47, price: 540 }],
+        ['без кількості'],
+      ),
+    );
 
     expect(snapshots).toHaveLength(1);
     expect(warnings).toHaveLength(1);

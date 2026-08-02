@@ -1,6 +1,9 @@
 import type { StatesRepository } from '../../../../infra/db/index.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
 import { STATE_WRITERS } from './state-writers/index.js';
 
 type CreateSaveStateHandlerOptions = {

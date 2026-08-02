@@ -6,7 +6,9 @@ const MESSAGE_TYPE_STRING = '⚓';
 
 export const detectRepositionToScoutedLocationDetector: MessageTypeDetector = {
   check: (message: string, messageType: string | null) => {
-    return message.includes(REPOSITION_MARKER) && messageType === MESSAGE_TYPE_STRING;
+    return (
+      message.includes(REPOSITION_MARKER) && messageType === MESSAGE_TYPE_STRING
+    );
   },
   type: BotsMessageType.REPOSITION,
 };

@@ -3,23 +3,30 @@ import { describe, expect, test } from 'bun:test';
 import { Channel } from '@tmi.js/chat';
 import { CommandTimeoutError, ConnectionClosedError } from '@tmi.js/chat';
 
-import { shouldRecoverAfterSendFailure } from '../decisions/send-failure-recovery.decision.js';
-import { isCurrentSendAttempt } from '../decisions/current-send-attempt.decision.js';
-import { calculateTimerGap } from '../monitoring/timer-gap.js';
+import { toMessageJobData } from '../../processor/processor-ingress.js';
+import { chatterConfig } from '../chatter-config.js';
 import { getSocketErrorMetadata } from '../connection/connection-diagnostics.js';
 import { toChatterConnectionState } from '../decisions/connection-state.decision.js';
+import { isCurrentSendAttempt } from '../decisions/current-send-attempt.decision.js';
+import { shouldRecoverAfterSendFailure } from '../decisions/send-failure-recovery.decision.js';
 import { toIncomingIrcMessage as mapIncomingIrcMessage } from '../incoming/incoming-message.mapper.js';
-import { chatterConfig } from '../chatter-config.js';
-import { toMessageJobData } from '../../processor/processor-ingress.js';
+import { calculateTimerGap } from '../monitoring/timer-gap.js';
 
-const createMessageEvent = (overrides: {
-  channel?: Channel;
-  id?: string;
-  login?: string;
-  display?: string;
-  message?: string;
-  tags?: Record<string, unknown>;
-} = {}): { channel: Channel; message: { id: string; text: string; }; tags: Record<string, unknown>; user: { login: string; display: string; }; } => ({
+const createMessageEvent = (
+  overrides: {
+    channel?: Channel;
+    id?: string;
+    login?: string;
+    display?: string;
+    message?: string;
+    tags?: Record<string, unknown>;
+  } = {},
+): {
+  channel: Channel;
+  message: { id: string; text: string };
+  tags: Record<string, unknown>;
+  user: { login: string; display: string };
+} => ({
   channel: overrides.channel ?? new Channel('123', 'HomkasFishingBot'),
   message: {
     id: overrides.id ?? 'message-1',
@@ -90,7 +97,11 @@ describe('toIncomingIrcMessage', (): void => {
 
   test('preserves raw tags while adding processor-compatible identity fields', (): void => {
     const tags = { id: 'message-2', custom: { nested: true } };
-    const event = createMessageEvent({ id: 'message-2', tags, display: 'Some Viewer' });
+    const event = createMessageEvent({
+      id: 'message-2',
+      tags,
+      display: 'Some Viewer',
+    });
 
     expect(toIncomingIrcMessage(event).tags).toEqual({
       id: 'message-2',
@@ -106,11 +117,13 @@ describe('toIncomingIrcMessage', (): void => {
   });
 
   test('provides the identity metadata consumed by processor ingress', (): void => {
-    const incoming = toIncomingIrcMessage(createMessageEvent({
-      id: 'message-3',
-      login: 'viewer',
-      display: 'Viewer Display',
-    }));
+    const incoming = toIncomingIrcMessage(
+      createMessageEvent({
+        id: 'message-3',
+        login: 'viewer',
+        display: 'Viewer Display',
+      }),
+    );
 
     expect(toMessageJobData(incoming)).toMatchObject({
       messageId: 'message-3',
@@ -128,26 +141,50 @@ describe('toChatterConnectionState', (): void => {
 
   test('maps transport lifecycle into application recovery states', (): void => {
     expect(toChatterConnectionState('connecting', false)).toBe('connecting');
-    expect(toChatterConnectionState('authenticating', false)).toBe('authenticating');
+    expect(toChatterConnectionState('authenticating', false)).toBe(
+      'authenticating',
+    );
     expect(toChatterConnectionState('joining', false)).toBe('joining');
     expect(toChatterConnectionState('reconnecting', true)).toBe('recovering');
-    expect(toChatterConnectionState('disconnected', false)).toBe('disconnected');
+    expect(toChatterConnectionState('disconnected', false)).toBe(
+      'disconnected',
+    );
   });
 });
 
 describe('shouldRecoverAfterSendFailure', (): void => {
   test('recovers on stale first timeout, repeated timeout, or connection close', (): void => {
     const timeout = new CommandTimeoutError('USERSTATE', '#channel', 1, 5000);
-    expect(shouldRecoverAfterSendFailure(timeout, 1, 1000, 30_000, 25_000)).toBe(true);
-    expect(shouldRecoverAfterSendFailure(timeout, 2, 29_000, 30_000, 25_000)).toBe(true);
-    expect(shouldRecoverAfterSendFailure(
-      new ConnectionClosedError(1006, 'lost', 1), 0, 29_000, 30_000, 25_000,
-    )).toBe(true);
+    expect(
+      shouldRecoverAfterSendFailure(timeout, 1, 1000, 30_000, 25_000),
+    ).toBe(true);
+    expect(
+      shouldRecoverAfterSendFailure(timeout, 2, 29_000, 30_000, 25_000),
+    ).toBe(true);
+    expect(
+      shouldRecoverAfterSendFailure(
+        new ConnectionClosedError(1006, 'lost', 1),
+        0,
+        29_000,
+        30_000,
+        25_000,
+      ),
+    ).toBe(true);
   });
 
   test('keeps a freshly healthy first timeout degraded without reconnecting', (): void => {
     const timeout = new CommandTimeoutError('USERSTATE', '#channel', 1, 5000);
-    expect(shouldRecoverAfterSendFailure(timeout, 1, 29_000, 30_000, 25_000)).toBe(false);
-    expect(shouldRecoverAfterSendFailure(new Error('validation'), 3, 0, 30_000, 25_000)).toBe(false);
+    expect(
+      shouldRecoverAfterSendFailure(timeout, 1, 29_000, 30_000, 25_000),
+    ).toBe(false);
+    expect(
+      shouldRecoverAfterSendFailure(
+        new Error('validation'),
+        3,
+        0,
+        30_000,
+        25_000,
+      ),
+    ).toBe(false);
   });
 });

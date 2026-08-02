@@ -1,17 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 
 import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
-import { createChatterConnectionController } from '../connection/chatter-connection-controller.js';
 import type { TmiClient } from '../chatter-types.js';
+import { createChatterConnectionController } from '../connection/chatter-connection-controller.js';
 
 const logger = createNoopLogger();
-const fakeClient = (generation: number): TmiClient => ({
-  connectionStatus: { generation, state: 'ready' },
-} as TmiClient);
+const fakeClient = (generation: number): TmiClient =>
+  ({
+    connectionStatus: { generation, state: 'ready' },
+  }) as TmiClient;
 
 describe('ChatterConnectionController', (): void => {
   test('only exposes a current joined client as a send target', (): void => {
-    const connection = createChatterConnectionController({ now: (): number => 100, logger });
+    const connection = createChatterConnectionController({
+      now: (): number => 100,
+      logger,
+    });
     const first = fakeClient(1);
     const replacement = fakeClient(2);
     connection.setClient(first);
@@ -25,7 +29,10 @@ describe('ChatterConnectionController', (): void => {
   });
 
   test('restores a degraded joined connection after pong', (): void => {
-    const connection = createChatterConnectionController({ now: (): number => 100, logger });
+    const connection = createChatterConnectionController({
+      now: (): number => 100,
+      logger,
+    });
     const current = fakeClient(1);
     connection.setClient(current);
     connection.markJoined(current);

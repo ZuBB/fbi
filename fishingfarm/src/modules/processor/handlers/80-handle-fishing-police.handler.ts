@@ -1,14 +1,13 @@
 import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
 import type { Logger } from '../../../shared/services/logger.js';
-import type { MessageHandler } from './_handler.interface.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 import {
   createFishingPoliceCases,
   type OllamaQuestionQueue,
 } from './80-fishing-police/index.js';
+import type { MessageHandler } from './_handler.interface.js';
 
 const FISHING_POLICE_VALUE = 'fishing-police';
-
 
 export function createFishingPoliceHandler(options: {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;

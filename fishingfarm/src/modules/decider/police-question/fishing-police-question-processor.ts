@@ -15,11 +15,13 @@ import {
 
 const SENT_AT_VALUE = 'sentAt';
 
-
 type JobLike = { data: OllamaQuestionJobData; id?: string; name: string };
 type ProcessorOptions = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
-  deterministicAnswerService?: Pick<FishingPoliceDeterministicAnswerService, 'answer'>;
+  deterministicAnswerService?: Pick<
+    FishingPoliceDeterministicAnswerService,
+    'answer'
+  >;
   delayAnswer?: () => Promise<void>;
   enqueueOutgoingMessage: (message: string) => Promise<string | void>;
   logger: Logger;
@@ -38,11 +40,20 @@ export function createFishingPoliceQuestionProcessor({
   ollamaQuestionQueue,
   ...options
 }: ProcessorOptions): (job: JobLike) => Promise<void> {
-  const dependencies = { ...options, delayAnswer, now, queue: ollamaQuestionQueue };
+  const dependencies = {
+    ...options,
+    delayAnswer,
+    now,
+    queue: ollamaQuestionQueue,
+  };
   const handleQuestion = createFishingPoliceQuestionJobHandler(dependencies);
-  const handleConfirmation = createFishingPoliceConfirmationJobHandler(dependencies);
+  const handleConfirmation =
+    createFishingPoliceConfirmationJobHandler(dependencies);
   return async (job): Promise<void> => {
-    if (job.name === FISHING_POLICE_CONFIRMATION_JOB_NAME || isConfirmationJobData(job.data)) {
+    if (
+      job.name === FISHING_POLICE_CONFIRMATION_JOB_NAME ||
+      isConfirmationJobData(job.data)
+    ) {
       await handleConfirmation(job.data as FishingPoliceConfirmationJobData);
       return;
     }

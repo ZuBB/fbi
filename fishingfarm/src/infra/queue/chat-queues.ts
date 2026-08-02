@@ -1,4 +1,9 @@
-import { Queue, Worker, type ConnectionOptions, type JobsOptions } from 'bullmq';
+import {
+  Queue,
+  Worker,
+  type ConnectionOptions,
+  type JobsOptions,
+} from 'bullmq';
 
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import type { IncomingIrcMessageJobData } from '../../shared/protocol/chatter.js';
@@ -18,7 +23,14 @@ const connection: ConnectionOptions = {
   maxRetriesPerRequest: runtimeConfig.redis.maxRetriesPerRequest,
 };
 
-export function createChatterIncomingQueue(): Queue<IncomingIrcMessageJobData, unknown, string, IncomingIrcMessageJobData, unknown, string> {
+export function createChatterIncomingQueue(): Queue<
+  IncomingIrcMessageJobData,
+  unknown,
+  string,
+  IncomingIrcMessageJobData,
+  unknown,
+  string
+> {
   return new Queue<IncomingIrcMessageJobData, unknown>(
     runtimeConfig.queue.chatterIncoming,
     {
@@ -29,7 +41,9 @@ export function createChatterIncomingQueue(): Queue<IncomingIrcMessageJobData, u
 }
 
 export function createChatterIncomingWorker(
-  processor: ConstructorParameters<typeof Worker<IncomingIrcMessageJobData, unknown, string>>[1],
+  processor: ConstructorParameters<
+    typeof Worker<IncomingIrcMessageJobData, unknown, string>
+  >[1],
 ): Worker<IncomingIrcMessageJobData, unknown> {
   return new Worker<IncomingIrcMessageJobData, unknown>(
     runtimeConfig.queue.chatterIncoming,

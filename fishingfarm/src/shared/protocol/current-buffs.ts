@@ -8,7 +8,6 @@ const PROFILE_PRESTIGE_VALUE = 'profile:prestige';
 const REPLACE_VALUE = 'replace';
 const TEMPORARY_VALUE = 'temporary';
 
-
 export const PLAYER_BUFFS_STATE = 'player-buffs' as const;
 export const TWO_DAY_EVENT_STATE = 'two-day-event' as const;
 export const PLAYER_PROFILE_STATE = 'player-profile' as const;
@@ -20,8 +19,10 @@ export type BuffOperation = 'percent' | 'multiply';
 export const playerBuffSource = (source: string): string => {
   if (source.startsWith(CONSUMABLE_VALUE)) {
     const recipe = source.slice('consumable:'.length);
-    if (Object.values(MEAL_IDS).includes(recipe)) return `recipes:meal:${recipe}`;
-    if (Object.values(POTION_IDS).includes(recipe)) return `recipes:potion:${recipe}`;
+    if (Object.values(MEAL_IDS).includes(recipe))
+      return `recipes:meal:${recipe}`;
+    if (Object.values(POTION_IDS).includes(recipe))
+      return `recipes:potion:${recipe}`;
     return `recipes:unknown:${recipe}`;
   }
   if (source === ROD_VALUE) return EQUIPMENT_ROD_VALUE;
@@ -84,44 +85,61 @@ export type TwoDayEventState = {
   validTill: string;
 };
 
-export const isPlayerBuffsState = (value: unknown): value is PlayerBuffsState => {
+export const isPlayerBuffsState = (
+  value: unknown,
+): value is PlayerBuffsState => {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<PlayerBuffsState>;
-  return typeof candidate.observedAt === 'string' &&
+  return (
+    typeof candidate.observedAt === 'string' &&
     Array.isArray(candidate.effects) &&
     candidate.effects.every(
       // oxlint-disable-next-line complexity
       (effect): effect is ParsedBuffEffect => {
-      if (!effect || typeof effect !== 'object') return false;
-      const item = effect as Partial<ParsedBuffEffect>;
-      return typeof item.source === 'string' &&
-        typeof item.sourceLabel === 'string' &&
-        typeof item.type === 'string' &&
-        typeof item.value === 'number' && Number.isFinite(item.value) &&
-        typeof item.perStackValue === 'number' && Number.isFinite(item.perStackValue) &&
-        typeof item.stackCount === 'number' && Number.isInteger(item.stackCount) &&
-        (item.validTill === null || typeof item.validTill === 'string') &&
-        typeof item.rawSegment === 'string' &&
-        typeof item.usableForCooldown === 'boolean';
+        if (!effect || typeof effect !== 'object') return false;
+        const item = effect as Partial<ParsedBuffEffect>;
+        return (
+          typeof item.source === 'string' &&
+          typeof item.sourceLabel === 'string' &&
+          typeof item.type === 'string' &&
+          typeof item.value === 'number' &&
+          Number.isFinite(item.value) &&
+          typeof item.perStackValue === 'number' &&
+          Number.isFinite(item.perStackValue) &&
+          typeof item.stackCount === 'number' &&
+          Number.isInteger(item.stackCount) &&
+          (item.validTill === null || typeof item.validTill === 'string') &&
+          typeof item.rawSegment === 'string' &&
+          typeof item.usableForCooldown === 'boolean'
+        );
       },
-    );
+    )
+  );
 };
 
-export const isTwoDayEventState = (value: unknown): value is TwoDayEventState => {
+export const isTwoDayEventState = (
+  value: unknown,
+): value is TwoDayEventState => {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<TwoDayEventState>;
-  return typeof candidate.name === 'string' &&
+  return (
+    typeof candidate.name === 'string' &&
     TWO_DAY_EVENT_NAMES.includes(candidate.name) &&
     typeof candidate.observedAt === 'string' &&
-    typeof candidate.validTill === 'string';
+    typeof candidate.validTill === 'string'
+  );
 };
 
-export const isSourceBuffsState = (value: unknown): value is SourceBuffsState => {
+export const isSourceBuffsState = (
+  value: unknown,
+): value is SourceBuffsState => {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<SourceBuffsState>;
-  return (candidate.mode === REPLACE_VALUE || candidate.mode === TEMPORARY_VALUE) &&
+  return (
+    (candidate.mode === REPLACE_VALUE || candidate.mode === TEMPORARY_VALUE) &&
     typeof candidate.source === 'string' &&
     typeof candidate.observedAt === 'string' &&
     (candidate.validTill === null || typeof candidate.validTill === 'string') &&
-    Array.isArray(candidate.effects);
+    Array.isArray(candidate.effects)
+  );
 };

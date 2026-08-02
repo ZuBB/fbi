@@ -1,10 +1,9 @@
 import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
-import type { MessageHandler } from './_handler.interface.js';
 import { createEnqueueingCases } from './91-enqueueing/index.js';
+import type { MessageHandler } from './_handler.interface.js';
 
 const ENQUEUE_MESSAGE_EFFECTS_VALUE = 'enqueue-message-effects';
-
 
 export function createEnqueueingHandler(options: {
   logger?: Logger;

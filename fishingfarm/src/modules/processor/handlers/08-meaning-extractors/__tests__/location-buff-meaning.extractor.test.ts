@@ -1,15 +1,33 @@
 import { describe, expect, test } from 'bun:test';
+
 import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
 import { extractLocationBuffMeaning } from '../location-buff-meaning.extractor.js';
 
 describe('extractLocationBuffMeaning', () => {
   test.each([
-    ["знайшов 🚢 Затонулий корабель (+25% хутро)! Напиши !пересунутись", 'Затонулий корабель', [{ type: 'money', value: 25 }]],
-    ["знайшов 🪨 Кам'яне дно (+5% рідкісність)! Напиши !пересунутись", "Кам'яне дно", [{ type: 'rareness', value: 5 }]],
-    ['знайшов 🐲 Дракончиковий грот (+10% хутро, +10% рідкісність)! Напиши !пересунутись', 'Дракончиковий грот', [{ type: 'money', value: 10 }, { type: 'rareness', value: 10 }]],
+    [
+      'знайшов 🚢 Затонулий корабель (+25% хутро)! Напиши !пересунутись',
+      'Затонулий корабель',
+      [{ type: 'money', value: 25 }],
+    ],
+    [
+      "знайшов 🪨 Кам'яне дно (+5% рідкісність)! Напиши !пересунутись",
+      "Кам'яне дно",
+      [{ type: 'rareness', value: 5 }],
+    ],
+    [
+      'знайшов 🐲 Дракончиковий грот (+10% хутро, +10% рідкісність)! Напиши !пересунутись',
+      'Дракончиковий грот',
+      [
+        { type: 'money', value: 10 },
+        { type: 'rareness', value: 10 },
+      ],
+    ],
   ])('parses scout location buffs', (message, spotName, buffs) => {
-    expect(extractLocationBuffMeaning(message, BotsMessageType.INTELLIGENCE_RESULT)?.state)
-      .toMatchObject({ spotName, buffs });
+    expect(
+      extractLocationBuffMeaning(message, BotsMessageType.INTELLIGENCE_RESULT)
+        ?.state,
+    ).toMatchObject({ spotName, buffs });
   });
 
   test('normalizes cooldown and parses an optional seed', () => {
@@ -35,9 +53,11 @@ describe('extractLocationBuffMeaning', () => {
   });
 
   test('rejects unknown buff labels', () => {
-    expect(extractLocationBuffMeaning(
-      'знайшов 🏞️ Озеро (+5% досвід)!',
-      BotsMessageType.INTELLIGENCE_RESULT,
-    )).toBeNull();
+    expect(
+      extractLocationBuffMeaning(
+        'знайшов 🏞️ Озеро (+5% досвід)!',
+        BotsMessageType.INTELLIGENCE_RESULT,
+      ),
+    ).toBeNull();
   });
 });

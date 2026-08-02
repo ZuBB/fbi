@@ -1,18 +1,27 @@
 import { Database } from 'bun:sqlite';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { closeDatabase, createDrizzleDatabase, type AppDatabase } from '../client.js';
-import { getPendingDatabaseMigrationNames, runDatabaseMigrations } from '../migrate.js';
+import {
+  closeDatabase,
+  createDrizzleDatabase,
+  type AppDatabase,
+} from '../client.js';
+import {
+  getPendingDatabaseMigrationNames,
+  runDatabaseMigrations,
+} from '../migrate.js';
 
 const hasTable = (sqlite: Database, tableName: string): boolean => {
-  return sqlite
-    .query<{ name: string }, [string]>(`
+  return (
+    sqlite
+      .query<{ name: string }, [string]>(`
       SELECT name
       FROM sqlite_master
       WHERE type = 'table'
         AND name = ?1
     `)
-    .get(tableName) !== null;
+      .get(tableName) !== null
+  );
 };
 
 const getColumnNames = (sqlite: Database, tableName: string): string[] => {
@@ -22,7 +31,10 @@ const getColumnNames = (sqlite: Database, tableName: string): string[] => {
     .map((row): string => row.name);
 };
 
-const getPrimaryKeyColumns = (sqlite: Database, tableName: string): string[] => {
+const getPrimaryKeyColumns = (
+  sqlite: Database,
+  tableName: string,
+): string[] => {
   return sqlite
     .query<{ name: string; pk: number }, []>(`PRAGMA table_info(${tableName})`)
     .all()
@@ -73,21 +85,29 @@ describe('runDatabaseMigrations', (): void => {
       'note',
     );
     expect(getColumnNames(db.$client, 'current_buffs')).toEqual([
-      'buff_source', 'buff_type', 'buff_operation', 'buff_value',
+      'buff_source',
+      'buff_type',
+      'buff_operation',
+      'buff_value',
     ]);
     expect(getPrimaryKeyColumns(db.$client, 'current_buffs')).toEqual([
-      'buff_source', 'buff_type',
+      'buff_source',
+      'buff_type',
     ]);
     expect(
-      db.$client.query<{ buff_value: number }, []>(`
+      db.$client
+        .query<{ buff_value: number }, []>(`
         SELECT buff_value FROM current_buffs
         WHERE buff_source = 'location' AND buff_type = 'money'
-      `).get()?.buff_value,
+      `)
+        .get()?.buff_value,
     ).toBe(25);
     expect(
-      db.$client.query<{ spot_name: string }, []>(`
+      db.$client
+        .query<{ spot_name: string }, []>(`
         SELECT spot_name FROM buff_history WHERE ended_at IS NULL
-      `).get()?.spot_name,
+      `)
+        .get()?.spot_name,
     ).toBe('Затонулий корабель');
   });
 
@@ -107,15 +127,19 @@ describe('runDatabaseMigrations', (): void => {
   test('repairs outgoing commands created before bot outcome processing existed', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
-    db.$client.run('ALTER TABLE outgoing_commands DROP COLUMN bot_processed_at');
+    db.$client.run(
+      'ALTER TABLE outgoing_commands DROP COLUMN bot_processed_at',
+    );
 
-    expect(getColumnNames(db.$client, 'outgoing_commands'))
-      .not.toContain('bot_processed_at');
+    expect(getColumnNames(db.$client, 'outgoing_commands')).not.toContain(
+      'bot_processed_at',
+    );
 
     runDatabaseMigrations(db);
 
-    expect(getColumnNames(db.$client, 'outgoing_commands'))
-      .toContain('bot_processed_at');
+    expect(getColumnNames(db.$client, 'outgoing_commands')).toContain(
+      'bot_processed_at',
+    );
   });
 
   test('renames legacy player buff sources', (): void => {
@@ -146,21 +170,56 @@ describe('runDatabaseMigrations', (): void => {
 
     runDatabaseMigrations(db);
 
-    const rows = db.$client.query<{
-      buff_source: string; buff_type: string; buff_operation: string;
-    }, []>(`
+    const rows = db.$client
+      .query<
+        {
+          buff_source: string;
+          buff_type: string;
+          buff_operation: string;
+        },
+        []
+      >(`
       SELECT buff_source, buff_type, buff_operation FROM current_buffs
       WHERE buff_source <> 'location' AND buff_value >= 10
       ORDER BY buff_source, buff_type
-    `).all();
+    `)
+      .all();
     expect(rows).toEqual([
-      { buff_source: 'equipment:amulet', buff_type: 'gathering-yield', buff_operation: 'percent' },
-      { buff_source: 'equipment:amulet', buff_type: 'mining-yield', buff_operation: 'percent' },
-      { buff_source: 'equipment:rod', buff_type: 'chance-to-catch', buff_operation: 'percent' },
-      { buff_source: 'profile:prestige', buff_type: 'xp', buff_operation: 'percent' },
-      { buff_source: 'recipes:potion:rare-elixir:stack-1', buff_type: 'money', buff_operation: 'percent' },
-      { buff_source: 'tool:gathering', buff_type: 'gathering-yield', buff_operation: 'percent' },
-      { buff_source: 'tool:mine', buff_type: 'mining-yield', buff_operation: 'percent' },
+      {
+        buff_source: 'equipment:amulet',
+        buff_type: 'gathering-yield',
+        buff_operation: 'percent',
+      },
+      {
+        buff_source: 'equipment:amulet',
+        buff_type: 'mining-yield',
+        buff_operation: 'percent',
+      },
+      {
+        buff_source: 'equipment:rod',
+        buff_type: 'chance-to-catch',
+        buff_operation: 'percent',
+      },
+      {
+        buff_source: 'profile:prestige',
+        buff_type: 'xp',
+        buff_operation: 'percent',
+      },
+      {
+        buff_source: 'recipes:potion:rare-elixir:stack-1',
+        buff_type: 'money',
+        buff_operation: 'percent',
+      },
+      {
+        buff_source: 'tool:gathering',
+        buff_type: 'gathering-yield',
+        buff_operation: 'percent',
+      },
+      {
+        buff_source: 'tool:mine',
+        buff_type: 'mining-yield',
+        buff_operation: 'percent',
+      },
     ]);
   });
 
@@ -172,12 +231,16 @@ describe('runDatabaseMigrations', (): void => {
       (buff_source, buff_type, buff_operation, buff_value)
       VALUES ('story', 'xp', 'multiply', 200)`);
 
-    expect(() => db?.$client.run(`INSERT INTO current_buffs
+    expect(() =>
+      db?.$client.run(`INSERT INTO current_buffs
       (buff_source, buff_type, buff_operation, buff_value)
-      VALUES ('story', 'xp', 'percent', 100)`)).toThrow();
-    expect(() => db?.$client.run(`INSERT INTO current_buffs
+      VALUES ('story', 'xp', 'percent', 100)`),
+    ).toThrow();
+    expect(() =>
+      db?.$client.run(`INSERT INTO current_buffs
       (buff_source, buff_type, buff_operation, buff_value)
-      VALUES ('story', 'money', 'invalid', 100)`)).toThrow();
+      VALUES ('story', 'money', 'invalid', 100)`),
+    ).toThrow();
   });
 
   test('preserves current-schema app tables and removes old schema_migrations', (): void => {
@@ -345,7 +408,10 @@ describe('runDatabaseMigrations', (): void => {
     );
     expect(
       db.$client
-        .query<{ internal_name: string; icon: string; external_name: string }, []>(`
+        .query<
+          { internal_name: string; icon: string; external_name: string },
+          []
+        >(`
           SELECT internal_name, icon, external_name
           FROM goods_catalog
         `)
@@ -360,7 +426,9 @@ describe('runDatabaseMigrations', (): void => {
   test('repairs outgoing messages created before skip_command_sending existed', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
-    db.$client.run('ALTER TABLE outgoing_messages DROP COLUMN skip_command_sending');
+    db.$client.run(
+      'ALTER TABLE outgoing_messages DROP COLUMN skip_command_sending',
+    );
 
     runDatabaseMigrations(db);
 
@@ -368,10 +436,9 @@ describe('runDatabaseMigrations', (): void => {
       'skip_command_sending',
     );
     const column = db.$client
-      .query<
-        { name: string; notnull: number; dflt_value: string | null },
-        []
-      >('PRAGMA table_info(outgoing_messages)')
+      .query<{ name: string; notnull: number; dflt_value: string | null }, []>(
+        'PRAGMA table_info(outgoing_messages)',
+      )
       .all()
       .find(({ name }): boolean => name === 'skip_command_sending');
     expect(column).toMatchObject({ notnull: 1, dflt_value: '0' });
@@ -403,15 +470,20 @@ describe('runDatabaseMigrations', (): void => {
 
     runDatabaseMigrations(db);
 
-    expect(db.$client.query<{ id: string }, []>(`
+    expect(
+      db.$client
+        .query<{ id: string }, []>(`
       SELECT id FROM scheduled_actions ORDER BY id
-    `).all()).toEqual([
-      { id: 'continuous-fishing' },
-      { id: 'continuous-scout' },
-    ]);
-    expect(db.$client.query<{ origin_series_id: string }, []>(`
+    `)
+        .all(),
+    ).toEqual([{ id: 'continuous-fishing' }, { id: 'continuous-scout' }]);
+    expect(
+      db.$client
+        .query<{ origin_series_id: string }, []>(`
       SELECT origin_series_id FROM outgoing_commands ORDER BY id
-    `).all()).toEqual([
+    `)
+        .all(),
+    ).toEqual([
       { origin_series_id: 'continuous-fishing' },
       { origin_series_id: 'continuous-scout' },
     ]);

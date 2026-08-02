@@ -1,12 +1,14 @@
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
-import { commands as profileCommands, ProfileCommands } from '../../../../shared/protocol/commands/profile.js';
+import {
+  commands as profileCommands,
+  ProfileCommands,
+} from '../../../../shared/protocol/commands/profile.js';
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler } from '../_handler.interface.js';
 
 const ENQUEUE_STATE_REFRESH_VALUE = 'enqueue-state-refresh';
-
 
 const REFRESH_DEBOUNCE_MS = 2_000;
 
@@ -26,10 +28,10 @@ export const createEnqueueStateRefreshHandler = ({
       const { addressee, messageType } = data.transformedEvent;
       const isConfiguredPlayer =
         addressee?.replace(/^@/u, '').toLowerCase() === configuredPlayer;
-      const needsBuffsRefresh = isConfiguredPlayer && (
-        messageType === BotsMessageType.BOAT_IMPROVED ||
-        messageType === BotsMessageType.REPOSITION
-      );
+      const needsBuffsRefresh =
+        isConfiguredPlayer &&
+        (messageType === BotsMessageType.BOAT_IMPROVED ||
+          messageType === BotsMessageType.REPOSITION);
       const command = needsBuffsRefresh
         ? profileCommands[ProfileCommands.BUFFS_ALL]
         : null;

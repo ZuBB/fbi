@@ -1,21 +1,31 @@
-import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
+import type { CurrentBuffRow } from '../../infra/db/schema.js';
+import {
+  MILLISECONDS_PER_SECOND,
+  SECONDS_PER_MINUTE,
+} from '../../shared/constants/time.js';
 import { type Logger } from '../../shared/index.js';
-import { formatLocalHourKey, formatLocalTimestamp } from '../../shared/utils/local-time.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
-import { commands, OthersCommands } from '../../shared/protocol/commands/others.js';
-import { commands as profileCommands, ProfileCommands } from '../../shared/protocol/commands/profile.js';
-import { withCommandSendingPolicy } from './command-sending-policy.js';
+import {
+  commands,
+  OthersCommands,
+} from '../../shared/protocol/commands/others.js';
+import {
+  commands as profileCommands,
+  ProfileCommands,
+} from '../../shared/protocol/commands/profile.js';
+import {
+  formatLocalHourKey,
+  formatLocalTimestamp,
+} from '../../shared/utils/local-time.js';
 import type { MessageScheduler } from '../scheduler/index.js';
-import type { CurrentBuffRow } from '../../infra/db/schema.js';
+import { withCommandSendingPolicy } from './command-sending-policy.js';
 import { calculateDynamicFishingCooldownMs } from './fishing-cooldown.js';
 
 const HOURLY_SLOT_CUTOFF_MINUTE = 56;
 const HOURLY_SLOT_PREVIOUS_MINUTE = 55;
 
-
 const PERMANENTLY_CANCELLED_VALUE = 'permanently cancelled';
-
 
 const HOURLY_COMMAND_MINUTE = 0;
 const HOURLY_COMMAND_SECOND = 1;
@@ -66,7 +76,8 @@ export const getInitialHourlyWeatherRunAtMs = (now = new Date()): number => {
   const next = new Date(now);
   next.setMinutes(HOURLY_COMMAND_MINUTE, WEATHER_COMMAND_SECOND, 0);
 
-  const isCurrentHourlySlot = now.getMinutes() === HOURLY_COMMAND_MINUTE &&
+  const isCurrentHourlySlot =
+    now.getMinutes() === HOURLY_COMMAND_MINUTE &&
     now.getSeconds() === WEATHER_COMMAND_SECOND;
   if (next.getTime() < now.getTime() && !isCurrentHourlySlot) {
     next.setHours(next.getHours() + 1);
@@ -78,10 +89,12 @@ export const getInitialHourlyWeatherRunAtMs = (now = new Date()): number => {
 export const shouldIssueWeatherOnStart = (now = new Date()): boolean => {
   const minute = now.getMinutes();
   const second = now.getSeconds();
-  const isBeforeHourlySlot = minute >= HOURLY_SLOT_CUTOFF_MINUTE || (
-    minute === HOURLY_SLOT_PREVIOUS_MINUTE && second >= WEATHER_COMMAND_SECOND
-  );
-  const isAtHourlySlot = minute === HOURLY_COMMAND_MINUTE && second <= WEATHER_COMMAND_SECOND;
+  const isBeforeHourlySlot =
+    minute >= HOURLY_SLOT_CUTOFF_MINUTE ||
+    (minute === HOURLY_SLOT_PREVIOUS_MINUTE &&
+      second >= WEATHER_COMMAND_SECOND);
+  const isAtHourlySlot =
+    minute === HOURLY_COMMAND_MINUTE && second <= WEATHER_COMMAND_SECOND;
 
   return !isBeforeHourlySlot && !isAtHourlySlot;
 };
@@ -143,7 +156,10 @@ export const schedulePermanentMessageSchedules = ({
     });
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes(PERMANENTLY_CANCELLED_VALUE)) {
+    if (
+      error instanceof Error &&
+      error.message.includes(PERMANENTLY_CANCELLED_VALUE)
+    ) {
       logger.info('Skipped permanently cancelled hourly weather series');
       return false;
     }
@@ -179,7 +195,11 @@ export const issueBuffsCommandOnStart = async ({
   enqueueOutgoingMessage,
   logger,
 }: StartupPermanentCommandsOptions): Promise<void> => {
-  const command = withCommandSendingPolicy(profileCommands[ProfileCommands.BUFFS_ALL]);
-  await enqueueOutgoingMessage(command.text, { skipCommandSending: command.skipCommandSending });
+  const command = withCommandSendingPolicy(
+    profileCommands[ProfileCommands.BUFFS_ALL],
+  );
+  await enqueueOutgoingMessage(command.text, {
+    skipCommandSending: command.skipCommandSending,
+  });
   logger.info('Issued startup buffs command');
 };

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
@@ -27,7 +28,9 @@ describe('enqueue state refresh', () => {
     const handler = createEnqueueStateRefreshHandler({
       scheduler: {
         urgent: {
-          appendMessage(message: unknown) { messages.push(message); },
+          appendMessage(message: unknown) {
+            messages.push(message);
+          },
         },
       } as unknown as MessageScheduler,
     });
@@ -42,7 +45,9 @@ describe('enqueue state refresh', () => {
     const handler = createEnqueueStateRefreshHandler({
       scheduler: {
         urgent: {
-          appendMessage(message: unknown) { messages.push(message); },
+          appendMessage(message: unknown) {
+            messages.push(message);
+          },
         },
       } as unknown as MessageScheduler,
     });

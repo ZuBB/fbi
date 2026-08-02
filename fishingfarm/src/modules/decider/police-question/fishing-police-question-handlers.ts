@@ -20,10 +20,12 @@ const SENT_VALUE = 'sent';
 const PENDING_VALUE = 'pending';
 const REJECTED_VALUE = 'rejected';
 
-
 type HandlerDependencies = {
   answerService: Pick<FishingPoliceAnswerService, 'answer'>;
-  deterministicAnswerService?: Pick<FishingPoliceDeterministicAnswerService, 'answer'>;
+  deterministicAnswerService?: Pick<
+    FishingPoliceDeterministicAnswerService,
+    'answer'
+  >;
   delayAnswer: () => Promise<void>;
   enqueueOutgoingMessage: (message: string) => Promise<string | void>;
   logger: Logger;
@@ -40,8 +42,12 @@ const markFailedIfExpired = async (
   dependencies: HandlerDependencies,
 ): Promise<boolean> => {
   const currentTime = dependencies.now();
-  if (currentTime.getTime() <= new Date(question.deadline_at).getTime()) return false;
-  await dependencies.questionsRepository.markFailed(question.id, toIso(currentTime));
+  if (currentTime.getTime() <= new Date(question.deadline_at).getTime())
+    return false;
+  await dependencies.questionsRepository.markFailed(
+    question.id,
+    toIso(currentTime),
+  );
   dependencies.logger.warn('Marked expired fishing police question as failed', {
     questionId: question.id,
     deadlineAt: question.deadline_at,
@@ -54,9 +60,10 @@ const resolveQuestionAnswer = async (
   rejectedAnswers: string[],
   dependencies: HandlerDependencies,
 ): Promise<string> => {
-  const deterministic = await (
-    dependencies.deterministicAnswerService?.answer(question, rejectedAnswers) ?? null
-  );
+  const deterministic = await (dependencies.deterministicAnswerService?.answer(
+    question,
+    rejectedAnswers,
+  ) ?? null);
   if (deterministic && !rejectedAnswers.includes(deterministic.answer)) {
     return deterministic.answer;
   }
@@ -71,27 +78,43 @@ const deliverAnswer = async (
   const computedAt = toIso(dependencies.now());
   if (question.addressee !== ownAddressee) {
     await dependencies.questionsRepository.appendAnswerAttempt(question.id, {
-      answer, computedAt, status: COMPUTED_VALUE,
+      answer,
+      computedAt,
+      status: COMPUTED_VALUE,
     });
-    dependencies.logger.info('Computed fishing police answer for another player', {
-      addressee: question.addressee, answer, messageId: question.message_id, questionId: question.id,
-    });
+    dependencies.logger.info(
+      'Computed fishing police answer for another player',
+      {
+        addressee: question.addressee,
+        answer,
+        messageId: question.message_id,
+        questionId: question.id,
+      },
+    );
     return;
   }
   const outgoingMessageId = await dependencies.enqueueOutgoingMessage(answer);
   const sentAt = outgoingMessageId ? undefined : toIso(dependencies.now());
   await dependencies.questionsRepository.appendAnswerAttempt(question.id, {
-    answer, computedAt, outgoingMessageId: outgoingMessageId ?? undefined,
-    sentAt, status: outgoingMessageId ? QUEUED_VALUE : SENT_VALUE,
+    answer,
+    computedAt,
+    outgoingMessageId: outgoingMessageId ?? undefined,
+    sentAt,
+    status: outgoingMessageId ? QUEUED_VALUE : SENT_VALUE,
   });
   if (!outgoingMessageId && sentAt) {
     await enqueueFishingPoliceConfirmation(dependencies.queue, {
-      addressee: question.addressee, deadlineAt: question.deadline_at,
-      messageId: question.message_id, questionId: question.id, sentAt,
+      addressee: question.addressee,
+      deadlineAt: question.deadline_at,
+      messageId: question.message_id,
+      questionId: question.id,
+      sentAt,
     });
   }
   dependencies.logger.info('Answered fishing police question attempt', {
-    answer, messageId: question.message_id, questionId: question.id,
+    answer,
+    messageId: question.message_id,
+    questionId: question.id,
   });
 };
 
@@ -101,7 +124,9 @@ const waitUntilDeliverable = async (
 ): Promise<FishingPoliceQuestionRow | null> => {
   if (question.addressee !== ownAddressee) return question;
   await dependencies.delayAnswer();
-  const current = await dependencies.questionsRepository.findQuestionById(question.id);
+  const current = await dependencies.questionsRepository.findQuestionById(
+    question.id,
+  );
   if (!current || current.status !== PENDING_VALUE) return null;
   if (await markFailedIfExpired(current, dependencies)) return null;
   return current;
@@ -132,11 +157,18 @@ export const createFishingPoliceQuestionJobHandler = (
       .parseAnswers(question)
       .filter((answer): boolean => answer.status === REJECTED_VALUE)
       .map((answer): string => answer.answer);
-    const answer = await resolveQuestionAnswer(question.question, rejectedAnswers, dependencies);
+    const answer = await resolveQuestionAnswer(
+      question.question,
+      rejectedAnswers,
+      dependencies,
+    );
     if (rejectedAnswers.includes(answer)) {
       throw new Error(`Fishing police answer was already rejected: ${answer}`);
     }
-    const deliverableQuestion = await waitUntilDeliverable(question, dependencies);
+    const deliverableQuestion = await waitUntilDeliverable(
+      question,
+      dependencies,
+    );
     if (!deliverableQuestion) return;
     await deliverAnswer(deliverableQuestion, answer, dependencies);
   };
@@ -146,7 +178,9 @@ export const createFishingPoliceConfirmationJobHandler = (
   dependencies: HandlerDependencies,
 ): ((data: FishingPoliceConfirmationJobData) => Promise<void>) => {
   return async (data): Promise<void> => {
-    const question = await dependencies.questionsRepository.findQuestionById(data.questionId);
+    const question = await dependencies.questionsRepository.findQuestionById(
+      data.questionId,
+    );
     if (!question || question.status !== PENDING_VALUE) return;
     if (await markFailedIfExpired(question, dependencies)) return;
     const retry = await rejectAttemptAndEnqueueFishingPoliceRetry({
@@ -154,13 +188,21 @@ export const createFishingPoliceConfirmationJobHandler = (
       queue: dependencies.queue,
       question,
       questionsRepository: dependencies.questionsRepository,
-      rejectAttempt: (): Promise<boolean> => dependencies.questionsRepository
-        .markSentAttemptRejected(question.id, data.sentAt),
+      rejectAttempt: (): Promise<boolean> =>
+        dependencies.questionsRepository.markSentAttemptRejected(
+          question.id,
+          data.sentAt,
+        ),
     });
     if (!retry) return;
-    dependencies.logger.info('Retried fishing police question after missing confirmation', {
-      delayMs: retry.delayMs, messageId: question.message_id,
-      questionId: question.id, sentAt: data.sentAt,
-    });
+    dependencies.logger.info(
+      'Retried fishing police question after missing confirmation',
+      {
+        delayMs: retry.delayMs,
+        messageId: question.message_id,
+        questionId: question.id,
+        sentAt: data.sentAt,
+      },
+    );
   };
 };

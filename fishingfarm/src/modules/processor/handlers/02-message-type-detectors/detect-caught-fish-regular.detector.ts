@@ -7,9 +7,11 @@ const RARE_FISH_TOKEN = 'Рідкісна риба!';
 
 export const detectCaughtFishRegularDetector: MessageTypeDetector = {
   check: (message, originalMessageType) => {
-    return originalMessageType === FISH_MESSAGE_TYPE &&
+    return (
+      originalMessageType === FISH_MESSAGE_TYPE &&
       message.startsWith(CAUGHT_FISH_PREFIX) &&
-      !message.includes(RARE_FISH_TOKEN);
+      !message.includes(RARE_FISH_TOKEN)
+    );
   },
   type: BotsMessageType.CAUGHT_FISH_REGULAR,
 };

@@ -2,9 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
 import { getLogger } from '@logtape/logtape';
+
+import {
+  formatLocalHourKey,
+  formatLocalTimestamp,
+} from '../../utils/local-time.js';
 import { initializeLogging, shutdownLogging } from '../logger.js';
-import { formatLocalHourKey, formatLocalTimestamp } from '../../utils/local-time.js';
 
 describe('formatLocalTimestamp', () => {
   test('formats local time with an uppercase month code', () => {
@@ -15,12 +20,16 @@ describe('formatLocalTimestamp', () => {
 
 describe('formatLocalHourKey', () => {
   test('formats a separate local hour key for scheduling logs', () => {
-    expect(formatLocalHourKey(new Date(2026, 0, 9, 4, 44, 40, 9))).toBe('JAN09T04');
+    expect(formatLocalHourKey(new Date(2026, 0, 9, 4, 44, 40, 9))).toBe(
+      'JAN09T04',
+    );
   });
 });
 
 const readLog = (dir: string, service: string, startedAt: string): string => {
-  const weekDir = readdirSync(dir).find((entry): boolean => entry.startsWith('logs-'));
+  const weekDir = readdirSync(dir).find((entry): boolean =>
+    entry.startsWith('logs-'),
+  );
   if (!weekDir) throw new Error('Missing weekly log directory');
   expect(weekDir).toEndWith(`-started-at-${startedAt}`);
   return readFileSync(path.join(dir, weekDir, `${service}.log`), 'utf8');
@@ -31,7 +40,12 @@ describe('LogTape destinations', () => {
     const logDir = mkdtempSync(path.join(tmpdir(), 'fbi-logger-'));
     try {
       const startedAt = 'JUL28T14:32:10.123';
-      await initializeLogging({ console: false, logDir, serviceName: 'twitch', startedAt });
+      await initializeLogging({
+        console: false,
+        logDir,
+        serviceName: 'twitch',
+        startedAt,
+      });
       const logger = getLogger(['fishingfarm', 'system']);
       logger.info('Twitch IRC connected', { channel: 'game' });
       await shutdownLogging();

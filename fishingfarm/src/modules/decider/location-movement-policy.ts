@@ -1,12 +1,14 @@
-import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
-import type { LocationBuff } from '../../shared/protocol/location-buffs.js';
 import type { LocationState } from '../../infra/db/repositories/buffs-repository.js';
+import {
+  MILLISECONDS_PER_SECOND,
+  SECONDS_PER_MINUTE,
+} from '../../shared/constants/time.js';
+import type { LocationBuff } from '../../shared/protocol/location-buffs.js';
 
 const NEAR_EXPIRY_MINUTES = 10;
 const COOLDOWN_SCORE_WEIGHT = 1;
 const RARENESS_SCORE_WEIGHT = 0.6;
 const MONEY_SCORE_WEIGHT = 0.2;
-
 
 const NONE_VALUE = 'none';
 const NO_LOCATION_HISTORY_VALUE = 'no-location-history';
@@ -15,8 +17,8 @@ const EXPIRED_VALUE = 'expired';
 const PREVIOUS_LOCATION_EXPIRED_VALUE = 'previous-location-expired';
 const CURRENT_LOCATION_NEAR_EXPIRY_VALUE = 'current-location-near-expiry';
 
-
-const NEAR_EXPIRY_MS = NEAR_EXPIRY_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
+const NEAR_EXPIRY_MS =
+  NEAR_EXPIRY_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 const WEIGHTS: Record<LocationBuff['type'], number> = {
   rareness: RARENESS_SCORE_WEIGHT,
   cooldown: COOLDOWN_SCORE_WEIGHT,
@@ -30,12 +32,16 @@ export type LocationMovementReason =
   | 'candidate-score'
   | 'candidate-score-too-low';
 
-export type LocationMovementDecision = { shouldMove: boolean; reason: LocationMovementReason };
+export type LocationMovementDecision = {
+  shouldMove: boolean;
+  reason: LocationMovementReason;
+};
 
 export const scoreLocationBuffs = (buffs: LocationBuff[]): number => {
   return buffs.reduce(
-    (total, buff): number => total + (buff.value > 0 ? buff.value * WEIGHTS[buff.type] : 0),
-    0
+    (total, buff): number =>
+      total + (buff.value > 0 ? buff.value * WEIGHTS[buff.type] : 0),
+    0,
   );
 };
 
@@ -56,7 +62,8 @@ export const decideLocationMovement = (
     return { shouldMove: true, reason: CURRENT_LOCATION_NEAR_EXPIRY_VALUE };
   }
 
-  const shouldMove = scoreLocationBuffs(candidate) >= scoreLocationBuffs(current.buffs);
+  const shouldMove =
+    scoreLocationBuffs(candidate) >= scoreLocationBuffs(current.buffs);
   const reason = shouldMove ? 'candidate-score' : 'candidate-score-too-low';
   return { shouldMove, reason };
 };

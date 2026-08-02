@@ -11,7 +11,10 @@ import {
   type NewGoodsRow,
 } from '../schema.js';
 
-export type GoodsSnapshotItem = Pick<NewGoodsRow, 'internal_name' | 'quantity'> & {
+export type GoodsSnapshotItem = Pick<
+  NewGoodsRow,
+  'internal_name' | 'quantity'
+> & {
   price: number | null;
 };
 
@@ -24,21 +27,27 @@ type SaveGoodsSnapshotOptions = {
 export class GoodsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  async saveGoodsSnapshot({ ownedBy, observedAt, items }: SaveGoodsSnapshotOptions): Promise<void> {
+  async saveGoodsSnapshot({
+    ownedBy,
+    observedAt,
+    items,
+  }: SaveGoodsSnapshotOptions): Promise<void> {
     if (items.length === 0) {
       return;
     }
 
     const itemsByInternalName = new Map(
-      items.map((item): [string, GoodsSnapshotItem] => [item.internal_name, item]),
+      items.map((item): [string, GoodsSnapshotItem] => [
+        item.internal_name,
+        item,
+      ]),
     );
     const uniqueItems = [...itemsByInternalName.values()];
     const internalNames = uniqueItems.map((item): string => item.internal_name);
 
     this.db.transaction((tx): void => {
       for (const item of uniqueItems) {
-        tx
-          .insert(goods)
+        tx.insert(goods)
           .values({
             internal_name: item.internal_name,
             quantity: item.quantity,
@@ -57,8 +66,7 @@ export class GoodsRepository {
           .run();
       }
 
-      tx
-        .delete(goods)
+      tx.delete(goods)
         .where(
           and(
             eq(goods.owned_by, ownedBy),
@@ -82,25 +90,28 @@ export class GoodsRepository {
   }
 
   async findGoodsCatalog(): Promise<GoodsCatalogRow[]> {
-    return this.db
-      .select()
-      .from(goodsCatalog)
-      .orderBy(asc(goodsCatalog.id));
+    return this.db.select().from(goodsCatalog).orderBy(asc(goodsCatalog.id));
   }
 
-  async recordGoodsCatalogCandidates(candidates: NewGoodsCatalogCandidateRow[]): Promise<void> {
+  async recordGoodsCatalogCandidates(
+    candidates: NewGoodsCatalogCandidateRow[],
+  ): Promise<void> {
     if (candidates.length === 0) {
       return;
     }
 
     const uniqueCandidates = [
-      ...new Map(candidates.map((candidate): [string, NewGoodsCatalogCandidateRow] => [candidate.candidate_key, candidate])).values(),
+      ...new Map(
+        candidates.map((candidate): [string, NewGoodsCatalogCandidateRow] => [
+          candidate.candidate_key,
+          candidate,
+        ]),
+      ).values(),
     ];
 
     this.db.transaction((tx): void => {
       for (const candidate of uniqueCandidates) {
-        tx
-          .insert(goodsCatalogCandidates)
+        tx.insert(goodsCatalogCandidates)
           .values(candidate)
           .onConflictDoUpdate({
             target: goodsCatalogCandidates.candidate_key,

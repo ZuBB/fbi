@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
-import { extractMarketMeaning } from '../market-meaning.extractor.js';
 import type { GoodsCatalogEntry } from '../goods-catalog-resolver.js';
+import { extractMarketMeaning } from '../market-meaning.extractor.js';
 
 const SAMPLE_MARKET_MESSAGE =
   "Базар: 🍄Гриб x47 (540💰)📈 | 🌾Полин x35 (450💰)📈 | 🫐Ягоди x45 (360💰)📈 | 🔥Кремінь x87 (1050💰)📈 | 🪻Лаванда x28 (900💰)📈 | 🌼Ромашка x68 (300💰)📈 | 🧂Морська сіль x33 (2400💰)📈 | 🪷Лотос x14 (4500💰)📈 | 🐚Тропічна сіль x95 (180💰)📈 | 🪸Коралова ягода x53 (300💰)📈 | 🏵️Екзотичний мох x15 (900💰)📈 | 🫒Пальмова олія x25 (480💰)📈 | 🪱Черв'як x18 (180💰)📈 — !купити <назва>";
@@ -67,10 +67,9 @@ describe('extractMarketMeaning', () => {
       { internalName: 'big_fish', icon: '🐟', externalName: 'Велика риба' },
     ];
 
-    const meaning = extractMarketMeaning(
-      'Базар: 🐟Велика риба x2 (100💰)',
-      { goodsCatalog: catalog },
-    );
+    const meaning = extractMarketMeaning('Базар: 🐟Велика риба x2 (100💰)', {
+      goodsCatalog: catalog,
+    });
 
     expect(meaning?.state.items).toEqual([
       { internalName: 'big_fish', quantity: 2, price: 100 },

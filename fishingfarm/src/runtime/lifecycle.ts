@@ -1,4 +1,5 @@
 import { getLogger } from '@logtape/logtape';
+
 import {
   closeDatabase,
   createDatabase,
@@ -17,7 +18,6 @@ const SIGTERM_VALUE = 'SIGTERM';
 const SIGHUP_VALUE = 'SIGHUP';
 const SIGUSR2_VALUE = 'SIGUSR2';
 
-
 const logger = getLogger(['fishingfarm', 'system']);
 
 export type RuntimeService = { name: string; service: ServiceLifecycle };
@@ -30,7 +30,9 @@ export const prepareRuntimeDatabase = async (): Promise<AppDatabase> => {
   const pending = getPendingDatabaseMigrationNames(db);
   if (pending.length === 0) return db;
   closeDatabase(db);
-  throw new Error(`SQLite migrations are pending: ${pending.join(', ')}. Run bun run db:migrate first.`);
+  throw new Error(
+    `SQLite migrations are pending: ${pending.join(', ')}. Run bun run db:migrate first.`,
+  );
 };
 
 export const startRuntimeService = async (
@@ -47,20 +49,24 @@ export const startRuntimeService = async (
       await service.stop();
     } catch (cleanupError) {
       logger.error('Failed to clean up service', {
-        service: name, error: cleanupError,
+        service: name,
+        error: cleanupError,
       });
     }
     throw error;
   }
 };
 
-const stopRuntimeServices = async (services: RuntimeService[]): Promise<void> => {
+const stopRuntimeServices = async (
+  services: RuntimeService[],
+): Promise<void> => {
   for (const item of [...services].toReversed()) {
     try {
       await item.service.stop();
     } catch (error) {
       logger.error('Failed to stop service', {
-        service: item.name, error,
+        service: item.name,
+        error,
       });
     }
   }
@@ -97,7 +103,14 @@ export const registerRuntimeShutdown = (
     process.exit(0);
   };
 
-  for (const signal of [SIGINT_VALUE, SIGTERM_VALUE, SIGHUP_VALUE, SIGUSR2_VALUE] as const) {
-    process.once(signal, (): void => { void shutdown(signal); });
+  for (const signal of [
+    SIGINT_VALUE,
+    SIGTERM_VALUE,
+    SIGHUP_VALUE,
+    SIGUSR2_VALUE,
+  ] as const) {
+    process.once(signal, (): void => {
+      void shutdown(signal);
+    });
   }
 };

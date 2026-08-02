@@ -7,7 +7,6 @@ import {
 
 const REJECTED_VALUE = 'rejected';
 
-
 type RetryOptions = {
   jobIdSuffix: string;
   queue: FishingPoliceQueue;
@@ -19,11 +18,11 @@ type RetryOptions = {
 export const rejectAttemptAndEnqueueFishingPoliceRetry = async (
   options: RetryOptions,
 ): Promise<{ delayMs: number; jobId: string } | null> => {
-  if (!await options.rejectAttempt()) return null;
-  const rejectedAnswerCount = options.questionsRepository
-    .parseAnswers(options.question)
-    .filter((answer): boolean => answer.status === REJECTED_VALUE)
-    .length + 1;
+  if (!(await options.rejectAttempt())) return null;
+  const rejectedAnswerCount =
+    options.questionsRepository
+      .parseAnswers(options.question)
+      .filter((answer): boolean => answer.status === REJECTED_VALUE).length + 1;
   return enqueueFishingPoliceRetry({
     queue: options.queue,
     question: options.question,

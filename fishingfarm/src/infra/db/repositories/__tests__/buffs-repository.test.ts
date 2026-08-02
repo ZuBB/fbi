@@ -1,13 +1,23 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { BuffsRepository } from '../buffs-repository.js';
-import { closeInMemoryDatabase, createInMemoryDatabase } from '../../test-utils.js';
-import type { AppDatabase } from '../../client.js';
+
 import type { ParsedBuffEffect } from '../../../../shared/protocol/current-buffs.js';
+import type { AppDatabase } from '../../client.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../test-utils.js';
+import { BuffsRepository } from '../buffs-repository.js';
 
 const playerEffect = (source: string): ParsedBuffEffect => ({
-  source, sourceLabel: source, type: 'money', value: 10,
-  perStackValue: 10, stackCount: source.includes('rare-elixir') ? 2 : 1,
-  validTill: null, rawSegment: source, usableForCooldown: false,
+  source,
+  sourceLabel: source,
+  type: 'money',
+  value: 10,
+  perStackValue: 10,
+  stackCount: source.includes('rare-elixir') ? 2 : 1,
+  validTill: null,
+  rawSegment: source,
+  usableForCooldown: false,
 });
 
 describe('BuffsRepository', () => {
@@ -15,75 +25,149 @@ describe('BuffsRepository', () => {
     db = createInMemoryDatabase();
     db.$client.run('DELETE FROM buff_history');
     const repository = new BuffsRepository(db);
-    repository.confirmArrival('Deep water', [{ type: 'money', value: 25 }], '2026-07-12T10:00:00.000Z');
+    repository.confirmArrival(
+      'Deep water',
+      [{ type: 'money', value: 25 }],
+      '2026-07-12T10:00:00.000Z',
+    );
 
     repository.endLocation('2026-07-12T10:30:00.000Z');
 
-    expect(repository.findCurrent().every((row) => row.buff_value === 0)).toBe(true);
+    expect(repository.findCurrent().every((row) => row.buff_value === 0)).toBe(
+      true,
+    );
     expect(repository.getLocationState().kind).toBe('ended');
   });
   let db: AppDatabase | null = null;
-  afterEach(() => { if (db) closeInMemoryDatabase(db); db = null; });
+  afterEach(() => {
+    if (db) closeInMemoryDatabase(db);
+    db = null;
+  });
 
   test('keeps stable current row identities while arrivals replace values', () => {
     db = createInMemoryDatabase();
     db.$client.run('DELETE FROM buff_history');
     const repository = new BuffsRepository(db);
-    const before = repository.findCurrent().map((row) => [row.buff_source, row.buff_type]);
-    repository.confirmArrival('First', [{ type: 'money', value: 25 }], '2026-07-12T10:00:00.000Z');
-    repository.confirmArrival('Second', [{ type: 'rareness', value: 10 }], '2026-07-12T11:00:00.000Z');
+    const before = repository
+      .findCurrent()
+      .map((row) => [row.buff_source, row.buff_type]);
+    repository.confirmArrival(
+      'First',
+      [{ type: 'money', value: 25 }],
+      '2026-07-12T10:00:00.000Z',
+    );
+    repository.confirmArrival(
+      'Second',
+      [{ type: 'rareness', value: 10 }],
+      '2026-07-12T11:00:00.000Z',
+    );
     const after = repository.findCurrent();
-    expect(after.map((row) => [row.buff_source, row.buff_type])).toEqual(before);
+    expect(after.map((row) => [row.buff_source, row.buff_type])).toEqual(
+      before,
+    );
     expect(after.every((row) => row.buff_operation === 'percent')).toBe(true);
-    expect(Object.fromEntries(after.map((row) => [row.buff_type, row.buff_value]))).toEqual({
-      rareness: 10, cooldown: 0, money: 0,
+    expect(
+      Object.fromEntries(after.map((row) => [row.buff_type, row.buff_value])),
+    ).toEqual({
+      rareness: 10,
+      cooldown: 0,
+      money: 0,
     });
-    const oldRows = db.$client.query<{ ended_at: string | null }, []>(
-      `SELECT ended_at FROM buff_history WHERE spot_name = 'First'`,
-    ).all();
-    expect(oldRows.every((row) => row.ended_at === '2026-07-12T11:00:00.000Z')).toBe(true);
+    const oldRows = db.$client
+      .query<{ ended_at: string | null }, []>(
+        `SELECT ended_at FROM buff_history WHERE spot_name = 'First'`,
+      )
+      .all();
+    expect(
+      oldRows.every((row) => row.ended_at === '2026-07-12T11:00:00.000Z'),
+    ).toBe(true);
   });
 
   test('expires history and zeroes current values', () => {
     db = createInMemoryDatabase();
     db.$client.run('DELETE FROM buff_history');
     const repository = new BuffsRepository(db);
-    repository.confirmArrival('Old', [{ type: 'money', value: 25 }], '2026-07-12T10:00:00.000Z');
-    expect(repository.getLocationState(new Date('2026-07-12T12:00:00.000Z')).kind).toBe('expired');
-    expect(repository.findCurrent().every((row) => row.buff_value === 0)).toBe(true);
+    repository.confirmArrival(
+      'Old',
+      [{ type: 'money', value: 25 }],
+      '2026-07-12T10:00:00.000Z',
+    );
+    expect(
+      repository.getLocationState(new Date('2026-07-12T12:00:00.000Z')).kind,
+    ).toBe('expired');
+    expect(repository.findCurrent().every((row) => row.buff_value === 0)).toBe(
+      true,
+    );
   });
 
   test('restores current values from active history after restart-like drift', () => {
     db = createInMemoryDatabase();
     db.$client.run('DELETE FROM buff_history');
     const repository = new BuffsRepository(db);
-    repository.confirmArrival('Active', [{ type: 'cooldown', value: 15 }], '2026-07-12T10:00:00.000Z');
+    repository.confirmArrival(
+      'Active',
+      [{ type: 'cooldown', value: 15 }],
+      '2026-07-12T10:00:00.000Z',
+    );
     db.$client.run(`UPDATE current_buffs SET buff_value = 0`);
-    expect(repository.getLocationState(new Date('2026-07-12T11:00:00.000Z')).kind).toBe('active');
-    expect(repository.findCurrent().find((row) => row.buff_type === 'cooldown')?.buff_value).toBe(15);
+    expect(
+      repository.getLocationState(new Date('2026-07-12T11:00:00.000Z')).kind,
+    ).toBe('active');
+    expect(
+      repository.findCurrent().find((row) => row.buff_type === 'cooldown')
+        ?.buff_value,
+    ).toBe(15);
   });
 
   test('rolls back a projection replacement when an insert fails', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
-    repository.replacePlayerProjection([{
-      source: 'existing', sourceLabel: 'Existing', type: 'money', value: 10,
-      perStackValue: 10, stackCount: 1, validTill: null, rawSegment: 'existing',
-      usableForCooldown: false,
-    }]);
+    repository.replacePlayerProjection([
+      {
+        source: 'existing',
+        sourceLabel: 'Existing',
+        type: 'money',
+        value: 10,
+        perStackValue: 10,
+        stackCount: 1,
+        validTill: null,
+        rawSegment: 'existing',
+        usableForCooldown: false,
+      },
+    ]);
 
-    expect(() => repository.replacePlayerProjection([
-      { source: 'duplicate', sourceLabel: 'Duplicate', type: 'money', value: 20,
-        perStackValue: 20, stackCount: 1, validTill: null, rawSegment: 'first',
-        usableForCooldown: false },
-      { source: 'duplicate', sourceLabel: 'Duplicate', type: 'money', value: 30,
-        perStackValue: 30, stackCount: 1, validTill: null, rawSegment: 'second',
-        usableForCooldown: false },
-    ])).toThrow();
+    expect(() =>
+      repository.replacePlayerProjection([
+        {
+          source: 'duplicate',
+          sourceLabel: 'Duplicate',
+          type: 'money',
+          value: 20,
+          perStackValue: 20,
+          stackCount: 1,
+          validTill: null,
+          rawSegment: 'first',
+          usableForCooldown: false,
+        },
+        {
+          source: 'duplicate',
+          sourceLabel: 'Duplicate',
+          type: 'money',
+          value: 30,
+          perStackValue: 30,
+          stackCount: 1,
+          validTill: null,
+          rawSegment: 'second',
+          usableForCooldown: false,
+        },
+      ]),
+    ).toThrow();
 
-    expect(repository.findAllCurrent().filter(
-      (row): boolean => row.buff_source === 'existing',
-    )).toEqual([
+    expect(
+      repository
+        .findAllCurrent()
+        .filter((row): boolean => row.buff_source === 'existing'),
+    ).toEqual([
       expect.objectContaining({ buff_source: 'existing', buff_value: 10 }),
     ]);
   });
@@ -93,28 +177,50 @@ describe('BuffsRepository', () => {
     const repository = new BuffsRepository(db);
 
     repository.replacePlayerProjection([
-      playerEffect('consumable:rare-elixir'), playerEffect('rod'), playerEffect('prestige'),
-      playerEffect('tool:gathering'), playerEffect('tool:mine'),
+      playerEffect('consumable:rare-elixir'),
+      playerEffect('rod'),
+      playerEffect('prestige'),
+      playerEffect('tool:gathering'),
+      playerEffect('tool:mine'),
     ]);
 
-    expect(repository.findAllCurrent().map((row) => row.buff_source)).toEqual(expect.arrayContaining([
-      'equipment:rod', 'profile:prestige', 'tool:gathering', 'tool:mine',
-    ]));
-    expect(repository.findAllCurrent().some((row) => row.buff_source.startsWith('recipes:')))
-      .toBe(false);
-    expect(repository.findAllCurrent().some((row) => row.buff_source.startsWith('player-summary:')))
-      .toBe(false);
+    expect(repository.findAllCurrent().map((row) => row.buff_source)).toEqual(
+      expect.arrayContaining([
+        'equipment:rod',
+        'profile:prestige',
+        'tool:gathering',
+        'tool:mine',
+      ]),
+    );
+    expect(
+      repository
+        .findAllCurrent()
+        .some((row) => row.buff_source.startsWith('recipes:')),
+    ).toBe(false);
+    expect(
+      repository
+        .findAllCurrent()
+        .some((row) => row.buff_source.startsWith('player-summary:')),
+    ).toBe(false);
   });
 
   test('does not treat summary consumable durations as player projection data', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
-    const effects = [playerEffect('consumable:rare-elixir'), playerEffect('rod')];
+    const effects = [
+      playerEffect('consumable:rare-elixir'),
+      playerEffect('rod'),
+    ];
 
     repository.replacePlayerProjection(effects);
 
     expect(repository.findPlayerProjection()).toEqual([
-      { buff_source: 'equipment:rod', buff_type: 'money', buff_operation: 'percent', buff_value: 10 },
+      {
+        buff_source: 'equipment:rod',
+        buff_type: 'money',
+        buff_operation: 'percent',
+        buff_value: 10,
+      },
     ]);
   });
 
@@ -122,25 +228,41 @@ describe('BuffsRepository', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
     const oldStack = {
-      ...playerEffect('consumable:speed-potion'), type: 'cooldown' as const,
-      value: 15, perStackValue: 15, validTill: '2026-08-01T10:40:00.000Z',
+      ...playerEffect('consumable:speed-potion'),
+      type: 'cooldown' as const,
+      value: 15,
+      perStackValue: 15,
+      validTill: '2026-08-01T10:40:00.000Z',
     };
     const newStack = {
-      ...oldStack, validTill: '2026-08-01T15:00:00.000Z',
+      ...oldStack,
+      validTill: '2026-08-01T15:00:00.000Z',
     };
 
-    repository.replacePlayerProjection([{
-      ...oldStack, value: 45, stackCount: 3, validTill: '2026-08-01T15:00:00.000Z',
-    }], Date.parse('2026-08-01T10:00:00.000Z'));
+    repository.replacePlayerProjection(
+      [
+        {
+          ...oldStack,
+          value: 45,
+          stackCount: 3,
+          validTill: '2026-08-01T15:00:00.000Z',
+        },
+      ],
+      Date.parse('2026-08-01T10:00:00.000Z'),
+    );
     repository.replaceSourceProjection(
       'consumable:speed-potion',
       [oldStack, newStack, newStack],
       Date.parse('2026-08-01T10:41:00.000Z'),
     );
 
-    expect(repository.findAllCurrent().filter(
-      (row) => row.buff_source.startsWith('recipes:potion:speed-potion'),
-    )).toHaveLength(2);
+    expect(
+      repository
+        .findAllCurrent()
+        .filter((row) =>
+          row.buff_source.startsWith('recipes:potion:speed-potion'),
+        ),
+    ).toHaveLength(2);
   });
 
   test('stores both concrete amulet yield effects', () => {
@@ -148,13 +270,26 @@ describe('BuffsRepository', () => {
     const repository = new BuffsRepository(db);
 
     repository.replaceSourceProjection('equipment:amulet', [
-      { ...playerEffect('equipment:amulet'), type: 'gathering-yield', value: 15, perStackValue: 15 },
-      { ...playerEffect('equipment:amulet'), type: 'mining-yield', value: 15, perStackValue: 15 },
+      {
+        ...playerEffect('equipment:amulet'),
+        type: 'gathering-yield',
+        value: 15,
+        perStackValue: 15,
+      },
+      {
+        ...playerEffect('equipment:amulet'),
+        type: 'mining-yield',
+        value: 15,
+        perStackValue: 15,
+      },
     ]);
 
-    expect(repository.findCurrent('equipment:amulet').map((row) => ({
-      type: row.buff_type, value: row.buff_value,
-    }))).toEqual([
+    expect(
+      repository.findCurrent('equipment:amulet').map((row) => ({
+        type: row.buff_type,
+        value: row.buff_value,
+      })),
+    ).toEqual([
       { type: 'gathering-yield', value: 15 },
       { type: 'mining-yield', value: 15 },
     ]);

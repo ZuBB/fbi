@@ -1,4 +1,7 @@
-import type { ControlCommand, ControlEvent } from '../../shared/protocol/control.js';
+import type {
+  ControlCommand,
+  ControlEvent,
+} from '../../shared/protocol/control.js';
 
 const IDLE_VALUE = 'idle';
 const CHAT_COMMAND_VALUE = 'chat.command';
@@ -18,12 +21,12 @@ const BOT_RESUMED_VALUE = 'Bot resumed';
 const BOT_ACTION_VALUE = 'bot.action';
 const SET_INTENSITY_VALUE = 'set-intensity';
 const WARN_VALUE = 'warn';
-const IGNORED_SET_INTENSITY_ACTION_WITH_INVALID_PAYLOAD_VALUE = 'Ignored set-intensity action with invalid payload';
+const IGNORED_SET_INTENSITY_ACTION_WITH_INVALID_PAYLOAD_VALUE =
+  'Ignored set-intensity action with invalid payload';
 const BOT_STATE_VALUE = 'bot.state';
 const DEFAULT_ENGINE_INTENSITY = 50_000;
 const SCORE_MODULUS = 13;
 const SCORE_DECIMAL_PLACES = 2;
-
 
 export type ControlEngineSnapshot = {
   state: 'idle' | 'running' | 'paused' | 'stopped';
@@ -46,16 +49,36 @@ export class ControlEngine {
         return [];
       case BOT_START_VALUE:
         this.snapshot.state = RUNNING_VALUE;
-        return [{ type: BOT_LOG_VALUE, level: INFO_VALUE, message: BOT_STARTED_VALUE }];
+        return [
+          {
+            type: BOT_LOG_VALUE,
+            level: INFO_VALUE,
+            message: BOT_STARTED_VALUE,
+          },
+        ];
       case BOT_STOP_VALUE:
         this.snapshot.state = STOPPED_VALUE;
-        return [{ type: BOT_LOG_VALUE, level: INFO_VALUE, message: BOT_STOPPED_VALUE }];
+        return [
+          {
+            type: BOT_LOG_VALUE,
+            level: INFO_VALUE,
+            message: BOT_STOPPED_VALUE,
+          },
+        ];
       case BOT_PAUSE_VALUE:
         this.snapshot.state = PAUSED_VALUE;
-        return [{ type: BOT_LOG_VALUE, level: INFO_VALUE, message: BOT_PAUSED_VALUE }];
+        return [
+          { type: BOT_LOG_VALUE, level: INFO_VALUE, message: BOT_PAUSED_VALUE },
+        ];
       case BOT_RESUME_VALUE:
         this.snapshot.state = RUNNING_VALUE;
-        return [{ type: BOT_LOG_VALUE, level: INFO_VALUE, message: BOT_RESUMED_VALUE }];
+        return [
+          {
+            type: BOT_LOG_VALUE,
+            level: INFO_VALUE,
+            message: BOT_RESUMED_VALUE,
+          },
+        ];
       case BOT_ACTION_VALUE:
         // TODO: what is that?
         if (command.action === SET_INTENSITY_VALUE) {

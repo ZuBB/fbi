@@ -9,4 +9,3 @@ export const detectThisTitulusAlreadyGoneDetector: MessageTypeDetector = {
   },
   type: BotsMessageType.THIS_TITULUS_ALREADY_GONE,
 };
-

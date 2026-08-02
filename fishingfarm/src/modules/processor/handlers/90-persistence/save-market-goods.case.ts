@@ -4,7 +4,10 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MarketGoodsAvailabilityState } from '../08-meaning-extractors/market-meaning.extractor.js';
-import type { MessageHandler, MessageHandlerResult } from '../_handler.interface.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
 
 type CreateSaveMarketGoodsHandlerOptions = {
   goodsRepository: GoodsRepository;
@@ -34,8 +37,10 @@ export function createSaveMarketGoodsHandler({
       }
 
       if (!isMarketGoodsAvailabilityState(meaning.state)) {
-        logger?.warn('Skipped market goods snapshot with unexpected state shape', {
-        });
+        logger?.warn(
+          'Skipped market goods snapshot with unexpected state shape',
+          {},
+        );
         return data;
       }
 

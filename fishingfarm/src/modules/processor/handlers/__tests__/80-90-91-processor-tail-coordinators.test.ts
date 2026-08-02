@@ -53,7 +53,8 @@ describe('80/90/91 processor tail coordinators', () => {
         add: () => Promise.reject(failure),
       },
       scheduler: {
-        pause() {}, async resume() {},
+        pause() {},
+        async resume() {},
       } as unknown as MessageScheduler,
     });
 

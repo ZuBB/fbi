@@ -1,4 +1,5 @@
 import { getLogger } from '@logtape/logtape';
+
 import { bootstrapTwitchRuntime } from './runtime/twitch-runtime.js';
 import { initializeLogging, shutdownLogging } from './shared/index.js';
 

@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { FishingPoliceQuestionsRepository } from '../../../../infra/db/index.js';
+import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
-import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { createCloseFishingPoliceQuestionHandler } from '../80-fishing-police/close-question.case.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
@@ -75,7 +75,9 @@ describe('80 fishing police: close question', () => {
     });
 
     await handler.handle(createEnvelope(BotsMessageType.FISHING_POLICE));
-    await handler.handle(createEnvelope(BotsMessageType.POLICE_CHECK_PASSED, ''));
+    await handler.handle(
+      createEnvelope(BotsMessageType.POLICE_CHECK_PASSED, ''),
+    );
 
     expect(calls).toEqual([]);
   });
@@ -84,20 +86,27 @@ describe('80 fishing police: close question', () => {
     const calls: unknown[] = [];
     const handler = createCloseFishingPoliceQuestionHandler({
       scheduler: {
-        async resume(reason: string) { calls.push({ resume: reason }); },
+        async resume(reason: string) {
+          calls.push({ resume: reason });
+        },
       } as unknown as MessageScheduler,
       fishingPoliceQuestionsRepository: {
-        async markLatestPendingQuestionFailedForAddressee(addressee: string, closedAt: string) {
+        async markLatestPendingQuestionFailedForAddressee(
+          addressee: string,
+          closedAt: string,
+        ) {
           calls.push({ addressee, closedAt });
           return null;
         },
       } as unknown as FishingPoliceQuestionsRepository,
     });
 
-    await handler.handle(createEnvelope(
-      BotsMessageType.POLICE_CHECK_MISSED,
-      `@${runtimeConfig.chatter.senderUsername}`,
-    ));
+    await handler.handle(
+      createEnvelope(
+        BotsMessageType.POLICE_CHECK_MISSED,
+        `@${runtimeConfig.chatter.senderUsername}`,
+      ),
+    );
 
     expect(calls).toEqual([
       {

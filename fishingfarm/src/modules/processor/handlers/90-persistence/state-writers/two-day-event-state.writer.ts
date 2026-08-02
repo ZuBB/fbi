@@ -1,4 +1,7 @@
-import { TWO_DAY_EVENT_STATE, type TwoDayEventState } from '../../../../../shared/protocol/current-buffs.js';
+import {
+  TWO_DAY_EVENT_STATE,
+  type TwoDayEventState,
+} from '../../../../../shared/protocol/current-buffs.js';
 import type { StateWriter } from './_state-writer.interface.js';
 
 export const twoDayEventStateWriter: StateWriter = {

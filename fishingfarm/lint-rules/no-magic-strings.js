@@ -33,7 +33,10 @@ const isModuleSpecifier = (node, ancestors) => {
 
 const isDirective = (node, ancestors) => {
   const parent = parentOf(node, ancestors);
-  return parent?.type === 'ExpressionStatement' && typeof parent.directive === 'string';
+  return (
+    parent?.type === 'ExpressionStatement' &&
+    typeof parent.directive === 'string'
+  );
 };
 
 const isTypeLiteral = (node, ancestors) =>
@@ -112,7 +115,8 @@ const rule = {
   meta: {
     type: 'suggestion',
     docs: {
-      description: 'Require semantic runtime string literals to use named constants.',
+      description:
+        'Require semantic runtime string literals to use named constants.',
     },
     messages: {
       magicString: 'No magic string: {{value}}. Use a named constant instead.',

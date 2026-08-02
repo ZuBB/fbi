@@ -17,10 +17,14 @@ describe('detectPoliceCheckWaitingDetector', () => {
   });
 
   test('ignores other warning messages', () => {
-    expect(detectPoliceCheckWaitingDetector.check('престиж підвищено', '⚠️')).toBe(false);
-    expect(detectPoliceCheckWaitingDetector.check(
-      'інспектор чекає відповіді! Залишилось ~2 хв! 🚔',
-      null,
-    )).toBe(false);
+    expect(
+      detectPoliceCheckWaitingDetector.check('престиж підвищено', '⚠️'),
+    ).toBe(false);
+    expect(
+      detectPoliceCheckWaitingDetector.check(
+        'інспектор чекає відповіді! Залишилось ~2 хв! 🚔',
+        null,
+      ),
+    ).toBe(false);
   });
 });

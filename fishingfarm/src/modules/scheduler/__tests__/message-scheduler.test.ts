@@ -1,12 +1,18 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createDrizzleDatabase, type AppDatabase } from '../../../infra/db/client.js';
+import {
+  createDrizzleDatabase,
+  type AppDatabase,
+} from '../../../infra/db/client.js';
 import { runDatabaseMigrations } from '../../../infra/db/migrate.js';
-import { closeInMemoryDatabase, createInMemoryDatabase } from '../../../infra/db/test-utils.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../../infra/db/test-utils.js';
 import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../message-scheduler.js';
 
@@ -71,7 +77,10 @@ describe('MessageScheduler', () => {
       'timed',
       { schedule: { type: 'once', at: scheduledAt } },
       ({ occurrenceId }) => {
-        scheduler.urgent.appendMessage({ message: 'timed', originOccurrenceId: occurrenceId });
+        scheduler.urgent.appendMessage({
+          message: 'timed',
+          originOccurrenceId: occurrenceId,
+        });
       },
     );
     scheduler.urgent.appendMessage('urgent');
@@ -90,8 +99,9 @@ describe('MessageScheduler', () => {
     scheduler.timed.scheduleMessageAfterSeconds('later', 3, () => {});
 
     expect(scheduler.timed.list()[0]?.nextAt).toEqual(new Date(nowMs + 3_000));
-    expect(() => scheduler.timed.scheduleMessageAfterSeconds('bad', 1.5, () => {}))
-      .toThrow('non-negative integer');
+    expect(() =>
+      scheduler.timed.scheduleMessageAfterSeconds('bad', 1.5, () => {}),
+    ).toThrow('non-negative integer');
   });
 
   test('rejects consecutive duplicate text sent less than 30 seconds ago', async () => {
@@ -123,7 +133,10 @@ describe('MessageScheduler', () => {
   test('cancels a series and derived pending messages by occurrence id', async () => {
     const occurrence = scheduler.timed.scheduleMessage(
       'series',
-      { id: 'series-1', schedule: { type: 'series', everySeconds: 1, startAt: new Date(nowMs) } },
+      {
+        id: 'series-1',
+        schedule: { type: 'series', everySeconds: 1, startAt: new Date(nowMs) },
+      },
       () => {},
     );
     scheduler.urgent.appendMessage({
@@ -132,33 +145,42 @@ describe('MessageScheduler', () => {
       originSeriesId: 'series-1',
     });
 
-    expect(scheduler.timed.cancelSeriesByOccurrenceId(occurrence.occurrenceId)).toBe('removed');
+    expect(
+      scheduler.timed.cancelSeriesByOccurrenceId(occurrence.occurrenceId),
+    ).toBe('removed');
     expect(scheduler.timed.list()).toHaveLength(0);
     expect(scheduler.urgent.list()).toHaveLength(0);
-    expect(() => scheduler.timed.scheduleMessage(
-      'again',
-      { id: 'series-1', schedule: { type: 'series', everySeconds: 1 } },
-      () => {},
-    )).toThrow('permanently cancelled');
+    expect(() =>
+      scheduler.timed.scheduleMessage(
+        'again',
+        { id: 'series-1', schedule: { type: 'series', everySeconds: 1 } },
+        () => {},
+      ),
+    ).toThrow('permanently cancelled');
   });
 
   test('allows explicitly renewable schedules to reuse a cancelled id', () => {
     scheduler.timed.scheduleMessage(
       'renewable',
-      { id: 'renewable-1', schedule: { type: 'once', at: new Date(nowMs - 1_000) } },
+      {
+        id: 'renewable-1',
+        schedule: { type: 'once', at: new Date(nowMs - 1_000) },
+      },
       () => {},
     );
     expect(scheduler.timed.remove('renewable-1')).toBe('removed');
 
-    expect(scheduler.timed.scheduleMessage(
-      'renewed',
-      {
-        id: 'renewable-1',
-        reviveCancelled: true,
-        schedule: { type: 'once', at: new Date(nowMs + 1_000) },
-      },
-      () => {},
-    )).toMatchObject({
+    expect(
+      scheduler.timed.scheduleMessage(
+        'renewed',
+        {
+          id: 'renewable-1',
+          reviveCancelled: true,
+          schedule: { type: 'once', at: new Date(nowMs + 1_000) },
+        },
+        () => {},
+      ),
+    ).toMatchObject({
       id: 'renewable-1',
       message: expect.objectContaining({ message: 'renewed' }),
       nextAt: new Date(nowMs + 1_000),
@@ -241,15 +263,24 @@ describe('MessageScheduler', () => {
     const claimed = await scheduler.claimNext();
     scheduler.markFailed(claimed!, 'temporary');
 
-    const normalCount = db.$client.query<{ count: number }, []>(
-      "SELECT count(*) AS count FROM outgoing_commands WHERE lane <> 'emergency'",
-    ).get()!.count;
-    const emergency = db.$client.query<{
-      attempt_count: number; next_attempt_at: string | null; status: string;
-    }, []>(`
+    const normalCount = db.$client
+      .query<{ count: number }, []>(
+        "SELECT count(*) AS count FROM outgoing_commands WHERE lane <> 'emergency'",
+      )
+      .get()!.count;
+    const emergency = db.$client
+      .query<
+        {
+          attempt_count: number;
+          next_attempt_at: string | null;
+          status: string;
+        },
+        []
+      >(`
       SELECT attempt_count, next_attempt_at, status
       FROM outgoing_commands WHERE lane = 'emergency'
-    `).get();
+    `)
+      .get();
 
     expect(id).toStartWith('out:');
     expect(normalCount).toBe(0);
@@ -279,7 +310,10 @@ describe('MessageScheduler', () => {
 
     const inspection = scheduler.inspect();
 
-    expect(inspection.nextCandidate).toMatchObject({ id, backend: 'emergency' });
+    expect(inspection.nextCandidate).toMatchObject({
+      id,
+      backend: 'emergency',
+    });
     expect(inspection.emergency[0]?.blockedBy).toEqual([]);
     expect(inspection.paused).toMatchObject([{ reason: 'fishing-police' }]);
   });
@@ -299,10 +333,12 @@ describe('MessageScheduler', () => {
     );
 
     scheduler.materializeDueActions();
-    const count = db.$client.query<{ count: number }, []>(`
+    const count = db.$client
+      .query<{ count: number }, []>(`
       SELECT count(*) AS count FROM outgoing_commands
       WHERE lane = 'timed' AND origin_series_id = 'missed-series'
-    `).get()!.count;
+    `)
+      .get()!.count;
 
     expect(count).toBe(16);
   });
@@ -312,7 +348,11 @@ describe('MessageScheduler', () => {
       'series',
       {
         id: 'paused-series',
-        schedule: { type: 'series', everySeconds: 60, startAt: new Date(nowMs + 60_000) },
+        schedule: {
+          type: 'series',
+          everySeconds: 60,
+          startAt: new Date(nowMs + 60_000),
+        },
       },
       () => {},
     );
@@ -322,20 +362,26 @@ describe('MessageScheduler', () => {
 
     await scheduler.resume('maintenance');
 
-    const count = db.$client.query<{ count: number }, []>(`
+    const count = db.$client
+      .query<{ count: number }, []>(`
       SELECT count(*) AS count FROM outgoing_commands
       WHERE lane = 'timed' AND origin_series_id = 'paused-series'
-    `).get()!.count;
+    `)
+      .get()!.count;
     expect(count).toBe(3);
   });
 
   test('validates ordinal priorities and series seconds', () => {
-    expect(() => scheduler.ordinal.appendMessage('bad', 10 as never)).toThrow('0 through 9');
-    expect(() => scheduler.timed.scheduleMessage(
-      'bad series',
-      { id: 'bad-series', schedule: { type: 'series', everySeconds: 0 } },
-      () => {},
-    )).toThrow('at least 1');
+    expect(() => scheduler.ordinal.appendMessage('bad', 10 as never)).toThrow(
+      '0 through 9',
+    );
+    expect(() =>
+      scheduler.timed.scheduleMessage(
+        'bad series',
+        { id: 'bad-series', schedule: { type: 'series', everySeconds: 0 } },
+        () => {},
+      ),
+    ).toThrow('at least 1');
   });
 
   test('inspect returns normalized read-only backend state and next candidate', () => {
@@ -349,7 +395,10 @@ describe('MessageScheduler', () => {
 
     const inspection = scheduler.inspect();
 
-    expect(inspection.nextCandidate).toMatchObject({ id: urgentId, backend: 'urgent' });
+    expect(inspection.nextCandidate).toMatchObject({
+      id: urgentId,
+      backend: 'urgent',
+    });
     expect(inspection.urgent[0]).toMatchObject({ id: urgentId, blockedBy: [] });
     expect(inspection.ordinal[0]).toMatchObject({
       id: ordinalId,
@@ -399,7 +448,10 @@ describe('MessageScheduler', () => {
   test('records timed uncertain delivery and advances its occurrence', async () => {
     scheduler.timed.scheduleMessage(
       'timed uncertain',
-      { id: 'timed-uncertain', schedule: { type: 'once', at: new Date(nowMs) } },
+      {
+        id: 'timed-uncertain',
+        schedule: { type: 'once', at: new Date(nowMs) },
+      },
       () => {},
     );
     scheduler.materializeDueActions();
@@ -407,11 +459,16 @@ describe('MessageScheduler', () => {
     scheduler.markDeliveryUnknown(claimed!, 'acknowledgement lost');
 
     expect(await scheduler.claimNext()).toBeNull();
-    const row = db.$client.query<{ status: string; last_error: string }, []>(`
+    const row = db.$client
+      .query<{ status: string; last_error: string }, []>(`
       SELECT status, last_error FROM outgoing_commands
       WHERE status = 'delivery_unknown' LIMIT 1
-    `).get();
-    expect(row).toEqual({ status: 'delivery_unknown', last_error: 'acknowledgement lost' });
+    `)
+      .get();
+    expect(row).toEqual({
+      status: 'delivery_unknown',
+      last_error: 'acknowledgement lost',
+    });
   });
 
   test('idempotently returns an existing command for the same occurrence', () => {
@@ -430,15 +487,22 @@ describe('MessageScheduler', () => {
   test('allows only one claim across separate SQLite connections', async () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'scheduler-claim-'));
     const filename = path.join(directory, 'scheduler.sqlite');
-    const first = createDrizzleDatabase(new Database(filename, { create: true, strict: true }));
+    const first = createDrizzleDatabase(
+      new Database(filename, { create: true, strict: true }),
+    );
     runDatabaseMigrations(first);
-    const second = createDrizzleDatabase(new Database(filename, { create: true, strict: true }));
+    const second = createDrizzleDatabase(
+      new Database(filename, { create: true, strict: true }),
+    );
     try {
       const producer = new MessageScheduler(first, logger, () => nowMs);
       const competing = new MessageScheduler(second, logger, () => nowMs);
       producer.urgent.appendMessage('only once');
 
-      const claims = await Promise.all([producer.claimNext(), competing.claimNext()]);
+      const claims = await Promise.all([
+        producer.claimNext(),
+        competing.claimNext(),
+      ]);
 
       expect(claims.filter(Boolean)).toHaveLength(1);
     } finally {
@@ -450,7 +514,9 @@ describe('MessageScheduler', () => {
 
   test('processes sent outcomes once after a Twitch acknowledgement', async () => {
     const delivered: string[] = [];
-    scheduler.onSent((message): void => { delivered.push(message.message); });
+    scheduler.onSent((message): void => {
+      delivered.push(message.message);
+    });
     scheduler.urgent.appendMessage('confirmed');
     const claimed = await scheduler.claimNext();
     scheduler.markSent(claimed!);

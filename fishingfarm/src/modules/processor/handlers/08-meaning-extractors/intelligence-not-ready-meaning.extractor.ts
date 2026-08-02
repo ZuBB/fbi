@@ -1,8 +1,12 @@
-import { MILLISECONDS_PER_SECOND, SECONDS_PER_MINUTE } from '../../../../shared/constants/time.js';
-import type { StateMeaning } from '../../../../shared/protocol/chat.js';
+import {
+  MILLISECONDS_PER_SECOND,
+  SECONDS_PER_MINUTE,
+} from '../../../../shared/constants/time.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type { StateMeaning } from '../../../../shared/protocol/chat.js';
 
-const DURATION_PATTERN = /зачекай\s*(?:(\d+)хв)?\s*(?:(\d+)с)?\s*перед наступною розвідкою/iu;
+const DURATION_PATTERN =
+  /зачекай\s*(?:(\d+)хв)?\s*(?:(\d+)с)?\s*перед наступною розвідкою/iu;
 
 export const extractIntelligenceNotReadyMeaning = (
   message: string,

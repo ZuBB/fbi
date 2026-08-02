@@ -1,8 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { BuffsRepository, StatesRepository } from '../../../infra/db/index.js';
+import type {
+  BuffsRepository,
+  StatesRepository,
+} from '../../../infra/db/index.js';
 import type { StatesTable } from '../../../infra/db/schema.js';
-import { SocialCommands, commands as socialCommands } from '../../../shared/protocol/commands/social.js';
+import {
+  SocialCommands,
+  commands as socialCommands,
+} from '../../../shared/protocol/commands/social.js';
 import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 import { syncLocationMovementDecision } from '../location-movement-decision.js';

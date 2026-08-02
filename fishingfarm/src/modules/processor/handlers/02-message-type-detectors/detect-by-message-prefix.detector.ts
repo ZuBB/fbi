@@ -11,8 +11,8 @@ export const detectByMessagePrefixDetector: MessageTypeDetector = {
     });
   },
   type: (message: string, _messageType: string | null): BotsMessageType => {
-    const matchedMarker = MESSAGE_TYPE_MARKERS.find(
-      (candidate) => message.startsWith(candidate),
+    const matchedMarker = MESSAGE_TYPE_MARKERS.find((candidate) =>
+      message.startsWith(candidate),
     )! as keyof typeof MESSAGE_TYPE_BY_MARKER;
 
     return MESSAGE_TYPE_BY_MARKER[matchedMarker];

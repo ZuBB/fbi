@@ -6,7 +6,6 @@ const SKIPPED_VALUE = 'skipped';
 const FAILED_VALUE = 'failed';
 const DEFAULT_QUERY_LIMIT = 100;
 
-
 import type { AppDatabase } from '../client.js';
 import type {
   NewOutgoingMessageRow,
@@ -30,7 +29,34 @@ export class OutgoingMessagesRepository {
     return result[0].id;
   }
 
-  async findOutgoingMessageById(id: number): Promise<{ id: number; channel: string; message: string; skip_command_sending: number; backend: "urgent" | "ordinal"; priority: number; queue_position: number; origin_occurrence_id: string | null; origin_series_id: string | null; status: "pending" | "sending" | "sent" | "failed" | "delivery_unknown" | "skipped" | "rejected" | "cancelled"; attempt_count: number; last_error: string | null; rejection_reason: string | null; next_attempt_at: string | null; last_attempt_at: string | null; created_at: string; updated_at: string; sent_at: string | null; }> {
+  async findOutgoingMessageById(id: number): Promise<{
+    id: number;
+    channel: string;
+    message: string;
+    skip_command_sending: number;
+    backend: 'urgent' | 'ordinal';
+    priority: number;
+    queue_position: number;
+    origin_occurrence_id: string | null;
+    origin_series_id: string | null;
+    status:
+      | 'pending'
+      | 'sending'
+      | 'sent'
+      | 'failed'
+      | 'delivery_unknown'
+      | 'skipped'
+      | 'rejected'
+      | 'cancelled';
+    attempt_count: number;
+    last_error: string | null;
+    rejection_reason: string | null;
+    next_attempt_at: string | null;
+    last_attempt_at: string | null;
+    created_at: string;
+    updated_at: string;
+    sent_at: string | null;
+  }> {
     const [row] = await this.db
       .select()
       .from(outgoingMessages)
@@ -85,7 +111,39 @@ export class OutgoingMessagesRepository {
       .where(eq(outgoingMessages.id, id));
   }
 
-  async findMessagesByStatus(status: OutgoingMessageStatus, limit = DEFAULT_QUERY_LIMIT): Promise<{ id: number; channel: string; message: string; skip_command_sending: number; backend: "urgent" | "ordinal"; priority: number; queue_position: number; origin_occurrence_id: string | null; origin_series_id: string | null; status: "pending" | "sending" | "sent" | "failed" | "delivery_unknown" | "skipped" | "rejected" | "cancelled"; attempt_count: number; last_error: string | null; rejection_reason: string | null; next_attempt_at: string | null; last_attempt_at: string | null; created_at: string; updated_at: string; sent_at: string | null; }[]> {
+  async findMessagesByStatus(
+    status: OutgoingMessageStatus,
+    limit = DEFAULT_QUERY_LIMIT,
+  ): Promise<
+    {
+      id: number;
+      channel: string;
+      message: string;
+      skip_command_sending: number;
+      backend: 'urgent' | 'ordinal';
+      priority: number;
+      queue_position: number;
+      origin_occurrence_id: string | null;
+      origin_series_id: string | null;
+      status:
+        | 'pending'
+        | 'sending'
+        | 'sent'
+        | 'failed'
+        | 'delivery_unknown'
+        | 'skipped'
+        | 'rejected'
+        | 'cancelled';
+      attempt_count: number;
+      last_error: string | null;
+      rejection_reason: string | null;
+      next_attempt_at: string | null;
+      last_attempt_at: string | null;
+      created_at: string;
+      updated_at: string;
+      sent_at: string | null;
+    }[]
+  > {
     return this.db
       .select()
       .from(outgoingMessages)

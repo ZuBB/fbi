@@ -19,7 +19,7 @@ export const detectSeaMonsterAppearanceDetector: MessageTypeDetector = {
       message.includes(ATTACK_TOKEN) &&
       message.includes(HP_TOKEN) &&
       message.includes(ATTACK_COMMAND_TOKEN)
-    )
+    );
   },
-  type: BotsMessageType.SEA_MONSTER
+  type: BotsMessageType.SEA_MONSTER,
 };
