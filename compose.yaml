@@ -1,52 +1,30 @@
 name: fbi
 
+x-fishingfarm-environment: &fishingfarm-environment
+  APP_ENV: development
+  CONTROL_WS_PORT: 8082
+  QUEUE_PREFIX: fbi.local
+  SKIP_COMMAND_SENDING_COMMANDS: ""
+  SQLITE_FILE_PATH: /app/app-state/local/data/fishingfarm.sqlite
+  LOG_DIR: /app/app-state/local/logs
+
 x-fishingfarm-service: &fishingfarm-service
-  build:
-    context: ./fishingfarm
   image: fbi-fishingfarm:local
   env_file:
     - path: ./fishingfarm/.env.development.local
       required: false
-  environment:
-    APP_ENV: development
-    RUNNING_IN_DOCKER: "true"
-    APP_HOST: 0.0.0.0
-    REDIS_HOST: redis
-    REDIS_PORT: 6379
-    QUEUE_PREFIX: fbi.local
-    SKIP_COMMAND_SENDING_COMMANDS: ""
-    SQLITE_FILE_PATH: /app/app-state/local/data/fishingfarm.sqlite
-    LOG_DIR: /app/app-state/local/logs
+  environment: *fishingfarm-environment
   volumes:
     - ./fishingfarm/app-state/local:/app/app-state/local
-  depends_on:
-    redis:
-      condition: service_started
 
 services:
-  redis:
-    image: redis:7-alpine
-
   migrate:
     <<: *fishingfarm-service
-    command: ["bun", "run", "dist/infra/db/migrate-cli.js"]
 
   twitch:
     <<: *fishingfarm-service
-    command: ["bun", "run", "start:twitch"]
-    depends_on:
-      redis:
-        condition: service_started
-      migrate:
-        condition: service_completed_successfully
 
   bot:
     <<: *fishingfarm-service
-    command: ["bun", "run", "start:bot"]
     ports:
       - "8082:8082"
-    depends_on:
-      redis:
-        condition: service_started
-      migrate:
-        condition: service_completed_successfully
