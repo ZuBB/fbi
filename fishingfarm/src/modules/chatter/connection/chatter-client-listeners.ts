@@ -1,4 +1,22 @@
 import { AuthenticationError, type Channel } from '@tmi.js/chat';
+import type { Logger } from '../../../shared/index.js';
+import { toChatterConnectionState } from '../decisions/connection-state.decision.js';
+import type { MessageEvent, TmiClient } from '../chatter-types.js';
+import type { ChatterConnectionController } from './chatter-connection-controller.js';
+import { getSocketErrorMetadata } from './connection-diagnostics.js';
+
+type Disposer = () => void;
+type Handlers = {
+  connection: ChatterConnectionController;
+  expectedChannelLogin: string;
+  logger: Logger;
+  connectionLogger: Logger;
+  handleMessage(client: TmiClient, event: MessageEvent): Promise<void>;
+  recover(reason: string, replaceImmediately?: boolean): Promise<void>;
+  armWatchdog(reason: string): void;
+  markRecoveryReady(): void;
+  wakeSender(): void;
+};
 
 const MESSAGE_VALUE = 'message';
 const CONNECT_VALUE = 'connect';
@@ -15,32 +33,15 @@ const READY_VALUE = 'ready';
 const ERROR_VALUE = 'error';
 const PONG_VALUE = 'pong';
 
-
-import type { Logger } from '../../../shared/index.js';
-import { toChatterConnectionState } from '../decisions/connection-state.decision.js';
-import type { MessageEvent, TmiClient } from '../chatter-types.js';
-import type { ChatterConnectionController } from './chatter-connection-controller.js';
-import { getSocketErrorMetadata } from './connection-diagnostics.js';
-
-type Handlers = {
-  connection: ChatterConnectionController;
-  expectedChannelLogin: string;
-  logger: Logger;
-  connectionLogger: Logger;
-  handleMessage(client: TmiClient, event: MessageEvent): Promise<void>;
-  recover(reason: string, replaceImmediately?: boolean): Promise<void>;
-  armWatchdog(reason: string): void;
-  markRecoveryReady(): void;
-  wakeSender(): void;
-};
-
-type Disposer = () => void;
 const getErrorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 const registerMessage = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (event: MessageEvent): void => {
-    if (handlers.connection.isActive(client)) void handlers.handleMessage(client, event);
+    if (handlers.connection.isActive(client)) {
+      void handlers.handleMessage(client, event);
+    }
   };
+
   client.on(MESSAGE_VALUE, listener);
   return (): void => { client.off(MESSAGE_VALUE, listener); };
 };
@@ -133,27 +134,37 @@ const registerReconnecting = (client: TmiClient, handlers: Handlers): Disposer =
 const registerSocketError = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (event: Event): void => {
     if (!handlers.connection.isActive(client)) return;
-    handlers.connectionLogger.error('Twitch IRC socket error', {
-      ...getSocketErrorMetadata(event), generation: client.connectionStatus.generation,
-      state: client.connectionStatus.state,
-    });
+    const generation = client.connectionStatus.generation;
+    const state = client.connectionStatus.state;
+    const metadata = { ...getSocketErrorMetadata(event), generation, state };
+
+    handlers.connectionLogger.error('Twitch IRC socket error', metadata);
   };
+
   client.on(SOCKET_ERROR_VALUE, listener);
+
   return (): void => { client.off(SOCKET_ERROR_VALUE, listener); };
 };
 
 const registerError = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (error: Error): void => {
     if (!handlers.connection.isActive(client)) return;
+
     handlers.connectionLogger.error('Twitch IRC client error', {
-      name: error.name, message: getErrorMessage(error), generation: client.connectionStatus.generation,
+      name: error.name, message: getErrorMessage(error),
+      generation: client.connectionStatus.generation,
       state: client.connectionStatus.state, error,
     });
-    if (!(error instanceof AuthenticationError) && handlers.connection.getSnapshot().state === READY_VALUE) return;
-    const replace = error instanceof AuthenticationError
-      && !(error as AuthenticationError).transient;
+
+    const case1 = error instanceof AuthenticationError;
+    const case2 = handlers.connection.getSnapshot().state === READY_VALUE;
+
+    if (!case1 && case2) return;
+
+    const replace = case1 && !(error as AuthenticationError).transient;
     void handlers.recover(getErrorMessage(error), replace);
   };
+
   client.on(ERROR_VALUE, listener);
   return (): void => { client.off(ERROR_VALUE, listener); };
 };

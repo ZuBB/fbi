@@ -2,14 +2,17 @@ import { describe, expect, test } from 'bun:test';
 import { calculateDynamicFishingCooldownMs } from '../fishing-cooldown.js';
 
 describe('dynamic fishing cooldown', () => {
-  test('multiplies each source and each consumable stack before rounding up', () => {
-    const values = [26, 8, 30, 4, 15, 15, 15, 30];
+  test('adds reductions from each source and each consumable stack before rounding up', () => {
+    const values = [17, 21, 4, 15, 15, 15, 30];
     const buffs = values.map((buff_value, index) => ({
       buff_source: `source-${index}`, buff_type: 'cooldown',
       buff_operation: 'percent' as const, buff_value,
     }));
     expect(calculateDynamicFishingCooldownMs({ baseCooldownMs: 300_000, buffs })).toBe(60_000);
-    expect(calculateDynamicFishingCooldownMs({ baseCooldownMs: 300_000, buffs: buffs.slice(0, -1) })).toBe(85_000);
+    expect(calculateDynamicFishingCooldownMs({ baseCooldownMs: 300_000, buffs: [
+      { ...buffs[0]!, buff_value: 10 },
+      { ...buffs[1]!, buff_value: 15 },
+    ] })).toBe(225_000);
   });
 
   test('falls back to the base cooldown without a snapshot', () => {

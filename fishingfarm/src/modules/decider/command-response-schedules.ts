@@ -117,12 +117,12 @@ const getScheduleKey = (
   return cooldownMs === SPECIAL_RESPONSE_COOLDOWN_MS ? responseKey : `${responseKey}:${cooldownMs}`;
 };
 
-const getNextRunAtMs = async (
+const getNextRunAtMs = (
   rule: CommandResponseScheduleRule,
   response: CommandResponseState | null,
   nowMs: number,
   cooldownMs: number,
-): Promise<number | null> => {
+): number | null => {
   const offsetMs = rule.firstRunOffsetMs ?? 0;
   if (response?.nextAllowedAt) {
     const nextAllowedAtMs = Date.parse(response.nextAllowedAt);
@@ -148,9 +148,10 @@ const getNextRunAtMs = async (
 const hasDurableScheduleWork = (
   scheduler: MessageScheduler,
   scheduleId: string,
-): boolean => scheduler.inspect().timed.some(
-  (entry): boolean => entry.originSeriesId === scheduleId,
-);
+): boolean => scheduler.hasOutstandingSeriesWork(scheduleId) ||
+  scheduler.inspect().timed.some(
+    (entry): boolean => entry.originSeriesId === scheduleId,
+  );
 
 type SchedulePlan =
   | { type: 'unchanged' }
@@ -163,14 +164,14 @@ type SchedulePlan =
     runAtMs: number;
   };
 
-const planCommandResponseSchedule = async (options: {
+const planCommandResponseSchedule = (options: {
   findCurrentBuffs: () => CurrentBuffRow[];
   memory: CommandResponseScheduleMemory;
   nowMs: number;
   rule: CommandResponseScheduleRule;
   scheduler: MessageScheduler;
   states: StatesTable[];
-}): Promise<SchedulePlan> => {
+}): SchedulePlan => {
   const response = findCommandResponseState(options.states, options.rule.command.id);
   const buffs = options.rule.command.id === FishingCommands.FISHING
     ? options.findCurrentBuffs()
@@ -198,7 +199,7 @@ const planCommandResponseSchedule = async (options: {
       runAtMs: Math.max(issuedAtMs + cooldownMs, options.nowMs + SCHEDULE_SOON_MS),
     };
   }
-  const nextRunAtMs = await getNextRunAtMs(
+  const nextRunAtMs = getNextRunAtMs(
     options.rule, response, options.nowMs, cooldownMs,
   );
   if (nextRunAtMs === null) {
@@ -303,7 +304,7 @@ export const syncMessageSchedulerCommandResponses = async ({
 }: SyncMessageSchedulerCommandResponsesOptions): Promise<void> => {
   const options = { findCurrentBuffs, logger, memory, nowMs, scheduler, states };
   for (const rule of rules) {
-    const plan = await planCommandResponseSchedule({
+    const plan = planCommandResponseSchedule({
       findCurrentBuffs, memory, nowMs, rule, scheduler, states,
     });
     await applySchedulePlan(plan, options);

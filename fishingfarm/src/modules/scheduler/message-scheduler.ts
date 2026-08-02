@@ -29,6 +29,7 @@ const COMPLETED_VALUE = 'completed';
 const ACTIVE_VALUE = 'active';
 const NORMAL_PAUSE_SCOPE = 'normal';
 const ALL_PAUSE_SCOPE = 'all';
+const MAINTENANCE_SCHEDULE_PREFIX = 'maintenance:';
 
 // oxlint-disable max-lines -- orchestration façade; queue and inspection concerns live separately
 import {
@@ -79,6 +80,8 @@ type ChangeListener = () => void;
 type SentListener = (message: ClaimedSchedulerMessage) => void;
 
 const commandId = (id: number): string => `${OUTGOING_ID_PREFIX}${id}`;
+const isMaintenanceAction = (id?: string): boolean =>
+  id?.startsWith(MAINTENANCE_SCHEDULE_PREFIX) === true;
 
 export class MessageScheduler {
   private readonly changeListeners = new Set<ChangeListener>();
@@ -250,6 +253,9 @@ export class MessageScheduler {
           rejection_reason: CONSECUTIVE_DUPLICATE_VALUE,
           updated_at: sql`CURRENT_TIMESTAMP`,
         }).where(eq(outgoingCommands.id, candidate.id)).run();
+        if (isMaintenanceAction(candidate.origin_series_id ?? undefined)) {
+          this.logger.warn(`Maintenance action rejected: action=${candidate.origin_series_id} outgoing=${commandId(candidate.id)} reason=${CONSECUTIVE_DUPLICATE_VALUE} message=${candidate.message}`);
+        }
         continue;
       }
       const attempt = candidate.attempt_count + 1;
@@ -265,6 +271,9 @@ export class MessageScheduler {
       if (result.changes === 0) continue;
       this.setState(LAST_ATTEMPT_AT_VALUE, toIso(this.nowMs()));
       this.recordAttempt(candidate.id, attempt, CLAIMED_VALUE);
+      if (isMaintenanceAction(candidate.origin_series_id ?? undefined)) {
+        this.logger.info(`Maintenance action claimed: action=${candidate.origin_series_id} outgoing=${commandId(candidate.id)} attempt=${attempt} message=${candidate.message}`);
+      }
       return this.toClaimed(candidate, attempt);
     }
     return null;
@@ -288,6 +297,21 @@ export class MessageScheduler {
     return next ? Math.max(0, Date.parse(next) - this.nowMs()) : null;
   }
 
+  hasOutstandingSeriesWork(seriesId: string): boolean {
+    return this.db.select({ id: outgoingCommands.id }).from(outgoingCommands)
+      .where(and(
+        eq(outgoingCommands.origin_series_id, seriesId),
+        or(
+          eq(outgoingCommands.status, PENDING_VALUE),
+          eq(outgoingCommands.status, SENDING_VALUE),
+          and(
+            eq(outgoingCommands.status, SENT_VALUE),
+            isNull(outgoingCommands.bot_processed_at),
+          ),
+        ),
+      )).limit(1).get() !== undefined;
+  }
+
   markSent(message: ClaimedSchedulerMessage): void {
     const id = this.resolveCommandId(message.id);
     if (!id) return;
@@ -296,6 +320,7 @@ export class MessageScheduler {
       status: SENT_VALUE, sent_at: now, last_error: null, updated_at: sql`CURRENT_TIMESTAMP`,
     }).where(eq(outgoingCommands.id, id)).run();
     this.recordAttempt(id, message.attemptCount, SENT_VALUE);
+    this.logMaintenanceOutcome(message, SENT_VALUE);
     this.notifyChange();
   }
 
@@ -312,6 +337,7 @@ export class MessageScheduler {
       updated_at: sql`CURRENT_TIMESTAMP`,
     }).where(eq(outgoingCommands.id, id)).run();
     this.recordAttempt(id, message.attemptCount, FAILED_VALUE, error);
+    this.logMaintenanceOutcome(message, terminal ? FAILED_VALUE : PENDING_VALUE, error);
     this.notifyChange();
   }
 
@@ -325,6 +351,7 @@ export class MessageScheduler {
       eq(outgoingCommands.status, SENDING_VALUE),
     )).run();
     this.recordAttempt(id, message.attemptCount, DELIVERY_UNKNOWN_VALUE, error);
+    this.logMaintenanceOutcome(message, DELIVERY_UNKNOWN_VALUE, error);
     this.notifyChange();
   }
 
@@ -342,6 +369,7 @@ export class MessageScheduler {
       eq(outgoingCommands.status, SENDING_VALUE),
     )).run();
     this.recordAttempt(id, message.attemptCount, RELEASED_VALUE, reason);
+    this.logMaintenanceOutcome(message, RELEASED_VALUE, reason);
     this.notifyChange();
   }
 
@@ -491,7 +519,23 @@ export class MessageScheduler {
         )).run();
       }
     });
+    if (isMaintenanceAction(action.id)) {
+      const outcome = stale && action.missed_policy === OMIT_STALE_VALUE
+        ? 'omitted-stale'
+        : 'queued';
+      this.logger.info(`Maintenance action materialized: action=${action.id} occurrence=${occurrenceId} scheduled=${action.next_run_at} materialized=${toIso(now)} outcome=${outcome} message=${action.message}`);
+    }
     return true;
+  }
+
+  private logMaintenanceOutcome(
+    message: ClaimedSchedulerMessage,
+    outcome: string,
+    detail?: string,
+  ): void {
+    if (!isMaintenanceAction(message.originSeriesId)) return;
+    const suffix = detail ? ` detail=${detail}` : '';
+    this.logger.info(`Maintenance action outcome: action=${message.originSeriesId} outgoing=${message.id} attempt=${message.attemptCount} outcome=${outcome} message=${message.message}${suffix}`);
   }
 
   private findCandidate(lane: OutgoingCommandLane): OutgoingCommandRow | null {

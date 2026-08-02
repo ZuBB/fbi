@@ -24,9 +24,7 @@ export type RuntimeService = { name: string; service: ServiceLifecycle };
 export type RuntimeContext = { db: AppDatabase; services: RuntimeService[] };
 
 export const prepareRuntimeDatabase = async (): Promise<AppDatabase> => {
-  logger.info('Using sqlite db', {
-    databasePath: runtimeConfig.sqlite.relpath,
-  });
+  logger.info(`Using sqlite db: ${runtimeConfig.sqlite.filePath}`);
   await ensureDirectory(runtimeConfig.sqlite.dataDir);
   const db = createDatabase();
   const pending = getPendingDatabaseMigrationNames(db);

@@ -30,7 +30,7 @@ const row = (
 });
 
 describe('buff projection rebuild', () => {
-  test('keeps a newer player summary authoritative over older source states', () => {
+  test('keeps temporary source durations authoritative over a newer player summary', () => {
     const playerEffects = [effect('boat', 30), effect('consumable:speed-potion', 60)];
     const sourceCalls: Array<[string, unknown[]]> = [];
     const repository = {
@@ -54,7 +54,10 @@ describe('buff projection rebuild', () => {
       }),
     ], repository);
 
-    expect(sourceCalls).toEqual([]);
+    expect(sourceCalls).toEqual([[
+      'consumable:speed-potion',
+      [effect('consumable:speed-potion', 15)],
+    ]]);
   });
 
   test('applies target-player source states that are newer than the summary', () => {

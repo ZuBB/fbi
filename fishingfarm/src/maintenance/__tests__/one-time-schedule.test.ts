@@ -10,6 +10,7 @@ import {
   importOneTimeSchedule,
   parseOneTimeSchedulePlan,
 } from '../one-time-schedule.js';
+import { inspectOneTimeSchedule } from '../one-time-schedule-inspection.js';
 
 const now = new Date('2026-08-01T00:00:00.000Z');
 const validPlan = {
@@ -76,6 +77,33 @@ describe('one-time schedule maintenance importer', () => {
     });
   });
 
+  test('expands the August 2 plan to the agreed twelve actions', () => {
+    const filename = path.resolve(
+      process.cwd(),
+      'maintenance/plans/2026-08-02-garden-buffs.json',
+    );
+    const input = JSON.parse(readFileSync(filename, 'utf8')) as unknown;
+    const actions = expandOneTimeSchedule(
+      parseOneTimeSchedulePlan(input),
+      new Date('2026-08-01T23:00:00.000Z'),
+    );
+
+    expect(actions.map(({ at, message }) => [at.toISOString(), message])).toEqual([
+      ['2026-08-02T01:09:01.000Z', 'зварити швидкості'],
+      ['2026-08-02T03:31:01.000Z', 'врожай'],
+      ['2026-08-02T03:31:04.000Z', 'посадити часник'],
+      ['2026-08-02T03:31:07.000Z', 'гайд'],
+      ['2026-08-02T03:31:10.000Z', 'посадити помідор'],
+      ['2026-08-02T03:31:13.000Z', 'гайд'],
+      ['2026-08-02T03:31:16.000Z', 'посадити часник'],
+      ['2026-08-02T03:31:19.000Z', 'гайд'],
+      ['2026-08-02T03:31:22.000Z', 'посадити помідор'],
+      ['2026-08-02T05:07:01.000Z', 'зварити швидкості'],
+      ['2026-08-02T05:07:04.000Z', 'гайд'],
+      ['2026-08-02T05:07:07.000Z', 'зварити швидкості'],
+    ]);
+  });
+
   test('persists one-time actions atomically and rejects a repeated plan', () => {
     expect(importOneTimeSchedule(db, validPlan, now)).toHaveLength(5);
     const rows = db.select().from(scheduledActions).all();
@@ -86,6 +114,17 @@ describe('one-time schedule maintenance importer', () => {
     expect(() => importOneTimeSchedule(db, validPlan, now))
       .toThrow('Plan test-plan was already imported');
     expect(db.select().from(scheduledActions).all()).toHaveLength(5);
+  });
+
+  test('inspects imported definitions by plan id', () => {
+    importOneTimeSchedule(db, validPlan, now);
+
+    const inspection = inspectOneTimeSchedule(db, 'test-plan');
+
+    expect(inspection.definitions).toHaveLength(5);
+    expect(inspection.deliveries).toHaveLength(0);
+    expect(inspection.attempts).toHaveLength(0);
+    expect(inspection.definitions.every(({ status }) => status === 'active')).toBe(true);
   });
 
   test.each([

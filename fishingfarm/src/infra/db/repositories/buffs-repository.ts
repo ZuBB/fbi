@@ -36,7 +36,6 @@ export type PlayerBuffProjectionRow = Pick<
 
 const PLAYER_PROJECTION_CONDITION = or(
   like(currentBuffs.buff_source, 'equipment:%'),
-  like(currentBuffs.buff_source, 'recipes:%'),
   like(currentBuffs.buff_source, 'profile:%'),
   like(currentBuffs.buff_source, 'tool:%'),
   like(currentBuffs.buff_source, 'unknown:%'),
@@ -49,6 +48,7 @@ export const buildPlayerBuffProjection = (
   nowMs = Date.now(),
 ): PlayerBuffProjectionRow[] => effects.flatMap((effect): PlayerBuffProjectionRow[] => {
   if (effect.source === LOCATION_VALUE) return [];
+  if (effect.source.startsWith('consumable:')) return [];
   if (effect.validTill && Date.parse(effect.validTill) <= nowMs) return [];
   const count = effect.stackCount > 1 ? effect.stackCount : 1;
   const value = count > 1 ? effect.perStackValue : effect.value;

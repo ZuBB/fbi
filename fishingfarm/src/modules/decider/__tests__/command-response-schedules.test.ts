@@ -116,6 +116,40 @@ describe('syncMessageSchedulerCommandResponses', () => {
     }));
   });
 
+  test('does not rearm a command-response series while its occurrence is unsettled', async () => {
+    const nowMs = new Date(2026, 6, 7, 5, 30, 0, 0).getTime();
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    const memory = createCommandResponseScheduleMemory();
+    memory.pendingKeys.set(PERMANENT_SCHEDULE_IDS.continuousFishing, 'missing-response');
+    scheduler.timed.scheduleMessage(
+      'р',
+      {
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+        schedule: { type: 'once', at: new Date(nowMs) },
+      },
+      () => {},
+    );
+    scheduler.materializeDueActions();
+
+    const claimed = await scheduler.claimNext();
+    expect(claimed?.originSeriesId).toBe(PERMANENT_SCHEDULE_IDS.continuousFishing);
+
+    await syncMessageSchedulerCommandResponses({
+      logger, memory, nowMs, scheduler, states: [],
+    });
+    expect(scheduler.timed.list().filter(
+      ({ id }) => id === PERMANENT_SCHEDULE_IDS.continuousFishing,
+    )).toHaveLength(0);
+
+    scheduler.markSent(claimed!);
+    await syncMessageSchedulerCommandResponses({
+      logger, memory, nowMs, scheduler, states: [],
+    });
+    expect(scheduler.timed.list().filter(
+      ({ id }) => id === PERMANENT_SCHEDULE_IDS.continuousFishing,
+    )).toHaveLength(0);
+  });
+
   test('schedules a fallback scout cycle when a sent command receives no response', async () => {
     const sentAtMs = Date.parse('2026-08-01T06:25:31.485Z');
     const scheduler = new MessageScheduler(db, logger, () => sentAtMs);

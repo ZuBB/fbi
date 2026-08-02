@@ -11,6 +11,7 @@ const MILLISECONDS_PER_SECOND = 1_000;
 const ONCE_VALUE = 'once';
 const OMIT_STALE_VALUE = 'omit-stale';
 const IMMEDIATE_VALUE = 'immediate';
+const ACTIVE_VALUE = 'active';
 
 export type OneTimeScheduleBatch = {
   id: string;
@@ -32,6 +33,11 @@ export type ExpandedScheduleAction = {
   batchId: string;
   at: Date;
   message: string;
+};
+
+const planIdBounds = (planId: string): { lower: string; upper: string } => {
+  const lower = `${SCHEDULE_ID_PREFIX}${planId}:`;
+  return { lower, upper: `${lower}\uffff` };
 };
 
 const requireRecord = (value: unknown, label: string): Record<string, unknown> => {
@@ -131,13 +137,13 @@ export const importOneTimeSchedule = (
 ): ExpandedScheduleAction[] => {
   const plan = parseOneTimeSchedulePlan(input);
   const actions = expandOneTimeSchedule(plan, now);
-  const planPrefix = `${SCHEDULE_ID_PREFIX}${plan.id}:`;
+  const bounds = planIdBounds(plan.id);
 
   db.transaction((tx): void => {
     const existing = tx.select({ id: scheduledActions.id }).from(scheduledActions)
       .where(and(
-        gte(scheduledActions.id, planPrefix),
-        lt(scheduledActions.id, `${planPrefix}\uffff`),
+        gte(scheduledActions.id, bounds.lower),
+        lt(scheduledActions.id, bounds.upper),
       )).limit(1).get();
     if (existing) throw new Error(`Plan ${plan.id} was already imported (${existing.id}).`);
 
@@ -149,6 +155,17 @@ export const importOneTimeSchedule = (
       next_run_at: action.at.toISOString(),
       missed_policy: OMIT_STALE_VALUE,
     }))).run();
+
+    const persisted = tx.select().from(scheduledActions).where(and(
+      gte(scheduledActions.id, bounds.lower),
+      lt(scheduledActions.id, bounds.upper),
+    )).all();
+    const matches = persisted.length === actions.length && actions.every((action) =>
+      persisted.some((row) => row.id === action.id
+        && row.message === action.message
+        && row.next_run_at === action.at.toISOString()
+        && row.status === ACTIVE_VALUE));
+    if (!matches) throw new Error(`Plan ${plan.id} failed transactional read-back verification.`);
   }, { behavior: IMMEDIATE_VALUE });
 
   return actions;

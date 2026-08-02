@@ -109,9 +109,9 @@ export const rebuildBuffProjections = (
   const sourceEffects = new Map<string, SourceBuffsState['effects']>();
   for (const row of states) {
     if (!row.object_type.startsWith(SOURCE_BUFFS_STATE_PREFIX)) continue;
-    if (playerRow && row.changed_at <= playerRow.changed_at) continue;
     const source = parseStoredState(row);
     if (!isSourceBuffsState(source)) continue;
+    if (source.mode !== 'temporary' && playerRow && row.changed_at <= playerRow.changed_at) continue;
     sourceEffects.set(source.source, [
       ...(sourceEffects.get(source.source) ?? []), ...source.effects,
     ]);

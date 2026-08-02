@@ -98,14 +98,15 @@ describe('BuffsRepository', () => {
     ]);
 
     expect(repository.findAllCurrent().map((row) => row.buff_source)).toEqual(expect.arrayContaining([
-      'recipes:potion:rare-elixir:stack-1', 'recipes:potion:rare-elixir:stack-2',
       'equipment:rod', 'profile:prestige', 'tool:gathering', 'tool:mine',
     ]));
+    expect(repository.findAllCurrent().some((row) => row.buff_source.startsWith('recipes:')))
+      .toBe(false);
     expect(repository.findAllCurrent().some((row) => row.buff_source.startsWith('player-summary:')))
       .toBe(false);
   });
 
-  test('builds and reads the same player projection used for replacement', () => {
+  test('does not treat summary consumable durations as player projection data', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
     const effects = [playerEffect('consumable:rare-elixir'), playerEffect('rod')];
@@ -114,9 +115,32 @@ describe('BuffsRepository', () => {
 
     expect(repository.findPlayerProjection()).toEqual([
       { buff_source: 'equipment:rod', buff_type: 'money', buff_operation: 'percent', buff_value: 10 },
-      { buff_source: 'recipes:potion:rare-elixir:stack-1', buff_type: 'money', buff_operation: 'percent', buff_value: 10 },
-      { buff_source: 'recipes:potion:rare-elixir:stack-2', buff_type: 'money', buff_operation: 'percent', buff_value: 10 },
     ]);
+  });
+
+  test('keeps individually observed consumable expirations', () => {
+    db = createInMemoryDatabase();
+    const repository = new BuffsRepository(db);
+    const oldStack = {
+      ...playerEffect('consumable:speed-potion'), type: 'cooldown' as const,
+      value: 15, perStackValue: 15, validTill: '2026-08-01T10:40:00.000Z',
+    };
+    const newStack = {
+      ...oldStack, validTill: '2026-08-01T15:00:00.000Z',
+    };
+
+    repository.replacePlayerProjection([{
+      ...oldStack, value: 45, stackCount: 3, validTill: '2026-08-01T15:00:00.000Z',
+    }], Date.parse('2026-08-01T10:00:00.000Z'));
+    repository.replaceSourceProjection(
+      'consumable:speed-potion',
+      [oldStack, newStack, newStack],
+      Date.parse('2026-08-01T10:41:00.000Z'),
+    );
+
+    expect(repository.findAllCurrent().filter(
+      (row) => row.buff_source.startsWith('recipes:potion:speed-potion'),
+    )).toHaveLength(2);
   });
 
   test('stores both concrete amulet yield effects', () => {

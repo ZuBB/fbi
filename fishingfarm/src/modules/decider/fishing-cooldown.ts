@@ -3,7 +3,7 @@ import type { CurrentBuffRow } from '../../infra/db/schema.js';
 
 const COOLDOWN_VALUE = 'cooldown';
 const PERCENT_SCALE = 100;
-const MINIMUM_FISHING_COOLDOWN_SECONDS = 60;
+const MINIMUM_FISHING_COOLDOWN = 60 /* seconds */ * MILLISECONDS_PER_SECOND;
 
 export const calculateDynamicFishingCooldownMs = ({
   baseCooldownMs,
@@ -12,14 +12,16 @@ export const calculateDynamicFishingCooldownMs = ({
   baseCooldownMs: number;
   buffs: CurrentBuffRow[];
 }): number => {
-  let cooldownMs = baseCooldownMs;
-  for (const buff of buffs) {
-    if (buff.buff_type !== COOLDOWN_VALUE || buff.buff_value <= 0 || buff.buff_value >= PERCENT_SCALE) continue;
-    cooldownMs *= 1 - buff.buff_value / PERCENT_SCALE;
-  }
+  const reductionPercent = buffs.reduce((total, buff): number => {
+    const case1 = buff.buff_type !== COOLDOWN_VALUE;
+    const case2 = buff.buff_value <= 0;
+    const case3 = buff.buff_value >= PERCENT_SCALE;
+
+    return (case1 || case2 || case3) ? total : total + buff.buff_value;
+  }, 0);
+
+  const cooldownMs = baseCooldownMs * (1 - reductionPercent / PERCENT_SCALE);
   const roundedCooldownMs = Math.ceil(cooldownMs / MILLISECONDS_PER_SECOND) * MILLISECONDS_PER_SECOND;
-  return Math.max(
-    MINIMUM_FISHING_COOLDOWN_SECONDS * MILLISECONDS_PER_SECOND,
-    roundedCooldownMs,
-  );
+
+  return Math.max(MINIMUM_FISHING_COOLDOWN, roundedCooldownMs);
 };
