@@ -22,7 +22,7 @@ const event = (
 });
 
 describe('enqueue state refresh', () => {
-  test('requests the authoritative buffs summary after a boat upgrade', () => {
+  test('requests the authoritative buffs summary after a boat upgrade', async () => {
     const messages: unknown[] = [];
     const handler = createEnqueueStateRefreshHandler({
       scheduler: {
@@ -32,12 +32,12 @@ describe('enqueue state refresh', () => {
       } as unknown as MessageScheduler,
     });
 
-    handler.handle(event(BotsMessageType.BOAT_IMPROVED));
+    await handler.handle(event(BotsMessageType.BOAT_IMPROVED));
 
     expect(messages).toEqual(['бафивсе']);
   });
 
-  test('does not refresh buffs for another player boat upgrade', () => {
+  test('does not refresh buffs for another player boat upgrade', async () => {
     const messages: unknown[] = [];
     const handler = createEnqueueStateRefreshHandler({
       scheduler: {
@@ -47,7 +47,7 @@ describe('enqueue state refresh', () => {
       } as unknown as MessageScheduler,
     });
 
-    handler.handle(event(BotsMessageType.BOAT_IMPROVED, '@someone-else'));
+    await handler.handle(event(BotsMessageType.BOAT_IMPROVED, '@someone-else'));
 
     expect(messages).toEqual([]);
   });

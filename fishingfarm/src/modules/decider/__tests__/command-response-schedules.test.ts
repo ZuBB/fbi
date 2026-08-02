@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import type { AppDatabase } from '../../../infra/db/client.js';
+import type { CurrentBuffRow, StatesTable } from '../../../infra/db/schema.js';
 import { closeInMemoryDatabase, createInMemoryDatabase } from '../../../infra/db/test-utils.js';
 import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { getCommandResponseStateObjectType } from '../../../shared/protocol/command-response-state.js';
@@ -16,6 +17,17 @@ import {
 import { PERMANENT_SCHEDULE_IDS } from '../permanent-schedules.js';
 
 const logger = createNoopLogger();
+
+const createFishingResponseStates = (lastResponseAtMs: number): StatesTable[] => [{
+  changed_at: new Date(lastResponseAtMs).toISOString(),
+  valid_till: null,
+  object_type: getCommandResponseStateObjectType(FishingCommands.FISHING),
+  player: '@gazdazubb',
+  state: JSON.stringify({
+    commandId: FishingCommands.FISHING,
+    lastResponseAt: new Date(lastResponseAtMs).toISOString(),
+  }),
+}];
 
 describe('syncMessageSchedulerCommandResponses', () => {
   let db: AppDatabase;
@@ -238,11 +250,11 @@ describe('syncMessageSchedulerCommandResponses', () => {
   test('rereads current buffs when calculating each next fishing cycle', async () => {
     const firstResponseMs = Date.parse('2026-07-30T20:00:00.000Z');
     const secondResponseMs = firstResponseMs + 300_000;
-    const scheduler = new MessageScheduler(db, logger, () => secondResponseMs);
+    const scheduler = new MessageScheduler(db, logger, (): number => secondResponseMs);
     const memory = createCommandResponseScheduleMemory();
     let cooldownBuffValue = 30;
     let readCount = 0;
-    const findCurrentBuffs = () => {
+    const findCurrentBuffs = (): CurrentBuffRow[] => {
       readCount += 1;
       return [{
         buff_source: 'boat',
@@ -251,24 +263,13 @@ describe('syncMessageSchedulerCommandResponses', () => {
         buff_value: cooldownBuffValue,
       }];
     };
-    const createStates = (lastResponseAtMs: number) => [{
-      changed_at: new Date(lastResponseAtMs).toISOString(),
-      valid_till: null,
-      object_type: getCommandResponseStateObjectType(FishingCommands.FISHING),
-      player: '@gazdazubb',
-      state: JSON.stringify({
-        commandId: FishingCommands.FISHING,
-        lastResponseAt: new Date(lastResponseAtMs).toISOString(),
-      }),
-    }];
-
     await syncMessageSchedulerCommandResponses({
       findCurrentBuffs,
       logger,
       memory,
       nowMs: firstResponseMs,
       scheduler,
-      states: createStates(firstResponseMs),
+      states: createFishingResponseStates(firstResponseMs),
     });
     expect(scheduler.timed.list()).toContainEqual(expect.objectContaining({
       id: PERMANENT_SCHEDULE_IDS.continuousFishing,
@@ -282,7 +283,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
       memory,
       nowMs: secondResponseMs,
       scheduler,
-      states: createStates(secondResponseMs),
+      states: createFishingResponseStates(secondResponseMs),
     });
 
     expect(readCount).toBe(2);

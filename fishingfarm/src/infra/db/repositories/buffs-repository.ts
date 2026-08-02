@@ -6,6 +6,7 @@ const DEFAULT_LOCATION_BUFF_PERCENT = 30;
 
 
 const LOCATION_VALUE = 'location';
+const CONSUMABLE_SOURCE_PREFIX = 'consumable:';
 const PERCENT_VALUE = 'percent';
 const COOLDOWN_VALUE = 'cooldown';
 const NONE_VALUE = 'none';
@@ -48,7 +49,7 @@ export const buildPlayerBuffProjection = (
   nowMs = Date.now(),
 ): PlayerBuffProjectionRow[] => effects.flatMap((effect): PlayerBuffProjectionRow[] => {
   if (effect.source === LOCATION_VALUE) return [];
-  if (effect.source.startsWith('consumable:')) return [];
+  if (effect.source.startsWith(CONSUMABLE_SOURCE_PREFIX)) return [];
   if (effect.validTill && Date.parse(effect.validTill) <= nowMs) return [];
   const count = effect.stackCount > 1 ? effect.stackCount : 1;
   const value = count > 1 ? effect.perStackValue : effect.value;

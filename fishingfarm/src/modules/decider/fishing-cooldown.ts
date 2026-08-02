@@ -3,7 +3,8 @@ import type { CurrentBuffRow } from '../../infra/db/schema.js';
 
 const COOLDOWN_VALUE = 'cooldown';
 const PERCENT_SCALE = 100;
-const MINIMUM_FISHING_COOLDOWN = 60 /* seconds */ * MILLISECONDS_PER_SECOND;
+const MINIMUM_FISHING_COOLDOWN_SECONDS = 60;
+const MINIMUM_FISHING_COOLDOWN = MINIMUM_FISHING_COOLDOWN_SECONDS * MILLISECONDS_PER_SECOND;
 
 export const calculateDynamicFishingCooldownMs = ({
   baseCooldownMs,

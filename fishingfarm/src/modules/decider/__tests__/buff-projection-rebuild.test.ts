@@ -2,9 +2,10 @@ import { describe, expect, test } from 'bun:test';
 
 import type { BuffsRepository } from '../../../infra/db/index.js';
 import type { StatesTable } from '../../../infra/db/schema.js';
+import type { SourceBuffsState } from '../../../shared/protocol/current-buffs.js';
 import { rebuildBuffProjections } from '../decider-service.js';
 
-const effect = (source: string, value: number) => ({
+const effect = (source: string, value: number): SourceBuffsState['effects'][number] => ({
   source,
   sourceLabel: source,
   type: 'cooldown' as const,

@@ -10,8 +10,8 @@ describe('dynamic fishing cooldown', () => {
     }));
     expect(calculateDynamicFishingCooldownMs({ baseCooldownMs: 300_000, buffs })).toBe(60_000);
     expect(calculateDynamicFishingCooldownMs({ baseCooldownMs: 300_000, buffs: [
-      { ...buffs[0]!, buff_value: 10 },
-      { ...buffs[1]!, buff_value: 15 },
+      { ...buffs[0], buff_value: 10 },
+      { ...buffs[1], buff_value: 15 },
     ] })).toBe(225_000);
   });
 

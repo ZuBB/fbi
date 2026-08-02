@@ -48,6 +48,7 @@ const CALM_WEATHER_NAME = 'Штиль';
 
 
 const BOAT_VALUE = 'boat';
+const TEMPORARY_VALUE = 'temporary';
 const SERIES_VALUE = 'series';
 const FAILED_VALUE = 'failed';
 const ERROR_VALUE = 'error';
@@ -72,6 +73,13 @@ const parseStoredState = (row: StatesTable | undefined): unknown => {
     return null;
   }
 };
+
+const shouldProjectSourceState = (
+  source: SourceBuffsState,
+  row: StatesTable,
+  playerRow: StatesTable | undefined,
+): boolean => source.mode === TEMPORARY_VALUE ||
+  !playerRow || row.changed_at > playerRow.changed_at;
 
 const decideSchedulesFromStates = async (context: DeciderStateContext): Promise<void> => {
   await syncMessageSchedulerCommandResponses({
@@ -111,7 +119,7 @@ export const rebuildBuffProjections = (
     if (!row.object_type.startsWith(SOURCE_BUFFS_STATE_PREFIX)) continue;
     const source = parseStoredState(row);
     if (!isSourceBuffsState(source)) continue;
-    if (source.mode !== 'temporary' && playerRow && row.changed_at <= playerRow.changed_at) continue;
+    if (!shouldProjectSourceState(source, row, playerRow)) continue;
     sourceEffects.set(source.source, [
       ...(sourceEffects.get(source.source) ?? []), ...source.effects,
     ]);
