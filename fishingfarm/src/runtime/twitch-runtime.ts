@@ -1,7 +1,9 @@
-import { getLogger, type Logger } from '@logtape/logtape';
+import type { Logger } from '@logtape/logtape';
+
 import { createChatterService } from '../modules/chatter/chatter-service.js';
 import { MessageScheduler } from '../modules/scheduler/index.js';
 import { createTokenManagerService } from '../modules/token-manager/token-manager-service.js';
+import { getAppLogger, getSystemLogger } from '../shared/services/logger.js';
 import {
   prepareRuntimeDatabase,
   registerRuntimeShutdown,
@@ -9,14 +11,12 @@ import {
   type RuntimeService,
 } from './lifecycle.js';
 
-const FISHINGFARM_VALUE = 'fishingfarm';
+export const TWITCH_VALUE = 'twitch';
 const TOKEN_MANAGER_VALUE = 'token-manager';
 const CHATTER_VALUE = 'chatter';
-const TWITCH_VALUE = 'twitch';
 
-const logger = getLogger(['fishingfarm', 'system']);
-const scopedLogger = (scope: string): Logger =>
-  getLogger([FISHINGFARM_VALUE, scope]);
+const logger = getSystemLogger();
+const scopedLogger = (scope: string): Logger => getAppLogger(scope);
 
 export async function bootstrapTwitchRuntime(): Promise<void> {
   const db = await prepareRuntimeDatabase();

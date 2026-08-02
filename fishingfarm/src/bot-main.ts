@@ -1,10 +1,8 @@
-import { getLogger } from '@logtape/logtape';
-
 import { bootstrapBotRuntime } from './runtime/bot-runtime.js';
-import { initializeLogging, shutdownLogging } from './shared/index.js';
+import { getSystemLogger, initializeLogging, shutdownLogging } from './shared/index.js';
 
 const BOT_VALUE = 'bot';
-const logger = getLogger(['fishingfarm', 'system']);
+const logger = getSystemLogger();
 
 async function main(): Promise<void> {
   await initializeLogging({ serviceName: BOT_VALUE });

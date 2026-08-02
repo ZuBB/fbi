@@ -1,23 +1,8 @@
 import { elysiaLogger } from '@logtape/elysia';
 import { Elysia, t } from 'elysia';
-
-const CHAT_COMMAND_VALUE = 'chat.command';
-const BOT_LOG_VALUE = 'bot.log';
-const WARN_VALUE = 'warn';
-const IGNORED_EMPTY_MANUAL_COMMAND_VALUE = 'Ignored empty manual command';
-const INFO_VALUE = 'info';
-const FISHINGFARM_VALUE = 'fishingfarm';
-const SYSTEM_VALUE = 'system';
-const ELYSIA_VALUE = 'elysia';
-const HEALTH_VALUE = '/health';
-const SCHEDULER_NEXT_COMMAND_VALUE = 'scheduler.next-command';
-
 import { runtimeConfig } from '../../shared/config/runtime.js';
-import type {
-  ControlCommand,
-  ControlEvent,
-} from '../../shared/protocol/control.js';
-import type { Logger } from '../../shared/services/logger.js';
+import type { ControlCommand, ControlEvent } from '../../shared/protocol/control.js';
+import { getElysiaLoggerCategory, type Logger } from '../../shared/services/logger.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { ControlEngine } from './control-engine.js';
@@ -28,6 +13,14 @@ type ControlAppHandle = {
   listen(options: { hostname: string; port: number }): unknown;
   stop(): Promise<unknown>;
 };
+
+const CHAT_COMMAND_VALUE = 'chat.command';
+const BOT_LOG_VALUE = 'bot.log';
+const WARN_VALUE = 'warn';
+const IGNORED_EMPTY_MANUAL_COMMAND_VALUE = 'Ignored empty manual command';
+const INFO_VALUE = 'info';
+const HEALTH_VALUE = '/health';
+const SCHEDULER_NEXT_COMMAND_VALUE = 'scheduler.next-command';
 
 export const createNextCommandEvent = (
   scheduler: MessageScheduler,
@@ -99,7 +92,7 @@ const createControlApp = (options: {
   return new Elysia()
     .use(
       elysiaLogger({
-        category: [FISHINGFARM_VALUE, SYSTEM_VALUE, ELYSIA_VALUE],
+        category: getElysiaLoggerCategory(),
         context: false,
       }),
     )

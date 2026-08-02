@@ -1,13 +1,13 @@
-import { getLogger, type Logger } from '@logtape/logtape';
+import type { Logger } from '@logtape/logtape';
 
 import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import type { AuthCredentialRow } from '../../infra/db/schema.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
+import { getAppLogger } from '../../shared/services/logger.js';
 
 const MISSING_TWITCH_CREDENTIAL_AND_TWITCH_INITIAL_REFRES_F250CFC6_VALUE =
   'Missing Twitch credential and TWITCH_INITIAL_REFRESH_TOKEN is not set';
-const FISHINGFARM_VALUE = 'fishingfarm';
 const TOKEN_MANAGER_VALUE = 'token-manager';
 
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
@@ -58,8 +58,7 @@ export class TwitchTokenService {
   private readonly logger: Logger;
 
   constructor(private readonly options: TwitchTokenServiceOptions) {
-    this.logger =
-      options.logger ?? getLogger([FISHINGFARM_VALUE, TOKEN_MANAGER_VALUE]);
+    this.logger = options.logger ?? getAppLogger(TOKEN_MANAGER_VALUE);
   }
 
   async getCredential(): Promise<AuthCredentialRow | null> {

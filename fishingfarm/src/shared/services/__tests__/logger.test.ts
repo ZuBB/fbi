@@ -1,15 +1,9 @@
-import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-import { getLogger } from '@logtape/logtape';
-
-import {
-  formatLocalHourKey,
-  formatLocalTimestamp,
-} from '../../utils/local-time.js';
-import { initializeLogging, shutdownLogging } from '../logger.js';
+import { describe, expect, test } from 'bun:test';
+import { formatLocalHourKey, formatLocalTimestamp } from '../../utils/local-time.js';
+import { getSystemLogger, initializeLogging, shutdownLogging } from '../logger.js';
 
 describe('formatLocalTimestamp', () => {
   test('formats local time with an uppercase month code', () => {
@@ -46,7 +40,7 @@ describe('LogTape destinations', () => {
         serviceName: 'twitch',
         startedAt,
       });
-      const logger = getLogger(['fishingfarm', 'system']);
+      const logger = getSystemLogger();
       logger.info('Twitch IRC connected', { channel: 'game' });
       await shutdownLogging();
 

@@ -1,7 +1,6 @@
-import { getLogger } from '@logtape/logtape';
-
 import {
   ensureDirectory,
+  getSystemLogger,
   initializeLogging,
   runtimeConfig,
   shutdownLogging,
@@ -14,7 +13,7 @@ import {
 
 const MIGRATION_VALUE = 'migration';
 
-const logger = getLogger(['fishingfarm', 'system']);
+const logger = getSystemLogger();
 
 async function main(): Promise<void> {
   await initializeLogging({ serviceName: MIGRATION_VALUE });

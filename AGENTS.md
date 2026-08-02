@@ -60,6 +60,12 @@ For every bug fix or new feature that affects `fishingfarm`, finish verification
 - `fishingfarm` uses `moduleResolution: NodeNext`; local TypeScript imports should use `.js` extensions.
 - Keep types strict and avoid broad `any`.
 - Prefer small, local helper functions over broad abstractions unless the surrounding code already uses one.
+- Organize every `.ts` file in this order, separating each present section with an empty line:
+  1. Imports.
+  2. Types.
+  3. Constants.
+  4. Helper functions, when present.
+  5. The file's main function, class, or other primary implementation.
 
 ## Backend Architecture
 

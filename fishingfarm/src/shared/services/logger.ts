@@ -5,6 +5,7 @@ import { getTimeRotatingFileSink } from '@logtape/file';
 import {
   configure,
   getAnsiColorFormatter,
+  getLogger,
   getTextFormatter,
   reset,
   type LoggerConfig,
@@ -41,6 +42,18 @@ export const logScopes = [
 ] as const;
 
 const APP_CATEGORY = 'fishingfarm';
+
+export const getAppLogger = (scope: string): Logger =>
+  getLogger([APP_CATEGORY, scope]);
+
+export const getSystemLogger = (): Logger => getAppLogger(SYSTEM_VALUE);
+
+export const getElysiaLoggerCategory = (): [string, string, string] => [
+  APP_CATEGORY,
+  SYSTEM_VALUE,
+  ELYSIA_VALUE,
+];
+
 const displayLevel = (level: string): string =>
   level === WARNING_VALUE ? WARN_VALUE : level.toUpperCase();
 const displayScope = (category: readonly string[]): string =>
@@ -129,7 +142,7 @@ export const initializeLogging = async (
 
   loggers.push(
     {
-      category: [APP_CATEGORY, SYSTEM_VALUE, ELYSIA_VALUE],
+      category: getElysiaLoggerCategory(),
       lowestLevel: ERROR_VALUE,
     },
     {

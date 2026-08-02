@@ -1,4 +1,4 @@
-import { getLogger, type Logger } from '@logtape/logtape';
+import type { Logger } from '@logtape/logtape';
 
 import { createControlService } from '../modules/control/control-service.js';
 import { createDeciderService } from '../modules/decider/decider-service.js';
@@ -7,6 +7,7 @@ import {
   createDeliveryOutcomeService,
   MessageScheduler,
 } from '../modules/scheduler/index.js';
+import { getAppLogger, getSystemLogger } from '../shared/services/logger.js';
 import {
   prepareRuntimeDatabase,
   registerRuntimeShutdown,
@@ -14,7 +15,6 @@ import {
   type RuntimeService,
 } from './lifecycle.js';
 
-const FISHINGFARM_VALUE = 'fishingfarm';
 const PROCESSOR_VALUE = 'processor';
 const DECIDER_VALUE = 'decider';
 const SCHEDULE_PLANNER_AND_DELIVERY_OUTCOMES_VALUE =
@@ -22,9 +22,8 @@ const SCHEDULE_PLANNER_AND_DELIVERY_OUTCOMES_VALUE =
 const CONTROL_WEBSOCKET_VALUE = 'control websocket';
 const BOT_VALUE = 'bot';
 
-const logger = getLogger(['fishingfarm', 'system']);
-const scopedLogger = (scope: string): Logger =>
-  getLogger([FISHINGFARM_VALUE, scope]);
+const logger = getSystemLogger();
+const scopedLogger = (scope: string): Logger => getAppLogger(scope);
 
 export async function bootstrapBotRuntime(): Promise<void> {
   const db = await prepareRuntimeDatabase();

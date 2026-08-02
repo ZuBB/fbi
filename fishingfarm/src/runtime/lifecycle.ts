@@ -1,5 +1,3 @@
-import { getLogger } from '@logtape/logtape';
-
 import {
   closeDatabase,
   createDatabase,
@@ -8,6 +6,7 @@ import {
 } from '../infra/db/index.js';
 import {
   ensureDirectory,
+  getSystemLogger,
   runtimeConfig,
   shutdownLogging,
   type ServiceLifecycle,
@@ -19,7 +18,7 @@ const SIGHUP_VALUE = 'SIGHUP';
 const SIGUSR2_VALUE = 'SIGUSR2';
 const signals = [SIGINT_VALUE, SIGTERM_VALUE, SIGHUP_VALUE, SIGUSR2_VALUE];
 
-const logger = getLogger(['fishingfarm', 'system']);
+const logger = getSystemLogger();
 
 export type RuntimeService = { name: string; service: ServiceLifecycle };
 export type RuntimeContext = { db: AppDatabase; services: RuntimeService[] };
@@ -105,6 +104,8 @@ export const registerRuntimeShutdown = (
   };
 
   for (const signal of signals) {
-    process.once(signal, (): void => { void shutdown(signal); });
+    process.once(signal, (): void => {
+      void shutdown(signal);
+    });
   }
 };
