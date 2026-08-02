@@ -33,7 +33,7 @@ services:
     <<: *fishingfarm-service
     container_name: fbi-migrate
     restart: "no"
-    command: ["bun", "run", "db:migrate"]
+    command: ["bun", "run", "dist/infra/db/migrate-cli.js"]
 
   twitch:
     <<: *fishingfarm-service
