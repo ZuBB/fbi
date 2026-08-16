@@ -21,6 +21,7 @@ const EXCLUSION_WORDS = new Set([
   'молоток',
   'сніг',
   'борщ',
+  'вилка',
 ]);
 const EXCLUSION_BY_HEADING = new Map([
   ['інструмент', 'подушка'],
@@ -28,6 +29,7 @@ const EXCLUSION_BY_HEADING = new Map([
   ['гаряче', 'сніг'],
   ['тварина', 'праска'],
   ['планета', 'борщ'],
+  ['пора року', 'вилка'],
 ]);
 
 export const categoryExclusionResolver: FishingPoliceResolver = {

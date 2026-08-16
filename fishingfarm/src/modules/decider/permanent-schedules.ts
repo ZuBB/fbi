@@ -104,11 +104,9 @@ export const calculateCommandRepeatIntervalMs = (
   buffs: CurrentBuffRow[] = [],
 ): number => {
   if (command.id === FishingCommands.FISHING) {
-    return calculateDynamicFishingCooldownMs({
-      baseCooldownMs: command.cooldownSeconds * MILLISECONDS_PER_SECOND,
-      buffs,
-    });
+    return calculateDynamicFishingCooldownMs(buffs);
   }
+
   const intervalMs = command.cooldownSeconds * MILLISECONDS_PER_SECOND;
 
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {

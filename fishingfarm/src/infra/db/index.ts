@@ -8,3 +8,4 @@ export * from './repositories/outgoing-messages-repository.js';
 export * from './repositories/states-repository.js';
 export * from './repositories/buffs-repository.js';
 export * from './repositories/weather-repository.js';
+export * from './repositories/occupation-snapshots-repository.js';

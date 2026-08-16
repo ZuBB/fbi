@@ -22,6 +22,7 @@ import {
   playerBuffSource,
   type BuffEffectType,
   type ParsedBuffEffect,
+  type SourceBuffsState,
 } from '../../../shared/protocol/current-buffs.js';
 import {
   LOCATION_BUFF_SOURCE,
@@ -29,7 +30,14 @@ import {
 } from '../../../shared/protocol/location-buffs.js';
 import type { AppDatabase } from '../client.js';
 import type { CurrentBuffRow } from '../schema.js';
-import { buffHistory, currentBuffs } from '../schema.js';
+import { currentBuffs, scoutedSpotsHistory } from '../schema.js';
+import {
+  recordConsumableApplication,
+  refreshConsumableProjection,
+} from './consumable-history-repository.js';
+import type { LocationState } from './location-state.js';
+
+export type { LocationState } from './location-state.js';
 
 const LOCATION_DURATION_MS =
   LOCATION_DURATION_HOURS *
@@ -75,22 +83,6 @@ export const buildPlayerBuffProjection = (
     );
   });
 
-export type LocationState =
-  | { kind: 'none'; buffs: LocationBuff[] }
-  | { kind: 'ended'; buffs: LocationBuff[] }
-  | {
-      kind: 'expired';
-      arrivedAt: string;
-      expiresAt: string;
-      buffs: LocationBuff[];
-    }
-  | {
-      kind: 'active';
-      arrivedAt: string;
-      expiresAt: string;
-      buffs: LocationBuff[];
-    };
-
 export class BuffsRepository {
   constructor(private readonly db: AppDatabase) {}
 
@@ -103,7 +95,8 @@ export class BuffsRepository {
       .all();
   }
 
-  findAllCurrent(): CurrentBuffRow[] {
+  findAllCurrent(now = new Date()): CurrentBuffRow[] {
+    refreshConsumableProjection(this.db, now.toISOString());
     return this.db
       .select()
       .from(currentBuffs)
@@ -183,6 +176,10 @@ export class BuffsRepository {
     });
   }
 
+  recordConsumableApplication(state: SourceBuffsState): void {
+    recordConsumableApplication(this.db, state);
+  }
+
   replaceTwoDayEventProjection(activeCalm: boolean): void {
     this.db.transaction((tx): void => {
       tx.delete(currentBuffs)
@@ -203,18 +200,21 @@ export class BuffsRepository {
 
   getLocationState(now = new Date()): LocationState {
     const latest = this.db
-      .select({ arrived_at: buffHistory.arrived_at })
-      .from(buffHistory)
-      .orderBy(desc(buffHistory.arrived_at), desc(buffHistory.id))
+      .select({ arrived_at: scoutedSpotsHistory.arrived_at })
+      .from(scoutedSpotsHistory)
+      .orderBy(
+        desc(scoutedSpotsHistory.arrived_at),
+        desc(scoutedSpotsHistory.id),
+      )
       .limit(1)
       .get();
     if (!latest) return { kind: NONE_VALUE, buffs: [] };
 
     const rows = this.db
       .select()
-      .from(buffHistory)
-      .where(eq(buffHistory.arrived_at, latest.arrived_at))
-      .orderBy(buffHistory.id)
+      .from(scoutedSpotsHistory)
+      .where(eq(scoutedSpotsHistory.arrived_at, latest.arrived_at))
+      .orderBy(scoutedSpotsHistory.id)
       .all();
     const buffs = rows.map(
       (row): { type: LocationBuff['type']; value: number } => ({
@@ -255,13 +255,13 @@ export class BuffsRepository {
     arrivedAt: string,
   ): void {
     this.db.transaction((tx): void => {
-      tx.update(buffHistory)
+      tx.update(scoutedSpotsHistory)
         .set({ ended_at: arrivedAt })
-        .where(isNull(buffHistory.ended_at))
+        .where(isNull(scoutedSpotsHistory.ended_at))
         .run();
       this.syncCurrent(buffs, tx);
       for (const buff of buffs)
-        tx.insert(buffHistory)
+        tx.insert(scoutedSpotsHistory)
           .values({
             spot_name: spotName,
             buff_type: buff.type,
@@ -275,9 +275,9 @@ export class BuffsRepository {
 
   endLocation(endedAt: string): void {
     this.db.transaction((tx): void => {
-      tx.update(buffHistory)
+      tx.update(scoutedSpotsHistory)
         .set({ ended_at: endedAt })
-        .where(isNull(buffHistory.ended_at))
+        .where(isNull(scoutedSpotsHistory.ended_at))
         .run();
       this.resetCurrent(tx);
     });
@@ -285,12 +285,12 @@ export class BuffsRepository {
 
   private expireLocation(arrivedAt: string, expiresAt: string): void {
     this.db.transaction((tx): void => {
-      tx.update(buffHistory)
+      tx.update(scoutedSpotsHistory)
         .set({ ended_at: expiresAt })
         .where(
           and(
-            eq(buffHistory.arrived_at, arrivedAt),
-            isNull(buffHistory.ended_at),
+            eq(scoutedSpotsHistory.arrived_at, arrivedAt),
+            isNull(scoutedSpotsHistory.ended_at),
           ),
         )
         .run();

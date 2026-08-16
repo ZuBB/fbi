@@ -1,9 +1,9 @@
 import type { Logger } from '@logtape/logtape';
 
+import { getAppLogger, getSystemLogger } from '../shared/services/logger.js';
 import { createChatterService } from '../modules/chatter/chatter-service.js';
 import { MessageScheduler } from '../modules/scheduler/index.js';
 import { createTokenManagerService } from '../modules/token-manager/token-manager-service.js';
-import { getAppLogger, getSystemLogger } from '../shared/services/logger.js';
 import {
   prepareRuntimeDatabase,
   registerRuntimeShutdown,

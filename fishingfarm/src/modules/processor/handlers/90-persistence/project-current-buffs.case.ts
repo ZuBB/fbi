@@ -4,7 +4,6 @@ import {
   TWO_DAY_EVENT_STATE,
   BOAT_STATE,
   SOURCE_BUFFS_STATE_PREFIX,
-  playerBuffSource,
   type PlayerBuffsState,
   type SourceBuffsState,
   type TwoDayEventState,
@@ -45,45 +44,7 @@ export const createProjectCurrentBuffsHandler = (
       const state = meaning.state as SourceBuffsState;
       if (state.mode === REPLACE_VALUE)
         buffsRepository.replaceSourceProjection(state.source, state.effects);
-      else {
-        const source = playerBuffSource(state.source);
-        const existing = buffsRepository
-          .findAllCurrent()
-          .filter(
-            (row): boolean =>
-              row.buff_source === source ||
-              row.buff_source.startsWith(`${source}:stack-`),
-          );
-        const existingEffects = existing.map(
-          (
-            row,
-          ): {
-            source: string;
-            sourceLabel: string;
-            type: SourceBuffsState['effects'][number]['type'];
-            value: number;
-            perStackValue: number;
-            stackCount: number;
-            validTill: null;
-            rawSegment: string;
-            usableForCooldown: boolean;
-          } => ({
-            source: state.source,
-            sourceLabel: state.source,
-            type: row.buff_type as SourceBuffsState['effects'][number]['type'],
-            value: row.buff_value,
-            perStackValue: row.buff_value,
-            stackCount: 1,
-            validTill: null,
-            rawSegment: '',
-            usableForCooldown: true,
-          }),
-        );
-        buffsRepository.replaceSourceProjection(state.source, [
-          ...existingEffects,
-          ...state.effects,
-        ]);
-      }
+      else buffsRepository.recordConsumableApplication(state);
     }
     return data;
   },

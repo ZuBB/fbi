@@ -23,7 +23,7 @@ const playerEffect = (source: string): ParsedBuffEffect => ({
 describe('BuffsRepository', () => {
   test('ends active location buffs immediately', () => {
     db = createInMemoryDatabase();
-    db.$client.run('DELETE FROM buff_history');
+    db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     repository.confirmArrival(
       'Deep water',
@@ -46,7 +46,7 @@ describe('BuffsRepository', () => {
 
   test('keeps stable current row identities while arrivals replace values', () => {
     db = createInMemoryDatabase();
-    db.$client.run('DELETE FROM buff_history');
+    db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     const before = repository
       .findCurrent()
@@ -75,7 +75,7 @@ describe('BuffsRepository', () => {
     });
     const oldRows = db.$client
       .query<{ ended_at: string | null }, []>(
-        `SELECT ended_at FROM buff_history WHERE spot_name = 'First'`,
+        `SELECT ended_at FROM scouted_spots_history WHERE spot_name = 'First'`,
       )
       .all();
     expect(
@@ -85,7 +85,7 @@ describe('BuffsRepository', () => {
 
   test('expires history and zeroes current values', () => {
     db = createInMemoryDatabase();
-    db.$client.run('DELETE FROM buff_history');
+    db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     repository.confirmArrival(
       'Old',
@@ -102,14 +102,14 @@ describe('BuffsRepository', () => {
 
   test('restores current values from active history after restart-like drift', () => {
     db = createInMemoryDatabase();
-    db.$client.run('DELETE FROM buff_history');
+    db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     repository.confirmArrival(
       'Active',
       [{ type: 'cooldown', value: 15 }],
       '2026-07-12T10:00:00.000Z',
     );
-    db.$client.run(`UPDATE current_buffs SET buff_value = 0`);
+    db.$client.run(`UPDATE buffs_snapshot SET buff_value = 0`);
     expect(
       repository.getLocationState(new Date('2026-07-12T11:00:00.000Z')).kind,
     ).toBe('active');
@@ -236,33 +236,60 @@ describe('BuffsRepository', () => {
     };
     const newStack = {
       ...oldStack,
+      value: 30,
+      stackCount: 2,
       validTill: '2026-08-01T15:00:00.000Z',
     };
 
-    repository.replacePlayerProjection(
-      [
-        {
-          ...oldStack,
-          value: 45,
-          stackCount: 3,
-          validTill: '2026-08-01T15:00:00.000Z',
-        },
-      ],
-      Date.parse('2026-08-01T10:00:00.000Z'),
-    );
-    repository.replaceSourceProjection(
-      'consumable:speed-potion',
-      [oldStack, newStack, newStack],
-      Date.parse('2026-08-01T10:41:00.000Z'),
-    );
+    repository.recordConsumableApplication({
+      mode: 'temporary',
+      source: 'consumable:speed-potion',
+      observedAt: '2026-08-01T10:00:00.000Z',
+      validTill: oldStack.validTill,
+      effects: [oldStack],
+    });
+    repository.recordConsumableApplication({
+      mode: 'temporary',
+      source: 'consumable:speed-potion',
+      observedAt: '2026-08-01T10:41:00.000Z',
+      validTill: newStack.validTill,
+      effects: [newStack],
+    });
 
     expect(
       repository
-        .findAllCurrent()
+        .findAllCurrent(new Date('2026-08-01T10:41:00.000Z'))
         .filter((row) =>
           row.buff_source.startsWith('recipes:potion:speed-potion'),
         ),
     ).toHaveLength(2);
+    expect(
+      db.$client
+        .query<
+          { applied_at: string; expires_at: string },
+          []
+        >(`SELECT applied_at, expires_at FROM cooked_consumables_history
+          ORDER BY applied_at`)
+        .all(),
+    ).toEqual([
+      {
+        applied_at: '2026-08-01T10:00:00.000Z',
+        expires_at: '2026-08-01T10:40:00.000Z',
+      },
+      {
+        applied_at: '2026-08-01T10:41:00.000Z',
+        expires_at: '2026-08-01T15:00:00.000Z',
+      },
+      {
+        applied_at: '2026-08-01T10:41:00.000Z',
+        expires_at: '2026-08-01T15:00:00.000Z',
+      },
+    ]);
+    expect(
+      repository
+        .findAllCurrent(new Date('2026-08-01T15:00:00.000Z'))
+        .some((row) => row.buff_source.includes('speed-potion')),
+    ).toBe(false);
   });
 
   test('stores both concrete amulet yield effects', () => {

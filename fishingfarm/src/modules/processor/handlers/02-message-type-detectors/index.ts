@@ -26,6 +26,8 @@ import { detectEventTwoDayTournamentDetector } from './detect-event-two-day-tour
 import { detectGardenImprovedDetector } from './detect-garden-improved.detector.js';
 // import { detectDailyQuestCompletedDetector } from './detect-daily-quest-completed.detector.js';
 import { detectGatheringNotReadyDetector } from './detect-gathering-not-ready.detector.js';
+import { detectGatheringReturnedDetector } from './detect-gathering-returned.detector.js';
+import { detectGatheringStartedDetector } from './detect-gathering-started.detector.js';
 import { detectGoodsAvailabilityDetector } from './detect-goods-availability.detector.js';
 import { detectGuildDetector } from './detect-guild.detector.js';
 import { detectGuildsBankDepositedDetector } from './detect-guilds-bank-deposited.detector.js';
@@ -138,6 +140,8 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectMiningStartedDetector,
   detectMiningProgressDetector,
   detectMiningReturnedDetector,
+  detectGatheringStartedDetector,
+  detectGatheringReturnedDetector,
   detectSeaMonsterTookHitDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,

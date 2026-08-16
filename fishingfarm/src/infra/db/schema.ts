@@ -9,7 +9,10 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
-import type { BuffOperation } from '../../shared/protocol/current-buffs.js';
+import type {
+  BuffEffectType,
+  BuffOperation,
+} from '../../shared/protocol/current-buffs.js';
 
 const DEFAULT_OUTGOING_PRIORITY = 5;
 
@@ -309,8 +312,8 @@ export const fishingPoliceQuestions = sqliteTable(
   ],
 );
 
-export const states = sqliteTable(
-  'states',
+export const inventory = sqliteTable(
+  'inventory',
   {
     changed_at: text('changed_at').notNull(),
     valid_till: text('valid_till'),
@@ -319,14 +322,38 @@ export const states = sqliteTable(
     state: text('state').notNull(),
   },
   (table) => [
-    index('states_object_type_player_changed_at_idx').on(
+    index('inventory_object_type_player_changed_at_idx').on(
       table.object_type,
       table.player,
       table.changed_at,
     ),
-    uniqueIndex('states_object_type_player_unique')
+    uniqueIndex('inventory_object_type_player_unique')
       .on(table.object_type, table.player)
       .where(sql`${table.player} IS NOT NULL`),
+  ],
+);
+
+export const occupationSnapshots = sqliteTable(
+  'occupation_snapshots',
+  {
+    player: text('player').notNull(),
+    type: text('type').$type<'primary' | 'secondary'>().notNull(),
+    occupation_name: text('occupation_name')
+      .$type<'sailing' | 'digging' | 'gathering'>()
+      .notNull(),
+    started_at: text('started_at'),
+    finishing_at: text('finishing_at'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.player, table.type] }),
+    check(
+      'occupation_snapshots_type_check',
+      sql`${table.type} IN ('primary', 'secondary')`,
+    ),
+    check(
+      'occupation_snapshots_name_check',
+      sql`${table.occupation_name} IN ('sailing', 'digging', 'gathering')`,
+    ),
   ],
 );
 
@@ -396,7 +423,7 @@ export const goodsCatalogCandidates = sqliteTable(
 );
 
 export const currentBuffs = sqliteTable(
-  'current_buffs',
+  'buffs_snapshot',
   {
     buff_source: text('buff_source').notNull(),
     buff_type: text('buff_type').notNull(),
@@ -409,14 +436,14 @@ export const currentBuffs = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.buff_source, table.buff_type] }),
     check(
-      'current_buffs_operation_check',
+      'buffs_snapshot_operation_check',
       sql`${table.buff_operation} IN ('percent', 'multiply')`,
     ),
   ],
 );
 
-export const buffHistory = sqliteTable(
-  'buff_history',
+export const scoutedSpotsHistory = sqliteTable(
+  'scouted_spots_history',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     spot_name: text('spot_name').notNull(),
@@ -426,8 +453,39 @@ export const buffHistory = sqliteTable(
     ended_at: text('ended_at'),
   },
   (table) => [
-    index('buff_history_arrived_at_idx').on(table.arrived_at),
-    index('buff_history_ended_at_idx').on(table.ended_at),
+    index('scouted_spots_history_arrived_at_idx').on(table.arrived_at),
+    index('scouted_spots_history_ended_at_idx').on(table.ended_at),
+  ],
+);
+
+export const cookedConsumablesHistory = sqliteTable(
+  'cooked_consumables_history',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    consumable_kind: text('consumable_kind')
+      .$type<'meal' | 'potion'>()
+      .notNull(),
+    recipe_id: text('recipe_id').notNull(),
+    buff_type: text('buff_type').$type<BuffEffectType>().notNull(),
+    buff_value: integer('buff_value').notNull(),
+    stack_index: integer('stack_index').notNull().default(1),
+    applied_at: text('applied_at').notNull(),
+    expires_at: text('expires_at').notNull(),
+  },
+  (table) => [
+    check(
+      'cooked_consumables_history_kind_check',
+      sql`${table.consumable_kind} IN ('meal', 'potion')`,
+    ),
+    index('cooked_consumables_history_applied_at_idx').on(table.applied_at),
+    index('cooked_consumables_history_expires_at_idx').on(table.expires_at),
+    index('cooked_consumables_history_recipe_id_idx').on(table.recipe_id),
+    uniqueIndex('cooked_consumables_history_application_effect_unique').on(
+      table.recipe_id,
+      table.buff_type,
+      table.stack_index,
+      table.applied_at,
+    ),
   ],
 );
 
@@ -494,7 +552,9 @@ export const weatherBuffStats = sqliteTable(
 );
 
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
-export type BuffHistoryRow = typeof buffHistory.$inferSelect;
+export type ScoutedSpotHistoryRow = typeof scoutedSpotsHistory.$inferSelect;
+export type CookedConsumableHistoryRow =
+  typeof cookedConsumablesHistory.$inferSelect;
 
 export type AuthCredentialsTable = typeof authCredentials.$inferSelect;
 
@@ -548,7 +608,10 @@ export type NewFishingPoliceQuestionRow = Pick<
   puzzle_type?: string | null;
 };
 
-export type StatesTable = typeof states.$inferSelect;
+export type StatesTable = typeof inventory.$inferSelect;
+export type OccupationSnapshotRow = typeof occupationSnapshots.$inferSelect;
+export type OccupationType = OccupationSnapshotRow['type'];
+export type OccupationName = OccupationSnapshotRow['occupation_name'];
 
 export type NewStateRow = {
   changedAt: string;

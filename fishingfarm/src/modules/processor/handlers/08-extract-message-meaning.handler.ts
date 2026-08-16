@@ -8,6 +8,7 @@ import type {
 import type { Logger } from '../../../shared/services/logger.js';
 import { extractBoatMeaning } from './08-meaning-extractors/boat-meaning.extractor.js';
 import { extractBuffsSummaryMeaning } from './08-meaning-extractors/buffs-summary-meaning.extractor.js';
+import { extractCaughtFishMeaning } from './08-meaning-extractors/caught-fish-meaning.extractor.js';
 import { extractCookedBuffMeaning } from './08-meaning-extractors/cooked-buff-meaning.extractor.js';
 import { extractEquipmentBoughtMeaning } from './08-meaning-extractors/equipment-bought-meaning.extractor.js';
 import { extractFishingSadnessMeaning } from './08-meaning-extractors/fishing-sadness-meaning.extractor.js';
@@ -104,12 +105,19 @@ const createUnknownGoodsRecorder =
     });
   };
 
+// Each branch is a flat message-type dispatch, not conditional business logic.
+// eslint-disable-next-line complexity
 const extractSimpleMeaning = (
   messageType: BotsMessageType,
   message: string,
   occuredAt: string,
 ): StateMeaning | null => {
   switch (messageType) {
+    case BotsMessageType.CAUGHT_FISH_REGULAR:
+    case BotsMessageType.CAUGHT_FISH_RARE:
+    case BotsMessageType.CAUGHT_FISH_EPIC:
+    case BotsMessageType.CAUGHT_FISH_LEGENDARY:
+      return extractCaughtFishMeaning(message);
     case BotsMessageType.BUFFS_SUMMARY:
       return extractBuffsSummaryMeaning(message, occuredAt);
     case BotsMessageType.TWO_DAY_EVENT:
@@ -151,11 +159,7 @@ export function createExtractMessageMeaningHandler({
     goodsRepository,
     goodsCatalogCacheTtlMs,
   );
-  const recordUnknownGoods = createUnknownGoodsRecorder(
-    goodsRepository,
-    logger,
-  );
-
+  const recordUnknownGoods = createUnknownGoodsRecorder(goodsRepository, logger);
   return {
     name: HANDLER_NAME,
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {

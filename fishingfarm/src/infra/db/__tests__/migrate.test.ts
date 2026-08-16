@@ -67,11 +67,28 @@ describe('runDatabaseMigrations', (): void => {
     expect(hasTable(db.$client, 'weather_history')).toBe(true);
     expect(hasTable(db.$client, 'weather_condition_stats')).toBe(true);
     expect(hasTable(db.$client, 'weather_buff_stats')).toBe(true);
+    expect(hasTable(db.$client, 'buff_history')).toBe(false);
+    expect(hasTable(db.$client, 'scouted_spots_history')).toBe(true);
+    expect(hasTable(db.$client, 'cooked_consumables_history')).toBe(true);
+    expect(hasTable(db.$client, 'states')).toBe(false);
+    expect(hasTable(db.$client, 'inventory')).toBe(true);
+    expect(hasTable(db.$client, 'occupation_snapshots')).toBe(true);
     expect(getColumnNames(db.$client, 'scheduler_pauses')).toContain('scope');
     expect(getColumnNames(db.$client, 'weather_history')).toEqual([
       'interval',
       'details',
       'is_blank',
+    ]);
+    expect(getColumnNames(db.$client, 'occupation_snapshots')).toEqual([
+      'player',
+      'type',
+      'occupation_name',
+      'started_at',
+      'finishing_at',
+    ]);
+    expect(getPrimaryKeyColumns(db.$client, 'occupation_snapshots')).toEqual([
+      'player',
+      'type',
     ]);
     expect(hasTable(db.$client, '__drizzle_migrations')).toBe(true);
     expect(getColumnNames(db.$client, 'goods')).toContain('internal_name');
@@ -84,20 +101,21 @@ describe('runDatabaseMigrations', (): void => {
     expect(getColumnNames(db.$client, 'goods_catalog_candidates')).toContain(
       'note',
     );
-    expect(getColumnNames(db.$client, 'current_buffs')).toEqual([
+    expect(hasTable(db.$client, 'current_buffs')).toBe(false);
+    expect(getColumnNames(db.$client, 'buffs_snapshot')).toEqual([
       'buff_source',
       'buff_type',
       'buff_operation',
       'buff_value',
     ]);
-    expect(getPrimaryKeyColumns(db.$client, 'current_buffs')).toEqual([
+    expect(getPrimaryKeyColumns(db.$client, 'buffs_snapshot')).toEqual([
       'buff_source',
       'buff_type',
     ]);
     expect(
       db.$client
         .query<{ buff_value: number }, []>(`
-        SELECT buff_value FROM current_buffs
+        SELECT buff_value FROM buffs_snapshot
         WHERE buff_source = 'location' AND buff_type = 'money'
       `)
         .get()?.buff_value,
@@ -105,10 +123,14 @@ describe('runDatabaseMigrations', (): void => {
     expect(
       db.$client
         .query<{ spot_name: string }, []>(`
-        SELECT spot_name FROM buff_history WHERE ended_at IS NULL
+        SELECT spot_name FROM scouted_spots_history WHERE ended_at IS NULL
       `)
         .get()?.spot_name,
     ).toBe('Затонулий корабель');
+
+    runDatabaseMigrations(db);
+    expect(hasTable(db.$client, 'buff_history')).toBe(false);
+    expect(hasTable(db.$client, 'current_buffs')).toBe(false);
   });
 
   test('reports pending migrations without modifying the database', (): void => {
@@ -122,6 +144,31 @@ describe('runDatabaseMigrations', (): void => {
     runDatabaseMigrations(db);
 
     expect(getPendingDatabaseMigrationNames(db)).toEqual([]);
+  });
+
+  test('moves non-weather states into inventory', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run(`DELETE FROM __drizzle_migrations
+      WHERE name = '20260802140000_inventory'`);
+    db.$client.run('DROP INDEX inventory_object_type_player_changed_at_idx');
+    db.$client.run('DROP INDEX inventory_object_type_player_unique');
+    db.$client.run('ALTER TABLE inventory RENAME TO states');
+    db.$client.run(`INSERT INTO states
+      (changed_at, valid_till, object_type, player, state) VALUES
+      ('2026-08-02T10:00:00.000Z', NULL, 'weather', NULL, '{}'),
+      ('2026-08-02T10:01:00.000Z', NULL, 'player-profile', 'fisher', '{}')`);
+
+    runDatabaseMigrations(db);
+
+    expect(hasTable(db.$client, 'states')).toBe(false);
+    expect(
+      db.$client
+        .query<{ object_type: string }, []>(
+          'SELECT object_type FROM inventory ORDER BY object_type',
+        )
+        .all(),
+    ).toEqual([{ object_type: 'player-profile' }]);
   });
 
   test('repairs outgoing commands created before bot outcome processing existed', (): void => {
@@ -147,7 +194,7 @@ describe('runDatabaseMigrations', (): void => {
     runDatabaseMigrations(db);
     db.$client.run(`DELETE FROM __drizzle_migrations
       WHERE name >= '20260718130000_rename_player_buff_sources'`);
-    db.$client.run('DROP TABLE current_buffs');
+    db.$client.run('DROP TABLE buffs_snapshot');
     db.$client.run(`
       CREATE TABLE current_buffs (
         id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -179,7 +226,7 @@ describe('runDatabaseMigrations', (): void => {
         },
         []
       >(`
-      SELECT buff_source, buff_type, buff_operation FROM current_buffs
+      SELECT buff_source, buff_type, buff_operation FROM buffs_snapshot
       WHERE buff_source <> 'location' AND buff_value >= 10
       ORDER BY buff_source, buff_type
     `)
@@ -227,17 +274,17 @@ describe('runDatabaseMigrations', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
 
-    db.$client.run(`INSERT INTO current_buffs
+    db.$client.run(`INSERT INTO buffs_snapshot
       (buff_source, buff_type, buff_operation, buff_value)
       VALUES ('story', 'xp', 'multiply', 200)`);
 
     expect(() =>
-      db?.$client.run(`INSERT INTO current_buffs
+      db?.$client.run(`INSERT INTO buffs_snapshot
       (buff_source, buff_type, buff_operation, buff_value)
       VALUES ('story', 'xp', 'percent', 100)`),
     ).toThrow();
     expect(() =>
-      db?.$client.run(`INSERT INTO current_buffs
+      db?.$client.run(`INSERT INTO buffs_snapshot
       (buff_source, buff_type, buff_operation, buff_value)
       VALUES ('story', 'money', 'invalid', 100)`),
     ).toThrow();

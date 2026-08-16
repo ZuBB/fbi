@@ -8,7 +8,10 @@ import { createExtractMessageMeaningHandler } from '../08-extract-message-meanin
 
 const channelName = `#${FISHING_BOT_NAME}`;
 
-const createEnvelope = (message: string): MessageEventEnvelope => ({
+const createEnvelope = (
+  message: string,
+  messageType = BotsMessageType.INVENTORY,
+): MessageEventEnvelope => ({
   messageId: 'message-1',
   occuredAt: '2026-07-08T10:00:00.000Z',
   originalEvent: {
@@ -21,13 +24,52 @@ const createEnvelope = (message: string): MessageEventEnvelope => ({
     author: FISHING_BOT_NAME,
     addressee: '@gazdazubb',
     messageTypeString: '🎒',
-    messageType: BotsMessageType.INVENTORY,
+    messageType,
     message,
     meaning: null,
   },
 });
 
 describe('createExtractMessageMeaningHandler', () => {
+  test.each([
+    BotsMessageType.CAUGHT_FISH_REGULAR,
+    BotsMessageType.CAUGHT_FISH_RARE,
+    BotsMessageType.CAUGHT_FISH_EPIC,
+    BotsMessageType.CAUGHT_FISH_LEGENDARY,
+  ])('extracts a full boat from %s', async (messageType) => {
+    const handler = createExtractMessageMeaningHandler({
+      goodsRepository: {} as GoodsRepository,
+    });
+
+    const result = await handler.handle(
+      createEnvelope('зловив рибу 🚣110/110 ⏳00:14', messageType),
+    );
+
+    expect(result?.transformedEvent.meaning).toEqual({
+      objectType: BotsMessageType.CAUGHT_FISH,
+      state: { isBoatFull: true },
+    });
+  });
+
+  test('extracts a non-full boat and ignores a missing boat load', async () => {
+    const handler = createExtractMessageMeaningHandler({
+      goodsRepository: {} as GoodsRepository,
+    });
+
+    const partial = await handler.handle(
+      createEnvelope(
+        'зловив рибу 🚣21/110 ⏳00:14',
+        BotsMessageType.CAUGHT_FISH_EPIC,
+      ),
+    );
+    const missing = await handler.handle(
+      createEnvelope('зловив рибу', BotsMessageType.CAUGHT_FISH_LEGENDARY),
+    );
+
+    expect(partial?.transformedEvent.meaning?.state.isBoatFull).toBe(false);
+    expect(missing?.transformedEvent.meaning).toBeNull();
+  });
+
   test('loads goods catalog through cache and records unknown candidates', async () => {
     const candidates: unknown[] = [];
     let catalogLoads = 0;

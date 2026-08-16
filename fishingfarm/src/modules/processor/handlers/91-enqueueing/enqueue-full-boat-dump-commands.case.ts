@@ -1,4 +1,5 @@
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
+import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import {
   commands,
@@ -11,45 +12,30 @@ import type {
   MessageHandlerResult,
 } from '../_handler.interface.js';
 
-const CAUGHT_MESSAGE_FRAGMENT = 'зловив ';
-
 type CreateEnqueueFullBoatDumpCommandsHandlerOptions = {
   logger?: Logger;
   scheduler: MessageScheduler;
 };
 
 const HANDLER_NAME = 'enqueue-full-boat-dump-commands';
-const BOAT_LOAD_REGEX = /🚣\s*(\d+)\/(\d+)/u;
 // Temporary processor-side escape hatch until boat capacity becomes proper state
-// that the decider can react to without parsing catch-message text.
+// that the decider can react to directly.
 const DUMP_COMMANDS = [
   commands[FishingCommands.RETURN].text,
   commands[FishingCommands.SAIL].text,
 ] as const;
 
-export const parseBoatLoad = (
-  message: string,
-): { current: number; max: number } | null => {
-  const match = message.match(BOAT_LOAD_REGEX);
-
-  if (!match) {
-    return null;
-  }
-
-  return {
-    current: Number(match[1]),
-    max: Number(match[2]),
-  };
-};
-
-const isCatchForConfiguredPlayer = (event: MessageEventEnvelope): boolean => {
-  const { addressee, message } = event.transformedEvent;
+const isFullBoatCatchForConfiguredPlayer = (
+  event: MessageEventEnvelope,
+): boolean => {
+  const { addressee, meaning } = event.transformedEvent;
   const configuredAddressee =
     `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 
   return (
     addressee?.toLowerCase() === configuredAddressee &&
-    message.toLowerCase().startsWith(CAUGHT_MESSAGE_FRAGMENT)
+    meaning?.objectType === BotsMessageType.CAUGHT_FISH &&
+    meaning.state.isBoatFull === true
   );
 };
 
@@ -60,13 +46,7 @@ export function createEnqueueFullBoatDumpCommandsHandler({
   return {
     name: HANDLER_NAME,
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
-      if (!isCatchForConfiguredPlayer(data)) {
-        return data;
-      }
-
-      const boatLoad = parseBoatLoad(data.transformedEvent.message);
-
-      if (!boatLoad || boatLoad.current !== boatLoad.max) {
+      if (!isFullBoatCatchForConfiguredPlayer(data)) {
         return data;
       }
 
@@ -76,7 +56,6 @@ export function createEnqueueFullBoatDumpCommandsHandler({
 
       logger?.info('Enqueued full boat dump commands', {
         addressee: data.transformedEvent.addressee,
-        boatLoad,
         messageId: data.messageId,
       });
 

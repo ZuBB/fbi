@@ -1,11 +1,5 @@
-import { and, asc, eq, gte, lt, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 
-import {
-  MILLISECONDS_PER_SECOND,
-  SECONDS_PER_MINUTE,
-} from '../../../shared/constants/time.js';
-
-const WEATHER_VALUE = 'weather';
 const PERCENT_VALUE = 'percent';
 
 import {
@@ -20,7 +14,6 @@ import {
 import type { AppDatabase } from '../client.js';
 import {
   currentBuffs,
-  states,
   weatherBuffStats,
   weatherConditionStats,
   weatherHistory,
@@ -125,40 +118,6 @@ export class WeatherRepository {
     return this.db.transaction((tx): boolean =>
       this.insertObservation(observation, tx),
     );
-  }
-
-  rebuildFromStates(): void {
-    const rows = this.db
-      .select({ changed_at: states.changed_at, state: states.state })
-      .from(states)
-      .where(eq(states.object_type, 'weather'))
-      .orderBy(asc(states.changed_at))
-      .all();
-    const observations = new Map<string, Observation>();
-    for (const row of rows) {
-      try {
-        const observation = normalizeState(
-          row.changed_at,
-          JSON.parse(row.state),
-        );
-        if (observation && !observations.has(observation.interval)) {
-          observations.set(observation.interval, observation);
-        }
-      } catch {
-        // Malformed legacy states remain stored but cannot contribute to weather statistics.
-      }
-    }
-
-    this.db.transaction((tx): void => {
-      tx.delete(weatherHistory).run();
-      tx.delete(weatherConditionStats).run();
-      tx.delete(weatherBuffStats).run();
-      tx.delete(currentBuffs)
-        .where(eq(currentBuffs.buff_source, WEATHER_BUFF_SOURCE))
-        .run();
-      for (const observation of observations.values())
-        this.insertObservation(observation, tx);
-    });
   }
 
   findConditionStats(): WeatherConditionStat[] {
@@ -284,21 +243,11 @@ export class WeatherRepository {
   }
 
   private wasPreviouslyStored(interval: string): boolean {
-    const nextInterval = new Date(
-      Date.parse(interval) +
-        SECONDS_PER_MINUTE * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND,
-    ).toISOString();
     return (
       this.db
         .select({ found: sql<number>`1` })
-        .from(states)
-        .where(
-          and(
-            eq(states.object_type, WEATHER_VALUE),
-            gte(states.changed_at, interval),
-            lt(states.changed_at, nextInterval),
-          ),
-        )
+        .from(weatherHistory)
+        .where(eq(weatherHistory.interval, interval))
         .limit(1)
         .get() !== undefined
     );

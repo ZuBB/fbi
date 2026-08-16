@@ -33,7 +33,6 @@ export enum BotsMessageType {
   PUSHED_TO_SHORE = 'pushed-to-shore',
 
   // WORK
-  START_MINING = 'start-mining',
   MINING_STARTED = 'mining-started',
   MINING_PROGRESS = 'mining-progress',
   MINING_RETURNED = 'mining-returned',
@@ -41,7 +40,8 @@ export enum BotsMessageType {
   MINING_NOT_READY = 'mining-not-ready',
   STILL_BUSY_WITH_MINING = 'still-busy-with-mining',
   SHOVEL_IMPROVED = 'shovel-improved',
-  START_GATHERING = 'start-gathering',
+  GATHERING_STARTED = 'gathering-started',
+  GATHERING_RETURNED = 'gathering-returned',
   ALREADY_GATHERING = 'already-gathering',
   GATHERING_NOT_READY = 'gathering-not-ready',
   STILL_BUSY_WITH_GATHERING = 'still-busy-with-gathering',

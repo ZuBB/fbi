@@ -59,11 +59,11 @@ describe('syncMessageSchedulerCommandResponses', () => {
 
     expect(scheduler.timed.list()).toEqual([
       expect.objectContaining({
-        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+        id: PERMANENT_SCHEDULE_IDS.continuousScout,
         nextAt: new Date(nowMs + 1),
       }),
       expect.objectContaining({
-        id: PERMANENT_SCHEDULE_IDS.continuousScout,
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
         nextAt: new Date(nowMs + 2001),
       }),
     ]);
@@ -107,7 +107,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
 
     expect(scheduler.timed.list()).toEqual([
       expect.objectContaining({
-        id: PERMANENT_SCHEDULE_IDS.continuousScout,
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
       }),
     ]);
     expect(
@@ -140,7 +140,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
     expect(scheduler.timed.list()).toContainEqual(
       expect.objectContaining({
         id: PERMANENT_SCHEDULE_IDS.continuousFishing,
-        nextAt: new Date(nowMs + 1),
+        nextAt: new Date(nowMs + 2001),
       }),
     );
   });
@@ -230,8 +230,8 @@ describe('syncMessageSchedulerCommandResponses', () => {
     const nowMs = new Date(2026, 6, 8, 5, 30, 0, 0).getTime();
     const scheduler = new MessageScheduler(db, logger, () => nowMs);
     const scheduleIds = [
-      PERMANENT_SCHEDULE_IDS.continuousFishing,
       PERMANENT_SCHEDULE_IDS.continuousScout,
+      PERMANENT_SCHEDULE_IDS.continuousFishing,
     ];
 
     for (const id of scheduleIds) {
@@ -276,14 +276,49 @@ describe('syncMessageSchedulerCommandResponses', () => {
       states,
     });
 
+    expect(scheduler.timed.list()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: PERMANENT_SCHEDULE_IDS.continuousScout,
+          nextAt: new Date(nowMs + 300_000),
+        }),
+        expect.objectContaining({
+          id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+          nextAt: new Date(nowMs + 300_000),
+        }),
+      ]),
+    );
+  });
+
+  test('falls back to scout-first immediate schedules for invalid timestamps', async () => {
+    const nowMs = Date.parse('2026-08-03T08:00:00.000Z');
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    const states = [FishingCommands.FISHING, SocialCommands.SCOUT].map(
+      (commandId) => ({
+        changed_at: new Date(nowMs).toISOString(),
+        valid_till: null,
+        object_type: getCommandResponseStateObjectType(commandId),
+        player: '@gazdazubb',
+        state: JSON.stringify({ commandId, lastResponseAt: 'invalid' }),
+      }),
+    );
+
+    await syncMessageSchedulerCommandResponses({
+      logger,
+      memory: createCommandResponseScheduleMemory(),
+      nowMs,
+      scheduler,
+      states,
+    });
+
     expect(scheduler.timed.list()).toEqual([
       expect.objectContaining({
-        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
-        nextAt: new Date(nowMs + 300_000),
+        id: PERMANENT_SCHEDULE_IDS.continuousScout,
+        nextAt: new Date(nowMs + 1),
       }),
       expect.objectContaining({
-        id: PERMANENT_SCHEDULE_IDS.continuousScout,
-        nextAt: new Date(nowMs + 302_000),
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+        nextAt: new Date(nowMs + 2001),
       }),
     ]);
   });
@@ -375,7 +410,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
     expect(scheduler.timed.list()).toContainEqual(
       expect.objectContaining({
         id: PERMANENT_SCHEDULE_IDS.continuousScout,
-        nextAt: new Date(nowMs + 21_000),
+        nextAt: new Date(nowMs + 19_000),
       }),
     );
     expect(scheduler.urgent.list()).toHaveLength(1);

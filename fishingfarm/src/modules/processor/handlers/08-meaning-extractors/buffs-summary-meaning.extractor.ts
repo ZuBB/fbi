@@ -55,10 +55,13 @@ const sourceFor = (segment: string, index: number): string => {
   for (const name of RECIPE_NAMES) {
     if (segment.includes(name)) return `consumable:${recipeId(name)}`;
   }
+
   if (/^★+/u.test(segment)) return PRESTIGE_VALUE;
+
   const icon = Object.keys(SOURCE_BY_ICON).find((candidate): boolean =>
     segment.startsWith(candidate),
   );
+
   return icon ? SOURCE_BY_ICON[icon] : `unknown:${index}`;
 };
 

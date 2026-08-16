@@ -1,7 +1,6 @@
 import {
   FishingPoliceQuestionsRepository,
   GoodsRepository,
-  WeatherRepository,
 } from '../../infra/db/index.js';
 import { createChatterIncomingWorker } from '../../infra/queue/chat-queues.js';
 import { createOllamaQuestionQueue } from '../../infra/queue/ollama-queues.js';
@@ -26,7 +25,6 @@ export function createProcessorService({
     db,
   );
   const goodsRepository = new GoodsRepository(db);
-  const weatherRepository = new WeatherRepository(db);
   const ollamaQuestionQueue = createOllamaQuestionQueue();
   const dispatcher = createHandlersDispatcher({
     logger,
@@ -61,7 +59,6 @@ export function createProcessorService({
 
   return {
     async start(): Promise<void> {
-      weatherRepository.rebuildFromStates();
       logger.info(
         'Processor service started; single incoming worker initialized',
       );

@@ -225,6 +225,10 @@ describe('FishingPoliceDeterministicAnswerService', (): void => {
       'тест! Що НЕ планета: 1)Юпітер 2)Сатурн 3)Марс 4)Борщ 5)Венера? Відповідь: !<номер>',
       '!4',
     ],
+    [
+      '🚔🐟 @gazdazubb, тест! Що НЕ пора року: 1)Осінь 2)Літо 3)Весна 4)Вилка 5)Зима? Відповідь: !<номер> (3 хв)',
+      '!4',
+    ],
   ])(
     'answers new category exclusion puzzle',
     async (question, answer): Promise<void> => {

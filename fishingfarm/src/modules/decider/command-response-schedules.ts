@@ -61,13 +61,13 @@ type SyncMessageSchedulerCommandResponsesOptions = {
 
 const rules: CommandResponseScheduleRule[] = [
   {
-    command: fishingCommands[FishingCommands.FISHING],
-    scheduleId: PERMANENT_SCHEDULE_IDS.continuousFishing,
+    command: socialCommands[SocialCommands.SCOUT],
+    scheduleId: PERMANENT_SCHEDULE_IDS.continuousScout,
   },
   {
-    command: socialCommands[SocialCommands.SCOUT],
+    command: fishingCommands[FishingCommands.FISHING],
     firstRunOffsetMs: COMMAND_SPACING_MS,
-    scheduleId: PERMANENT_SCHEDULE_IDS.continuousScout,
+    scheduleId: PERMANENT_SCHEDULE_IDS.continuousFishing,
   },
 ];
 
@@ -141,8 +141,12 @@ const getNextRunAtMs = (
   const offsetMs = rule.firstRunOffsetMs ?? 0;
   if (response?.nextAllowedAt) {
     const nextAllowedAtMs = Date.parse(response.nextAllowedAt);
-    if (!Number.isFinite(nextAllowedAtMs)) return null;
-    return Math.max(nextAllowedAtMs + offsetMs, nowMs + SCHEDULE_SOON_MS);
+    if (!Number.isFinite(nextAllowedAtMs)) {
+      return nowMs + SCHEDULE_SOON_MS + offsetMs;
+    }
+    return nextAllowedAtMs <= nowMs
+      ? nowMs + SCHEDULE_SOON_MS + offsetMs
+      : nextAllowedAtMs;
   }
 
   if (!response?.lastResponseAt) {
@@ -152,10 +156,10 @@ const getNextRunAtMs = (
   const lastResponseAtMs = Date.parse(response.lastResponseAt);
 
   if (!Number.isFinite(lastResponseAtMs)) {
-    return null;
+    return nowMs + SCHEDULE_SOON_MS + offsetMs;
   }
 
-  const dueAtMs = lastResponseAtMs + cooldownMs + offsetMs;
+  const dueAtMs = lastResponseAtMs + cooldownMs;
 
   return dueAtMs <= nowMs ? nowMs + SCHEDULE_SOON_MS + offsetMs : dueAtMs;
 };
@@ -342,14 +346,8 @@ export const syncMessageSchedulerCommandResponses = async ({
   states,
   findCurrentBuffs = (): CurrentBuffRow[] => [],
 }: SyncMessageSchedulerCommandResponsesOptions): Promise<void> => {
-  const options = {
-    findCurrentBuffs,
-    logger,
-    memory,
-    nowMs,
-    scheduler,
-    states,
-  };
+  const options = { findCurrentBuffs, logger, memory, nowMs, scheduler, states };
+
   for (const rule of rules) {
     const plan = planCommandResponseSchedule({
       findCurrentBuffs,
@@ -359,6 +357,7 @@ export const syncMessageSchedulerCommandResponses = async ({
       scheduler,
       states,
     });
+
     await applySchedulePlan(plan, options);
   }
 };

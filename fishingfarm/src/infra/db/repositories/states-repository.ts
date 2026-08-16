@@ -1,7 +1,7 @@
 import { asc, desc, gt, isNull, or, sql } from 'drizzle-orm';
 
 import type { AppDatabase } from '../client.js';
-import { states, type NewStateRow, type StatesTable } from '../schema.js';
+import { inventory, type NewStateRow, type StatesTable } from '../schema.js';
 
 type PlayerStateRow = NewStateRow & {
   player: string;
@@ -11,7 +11,7 @@ export class StatesRepository {
   constructor(private readonly db: AppDatabase) {}
 
   async insertState(row: NewStateRow): Promise<void> {
-    await this.db.insert(states).values({
+    await this.db.insert(inventory).values({
       changed_at: row.changedAt,
       valid_till: row.validTill ?? null,
       object_type: row.objectType,
@@ -22,7 +22,7 @@ export class StatesRepository {
 
   async upsertPlayerState(row: PlayerStateRow): Promise<void> {
     await this.db
-      .insert(states)
+      .insert(inventory)
       .values({
         changed_at: row.changedAt,
         valid_till: row.validTill ?? null,
@@ -31,8 +31,8 @@ export class StatesRepository {
         state: row.state,
       })
       .onConflictDoUpdate({
-        target: [states.object_type, states.player],
-        targetWhere: sql`${states.player} IS NOT NULL`,
+        target: [inventory.object_type, inventory.player],
+        targetWhere: sql`${inventory.player} IS NOT NULL`,
         set: {
           changed_at: sql`excluded.changed_at`,
           valid_till: sql`excluded.valid_till`,
@@ -52,12 +52,12 @@ export class StatesRepository {
   > {
     const rows = await this.db
       .select()
-      .from(states)
-      .where(or(isNull(states.valid_till), gt(states.valid_till, now)))
+      .from(inventory)
+      .where(or(isNull(inventory.valid_till), gt(inventory.valid_till, now)))
       .orderBy(
-        asc(states.object_type),
-        asc(states.player),
-        desc(states.changed_at),
+        asc(inventory.object_type),
+        asc(inventory.player),
+        desc(inventory.changed_at),
       );
 
     return rows satisfies StatesTable[];

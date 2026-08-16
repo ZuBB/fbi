@@ -1,21 +1,19 @@
 import { describe, expect, test } from 'bun:test';
 
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
+import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import {
   commands,
   FishingCommands,
 } from '../../../../shared/protocol/commands/fishing.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
-import {
-  createEnqueueFullBoatDumpCommandsHandler,
-  parseBoatLoad,
-} from '../91-enqueueing/enqueue-full-boat-dump-commands.case.js';
+import { createEnqueueFullBoatDumpCommandsHandler } from '../91-enqueueing/enqueue-full-boat-dump-commands.case.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
 
 const createEnvelope = (
-  message = 'зловив 🐱 Нічний сомик! +1029 хутро! Рідкісна риба! 🌟 (+84xp) 🚣110/110 🪱 ⏳00:14',
+  isBoatFull = true,
   addressee = '@gazdazubb',
 ): MessageEventEnvelope => ({
   messageId: 'message-1',
@@ -23,27 +21,23 @@ const createEnvelope = (
   originalEvent: {
     channel: channelName,
     tags: {},
-    message: `🎣 ${addressee} ${message}`,
+    message: '',
     self: false,
   },
   transformedEvent: {
     author: FISHING_BOT_NAME,
     addressee,
     messageTypeString: '🎣',
-    messageType: null,
-    message,
-    meaning: null,
+    messageType: BotsMessageType.CAUGHT_FISH_RARE,
+    message: 'catch message wording is irrelevant here',
+    meaning: {
+      objectType: BotsMessageType.CAUGHT_FISH,
+      state: { isBoatFull },
+    },
   },
 });
 
 describe('createEnqueueFullBoatDumpCommandsHandler', () => {
-  test('parses boat load', () => {
-    expect(parseBoatLoad('зловив щось 🚣21/110 ⏳00:14')).toEqual({
-      current: 21,
-      max: 110,
-    });
-  });
-
   test('queues return and sail commands with top priority when boat is full', async () => {
     const messages: string[] = [];
     const handler = createEnqueueFullBoatDumpCommandsHandler({
@@ -76,10 +70,8 @@ describe('createEnqueueFullBoatDumpCommandsHandler', () => {
       } as unknown as MessageScheduler,
     });
 
-    await handler.handle(
-      createEnvelope('зловив 🐱 Нічний сомик! 🚣21/110 ⏳00:14'),
-    );
-    await handler.handle(createEnvelope(undefined, '@someoneelse'));
+    await handler.handle(createEnvelope(false));
+    await handler.handle(createEnvelope(true, '@someoneelse'));
 
     expect(messages).toEqual([]);
   });

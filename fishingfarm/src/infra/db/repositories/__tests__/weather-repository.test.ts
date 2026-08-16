@@ -117,7 +117,7 @@ describe('WeatherRepository', () => {
     });
     const current = db.$client
       .query<{ buff_type: string; buff_value: number }, []>(`
-      SELECT buff_type, buff_value FROM current_buffs WHERE buff_source = 'weather'
+      SELECT buff_type, buff_value FROM buffs_snapshot WHERE buff_source = 'weather'
     `)
       .all();
     expect(current).toHaveLength(3);
@@ -169,72 +169,6 @@ describe('WeatherRepository', () => {
       )
       .get()?.count;
     expect(total).toBe(170);
-  });
-
-  test('uses Europe/Warsaw hour across DST and rebuilds legacy states idempotently', () => {
-    db = createInMemoryDatabase();
-    db.$client
-      .query(
-        `INSERT INTO states (changed_at, valid_till, object_type, player, state) VALUES (?1, NULL, 'weather', NULL, ?2)`,
-      )
-      .run(
-        '2026-10-25T00:00:00.000Z',
-        JSON.stringify({ weartherBriefly: 'Дощ', effects: { rare: 19 } }),
-      );
-    db.$client
-      .query(
-        `INSERT INTO states (changed_at, valid_till, object_type, player, state) VALUES (?1, NULL, 'weather', NULL, ?2)`,
-      )
-      .run(
-        '2026-10-25T01:00:00.000Z',
-        JSON.stringify({ weatherBriefly: 'Ясно', effects: {} }),
-      );
-    const repository = new WeatherRepository(db);
-    repository.rebuildFromStates();
-    repository.rebuildFromStates();
-
-    const stats = repository.findConditionStats();
-    expect(
-      stats.map(({ hour, condition, occurred }) => ({
-        hour,
-        condition,
-        occurred,
-      })),
-    ).toEqual([
-      { hour: 2, condition: 'clear', occurred: 1 },
-      { hour: 2, condition: 'rain', occurred: 1 },
-    ]);
-    expect(
-      db.$client
-        .query<{ count: number }, []>(
-          'SELECT COUNT(*) count FROM weather_history',
-        )
-        .get()?.count,
-    ).toBe(2);
-  });
-
-  test('does not recount a persisted interval when its history row is missing', () => {
-    db = createInMemoryDatabase();
-    const timestamp = '2026-01-01T00:10:00.000Z';
-    db.$client
-      .query(
-        `INSERT INTO states (changed_at, valid_till, object_type, player, state) VALUES (?1, NULL, 'weather', NULL, ?2)`,
-      )
-      .run(timestamp, JSON.stringify(state('rain', { rareness: 19 })));
-    const repository = new WeatherRepository(db);
-    repository.rebuildFromStates();
-    db.$client.run('DELETE FROM weather_history');
-
-    expect(repository.record(timestamp, state('rain', { rareness: 19 }))).toBe(
-      false,
-    );
-    expect(
-      db.$client
-        .query<{ count: number }, []>(
-          'SELECT SUM(occurred) count FROM weather_condition_stats',
-        )
-        .get()?.count,
-    ).toBe(1);
   });
 
   test('rolls back a weather observation when statistics cannot be updated', () => {

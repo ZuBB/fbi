@@ -1,6 +1,7 @@
 import {
   BuffsRepository,
   GoodsRepository,
+  OccupationSnapshotsRepository,
   StatesRepository,
   WeatherRepository,
   type AppDatabase,
@@ -8,6 +9,7 @@ import {
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler } from '../_handler.interface.js';
 import { createHandleLocationBuffsPersistenceCase } from './handle-location-buffs.case.js';
+import { createHandleOccupationSnapshotsCase } from './handle-occupation-snapshots.case.js';
 import { createHandleWeatherHandler } from './handle-weather.case.js';
 import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.js';
 import { createSaveCommandResponseStateHandler } from './save-command-response-state.case.js';
@@ -27,6 +29,7 @@ export function createPersistenceCases({
   const goodsRepository = new GoodsRepository(db);
   const statesRepository = new StatesRepository(db);
   const weatherRepository = new WeatherRepository(db);
+  const occupationSnapshotsRepository = new OccupationSnapshotsRepository(db);
 
   return [
     createSaveMarketGoodsHandler({ goodsRepository, logger }),
@@ -37,6 +40,7 @@ export function createPersistenceCases({
       statesRepository,
     }),
     createHandleWeatherHandler(weatherRepository),
+    createHandleOccupationSnapshotsCase(occupationSnapshotsRepository),
     createVerifyCurrentBuffsHandler({ buffsRepository, logger }),
     createProjectCurrentBuffsHandler(buffsRepository),
     createSaveCommandResponseStateHandler({ logger, statesRepository }),

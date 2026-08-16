@@ -7,6 +7,9 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import type { AppDatabase } from './client.js';
 
 const migrationsFolder = path.resolve(process.cwd(), 'drizzle');
+const SPOT_HISTORY_MIGRATION = '20260802120000_consumable_and_spot_history';
+const BUFFS_SNAPSHOT_MIGRATION = '20260802130000_buffs_snapshot';
+const INVENTORY_MIGRATION = '20260802140000_inventory';
 
 const currentSchema = {
   auth_credentials: [
@@ -46,7 +49,7 @@ const currentSchema = {
     'deadline_at',
     'closed_at',
   ],
-  states: ['changed_at', 'valid_till', 'object_type', 'player', 'state'],
+  inventory: ['changed_at', 'valid_till', 'object_type', 'player', 'state'],
 } as const;
 
 const currentIndexes = [
@@ -54,8 +57,8 @@ const currentIndexes = [
   'outgoing_messages_status_id_idx',
   'fishing_police_questions_message_id_unique',
   'fishing_police_questions_status_addressee_deadline_idx',
-  'states_object_type_player_changed_at_idx',
-  'states_object_type_player_unique',
+  'inventory_object_type_player_changed_at_idx',
+  'inventory_object_type_player_unique',
 ] as const;
 
 type TableName = keyof typeof currentSchema;
@@ -120,6 +123,95 @@ const hasTable = (sqlite: Database, tableName: string): boolean => {
     `)
       .get(tableName) !== null
   );
+};
+
+const isNamedMigrationApplied = (
+  sqlite: Database,
+  migrationName: string,
+): boolean =>
+  hasTable(sqlite, '__drizzle_migrations') &&
+  getTableColumns(sqlite, '__drizzle_migrations').includes('name') &&
+  sqlite
+    .query<{ found: number }, [string]>(
+      'SELECT 1 AS found FROM __drizzle_migrations WHERE name = ?1',
+    )
+    .get(migrationName) !== null;
+
+const ensureLegacyBuffHistoryTable = (sqlite: Database): void => {
+  const migrationApplied = isNamedMigrationApplied(
+    sqlite,
+    SPOT_HISTORY_MIGRATION,
+  );
+  if (
+    !migrationApplied &&
+    hasTable(sqlite, 'scouted_spots_history') &&
+    !hasTable(sqlite, 'buff_history')
+  ) {
+    sqlite.run(`CREATE TABLE buff_history (
+      id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+      spot_name text NOT NULL,
+      buff_type text NOT NULL,
+      buff_value integer NOT NULL,
+      arrived_at text NOT NULL,
+      ended_at text
+    )`);
+  }
+};
+
+const ensureLegacyCurrentBuffsTable = (sqlite: Database): void => {
+  if (
+    !isNamedMigrationApplied(sqlite, BUFFS_SNAPSHOT_MIGRATION) &&
+    hasTable(sqlite, 'buffs_snapshot') &&
+    !hasTable(sqlite, 'current_buffs')
+  ) {
+    sqlite.run(`CREATE TABLE current_buffs (
+      buff_source text NOT NULL,
+      buff_type text NOT NULL,
+      buff_operation text DEFAULT 'percent' NOT NULL,
+      buff_value integer DEFAULT 0 NOT NULL,
+      PRIMARY KEY (buff_source, buff_type),
+      CHECK (buff_operation IN ('percent', 'multiply'))
+    )`);
+  }
+};
+
+const createInventoryTable = (sqlite: Database): void => {
+  sqlite.run(`CREATE TABLE IF NOT EXISTS inventory (
+    changed_at text NOT NULL,
+    valid_till text,
+    object_type text NOT NULL,
+    player text,
+    state text NOT NULL
+  )`);
+  sqlite.run(`CREATE INDEX IF NOT EXISTS inventory_object_type_player_changed_at_idx
+    ON inventory (object_type, player, changed_at)`);
+  sqlite.run(`CREATE UNIQUE INDEX IF NOT EXISTS inventory_object_type_player_unique
+    ON inventory (object_type, player) WHERE player IS NOT NULL`);
+};
+
+const ensureInventoryMigrationTables = (sqlite: Database): void => {
+  if (isNamedMigrationApplied(sqlite, INVENTORY_MIGRATION)) return;
+  if (hasTable(sqlite, 'states')) {
+    const columns = new Set(getTableColumns(sqlite, 'states'));
+    const required = [
+      'changed_at',
+      'valid_till',
+      'object_type',
+      'player',
+      'state',
+    ];
+    if (required.some((column): boolean => !columns.has(column)))
+      throw new Error('SQLite schema is older than the Drizzle baseline.');
+    createInventoryTable(sqlite);
+  } else if (hasTable(sqlite, 'inventory')) {
+    sqlite.run(`CREATE TABLE states (
+      changed_at text NOT NULL,
+      valid_till text,
+      object_type text NOT NULL,
+      player text,
+      state text NOT NULL
+    )`);
+  }
 };
 
 const addGoodsPriceColumnIfMissing = (sqlite: Database): void => {
@@ -385,6 +477,9 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database): void {
 }
 
 export function runDatabaseMigrations(db: AppDatabase): void {
+  ensureLegacyBuffHistoryTable(db.$client);
+  ensureLegacyCurrentBuffsTable(db.$client);
+  ensureInventoryMigrationTables(db.$client);
   addGoodsPriceColumnIfMissing(db.$client);
   repairGoodsIdentityColumn(db.$client);
   repairGoodsCatalogTables(db.$client);

@@ -292,16 +292,21 @@ const attachWorkerLogging = (
 };
 
 export function createDeciderService({
+  commandResponseScheduleMemory = createCommandResponseScheduleMemory(),
   db,
   logger,
   scheduler,
-}: ServiceDependencies & { scheduler: MessageScheduler }): {
+}: ServiceDependencies & {
+  commandResponseScheduleMemory?: ReturnType<
+    typeof createCommandResponseScheduleMemory
+  >;
+  scheduler: MessageScheduler;
+}): {
   start(): Promise<void>;
   stop(): Promise<void>;
 } {
   const questionsRepository = new FishingPoliceQuestionsRepository(db);
   const queue = createOllamaQuestionQueue();
-  const memory = createCommandResponseScheduleMemory();
   const enqueueOutgoingMessage = async (message: string): Promise<string> => {
     return scheduler.ordinal.appendMessage({
       channel: runtimeConfig.chatter.channelUsername,
@@ -319,14 +324,14 @@ export function createDeciderService({
   });
   const poller = createStatePoller({
     buffsRepository: new BuffsRepository(db),
-    commandResponseScheduleMemory: memory,
+    commandResponseScheduleMemory,
     fishingPoliceQuestionsRepository: questionsRepository,
     logger,
     scheduler,
     statesRepository: new StatesRepository(db),
   });
   const unsubscribe = subscribeToSentMessages({
-    commandResponseScheduleMemory: memory,
+    commandResponseScheduleMemory,
     logger,
     queue,
     questionsRepository,
