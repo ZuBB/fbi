@@ -59,4 +59,29 @@ describe('OccupationSnapshotsRepository', () => {
         (player, type, occupation_name) VALUES ('player', 'primary', 'sleeping')`),
     ).toThrow();
   });
+
+  test('returns only an effective primary occupation', () => {
+    db = createInMemoryDatabase();
+    const repository = new OccupationSnapshotsRepository(db);
+    repository.upsert({
+      player: 'gazdazubb',
+      type: 'primary',
+      occupationName: 'digging',
+      startedAt: '2026-08-18T10:00:00.000Z',
+      finishingAt: '2026-08-18T10:30:00.000Z',
+    });
+
+    expect(
+      repository.findEffectivePrimary(
+        'gazdazubb',
+        new Date('2026-08-18T10:20:00.000Z'),
+      )?.occupation_name,
+    ).toBe('digging');
+    expect(
+      repository.findEffectivePrimary(
+        'gazdazubb',
+        new Date('2026-08-18T10:30:00.000Z'),
+      ),
+    ).toBeNull();
+  });
 });

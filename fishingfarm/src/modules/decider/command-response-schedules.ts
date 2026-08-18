@@ -20,6 +20,11 @@ import {
   commands as socialCommands,
   SocialCommands,
 } from '../../shared/protocol/commands/social.js';
+import {
+  SHORE_POSITION,
+  WATER_POSITION,
+  type PlayerWaterPosition,
+} from '../../shared/protocol/player-water-position.js';
 import { formatLocalTimestamp } from '../../shared/utils/local-time.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { withCommandSendingPolicy } from './command-sending-policy.js';
@@ -51,6 +56,7 @@ export type CommandResponseScheduleMemory = {
 };
 
 type SyncMessageSchedulerCommandResponsesOptions = {
+  fishingContext?: FishingScheduleContext;
   findCurrentBuffs?: () => CurrentBuffRow[];
   logger: Logger;
   memory: CommandResponseScheduleMemory;
@@ -58,6 +64,16 @@ type SyncMessageSchedulerCommandResponsesOptions = {
   scheduler: MessageScheduler;
   states: StatesTable[];
   statesRepository?: StatesRepository;
+};
+
+export type FishingScheduleContext = {
+  position: PlayerWaterPosition;
+  shoreEligible: boolean;
+};
+
+const DEFAULT_FISHING_CONTEXT: FishingScheduleContext = {
+  position: WATER_POSITION,
+  shoreEligible: true,
 };
 
 const rules: CommandResponseScheduleRule[] = [
@@ -181,11 +197,47 @@ type SchedulePlan =
       type: 'upsert';
       key: string;
       response: CommandResponseState | null;
+      requiredPosition?: 'shore' | 'water';
       rule: CommandResponseScheduleRule;
       runAtMs: number;
     };
 
+const getRequiredPosition = (
+  isFishing: boolean,
+  context: FishingScheduleContext,
+): 'shore' | 'water' | null | undefined => {
+  if (!isFishing) return undefined;
+  if (context.position === WATER_POSITION) return WATER_POSITION;
+  if (context.position === SHORE_POSITION && context.shoreEligible)
+    return SHORE_POSITION;
+  return null;
+};
+
+const getScheduleCalculation = (
+  rule: CommandResponseScheduleRule,
+  context: FishingScheduleContext,
+  findCurrentBuffs: () => CurrentBuffRow[],
+): {
+  buffs: CurrentBuffRow[];
+  position: PlayerWaterPosition;
+  requiredPosition: 'shore' | 'water' | null | undefined;
+} => {
+  const isFishing = rule.command.id === FishingCommands.FISHING;
+  return {
+    buffs: isFishing ? findCurrentBuffs() : [],
+    position: context.position,
+    requiredPosition: getRequiredPosition(isFishing, context),
+  };
+};
+
+const contextualizeScheduleKey = (
+  responseKey: string,
+  requiredPosition: 'shore' | 'water' | null | undefined,
+): string =>
+  requiredPosition ? `${requiredPosition}:${responseKey}` : responseKey;
+
 const planCommandResponseSchedule = (options: {
+  fishingContext: FishingScheduleContext;
   findCurrentBuffs: () => CurrentBuffRow[];
   memory: CommandResponseScheduleMemory;
   nowMs: number;
@@ -193,23 +245,29 @@ const planCommandResponseSchedule = (options: {
   scheduler: MessageScheduler;
   states: StatesTable[];
 }): SchedulePlan => {
+  const { buffs, position, requiredPosition } = getScheduleCalculation(
+    options.rule,
+    options.fishingContext,
+    options.findCurrentBuffs,
+  );
+  if (requiredPosition === null) {
+    return { type: REMOVE_VALUE, scheduleId: options.rule.scheduleId };
+  }
   const response = findCommandResponseState(
     options.states,
     options.rule.command.id,
   );
-  const buffs =
-    options.rule.command.id === FishingCommands.FISHING
-      ? options.findCurrentBuffs()
-      : [];
   const cooldownMs = calculateCommandRepeatIntervalMs(
     options.rule.command,
     buffs,
+    position,
   );
-  const key = getScheduleKey(
+  const responseKey = getScheduleKey(
     response?.lastResponseAt ?? null,
     cooldownMs,
     response?.nextAllowedAt,
   );
+  const key = contextualizeScheduleKey(responseKey, requiredPosition);
   if (
     options.memory.pendingKeys.get(options.rule.scheduleId) === key &&
     hasDurableScheduleWork(options.scheduler, options.rule.scheduleId)
@@ -223,6 +281,7 @@ const planCommandResponseSchedule = (options: {
       type: UPSERT_VALUE,
       key,
       response,
+      requiredPosition: requiredPosition ?? undefined,
       rule: options.rule,
       runAtMs: Math.max(
         issuedAtMs + cooldownMs,
@@ -243,6 +302,7 @@ const planCommandResponseSchedule = (options: {
     type: UPSERT_VALUE,
     key,
     response,
+    requiredPosition: requiredPosition ?? undefined,
     rule: options.rule,
     runAtMs: Math.max(nextRunAtMs, options.nowMs + SCHEDULE_SOON_MS),
   };
@@ -294,17 +354,18 @@ const applySchedulePlan = async (
     options.memory.pendingKeys.delete(plan.scheduleId);
     return;
   }
-  const { rule, runAtMs } = plan;
+  const { requiredPosition, rule, runAtMs } = plan;
   const current = options.scheduler.timed
     .list()
     .find((entry): boolean => entry.id === rule.scheduleId);
-  if (current) {
+  if (current && current.message.requiredPosition === requiredPosition) {
     options.scheduler.timed.reschedule(rule.scheduleId, {
       type: ONCE_VALUE,
       at: new Date(runAtMs),
     });
   } else {
-    scheduleCommandResponse(rule, runAtMs, options.scheduler);
+    if (current) await options.scheduler.remove(rule.scheduleId);
+    scheduleCommandResponse(rule, runAtMs, options.scheduler, requiredPosition);
   }
   options.memory.pendingKeys.set(rule.scheduleId, plan.key);
   await issueScoutFillerIfNeeded(plan, options);
@@ -319,10 +380,9 @@ const scheduleCommandResponse = (
   rule: CommandResponseScheduleRule,
   runAtMs: number,
   scheduler: MessageScheduler,
+  requiredPosition?: 'shore' | 'water',
 ): void => {
   const command = withCommandSendingPolicy(rule.command);
-  const requiredPosition =
-    rule.command.id === FishingCommands.FISHING ? 'water' : undefined;
   scheduler.timed.scheduleMessage(
     {
       message: command.text,
@@ -347,6 +407,7 @@ const scheduleCommandResponse = (
 };
 
 export const syncMessageSchedulerCommandResponses = async ({
+  fishingContext = DEFAULT_FISHING_CONTEXT,
   logger,
   memory,
   nowMs = Date.now(),
@@ -356,6 +417,7 @@ export const syncMessageSchedulerCommandResponses = async ({
 }: SyncMessageSchedulerCommandResponsesOptions): Promise<void> => {
   const options = {
     findCurrentBuffs,
+    fishingContext,
     logger,
     memory,
     nowMs,
@@ -366,6 +428,7 @@ export const syncMessageSchedulerCommandResponses = async ({
   for (const rule of rules) {
     const plan = planCommandResponseSchedule({
       findCurrentBuffs,
+      fishingContext,
       memory,
       nowMs,
       rule,

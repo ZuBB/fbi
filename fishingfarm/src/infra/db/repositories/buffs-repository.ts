@@ -40,6 +40,7 @@ export type PlayerBuffProjectionRow = Pick<
 const DEFAULT_LOCATION_BUFF_PERCENT = 30;
 const LOCATION_VALUE = 'location';
 const CONSUMABLE_SOURCE_PREFIX = 'consumable:';
+const BOAT_VALUE = 'boat';
 const PERCENT_VALUE = 'percent';
 const COOLDOWN_VALUE = 'cooldown';
 const NONE_VALUE = 'none';
@@ -67,7 +68,6 @@ const PLAYER_PROJECTION_CONDITION = or(
   like(currentBuffs.buff_source, 'profile:%'),
   like(currentBuffs.buff_source, 'tool:%'),
   like(currentBuffs.buff_source, 'unknown:%'),
-  eq(currentBuffs.buff_source, 'boat'),
   eq(currentBuffs.buff_source, 'house'),
 );
 
@@ -95,6 +95,7 @@ export const buildPlayerBuffProjection = (
 ): PlayerBuffProjectionRow[] =>
   effects.flatMap((effect): PlayerBuffProjectionRow[] => {
     if (effect.source === LOCATION_VALUE) return [];
+    if (effect.source === BOAT_VALUE) return [];
     if (effect.source.startsWith(CONSUMABLE_SOURCE_PREFIX)) return [];
     if (effect.validTill && Date.parse(effect.validTill) <= nowMs) return [];
     const count = effect.stackCount > 1 ? effect.stackCount : 1;

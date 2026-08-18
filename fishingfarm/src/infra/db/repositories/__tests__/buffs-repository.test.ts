@@ -243,6 +243,30 @@ describe('BuffsRepository', () => {
     ]);
   });
 
+  test('keeps authoritative boat rows outside player summary replacement', () => {
+    db = createInMemoryDatabase();
+    const repository = new BuffsRepository(db);
+    repository.replaceSourceProjection('boat', [
+      { ...playerEffect('boat'), type: 'cooldown', value: 25 },
+    ]);
+
+    repository.replacePlayerProjection([
+      { ...playerEffect('boat'), type: 'cooldown', value: 50 },
+      playerEffect('equipment:ring'),
+    ]);
+
+    expect(repository.findAllCurrent()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          buff_source: 'boat',
+          buff_type: 'cooldown',
+          buff_value: 25,
+        }),
+        expect.objectContaining({ buff_source: 'equipment:ring' }),
+      ]),
+    );
+  });
+
   test('uses domain-specific player buff source names', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);

@@ -1,5 +1,9 @@
 import type { AppDatabase } from '../infra/db/client.js';
-import { BuffsRepository, StatesRepository } from '../infra/db/index.js';
+import {
+  BuffsRepository,
+  OccupationSnapshotsRepository,
+  StatesRepository,
+} from '../infra/db/index.js';
 import {
   type CommandResponseScheduleMemory,
   syncMessageSchedulerCommandResponses,
@@ -10,8 +14,12 @@ import { runtimeConfig } from '../shared/config/runtime.js';
 import type { Logger } from '../shared/index.js';
 import {
   PLAYER_WATER_POSITION_STATE,
+  UNKNOWN_POSITION,
   parsePlayerWaterPositionState,
 } from '../shared/protocol/player-water-position.js';
+
+const DIGGING_VALUE = 'digging';
+const GATHERING_VALUE = 'gathering';
 
 export const STARTUP_ROUTINE_GROUPS = {
   critical: 'critical',
@@ -36,17 +44,27 @@ export const runCriticalStartupRoutines = async ({
   const buffsRepository = new BuffsRepository(db);
   const states = await statesRepository.findCurrentStates();
   const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
-  const waterPosition = states.find(
+  const waterPositionRow = states.find(
     (row): boolean =>
       row.object_type === PLAYER_WATER_POSITION_STATE &&
       row.player?.toLowerCase() === targetPlayer,
   );
-  ensureWaterRecovery(
-    scheduler,
-    waterPosition ? parsePlayerWaterPositionState(waterPosition.state) : null,
+  const waterPosition = waterPositionRow
+    ? parsePlayerWaterPositionState(waterPositionRow.state)
+    : null;
+  const occupation = new OccupationSnapshotsRepository(db).findEffectivePrimary(
+    runtimeConfig.chatter.senderUsername.toLowerCase(),
+    new Date(scheduler.nowMs()),
   );
+  ensureWaterRecovery(scheduler, waterPosition);
 
   await syncMessageSchedulerCommandResponses({
+    fishingContext: {
+      position: waterPosition?.position ?? UNKNOWN_POSITION,
+      shoreEligible:
+        occupation?.occupation_name !== DIGGING_VALUE &&
+        occupation?.occupation_name !== GATHERING_VALUE,
+    },
     findCurrentBuffs: () => buffsRepository.findAllCurrent(),
     logger,
     memory: commandResponseScheduleMemory,
@@ -58,6 +76,6 @@ export const runCriticalStartupRoutines = async ({
 
   logger.info('Critical startup routines completed', {
     group: STARTUP_ROUTINE_GROUPS.critical,
-    routines: ['scout', 'fishing'],
+    routines: ['scout', 'location-aware-fishing'],
   });
 };

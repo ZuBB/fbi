@@ -5,7 +5,10 @@ import {
 } from '../../shared/constants/time.js';
 import { type Logger } from '../../shared/index.js';
 import type { CommandDefinition } from '../../shared/protocol/commands/command-definition.js';
-import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
+import {
+  commands as fishingCommands,
+  FishingCommands,
+} from '../../shared/protocol/commands/fishing.js';
 import {
   commands,
   OthersCommands,
@@ -14,6 +17,10 @@ import {
   commands as profileCommands,
   ProfileCommands,
 } from '../../shared/protocol/commands/profile.js';
+import {
+  UNKNOWN_POSITION,
+  type PlayerWaterPosition,
+} from '../../shared/protocol/player-water-position.js';
 import {
   formatLocalHourKey,
   formatLocalTimestamp,
@@ -102,9 +109,10 @@ export const shouldIssueWeatherOnStart = (now = new Date()): boolean => {
 export const calculateCommandRepeatIntervalMs = (
   command: Pick<CommandDefinition, 'id' | 'text' | 'cooldownSeconds'>,
   buffs: CurrentBuffRow[] = [],
+  position: PlayerWaterPosition = UNKNOWN_POSITION,
 ): number => {
   if (command.id === FishingCommands.FISHING) {
-    return calculateDynamicFishingCooldownMs(buffs);
+    return calculateDynamicFishingCooldownMs(buffs, position);
   }
 
   const intervalMs = command.cooldownSeconds * MILLISECONDS_PER_SECOND;
@@ -200,4 +208,11 @@ export const issueBuffsCommandOnStart = async ({
     skipCommandSending: command.skipCommandSending,
   });
   logger.info('Issued startup buffs command');
+  const boatCommand = withCommandSendingPolicy(
+    fishingCommands[FishingCommands.BOAT_DETAILS],
+  );
+  await enqueueOutgoingMessage(boatCommand.text, {
+    skipCommandSending: boatCommand.skipCommandSending,
+  });
+  logger.info('Issued startup boat command');
 };

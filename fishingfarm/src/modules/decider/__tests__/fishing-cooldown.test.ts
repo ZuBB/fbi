@@ -35,4 +35,25 @@ describe('dynamic fishing cooldown', () => {
 
     expect(calculateDynamicFishingCooldownMs(buffs)).toBe(60_000);
   });
+
+  test('applies boat cooldown only on water', () => {
+    const buffs = [
+      {
+        buff_source: 'equipment:ring',
+        buff_type: 'cooldown',
+        buff_operation: 'percent' as const,
+        buff_value: 20,
+      },
+      {
+        buff_source: 'boat:stack-1',
+        buff_type: 'cooldown',
+        buff_operation: 'percent' as const,
+        buff_value: 50,
+      },
+    ];
+
+    expect(calculateDynamicFishingCooldownMs(buffs, 'water')).toBe(120_000);
+    expect(calculateDynamicFishingCooldownMs(buffs, 'shore')).toBe(240_000);
+    expect(calculateDynamicFishingCooldownMs(buffs, 'unknown')).toBe(240_000);
+  });
 });

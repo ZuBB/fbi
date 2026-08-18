@@ -15,6 +15,7 @@ import {
   getInitialHourlyWeatherRunAtMs,
   getNextHourlyWeatherRunAtMs,
   issuePermanentCommandsDueOnStart,
+  issueBuffsCommandOnStart,
   shouldIssueWeatherOnStart,
 } from '../permanent-schedules.js';
 
@@ -97,5 +98,17 @@ describe('permanent schedules', (): void => {
     expect(
       calculateCommandRepeatIntervalMs(socialCommands[SocialCommands.SCOUT]),
     ).toBe(300_000);
+  });
+
+  test('requests general and boat buffs on startup', async () => {
+    const messages: string[] = [];
+    await issueBuffsCommandOnStart({
+      enqueueOutgoingMessage: async (message): Promise<void> => {
+        messages.push(message);
+      },
+      logger,
+    });
+
+    expect(messages).toEqual(['бафивсе', 'човен']);
   });
 });

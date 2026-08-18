@@ -1,6 +1,10 @@
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import {
+  commands as fishingCommands,
+  FishingCommands,
+} from '../../../../shared/protocol/commands/fishing.js';
+import {
   commands as profileCommands,
   ProfileCommands,
 } from '../../../../shared/protocol/commands/profile.js';
@@ -28,13 +32,13 @@ export const createEnqueueStateRefreshHandler = ({
       const { addressee, messageType } = data.transformedEvent;
       const isConfiguredPlayer =
         addressee?.replace(/^@/u, '').toLowerCase() === configuredPlayer;
-      const needsBuffsRefresh =
-        isConfiguredPlayer &&
-        (messageType === BotsMessageType.BOAT_IMPROVED ||
-          messageType === BotsMessageType.REPOSITION);
-      const command = needsBuffsRefresh
-        ? profileCommands[ProfileCommands.BUFFS_ALL]
-        : null;
+      const command = !isConfiguredPlayer
+        ? null
+        : messageType === BotsMessageType.BOAT_IMPROVED
+          ? fishingCommands[FishingCommands.BOAT_DETAILS]
+          : messageType === BotsMessageType.REPOSITION
+            ? profileCommands[ProfileCommands.BUFFS_ALL]
+            : null;
 
       if (!command) return data;
       const now = Date.now();

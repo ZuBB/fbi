@@ -61,4 +61,24 @@ export class OccupationSnapshotsRepository {
       .orderBy(asc(occupationSnapshots.player), asc(occupationSnapshots.type))
       .all();
   }
+
+  findEffectivePrimary(
+    player: string,
+    now = new Date(),
+  ): OccupationSnapshotRow | null {
+    const row = this.db
+      .select()
+      .from(occupationSnapshots)
+      .where(
+        and(
+          eq(occupationSnapshots.player, player),
+          eq(occupationSnapshots.type, 'primary'),
+        ),
+      )
+      .get();
+    if (!row) return null;
+    if (row.finishing_at && Date.parse(row.finishing_at) <= now.getTime())
+      return null;
+    return row;
+  }
 }

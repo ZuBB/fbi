@@ -2,6 +2,7 @@
 import {
   FishingPoliceQuestionsRepository,
   BuffsRepository,
+  OccupationSnapshotsRepository,
   StatesRepository,
 } from '../../infra/db/index.js';
 import type { StatesTable } from '../../infra/db/schema.js';
@@ -23,6 +24,7 @@ import {
 } from '../../shared/protocol/current-buffs.js';
 import {
   PLAYER_WATER_POSITION_STATE,
+  UNKNOWN_POSITION,
   parsePlayerWaterPositionState,
 } from '../../shared/protocol/player-water-position.js';
 import type { ServiceDependencies } from '../../shared/types/service-dependencies.js';
@@ -57,6 +59,8 @@ const TEMPORARY_VALUE = 'temporary';
 const SERIES_VALUE = 'series';
 const FAILED_VALUE = 'failed';
 const ERROR_VALUE = 'error';
+const DIGGING_VALUE = 'digging';
+const GATHERING_VALUE = 'gathering';
 
 type DeciderStateContext = {
   buffsRepository: BuffsRepository;
@@ -64,6 +68,7 @@ type DeciderStateContext = {
     typeof createCommandResponseScheduleMemory
   >;
   logger: ServiceDependencies['logger'];
+  occupationSnapshotsRepository: OccupationSnapshotsRepository;
   states: StatesTable[];
   scheduler: MessageScheduler;
   statesRepository: StatesRepository;
@@ -98,13 +103,21 @@ const decideSchedulesFromStates = async (
       row.object_type === PLAYER_WATER_POSITION_STATE &&
       row.player?.toLowerCase() === targetPlayer,
   );
-  ensureWaterRecovery(
-    context.scheduler,
-    waterPositionRow
-      ? parsePlayerWaterPositionState(waterPositionRow.state)
-      : null,
+  const waterPosition = waterPositionRow
+    ? parsePlayerWaterPositionState(waterPositionRow.state)
+    : null;
+  const occupation = context.occupationSnapshotsRepository.findEffectivePrimary(
+    runtimeConfig.chatter.senderUsername.toLowerCase(),
+    new Date(context.scheduler.nowMs()),
   );
+  ensureWaterRecovery(context.scheduler, waterPosition);
   await syncMessageSchedulerCommandResponses({
+    fishingContext: {
+      position: waterPosition?.position ?? UNKNOWN_POSITION,
+      shoreEligible:
+        occupation?.occupation_name !== DIGGING_VALUE &&
+        occupation?.occupation_name !== GATHERING_VALUE,
+    },
     logger: context.logger,
     memory: context.commandResponseScheduleMemory,
     scheduler: context.scheduler,
@@ -154,8 +167,7 @@ export const rebuildBuffProjections = (
   const boatRow = states.find(
     (row): boolean =>
       row.object_type === BOAT_STATE &&
-      row.player?.toLowerCase() === targetPlayer &&
-      (!playerRow || row.changed_at > playerRow.changed_at),
+      row.player?.toLowerCase() === targetPlayer,
   );
   const boat = parseStoredState(boatRow);
   if (
@@ -200,6 +212,7 @@ const createStatePoller = (options: {
   >;
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
   logger: ServiceDependencies['logger'];
+  occupationSnapshotsRepository: OccupationSnapshotsRepository;
   scheduler: MessageScheduler;
   statesRepository: StatesRepository;
 }): { start(): Promise<void>; stop(): void } => {
@@ -345,6 +358,7 @@ export function createDeciderService({
     commandResponseScheduleMemory,
     fishingPoliceQuestionsRepository: questionsRepository,
     logger,
+    occupationSnapshotsRepository: new OccupationSnapshotsRepository(db),
     scheduler,
     statesRepository: new StatesRepository(db),
   });

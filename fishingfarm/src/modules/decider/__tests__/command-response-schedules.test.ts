@@ -127,7 +127,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
     const memory = createCommandResponseScheduleMemory();
     memory.pendingKeys.set(
       PERMANENT_SCHEDULE_IDS.continuousFishing,
-      'missing-response',
+      'water:missing-response',
     );
 
     await syncMessageSchedulerCommandResponses({
@@ -152,7 +152,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
     const memory = createCommandResponseScheduleMemory();
     memory.pendingKeys.set(
       PERMANENT_SCHEDULE_IDS.continuousFishing,
-      'missing-response',
+      'water:missing-response',
     );
     scheduler.timed.scheduleMessage(
       'р',
@@ -445,5 +445,77 @@ describe('syncMessageSchedulerCommandResponses', () => {
     });
 
     expect(scheduler.urgent.list()).toEqual([]);
+  });
+
+  test('schedules shore fishing only while shore activity is eligible', async () => {
+    const nowMs = Date.parse('2026-08-18T10:00:00.000Z');
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    const memory = createCommandResponseScheduleMemory();
+
+    await syncMessageSchedulerCommandResponses({
+      fishingContext: { position: 'shore', shoreEligible: true },
+      logger,
+      memory,
+      nowMs,
+      scheduler,
+      states: [],
+    });
+    expect(scheduler.timed.list()).toContainEqual(
+      expect.objectContaining({
+        id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+        message: expect.objectContaining({ requiredPosition: 'shore' }),
+      }),
+    );
+
+    await syncMessageSchedulerCommandResponses({
+      fishingContext: { position: 'shore', shoreEligible: false },
+      logger,
+      memory,
+      nowMs,
+      scheduler,
+      states: [],
+    });
+    expect(
+      scheduler.timed
+        .list()
+        .some(({ id }) => id === PERMANENT_SCHEDULE_IDS.continuousFishing),
+    ).toBe(false);
+  });
+
+  test('suppresses unknown-position fishing and recreates schedules across positions', async () => {
+    const nowMs = Date.parse('2026-08-18T10:00:00.000Z');
+    const scheduler = new MessageScheduler(db, logger, () => nowMs);
+    const memory = createCommandResponseScheduleMemory();
+
+    await syncMessageSchedulerCommandResponses({
+      fishingContext: { position: 'unknown', shoreEligible: true },
+      logger,
+      memory,
+      nowMs,
+      scheduler,
+      states: [],
+    });
+    expect(
+      scheduler.timed
+        .list()
+        .some(({ id }) => id === PERMANENT_SCHEDULE_IDS.continuousFishing),
+    ).toBe(false);
+
+    for (const position of ['water', 'shore'] as const) {
+      await syncMessageSchedulerCommandResponses({
+        fishingContext: { position, shoreEligible: true },
+        logger,
+        memory,
+        nowMs,
+        scheduler,
+        states: [],
+      });
+      expect(scheduler.timed.list()).toContainEqual(
+        expect.objectContaining({
+          id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+          message: expect.objectContaining({ requiredPosition: position }),
+        }),
+      );
+    }
   });
 });

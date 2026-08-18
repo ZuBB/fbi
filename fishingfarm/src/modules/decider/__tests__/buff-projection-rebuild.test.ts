@@ -90,6 +90,7 @@ describe('buff projection rebuild', () => {
 
     expect(sourceCalls).toEqual([
       ['consumable:speed-potion', [effect('consumable:speed-potion', 15)]],
+      ['boat', [effect('boat', 21)]],
     ]);
   });
 
