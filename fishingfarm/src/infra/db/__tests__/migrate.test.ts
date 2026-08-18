@@ -24,6 +24,26 @@ const hasTable = (sqlite: Database, tableName: string): boolean => {
   );
 };
 
+const hasView = (sqlite: Database, viewName: string): boolean => {
+  return (
+    sqlite
+      .query<{ name: string }, [string]>(`
+      SELECT name
+      FROM sqlite_master
+      WHERE type = 'view'
+        AND name = ?1
+    `)
+      .get(viewName) !== null
+  );
+};
+
+const getIndexNames = (sqlite: Database, tableName: string): string[] => {
+  return sqlite
+    .query<{ name: string }, []>(`PRAGMA index_list(${tableName})`)
+    .all()
+    .map((row): string => row.name);
+};
+
 const getColumnNames = (sqlite: Database, tableName: string): string[] => {
   return sqlite
     .query<{ name: string }, []>(`PRAGMA table_info(${tableName})`)
@@ -85,8 +105,12 @@ describe('runDatabaseMigrations', (): void => {
       'buff_value',
       'stack_index',
       'started_at',
-      'status',
+      'expires_at',
     ]);
+    expect(hasView(db.$client, 'buffs_projection')).toBe(true);
+    expect(getIndexNames(db.$client, 'cooked_consumables_history')).toContain(
+      'cooked_consumables_history_expires_at_idx',
+    );
     expect(() =>
       db?.$client.run(`INSERT INTO scouted_spots_history
         (spot_name, buffs, started_at, status)
@@ -169,7 +193,7 @@ describe('runDatabaseMigrations', (): void => {
     expect(getPendingDatabaseMigrationNames(db)).toEqual([]);
   });
 
-  test('migrates legacy history timestamps into lifecycle statuses', (): void => {
+  test('migrates legacy history timestamps into current history shapes', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
     db.$client.run(`DELETE FROM __drizzle_migrations
@@ -215,14 +239,22 @@ describe('runDatabaseMigrations', (): void => {
 
     expect(
       db.$client
-        .query<{ recipe_id: string; status: string }, []>(
-          `SELECT recipe_id, status FROM cooked_consumables_history
+        .query<{ duration_seconds: number; recipe_id: string }, []>(
+          `SELECT recipe_id,
+            unixepoch(expires_at) - unixepoch(started_at) AS duration_seconds
+          FROM cooked_consumables_history
           ORDER BY recipe_id`,
         )
         .all(),
     ).toEqual([
-      { recipe_id: 'carrot-soup', status: 'active' },
-      { recipe_id: 'luck-potion', status: 'expired' },
+      {
+        recipe_id: 'carrot-soup',
+        duration_seconds: 4 * 60 * 60,
+      },
+      {
+        recipe_id: 'luck-potion',
+        duration_seconds: 5 * 60 * 60,
+      },
     ]);
     expect(
       db.$client
@@ -377,11 +409,6 @@ describe('runDatabaseMigrations', (): void => {
       {
         buff_source: 'profile:prestige',
         buff_type: 'xp',
-        buff_operation: 'percent',
-      },
-      {
-        buff_source: 'recipes:potion:rare-elixir:stack-1',
-        buff_type: 'money',
         buff_operation: 'percent',
       },
       {

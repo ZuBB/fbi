@@ -1,5 +1,16 @@
 // oxlint-disable max-lines -- projections and lifecycle transitions share transactions
-import { and, asc, desc, eq, gt, inArray, like, lte, or } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  like,
+  lte,
+  or,
+} from 'drizzle-orm';
 
 import {
   MILLISECONDS_PER_SECOND,
@@ -20,11 +31,12 @@ import {
 } from '../../../shared/protocol/location-buffs.js';
 import type { AppDatabase } from '../client.js';
 import type { CurrentBuffRow } from '../schema.js';
-import { currentBuffs, scoutedSpotsHistory } from '../schema.js';
 import {
-  recordConsumableApplication,
-  refreshConsumableProjection,
-} from './consumable-history-repository.js';
+  buffsProjection,
+  currentBuffs,
+  scoutedSpotsHistory,
+} from '../schema.js';
+import { recordConsumableApplication } from './consumable-history-repository.js';
 import type { LocationState } from './location-state.js';
 
 export type { LocationState } from './location-state.js';
@@ -126,13 +138,25 @@ export class BuffsRepository {
   }
 
   findAllCurrent(now = new Date()): CurrentBuffRow[] {
-    refreshConsumableProjection(this.db, now.toISOString());
     this.getLocationState(now);
     return this.db
-      .select()
-      .from(currentBuffs)
-      .where(gt(currentBuffs.buff_value, 0))
-      .orderBy(asc(currentBuffs.buff_source), asc(currentBuffs.buff_type))
+      .select({
+        buff_source: buffsProjection.buff_source,
+        buff_type: buffsProjection.buff_type,
+        buff_operation: buffsProjection.buff_operation,
+        buff_value: buffsProjection.buff_value,
+      })
+      .from(buffsProjection)
+      .where(
+        and(
+          gt(buffsProjection.buff_value, 0),
+          or(
+            isNull(buffsProjection.expires_at),
+            gt(buffsProjection.expires_at, now.toISOString()),
+          ),
+        ),
+      )
+      .orderBy(asc(buffsProjection.buff_source), asc(buffsProjection.buff_type))
       .all();
   }
 

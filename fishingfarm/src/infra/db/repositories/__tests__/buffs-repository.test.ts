@@ -335,7 +335,7 @@ describe('BuffsRepository', () => {
     expect(repository.findPlayerProjection()).toEqual([]);
   });
 
-  test('expires consumables from recipe durations', () => {
+  test('projects consumable history using recorded validity', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
     const oldStack = {
@@ -368,39 +368,62 @@ describe('BuffsRepository', () => {
     });
 
     expect(
+      db.$client
+        .query<{ count: number }, []>(`SELECT count(*) AS count
+          FROM buffs_snapshot
+          WHERE buff_source LIKE 'recipes:%'`)
+        .get()?.count,
+    ).toBe(0);
+
+    expect(
       repository
         .findAllCurrent(new Date('2026-08-01T10:41:00.000Z'))
         .filter((row) =>
           row.buff_source.startsWith('recipes:potion:speed-potion'),
         ),
-    ).toHaveLength(3);
+    ).toHaveLength(2);
+    expect(
+      repository
+        .findAllCurrent(new Date('2026-08-01T10:41:00.000Z'))
+        .filter((row) => row.buff_source.includes('speed-potion'))
+        .map((row) => row.buff_source),
+    ).toEqual([
+      'recipes:potion:speed-potion:application-2:stack-1',
+      'recipes:potion:speed-potion:application-3:stack-2',
+    ]);
     expect(
       db.$client
         .query<
-          { started_at: string; status: string },
+          { expires_at: string; started_at: string },
           []
-        >(`SELECT started_at, status FROM cooked_consumables_history
+        >(`SELECT started_at, expires_at FROM cooked_consumables_history
           ORDER BY started_at`)
         .all(),
     ).toEqual([
       {
         started_at: '2026-08-01T10:00:00.000Z',
-        status: 'active',
+        expires_at: '2026-08-01T10:40:00.000Z',
       },
       {
         started_at: '2026-08-01T10:41:00.000Z',
-        status: 'active',
+        expires_at: '2026-08-01T15:00:00.000Z',
       },
       {
         started_at: '2026-08-01T10:41:00.000Z',
-        status: 'active',
+        expires_at: '2026-08-01T15:00:00.000Z',
       },
     ]);
     expect(
       repository
         .findAllCurrent(new Date('2026-08-01T15:00:00.000Z'))
         .filter((row) => row.buff_source.includes('speed-potion')),
-    ).toHaveLength(2);
+    ).toHaveLength(0);
+    expect(
+      db.$client
+        .query<{ count: number }, []>(`SELECT count(*) AS count
+          FROM cooked_consumables_history`)
+        .get()?.count,
+    ).toBe(3);
     expect(
       repository
         .findAllCurrent(new Date('2026-08-01T15:41:00.000Z'))

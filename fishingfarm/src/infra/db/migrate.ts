@@ -12,6 +12,8 @@ const BUFFS_SNAPSHOT_MIGRATION = '20260802130000_buffs_snapshot';
 const INVENTORY_MIGRATION = '20260802140000_inventory';
 const HISTORY_LIFECYCLE_MIGRATION = '20260818120000_history_lifecycle_statuses';
 const LOCATION_HISTORY_JSON_MIGRATION = '20260818130000_location_history_json';
+const CONSUMABLE_BUFFS_PROJECTION_MIGRATION =
+  '20260818190000_consumable_buffs_projection';
 
 const currentSchema = {
   auth_credentials: [
@@ -160,6 +162,22 @@ const ensureLegacyBuffHistoryTable = (sqlite: Database): void => {
   }
 };
 
+const getUnappliedHistoryMigration = (
+  sqlite: Database,
+  hasConsumableExpiry: boolean,
+): string | null => {
+  if (!isNamedMigrationApplied(sqlite, HISTORY_LIFECYCLE_MIGRATION))
+    return HISTORY_LIFECYCLE_MIGRATION;
+  if (!isNamedMigrationApplied(sqlite, LOCATION_HISTORY_JSON_MIGRATION))
+    return LOCATION_HISTORY_JSON_MIGRATION;
+  if (
+    hasConsumableExpiry &&
+    !isNamedMigrationApplied(sqlite, CONSUMABLE_BUFFS_PROJECTION_MIGRATION)
+  )
+    return CONSUMABLE_BUFFS_PROJECTION_MIGRATION;
+  return null;
+};
+
 const prepareHistoryTablesForLedgerReplay = (sqlite: Database): boolean => {
   if (
     !hasTable(sqlite, 'scouted_spots_history') ||
@@ -170,12 +188,16 @@ const prepareHistoryTablesForLedgerReplay = (sqlite: Database): boolean => {
   const consumableColumns = new Set(
     getTableColumns(sqlite, 'cooked_consumables_history'),
   );
-  if (!spotColumns.has('status') || !consumableColumns.has('status'))
+  if (
+    !spotColumns.has('status') ||
+    (!consumableColumns.has('status') && !consumableColumns.has('expires_at'))
+  )
     return false;
-  const currentHistoryMigration = spotColumns.has('buffs')
-    ? LOCATION_HISTORY_JSON_MIGRATION
-    : HISTORY_LIFECYCLE_MIGRATION;
-  if (isNamedMigrationApplied(sqlite, currentHistoryMigration)) return false;
+  const currentHistoryMigration = getUnappliedHistoryMigration(
+    sqlite,
+    consumableColumns.has('expires_at'),
+  );
+  if (!currentHistoryMigration) return false;
 
   const spotHistoryApplied = isNamedMigrationApplied(
     sqlite,
@@ -192,10 +214,12 @@ const prepareHistoryTablesForLedgerReplay = (sqlite: Database): boolean => {
   sqlite.run(
     'DROP INDEX IF EXISTS cooked_consumables_history_status_started_at_idx',
   );
+  sqlite.run('DROP INDEX IF EXISTS cooked_consumables_history_expires_at_idx');
   sqlite.run('DROP INDEX IF EXISTS cooked_consumables_history_recipe_id_idx');
   sqlite.run(
     'DROP INDEX IF EXISTS cooked_consumables_history_application_effect_unique',
   );
+  sqlite.run('DROP VIEW IF EXISTS buffs_projection');
   sqlite.run(`ALTER TABLE scouted_spots_history
     RENAME TO scouted_spots_history_lifecycle_backup`);
   sqlite.run(`ALTER TABLE cooked_consumables_history
@@ -234,6 +258,7 @@ const prepareHistoryTablesForLedgerReplay = (sqlite: Database): boolean => {
 };
 
 const restoreHistoryTablesAfterLedgerReplay = (sqlite: Database): void => {
+  sqlite.run('DROP VIEW IF EXISTS buffs_projection');
   sqlite.run('DROP TABLE IF EXISTS scouted_spots_history');
   sqlite.run('DROP TABLE IF EXISTS cooked_consumables_history');
   sqlite.run(`ALTER TABLE scouted_spots_history_lifecycle_backup
@@ -242,14 +267,32 @@ const restoreHistoryTablesAfterLedgerReplay = (sqlite: Database): void => {
     RENAME TO cooked_consumables_history`);
   sqlite.run(`CREATE INDEX scouted_spots_history_status_started_at_idx
     ON scouted_spots_history (status, started_at)`);
-  sqlite.run(`CREATE INDEX cooked_consumables_history_status_started_at_idx
-    ON cooked_consumables_history (status, started_at)`);
+  const consumableColumns = new Set(
+    getTableColumns(sqlite, 'cooked_consumables_history'),
+  );
+  if (consumableColumns.has('expires_at'))
+    sqlite.run(`CREATE INDEX cooked_consumables_history_expires_at_idx
+      ON cooked_consumables_history (expires_at)`);
+  else
+    sqlite.run(`CREATE INDEX cooked_consumables_history_status_started_at_idx
+      ON cooked_consumables_history (status, started_at)`);
   sqlite.run(`CREATE INDEX cooked_consumables_history_recipe_id_idx
     ON cooked_consumables_history (recipe_id)`);
   sqlite.run(`CREATE UNIQUE INDEX
     cooked_consumables_history_application_effect_unique
     ON cooked_consumables_history
       (recipe_id, buff_type, stack_index, started_at)`);
+  if (consumableColumns.has('expires_at'))
+    sqlite.run(`CREATE VIEW buffs_projection AS
+      SELECT buff_source, buff_type, buff_operation, buff_value,
+        NULL AS expires_at
+      FROM buffs_snapshot
+      UNION ALL
+      SELECT
+        'recipes:' || consumable_kind || ':' || recipe_id ||
+          ':application-' || id || ':stack-' || stack_index AS buff_source,
+        buff_type, 'percent' AS buff_operation, buff_value, expires_at
+      FROM cooked_consumables_history`);
 };
 
 const ensureLegacyCurrentBuffsTable = (sqlite: Database): void => {

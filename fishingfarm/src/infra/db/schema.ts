@@ -5,6 +5,7 @@ import {
   integer,
   primaryKey,
   sqliteTable,
+  sqliteView,
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
@@ -484,24 +485,14 @@ export const cookedConsumablesHistory = sqliteTable(
     buff_value: integer('buff_value').notNull(),
     stack_index: integer('stack_index').notNull().default(1),
     started_at: text('started_at').notNull(),
-    status: text('status')
-      .$type<'active' | 'expired'>()
-      .notNull()
-      .default('active'),
+    expires_at: text('expires_at').notNull(),
   },
   (table) => [
     check(
       'cooked_consumables_history_kind_check',
       sql`${table.consumable_kind} IN ('meal', 'potion')`,
     ),
-    check(
-      'cooked_consumables_history_status_check',
-      sql`${table.status} IN ('active', 'expired')`,
-    ),
-    index('cooked_consumables_history_status_started_at_idx').on(
-      table.status,
-      table.started_at,
-    ),
+    index('cooked_consumables_history_expires_at_idx').on(table.expires_at),
     index('cooked_consumables_history_recipe_id_idx').on(table.recipe_id),
     uniqueIndex('cooked_consumables_history_application_effect_unique').on(
       table.recipe_id,
@@ -511,6 +502,31 @@ export const cookedConsumablesHistory = sqliteTable(
     ),
   ],
 );
+
+export const buffsProjection = sqliteView('buffs_projection', {
+  buff_source: text('buff_source').notNull(),
+  buff_type: text('buff_type').$type<BuffEffectType>().notNull(),
+  buff_operation: text('buff_operation').$type<BuffOperation>().notNull(),
+  buff_value: integer('buff_value').notNull(),
+  expires_at: text('expires_at'),
+}).as(sql`
+  SELECT
+    buff_source,
+    buff_type,
+    buff_operation,
+    buff_value,
+    NULL AS expires_at
+  FROM buffs_snapshot
+  UNION ALL
+  SELECT
+    'recipes:' || consumable_kind || ':' || recipe_id ||
+      ':application-' || id || ':stack-' || stack_index AS buff_source,
+    buff_type,
+    'percent' AS buff_operation,
+    buff_value,
+    expires_at
+  FROM cooked_consumables_history
+`);
 
 export const weatherHistory = sqliteTable(
   'weather_history',
