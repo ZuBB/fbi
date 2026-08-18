@@ -4,8 +4,14 @@ import {
   type CommandResponseScheduleMemory,
   syncMessageSchedulerCommandResponses,
 } from '../modules/decider/command-response-schedules.js';
+import { ensureWaterRecovery } from '../modules/decider/water-recovery.js';
 import type { MessageScheduler } from '../modules/scheduler/index.js';
+import { runtimeConfig } from '../shared/config/runtime.js';
 import type { Logger } from '../shared/index.js';
+import {
+  PLAYER_WATER_POSITION_STATE,
+  parsePlayerWaterPositionState,
+} from '../shared/protocol/player-water-position.js';
 
 export const STARTUP_ROUTINE_GROUPS = {
   critical: 'critical',
@@ -29,6 +35,16 @@ export const runCriticalStartupRoutines = async ({
   const statesRepository = new StatesRepository(db);
   const buffsRepository = new BuffsRepository(db);
   const states = await statesRepository.findCurrentStates();
+  const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+  const waterPosition = states.find(
+    (row): boolean =>
+      row.object_type === PLAYER_WATER_POSITION_STATE &&
+      row.player?.toLowerCase() === targetPlayer,
+  );
+  ensureWaterRecovery(
+    scheduler,
+    waterPosition ? parsePlayerWaterPositionState(waterPosition.state) : null,
+  );
 
   await syncMessageSchedulerCommandResponses({
     findCurrentBuffs: () => buffsRepository.findAllCurrent(),

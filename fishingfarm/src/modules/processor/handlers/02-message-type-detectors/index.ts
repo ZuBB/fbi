@@ -2,6 +2,7 @@ import { detectAchievementsDetector } from './detect-achievements.detector.js';
 import { detectActionRequiresSailingDetector } from './detect-action-requires-sailing.detector.js';
 import { detectAdhocQuestStatusDetector } from './detect-adhoc-quest-status.detector.js';
 import { detectAfterRestartDetector } from './detect-after-restart.detector.js';
+import { detectAlreadyOnWaterDetector } from './detect-already-on-water.detector.js';
 import { detectBoatDetailsDetector } from './detect-boat-details.detector.js';
 import { detectBoatImprovedDetector } from './detect-boat-improved.detector.js';
 import { detectBoatLeftMarinaDetector } from './detect-boat-left-marina.detector.js';
@@ -62,6 +63,7 @@ import { detectStillBusyWithGatheringDetector } from './detect-still-busy-with-g
 import { detectStillBusyWithMiningDetector } from './detect-still-busy-with-mining.detector.js';
 import { detectStillGatheringDetector } from './detect-still-gathering.detector.js';
 import { detectStillMiningDetector } from './detect-still-mining.detector.js';
+import { detectSummaryOfCatchDetector } from './detect-summary-of-catch.detector.js';
 import { detectThisTitulusAlreadyGoneDetector } from './detect-this-titulus-alreadygone.detector.js';
 import { detectTopFurEarnersDetector } from './detect-top-fur-earners.detector.js';
 import { detectTopXpEarnersDetector } from './detect-top-xp-earners.detector.js';
@@ -84,7 +86,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectCaughtTrashDetector,
   // Keep the broad regular-fish detector behind the rare-fish content check.
   detectCaughtFishRegularDetector,
-  // TODO: this is not working as expected
+  detectSummaryOfCatchDetector,
   detectEndOfFishingDetector,
   detectDailyQuestOptionsDetector,
   detectDailyQuestConfirmedDetector,
@@ -98,6 +100,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectWelcomeDetector,
   detectGatheringNotReadyDetector,
   detectGullStealFishDetector,
+  detectAlreadyOnWaterDetector,
   detectPushedToShoreDetector,
   detectRepositionToScoutedLocationDetector,
   detectCookMealDetector,

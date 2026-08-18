@@ -29,6 +29,7 @@ export enum BotsMessageType {
   BOAT_DETAILS = 'boat-details',
   BOAT_IMPROVED = 'boat-improved',
   BOAT_LEFT_MARINA = 'boat-left-marina',
+  ALREADY_ON_WATER = 'already-on-water',
   GULL_STEAL_FISH = 'gull-steal-fish',
   PUSHED_TO_SHORE = 'pushed-to-shore',
 

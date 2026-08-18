@@ -1,9 +1,17 @@
+import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, test } from 'bun:test';
-import { formatLocalHourKey, formatLocalTimestamp } from '../../utils/local-time.js';
-import { getSystemLogger, initializeLogging, shutdownLogging } from '../logger.js';
+
+import {
+  formatLocalHourKey,
+  formatLocalTimestamp,
+} from '../../utils/local-time.js';
+import {
+  getSystemLogger,
+  initializeLogging,
+  shutdownLogging,
+} from '../logger.js';
 
 describe('formatLocalTimestamp', () => {
   test('formats local time with an uppercase month code', () => {
@@ -46,7 +54,7 @@ describe('LogTape destinations', () => {
 
       const log = readLog(logDir, 'twitch', startedAt);
       expect(log).toContain('[system] [INFO] Twitch IRC connected');
-      expect(log).not.toContain('channel');
+      expect(log).toContain("{ channel: 'game' }");
       expect(log).toMatch(/^\[[A-Z]{3}\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\]/);
     } finally {
       rmSync(logDir, { force: true, recursive: true });

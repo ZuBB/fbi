@@ -254,22 +254,24 @@ export class WeatherRepository {
   }
 
   private syncCurrent(buffs: WeatherBuffs, db: DbExecutor = this.db): void {
-    db.update(currentBuffs)
-      .set({ buff_value: 0 })
+    db.delete(currentBuffs)
       .where(eq(currentBuffs.buff_source, WEATHER_BUFF_SOURCE))
       .run();
-    for (const type of WEATHER_BUFF_TYPES)
+    for (const type of WEATHER_BUFF_TYPES) {
+      const value = buffs[type] ?? 0;
+      if (value === 0) continue;
       db.insert(currentBuffs)
         .values({
           buff_source: WEATHER_BUFF_SOURCE,
           buff_type: type,
           buff_operation: PERCENT_VALUE,
-          buff_value: buffs[type] ?? 0,
+          buff_value: value,
         })
         .onConflictDoUpdate({
           target: [currentBuffs.buff_source, currentBuffs.buff_type],
-          set: { buff_value: buffs[type] ?? 0 },
+          set: { buff_value: value },
         })
         .run();
+    }
   }
 }

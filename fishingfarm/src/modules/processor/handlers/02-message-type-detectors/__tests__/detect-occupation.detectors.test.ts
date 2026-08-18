@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
 import { MESSAGE_TYPE_BY_MARKER } from '../../_message-type-markers.js';
+import { detectBoatLeftMarinaDetector } from '../detect-boat-left-marina.detector.js';
 import { detectGatheringReturnedDetector } from '../detect-gathering-returned.detector.js';
 import { detectGatheringStartedDetector } from '../detect-gathering-started.detector.js';
 import { detectMiningReturnedDetector } from '../detect-mining-returned.detector.js';
@@ -70,6 +71,21 @@ describe('occupation message detectors', () => {
       expect(detector.check(message, null)).toBe(false);
       expect(detector.check(message, '🎒')).toBe(false);
       expect(detector.check('непов’язане повідомлення', marker)).toBe(false);
+    },
+  );
+
+  test.each(['🚢', '🛳️', '⛵'])(
+    'detects leaving the marina independently of boat-tier marker %s',
+    (marker) => {
+      expect(
+        detectBoatLeftMarinaDetector.check(
+          'виплив! Бригантина (80 риб) | !рибалка ловити',
+          marker,
+        ),
+      ).toBe(true);
+      expect(detectBoatLeftMarinaDetector.type).toBe(
+        BotsMessageType.BOAT_LEFT_MARINA,
+      );
     },
   );
 });

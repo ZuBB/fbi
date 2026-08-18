@@ -120,8 +120,7 @@ describe('WeatherRepository', () => {
       SELECT buff_type, buff_value FROM buffs_snapshot WHERE buff_source = 'weather'
     `)
       .all();
-    expect(current).toHaveLength(3);
-    expect(current.every((row) => row.buff_value === 0)).toBe(true);
+    expect(current).toEqual([]);
   });
 
   test('initializes min and max when a buff first occurs after blank observations', () => {

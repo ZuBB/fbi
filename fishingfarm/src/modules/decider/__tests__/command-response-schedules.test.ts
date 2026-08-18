@@ -64,6 +64,7 @@ describe('syncMessageSchedulerCommandResponses', () => {
       }),
       expect.objectContaining({
         id: PERMANENT_SCHEDULE_IDS.continuousFishing,
+        message: expect.objectContaining({ requiredPosition: 'water' }),
         nextAt: new Date(nowMs + 2001),
       }),
     ]);

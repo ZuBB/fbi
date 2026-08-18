@@ -78,6 +78,7 @@ export const outgoingCommands = sqliteTable(
     available_at: text('available_at'),
     origin_occurrence_id: text('origin_occurrence_id'),
     origin_series_id: text('origin_series_id'),
+    required_position: text('required_position', { enum: ['shore', 'water'] }),
     status: text('status', { enum: outgoingMessageStatuses })
       .notNull()
       .default('pending'),
@@ -131,6 +132,7 @@ export const scheduledActions = sqliteTable(
     missed_policy: text('missed_policy', { enum: ['enqueue', 'omit-stale'] })
       .notNull()
       .default('omit-stale'),
+    required_position: text('required_position', { enum: ['shore', 'water'] }),
     status: text('status', { enum: ['active', 'cancelled', 'completed'] })
       .notNull()
       .default('active'),

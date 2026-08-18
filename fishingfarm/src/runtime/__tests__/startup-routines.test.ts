@@ -20,7 +20,7 @@ describe('runCriticalStartupRoutines', () => {
 
   afterEach(() => closeInMemoryDatabase(db));
 
-  test('schedules scout first and fishing second in one startup pass', async () => {
+  test('schedules command loops and unknown-position recovery on startup', async () => {
     const nowMs = Date.parse('2026-08-03T08:00:00.000Z');
     const logger = createNoopLogger();
     const scheduler = new MessageScheduler(db, logger, () => nowMs);
@@ -38,9 +38,16 @@ describe('runCriticalStartupRoutines', () => {
         nextAt: new Date(nowMs + 1),
       }),
       expect.objectContaining({
+        id: 'water-recovery',
+        nextAt: new Date(nowMs + 2_000),
+      }),
+      expect.objectContaining({
         id: PERMANENT_SCHEDULE_IDS.continuousFishing,
         nextAt: new Date(nowMs + 2001),
       }),
+    ]);
+    expect(scheduler.urgent.list().map((row) => row.message)).toEqual([
+      'виплисти',
     ]);
   });
 });

@@ -54,6 +54,7 @@ export type PlayerBuffProjectionRow = Pick<
 
 const PLAYER_PROJECTION_CONDITION = or(
   like(currentBuffs.buff_source, 'equipment:%'),
+  like(currentBuffs.buff_source, 'pet:%'),
   like(currentBuffs.buff_source, 'profile:%'),
   like(currentBuffs.buff_source, 'tool:%'),
   like(currentBuffs.buff_source, 'unknown:%'),
@@ -71,6 +72,7 @@ export const buildPlayerBuffProjection = (
     if (effect.validTill && Date.parse(effect.validTill) <= nowMs) return [];
     const count = effect.stackCount > 1 ? effect.stackCount : 1;
     const value = count > 1 ? effect.perStackValue : effect.value;
+    if (value === 0) return [];
     const source = playerBuffSource(effect.source);
     return Array.from(
       { length: count },
@@ -147,6 +149,7 @@ export class BuffsRepository {
             return [];
           const count = effect.stackCount > 1 ? effect.stackCount : 1;
           const value = count > 1 ? effect.perStackValue : effect.value;
+          if (value === 0) return [];
           return Array.from(
             { length: count },
             (): { type: BuffEffectType; value: number } => ({
@@ -299,15 +302,14 @@ export class BuffsRepository {
   }
 
   private resetCurrent(db: DbExecutor = this.db): void {
-    db.update(currentBuffs)
-      .set({ buff_value: 0 })
+    db.delete(currentBuffs)
       .where(eq(currentBuffs.buff_source, LOCATION_BUFF_SOURCE))
       .run();
   }
 
   private syncCurrent(buffs: LocationBuff[], db: DbExecutor = this.db): void {
     this.resetCurrent(db);
-    for (const buff of buffs)
+    for (const buff of buffs.filter((candidate) => candidate.value !== 0))
       db.insert(currentBuffs)
         .values({
           buff_source: LOCATION_BUFF_SOURCE,

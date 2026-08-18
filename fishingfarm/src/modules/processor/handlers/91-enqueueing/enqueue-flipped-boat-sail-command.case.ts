@@ -1,11 +1,15 @@
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
-import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import {
-  commands,
-  FishingCommands,
-} from '../../../../shared/protocol/commands/fishing.js';
+  positionFromEvidence,
+  SHORE_POSITION,
+  WATER_POSITION,
+} from '../../../../shared/protocol/player-water-position.js';
 import type { Logger } from '../../../../shared/services/logger.js';
+import {
+  ensureWaterRecovery,
+  stopWaterRecovery,
+} from '../../../decider/water-recovery.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import type {
   MessageHandler,
@@ -18,7 +22,6 @@ type CreateEnqueueFlippedBoatSailCommandHandlerOptions = {
 };
 
 const HANDLER_NAME = 'enqueue-flipped-boat-sail-command';
-const { text, cooldownSeconds } = commands[FishingCommands.FISHING];
 
 const isForConfiguredPlayer = (addressee: string | null): boolean => {
   // TODO we need to ensure that senderUsername is a lowercase string somewhere else
@@ -38,22 +41,15 @@ export function createEnqueueFlippedBoatSailCommandHandler(
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
       const { messageType, addressee } = data.transformedEvent;
 
-      if (
-        isForConfiguredPlayer(addressee) &&
-        messageType === BotsMessageType.PUSHED_TO_SHORE
-      ) {
-        // Temporary processor-side recovery command until boat/location state
-        // lets the decider react to flipped-boat broadcasts directly.
-        scheduler.urgent.prependMessageToHead(
-          commands[FishingCommands.SAIL].text,
-        );
-        // TODO: `() => Promise.resolve()` is a super dirty workaround...
-        scheduler.timed.scheduleMessageAfterSeconds(
-          text,
-          cooldownSeconds,
-          (): Promise<void> => Promise.resolve(),
-        );
-      }
+      if (!messageType || !isForConfiguredPlayer(addressee)) return data;
+      const position = positionFromEvidence(messageType);
+      if (position === WATER_POSITION) stopWaterRecovery(scheduler);
+      if (position === SHORE_POSITION)
+        ensureWaterRecovery(scheduler, {
+          position,
+          observedAt: data.occuredAt,
+          evidence: messageType,
+        });
 
       return data;
     },

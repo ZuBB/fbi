@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- durable queue adapters share persistence helpers
 import { and, asc, eq, sql } from 'drizzle-orm';
 
 import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
@@ -141,6 +142,7 @@ export class DurableTimedQueue {
         channel: message.channel,
         message: message.message,
         skip_command_sending: message.skipCommandSending ? 1 : 0,
+        required_position: message.requiredPosition ?? null,
         schedule_type: options.schedule.type,
         next_run_at: nextRun.toISOString(),
         every_seconds:
@@ -159,6 +161,7 @@ export class DurableTimedQueue {
           channel: message.channel,
           message: message.message,
           skip_command_sending: message.skipCommandSending ? 1 : 0,
+          required_position: message.requiredPosition ?? null,
           schedule_type: options.schedule.type,
           next_run_at: nextRun.toISOString(),
           every_seconds:
@@ -309,6 +312,7 @@ export class DurableTimedQueue {
         channel: row.channel,
         message: row.message,
         skipCommandSending: row.skip_command_sending === 1,
+        requiredPosition: row.required_position ?? undefined,
       },
       schedule:
         row.schedule_type === ONCE_VALUE

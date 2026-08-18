@@ -67,6 +67,7 @@ const syncCurrent = (db: DbTransaction, observedAt: string): void => {
     totals.set(historyKey(row), (totals.get(historyKey(row)) ?? 0) + 1);
   const indexes = new Map<string, number>();
   for (const row of rows) {
+    if (row.buff_value === 0) continue;
     const key = historyKey(row);
     const index = (indexes.get(key) ?? 0) + 1;
     indexes.set(key, index);

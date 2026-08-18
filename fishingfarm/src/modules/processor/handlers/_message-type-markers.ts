@@ -45,7 +45,6 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🎁': BotsMessageType.DAILY_BONUS,
   '🌱': BotsMessageType.GARDEN,
   '🥀': BotsMessageType.HARVEST_ROTTED,
-  '🚣': BotsMessageType.RETURN_FROM_FISHING,
   '🍾': BotsMessageType.BOTTLE_QUEST,
   '📜': BotsMessageType.BOTTLE_QUEST_NEXT_PHASE,
   '📜✅': BotsMessageType.BOTTLE_QUEST_COMPLETED,

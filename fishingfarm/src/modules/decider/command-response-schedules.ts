@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- command response planning is kept in one policy module
 import type { StatesRepository } from '../../infra/db/index.js';
 import type { CurrentBuffRow, StatesTable } from '../../infra/db/schema.js';
 import { runtimeConfig, type Logger } from '../../shared/index.js';
@@ -320,8 +321,14 @@ const scheduleCommandResponse = (
   scheduler: MessageScheduler,
 ): void => {
   const command = withCommandSendingPolicy(rule.command);
+  const requiredPosition =
+    rule.command.id === FishingCommands.FISHING ? 'water' : undefined;
   scheduler.timed.scheduleMessage(
-    { message: command.text, skipCommandSending: command.skipCommandSending },
+    {
+      message: command.text,
+      skipCommandSending: command.skipCommandSending,
+      requiredPosition,
+    },
     {
       id: rule.scheduleId,
       reviveCancelled: true,
@@ -333,6 +340,7 @@ const scheduleCommandResponse = (
         skipCommandSending: command.skipCommandSending,
         originOccurrenceId: occurrenceId,
         originSeriesId: rule.scheduleId,
+        requiredPosition,
       });
     },
   );
@@ -346,7 +354,14 @@ export const syncMessageSchedulerCommandResponses = async ({
   states,
   findCurrentBuffs = (): CurrentBuffRow[] => [],
 }: SyncMessageSchedulerCommandResponsesOptions): Promise<void> => {
-  const options = { findCurrentBuffs, logger, memory, nowMs, scheduler, states };
+  const options = {
+    findCurrentBuffs,
+    logger,
+    memory,
+    nowMs,
+    scheduler,
+    states,
+  };
 
   for (const rule of rules) {
     const plan = planCommandResponseSchedule({

@@ -10,6 +10,7 @@ export type SchedulerMessageInput =
       skipCommandSending?: boolean;
       originOccurrenceId?: string;
       originSeriesId?: string;
+      requiredPosition?: 'shore' | 'water';
     };
 
 export type ResolvedMessage = {
@@ -18,6 +19,7 @@ export type ResolvedMessage = {
   skipCommandSending: boolean;
   originOccurrenceId?: string;
   originSeriesId?: string;
+  requiredPosition?: 'shore' | 'water';
 };
 
 export type TimedSchedule =
@@ -67,6 +69,7 @@ export type ClaimedSchedulerMessage = {
   attemptCount: number;
   originOccurrenceId?: string;
   originSeriesId?: string;
+  requiredPosition?: 'shore' | 'water';
 };
 
 export type RemoveResult = 'removed' | 'conflict' | 'not-found';

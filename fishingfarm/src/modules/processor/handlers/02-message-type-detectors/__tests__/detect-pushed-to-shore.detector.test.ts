@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { BotsMessageType } from '../../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../../shared/protocol/chat.js';
 import { detectBotMessageTypeHandler } from '../../04-detect-bot-message-type.handler.js';
+import { detectAlreadyOnWaterDetector } from '../detect-already-on-water.detector.js';
 import { detectPushedToShoreDetector } from '../detect-pushed-to-shore.detector.js';
 
 describe('detectPushedToShoreDetector', () => {
@@ -49,5 +50,17 @@ describe('detectPushedToShoreDetector', () => {
         ? result.transformedEvent.messageType
         : null,
     ).toBe(BotsMessageType.PUSHED_TO_SHORE);
+  });
+
+  test('classifies already-on-water as authoritative water evidence', () => {
+    expect(
+      detectAlreadyOnWaterDetector.check(
+        'ти вже на воді! Лови рибу або !повернутись 🚣',
+        null,
+      ),
+    ).toBe(true);
+    expect(detectAlreadyOnWaterDetector.type).toBe(
+      BotsMessageType.ALREADY_ON_WATER,
+    );
   });
 });

@@ -9,10 +9,12 @@ import {
   type AppDatabase,
 } from '../../../infra/db/client.js';
 import { runDatabaseMigrations } from '../../../infra/db/migrate.js';
+import { StatesRepository } from '../../../infra/db/repositories/states-repository.js';
 import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
 } from '../../../infra/db/test-utils.js';
+import { PLAYER_WATER_POSITION_STATE } from '../../../shared/protocol/player-water-position.js';
 import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../message-scheduler.js';
 
@@ -47,6 +49,40 @@ describe('MessageScheduler', () => {
     }
 
     expect(messages).toEqual(['head-2', 'head-1', 'tail-1', 'tail-2']);
+  });
+
+  test('gates water-required commands without blocking unrelated work', async () => {
+    const states = new StatesRepository(db);
+    await states.upsertPlayerState({
+      changedAt: new Date(nowMs).toISOString(),
+      objectType: PLAYER_WATER_POSITION_STATE,
+      player: '@gazdazubb',
+      state: JSON.stringify({
+        position: 'shore',
+        observedAt: new Date(nowMs).toISOString(),
+        evidence: 'pushed-to-shore',
+      }),
+    });
+    scheduler.urgent.appendMessage({
+      message: 'р',
+      requiredPosition: 'water',
+    });
+    scheduler.urgent.appendMessage('розвідка');
+
+    expect((await scheduler.claimNext())?.message).toBe('розвідка');
+    expect(await scheduler.claimNext()).toBeNull();
+
+    await states.upsertPlayerState({
+      changedAt: new Date(nowMs + 1).toISOString(),
+      objectType: PLAYER_WATER_POSITION_STATE,
+      player: '@gazdazubb',
+      state: JSON.stringify({
+        position: 'water',
+        observedAt: new Date(nowMs + 1).toISOString(),
+        evidence: 'boat-left-marina',
+      }),
+    });
+    expect((await scheduler.claimNext())?.message).toBe('р');
   });
 
   test('uses numeric ordinal priority and FIFO ties', async () => {

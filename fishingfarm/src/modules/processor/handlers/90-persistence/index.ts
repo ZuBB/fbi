@@ -12,6 +12,7 @@ import { createHandleLocationBuffsPersistenceCase } from './handle-location-buff
 import { createHandleOccupationSnapshotsCase } from './handle-occupation-snapshots.case.js';
 import { createHandleWeatherHandler } from './handle-weather.case.js';
 import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.js';
+import { createProjectPlayerWaterPositionCase } from './project-player-water-position.case.js';
 import { createSaveCommandResponseStateHandler } from './save-command-response-state.case.js';
 import { createSaveInventoryGoodsHandler } from './save-inventory-goods.case.js';
 import { createSaveMarketGoodsHandler } from './save-market-goods.case.js';
@@ -41,6 +42,7 @@ export function createPersistenceCases({
     }),
     createHandleWeatherHandler(weatherRepository),
     createHandleOccupationSnapshotsCase(occupationSnapshotsRepository),
+    createProjectPlayerWaterPositionCase(statesRepository),
     createVerifyCurrentBuffsHandler({ buffsRepository, logger }),
     createProjectCurrentBuffsHandler(buffsRepository),
     createSaveCommandResponseStateHandler({ logger, statesRepository }),

@@ -425,6 +425,17 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
   if (!outgoingCommandColumns.has('bot_processed_at')) {
     sqlite.run('ALTER TABLE outgoing_commands ADD bot_processed_at text');
   }
+  if (!outgoingCommandColumns.has('required_position')) {
+    sqlite.run('ALTER TABLE outgoing_commands ADD required_position text');
+  }
+  if (hasTable(sqlite, 'scheduled_actions')) {
+    const scheduledActionColumns = new Set(
+      getTableColumns(sqlite, 'scheduled_actions'),
+    );
+    if (!scheduledActionColumns.has('required_position')) {
+      sqlite.run('ALTER TABLE scheduled_actions ADD required_position text');
+    }
+  }
 };
 
 export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database): void {

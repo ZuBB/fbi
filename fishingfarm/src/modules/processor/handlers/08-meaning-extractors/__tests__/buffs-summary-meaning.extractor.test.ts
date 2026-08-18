@@ -59,4 +59,34 @@ describe('buffs summary meaning', () => {
       { type: 'rareness', value: 4, validTill: null },
     ]);
   });
+
+  test('parses extended prestige and pet buff sources', () => {
+    const message =
+      'бафи: ✦ЕП1 +6%хутро,+6%XP,+2%рідк | 🦦+3%хутро | 🐱+4%рідк | 🐸-5%кд | 🦆+6%XP';
+    const meaning = extractBuffsSummaryMeaning(
+      message,
+      '2026-08-17T10:00:00.000Z',
+    );
+    const state = meaning?.state as PlayerBuffsState;
+
+    expect(
+      state.effects.filter(
+        (effect) => effect.source === 'profile:extended-prestige',
+      ),
+    ).toMatchObject([
+      { type: 'money', value: 6, sourceLabel: '✦ЕП1' },
+      { type: 'xp', value: 6, sourceLabel: '✦ЕП1' },
+      { type: 'rareness', value: 2, sourceLabel: '✦ЕП1' },
+    ]);
+    expect(
+      state.effects
+        .filter((effect) => effect.source.startsWith('pet:'))
+        .map(({ source, type, value }) => ({ source, type, value })),
+    ).toEqual([
+      { source: 'pet:otter', type: 'money', value: 3 },
+      { source: 'pet:cat', type: 'rareness', value: 4 },
+      { source: 'pet:frog', type: 'cooldown', value: 5 },
+      { source: 'pet:duck', type: 'xp', value: 6 },
+    ]);
+  });
 });

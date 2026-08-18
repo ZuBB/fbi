@@ -59,6 +59,7 @@ export const resolveMessage = (
     skipCommandSending: input.skipCommandSending === true,
     originOccurrenceId: input.originOccurrenceId,
     originSeriesId: input.originSeriesId,
+    requiredPosition: input.requiredPosition,
   };
 };
 

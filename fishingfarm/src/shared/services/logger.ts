@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { inspect } from 'node:util';
 
 import { getTimeRotatingFileSink } from '@logtape/file';
 import {
@@ -29,6 +30,7 @@ const ELYSIA_VALUE = 'elysia';
 const ERROR_VALUE = 'error';
 const LOGTAPE_VALUE = 'logtape';
 const META_VALUE = 'meta';
+const LOG_PROPERTY_DEPTH = 6;
 
 export type LogScope = (typeof logScopes)[number];
 export type { Logger };
@@ -58,13 +60,22 @@ const displayLevel = (level: string): string =>
   level === WARNING_VALUE ? WARN_VALUE : level.toUpperCase();
 const displayScope = (category: readonly string[]): string =>
   category[1] ?? category.at(-1) ?? SYSTEM_VALUE;
+const displayProperties = (properties: Record<string, unknown>): string =>
+  Object.keys(properties).length === 0
+    ? ''
+    : ` ${inspect(properties, {
+        breakLength: Infinity,
+        colors: false,
+        compact: true,
+        depth: LOG_PROPERTY_DEPTH,
+      })}`;
 
 const humanFormatter = getTextFormatter({
   timestamp: (timestamp): string => formatWarsawTimestamp(new Date(timestamp)),
   level: displayLevel,
   category: displayScope,
-  format: ({ timestamp, level, category, message }): string =>
-    `[${timestamp}] [${category}] [${level}] ${message}`,
+  format: ({ timestamp, level, category, message, record }): string =>
+    `[${timestamp}] [${category}] [${level}] ${message}${displayProperties(record.properties)}`,
 });
 
 const consoleFormatter = getAnsiColorFormatter({
@@ -75,8 +86,8 @@ const consoleFormatter = getAnsiColorFormatter({
   category: displayScope,
   categoryColor: 'cyan',
   categoryStyle: null,
-  format: ({ timestamp, level, category, message }): string =>
-    `[${timestamp}] [${category}] [${level}] ${message}`,
+  format: ({ timestamp, level, category, message, record }): string =>
+    `[${timestamp}] [${category}] [${level}] ${message}${displayProperties(record.properties)}`,
 });
 
 const createWeeklySink = (

@@ -49,9 +49,11 @@ describe('00 filterOutMessageHandler', () => {
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
-  test('already on water', () => {
+  test('keeps already-on-water confirmation for state projection', () => {
     const message = '@gazdazubb, ти вже на воді! Лови рибу або !повернутись 🚣';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
   test('bank only on shore', () => {

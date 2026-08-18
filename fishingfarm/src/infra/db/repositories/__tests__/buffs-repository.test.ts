@@ -33,9 +33,7 @@ describe('BuffsRepository', () => {
 
     repository.endLocation('2026-07-12T10:30:00.000Z');
 
-    expect(repository.findCurrent().every((row) => row.buff_value === 0)).toBe(
-      true,
-    );
+    expect(repository.findCurrent()).toEqual([]);
     expect(repository.getLocationState().kind).toBe('ended');
   });
   let db: AppDatabase | null = null;
@@ -44,13 +42,10 @@ describe('BuffsRepository', () => {
     db = null;
   });
 
-  test('keeps stable current row identities while arrivals replace values', () => {
+  test('keeps only nonzero current location buffs as arrivals replace values', () => {
     db = createInMemoryDatabase();
     db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
-    const before = repository
-      .findCurrent()
-      .map((row) => [row.buff_source, row.buff_type]);
     repository.confirmArrival(
       'First',
       [{ type: 'money', value: 25 }],
@@ -62,16 +57,14 @@ describe('BuffsRepository', () => {
       '2026-07-12T11:00:00.000Z',
     );
     const after = repository.findCurrent();
-    expect(after.map((row) => [row.buff_source, row.buff_type])).toEqual(
-      before,
-    );
+    expect(after.map((row) => [row.buff_source, row.buff_type])).toEqual([
+      ['location', 'rareness'],
+    ]);
     expect(after.every((row) => row.buff_operation === 'percent')).toBe(true);
     expect(
       Object.fromEntries(after.map((row) => [row.buff_type, row.buff_value])),
     ).toEqual({
       rareness: 10,
-      cooldown: 0,
-      money: 0,
     });
     const oldRows = db.$client
       .query<{ ended_at: string | null }, []>(
@@ -95,9 +88,7 @@ describe('BuffsRepository', () => {
     expect(
       repository.getLocationState(new Date('2026-07-12T12:00:00.000Z')).kind,
     ).toBe('expired');
-    expect(repository.findCurrent().every((row) => row.buff_value === 0)).toBe(
-      true,
-    );
+    expect(repository.findCurrent()).toEqual([]);
   });
 
   test('restores current values from active history after restart-like drift', () => {
@@ -109,7 +100,7 @@ describe('BuffsRepository', () => {
       [{ type: 'cooldown', value: 15 }],
       '2026-07-12T10:00:00.000Z',
     );
-    db.$client.run(`UPDATE buffs_snapshot SET buff_value = 0`);
+    db.$client.run(`DELETE FROM buffs_snapshot`);
     expect(
       repository.getLocationState(new Date('2026-07-12T11:00:00.000Z')).kind,
     ).toBe('active');
@@ -180,6 +171,7 @@ describe('BuffsRepository', () => {
       playerEffect('consumable:rare-elixir'),
       playerEffect('rod'),
       playerEffect('prestige'),
+      playerEffect('pet:duck'),
       playerEffect('tool:gathering'),
       playerEffect('tool:mine'),
     ]);
@@ -188,6 +180,7 @@ describe('BuffsRepository', () => {
       expect.arrayContaining([
         'equipment:rod',
         'profile:prestige',
+        'pet:duck',
         'tool:gathering',
         'tool:mine',
       ]),
@@ -222,6 +215,20 @@ describe('BuffsRepository', () => {
         buff_value: 10,
       },
     ]);
+  });
+
+  test('does not store zero-valued player buffs', () => {
+    db = createInMemoryDatabase();
+    const repository = new BuffsRepository(db);
+
+    repository.replacePlayerProjection([
+      { ...playerEffect('rod'), value: 0, perStackValue: 0 },
+    ]);
+    repository.replaceSourceProjection('boat', [
+      { ...playerEffect('boat'), value: 0, perStackValue: 0 },
+    ]);
+
+    expect(repository.findPlayerProjection()).toEqual([]);
   });
 
   test('keeps individually observed consumable expirations', () => {

@@ -12,7 +12,7 @@ import {
 
 const channelName = `#${FISHING_BOT_NAME}`;
 const scheduler = {
-  pause() {},
+  async pauseUntil() {},
   async resume() {},
 } as unknown as MessageScheduler;
 
@@ -132,8 +132,8 @@ describe('80 fishing police: enqueue Ollama question', () => {
     const calls: string[] = [];
     const handler = createEnqueueOllamaQuestionHandler({
       scheduler: {
-        pause(reason: string) {
-          calls.push(`pause:${reason}`);
+        async pauseUntil(reason: string, until: Date) {
+          calls.push(`pause:${reason}:${until.toISOString()}`);
         },
         async resume(reason: string) {
           calls.push(`resume:${reason}`);
@@ -150,7 +150,7 @@ describe('80 fishing police: enqueue Ollama question', () => {
     await handler.handle(own);
     await handler.handle(other);
 
-    expect(calls).toEqual(['pause:fishing-police']);
+    expect(calls).toEqual(['pause:fishing-police:2026-07-07T01:07:47.016Z']);
   });
 
   test('resumes when queueing an own question fails', async () => {
@@ -158,8 +158,8 @@ describe('80 fishing police: enqueue Ollama question', () => {
     const failure = new Error('queue unavailable');
     const handler = createEnqueueOllamaQuestionHandler({
       scheduler: {
-        pause(reason: string) {
-          calls.push(`pause:${reason}`);
+        async pauseUntil(reason: string, until: Date) {
+          calls.push(`pause:${reason}:${until.toISOString()}`);
         },
         async resume(reason: string) {
           calls.push(`resume:${reason}`);
@@ -176,6 +176,9 @@ describe('80 fishing police: enqueue Ollama question', () => {
 
     expect(handler.handle(event)).rejects.toBe(failure);
     await Promise.resolve();
-    expect(calls).toEqual(['pause:fishing-police', 'resume:fishing-police']);
+    expect(calls).toEqual([
+      'pause:fishing-police:2026-07-07T01:07:47.016Z',
+      'resume:fishing-police',
+    ]);
   });
 });

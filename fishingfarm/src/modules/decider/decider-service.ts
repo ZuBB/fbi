@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- state rebuilding and decision polling share one service
 import {
   FishingPoliceQuestionsRepository,
   BuffsRepository,
@@ -20,6 +21,10 @@ import {
   isTwoDayEventState,
   type SourceBuffsState,
 } from '../../shared/protocol/current-buffs.js';
+import {
+  PLAYER_WATER_POSITION_STATE,
+  parsePlayerWaterPositionState,
+} from '../../shared/protocol/player-water-position.js';
 import type { ServiceDependencies } from '../../shared/types/service-dependencies.js';
 import {
   enqueueFishingPoliceConfirmation,
@@ -43,6 +48,7 @@ import { delayFishingPoliceAnswer } from './police-question/fishing-police-answe
 import { FishingPoliceAnswerService } from './police-question/fishing-police-answer-service.js';
 import { FishingPoliceDeterministicAnswerService } from './police-question/fishing-police-deterministic-answer-service.js';
 import { createFishingPoliceQuestionProcessor } from './police-question/fishing-police-question-processor.js';
+import { ensureWaterRecovery } from './water-recovery.js';
 
 const CALM_WEATHER_NAME = 'Штиль';
 
@@ -86,6 +92,18 @@ const shouldProjectSourceState = (
 const decideSchedulesFromStates = async (
   context: DeciderStateContext,
 ): Promise<void> => {
+  const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+  const waterPositionRow = context.states.find(
+    (row): boolean =>
+      row.object_type === PLAYER_WATER_POSITION_STATE &&
+      row.player?.toLowerCase() === targetPlayer,
+  );
+  ensureWaterRecovery(
+    context.scheduler,
+    waterPositionRow
+      ? parsePlayerWaterPositionState(waterPositionRow.state)
+      : null,
+  );
   await syncMessageSchedulerCommandResponses({
     logger: context.logger,
     memory: context.commandResponseScheduleMemory,

@@ -30,6 +30,8 @@ const ACTIVE_VALUE = 'active';
 const NORMAL_PAUSE_SCOPE = 'normal';
 const ALL_PAUSE_SCOPE = 'all';
 const MAINTENANCE_SCHEDULE_PREFIX = 'maintenance:';
+const RECOVERY_RETRY_SECONDS = [3, 5, 7] as const;
+const RECOVERY_FILLER_LEAD_MS = 1_000;
 
 // oxlint-disable max-lines -- orchestration façade; queue and inspection concerns live separately
 import {
@@ -51,12 +53,20 @@ import {
   messageSchedulerState,
   outgoingCommands,
   scheduledActions,
+  inventory,
   schedulerPauses,
   type OutgoingCommandLane,
   type OutgoingCommandRow,
   type ScheduledActionRow,
 } from '../../infra/db/schema.js';
+import { runtimeConfig } from '../../shared/config/runtime.js';
 import type { Logger } from '../../shared/index.js';
+import { selectFillerCommand } from '../../shared/protocol/commands/filler.js';
+import {
+  PLAYER_WATER_POSITION_STATE,
+  parsePlayerWaterPositionState,
+  WATER_RECOVERY_SERIES_ID,
+} from '../../shared/protocol/player-water-position.js';
 import {
   DurableEmergencyQueue,
   DurableOrdinalQueue,
@@ -154,6 +164,7 @@ export class MessageScheduler {
         queue_position: queuePosition,
         origin_occurrence_id: message.originOccurrenceId ?? null,
         origin_series_id: message.originSeriesId ?? null,
+        required_position: message.requiredPosition ?? null,
         status: message.skipCommandSending ? 'skipped' : 'pending',
       })
       .onConflictDoNothing()
@@ -231,10 +242,13 @@ export class MessageScheduler {
   }
 
   async resume(reason: string): Promise<void> {
-    this.db
+    const result = this.db
       .delete(schedulerPauses)
       .where(eq(schedulerPauses.reason, reason))
       .run();
+    if (result.changes > 0) {
+      this.logger.info('Scheduler resumed', { reason });
+    }
     this.notifyChange();
   }
 
@@ -315,7 +329,7 @@ export class MessageScheduler {
     for (const lane of lanes) {
       const candidate = this.findCandidate(lane);
       if (!candidate) continue;
-      if (this.isConsecutiveDuplicate(candidate.message)) {
+      if (this.isConsecutiveDuplicate(candidate)) {
         this.db
           .update(outgoingCommands)
           .set({
@@ -593,6 +607,7 @@ export class MessageScheduler {
         set: { scope, until, updated_at: sql`CURRENT_TIMESTAMP` },
       })
       .run();
+    this.logger.info('Scheduler paused', { reason, scope, until });
     this.notifyChange();
   }
 
@@ -642,6 +657,21 @@ export class MessageScheduler {
   }
 
   private clearExpiredPauses(): void {
+    const now = toIso(this.nowMs());
+    const expiredPauses = this.db
+      .select({
+        reason: schedulerPauses.reason,
+        scope: schedulerPauses.scope,
+        until: schedulerPauses.until,
+      })
+      .from(schedulerPauses)
+      .where(
+        and(
+          sql`${schedulerPauses.until} IS NOT NULL`,
+          lte(schedulerPauses.until, now),
+        ),
+      )
+      .all();
     const expiredHardPauseDeadlines = this.db
       .select({ until: schedulerPauses.until })
       .from(schedulerPauses)
@@ -649,7 +679,7 @@ export class MessageScheduler {
         and(
           eq(schedulerPauses.scope, ALL_PAUSE_SCOPE),
           sql`${schedulerPauses.until} IS NOT NULL`,
-          lte(schedulerPauses.until, toIso(this.nowMs())),
+          lte(schedulerPauses.until, now),
         ),
       )
       .all()
@@ -659,15 +689,21 @@ export class MessageScheduler {
       this.advanceRecurringSchedules(Math.max(...expiredHardPauseDeadlines));
     }
 
-    this.db
+    const result = this.db
       .delete(schedulerPauses)
       .where(
         and(
           sql`${schedulerPauses.until} IS NOT NULL`,
-          lte(schedulerPauses.until, toIso(this.nowMs())),
+          lte(schedulerPauses.until, now),
         ),
       )
       .run();
+    if (result.changes > 0) {
+      for (const pause of expiredPauses) {
+        this.logger.info('Scheduler pause expired', pause);
+      }
+      this.notifyChange();
+    }
   }
 
   private materialize(action: ScheduledActionRow, now: number): boolean {
@@ -677,6 +713,27 @@ export class MessageScheduler {
     const stale = scheduledAt < now - RECONSIDERATION_HORIZON_MS;
     this.db.transaction((tx): void => {
       if (!(stale && action.missed_policy === OMIT_STALE_VALUE)) {
+        if (action.id === WATER_RECOVERY_SERIES_ID) {
+          tx.insert(outgoingCommands)
+            .values({
+              channel: action.channel,
+              message: selectFillerCommand(),
+              skip_command_sending: 0,
+              lane: TIMED_VALUE,
+              priority: DEFAULT_PRIORITY,
+              queue_position: scheduledAt,
+              available_at: action.next_run_at,
+              origin_occurrence_id: `${occurrenceId}:filler`,
+              origin_series_id: action.id,
+              status: PENDING_VALUE,
+            })
+            .onConflictDoNothing()
+            .run();
+        }
+        const commandAt =
+          action.id === WATER_RECOVERY_SERIES_ID
+            ? scheduledAt + RECOVERY_FILLER_LEAD_MS
+            : scheduledAt;
         tx.insert(outgoingCommands)
           .values({
             channel: action.channel,
@@ -684,10 +741,11 @@ export class MessageScheduler {
             skip_command_sending: action.skip_command_sending,
             lane: TIMED_VALUE,
             priority: DEFAULT_PRIORITY,
-            queue_position: scheduledAt,
-            available_at: action.next_run_at,
+            queue_position: commandAt,
+            available_at: toIso(commandAt),
             origin_occurrence_id: occurrenceId,
             origin_series_id: action.id,
+            required_position: action.required_position,
             status:
               action.skip_command_sending === 1 ? SKIPPED_VALUE : PENDING_VALUE,
           })
@@ -711,11 +769,12 @@ export class MessageScheduler {
           )
           .run();
       } else {
-        const next =
-          scheduledAt + action.every_seconds * MILLISECONDS_PER_SECOND;
+        const intervalSeconds = this.getRecurringIntervalSeconds(action);
+        const next = scheduledAt + intervalSeconds * MILLISECONDS_PER_SECOND;
         tx.update(scheduledActions)
           .set({
             next_run_at: toIso(next),
+            every_seconds: intervalSeconds,
             status:
               action.end_at && next > Date.parse(action.end_at)
                 ? COMPLETED_VALUE
@@ -741,6 +800,22 @@ export class MessageScheduler {
       );
     }
     return true;
+  }
+
+  private getRecurringIntervalSeconds(action: ScheduledActionRow): number {
+    if (action.id !== WATER_RECOVERY_SERIES_ID) return action.every_seconds!;
+    const attempts = this.db
+      .select({ id: outgoingCommands.id })
+      .from(outgoingCommands)
+      .where(
+        and(
+          eq(outgoingCommands.origin_series_id, action.id),
+          eq(outgoingCommands.message, action.message),
+        ),
+      )
+      .all().length;
+    const index = Math.min(attempts - 1, RECOVERY_RETRY_SECONDS.length - 1);
+    return RECOVERY_RETRY_SECONDS[Math.max(0, index)]!;
   }
 
   private logMaintenanceOutcome(
@@ -774,26 +849,48 @@ export class MessageScheduler {
           ),
         ),
       );
-    const row =
+    const rows =
       lane === 'ordinal'
         ? query
             .orderBy(
               asc(outgoingCommands.priority),
               asc(outgoingCommands.queue_position),
             )
-            .limit(1)
-            .get()
+            .all()
         : query
             .orderBy(
               asc(outgoingCommands.queue_position),
               asc(outgoingCommands.id),
             )
-            .limit(1)
-            .get();
-    return row ?? null;
+            .all();
+    return (
+      rows.find((row): boolean => this.meetsPositionRequirement(row)) ?? null
+    );
   }
 
-  private isConsecutiveDuplicate(message: string): boolean {
+  private meetsPositionRequirement(row: OutgoingCommandRow): boolean {
+    if (!row.required_position) return true;
+    const targetPlayer =
+      `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+    const state = this.db
+      .select({ state: inventory.state })
+      .from(inventory)
+      .where(
+        and(
+          eq(inventory.object_type, PLAYER_WATER_POSITION_STATE),
+          eq(inventory.player, targetPlayer),
+        ),
+      )
+      .limit(1)
+      .get();
+    return state
+      ? parsePlayerWaterPositionState(state.state)?.position ===
+          row.required_position
+      : false;
+  }
+
+  private isConsecutiveDuplicate(candidate: OutgoingCommandRow): boolean {
+    if (candidate.origin_series_id === WATER_RECOVERY_SERIES_ID) return false;
     const last = this.db
       .select({
         message: outgoingCommands.message,
@@ -804,7 +901,7 @@ export class MessageScheduler {
       .orderBy(desc(outgoingCommands.sent_at), desc(outgoingCommands.id))
       .limit(1)
       .get();
-    if (last?.message !== message || !last.sentAt) return false;
+    if (last?.message !== candidate.message || !last.sentAt) return false;
     const sentAt = Date.parse(last.sentAt);
     return (
       Number.isFinite(sentAt) && this.nowMs() - sentAt < DUPLICATE_INTERVAL_MS
@@ -824,6 +921,7 @@ export class MessageScheduler {
       attemptCount,
       originOccurrenceId: row.origin_occurrence_id ?? undefined,
       originSeriesId: row.origin_series_id ?? undefined,
+      requiredPosition: row.required_position ?? undefined,
     };
   }
 

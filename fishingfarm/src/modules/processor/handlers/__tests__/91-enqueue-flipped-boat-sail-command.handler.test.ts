@@ -1,13 +1,15 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../../../infra/db/test-utils.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import {
-  commands,
-  FishingCommands,
-} from '../../../../shared/protocol/commands/fishing.js';
-import type { MessageScheduler } from '../../../scheduler/index.js';
+import { FILLER_COMMANDS } from '../../../../shared/protocol/commands/filler.js';
+import { createNoopLogger } from '../../../../shared/testing/noop-logger.js';
+import { MessageScheduler } from '../../../scheduler/index.js';
 import { createEnqueueFlippedBoatSailCommandHandler } from '../91-enqueueing/enqueue-flipped-boat-sail-command.case.js';
 
 const channelName = `#${FISHING_BOT_NAME}`;
@@ -37,50 +39,96 @@ const createEnvelope = (
 });
 
 describe('createEnqueueFlippedBoatSailCommandHandler', () => {
+  const databases = new Set<ReturnType<typeof createInMemoryDatabase>>();
+  afterEach(() => {
+    for (const db of databases) closeInMemoryDatabase(db);
+    databases.clear();
+  });
+
   test('queues sail command with top priority for configured player', async () => {
-    const messages: string[] = [];
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    const scheduler = new MessageScheduler(db, createNoopLogger(), () =>
+      Date.parse('2026-07-08T10:04:47.016Z'),
+    );
     const handler = createEnqueueFlippedBoatSailCommandHandler({
-      scheduler: {
-        urgent: {
-          prependMessageToHead(message: string) {
-            messages.push(message);
-          },
-        },
-        timed: {
-          scheduleMessageAfterSeconds(
-            message: string,
-            _seconds: number,
-            _callback: () => void,
-          ) {
-            messages.push(message);
-          },
-        },
-      } as unknown as MessageScheduler,
+      scheduler,
     });
 
     await handler.handle(createEnvelope());
 
-    expect(messages).toEqual([
-      commands[FishingCommands.SAIL].text,
-      commands[FishingCommands.FISHING].text,
+    expect(scheduler.urgent.list().map((row) => row.message)).toEqual([
+      'виплисти',
     ]);
+    expect(scheduler.timed.list()).toContainEqual(
+      expect.objectContaining({ id: 'water-recovery' }),
+    );
   });
 
   test('ignores other players and unrelated messages', async () => {
-    const messages: unknown[] = [];
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    const scheduler = new MessageScheduler(db, createNoopLogger());
     const handler = createEnqueueFlippedBoatSailCommandHandler({
-      scheduler: {
-        urgent: {
-          prependMessageToHead(message: unknown) {
-            messages.push(message);
-          },
-        },
-      } as unknown as MessageScheduler,
+      scheduler,
     });
 
     await handler.handle(createEnvelope('@someoneelse'));
     await handler.handle(createEnvelope('@gazdazubb', null));
 
-    expect(messages).toEqual([]);
+    expect(scheduler.urgent.list()).toEqual([]);
+  });
+
+  test('backs off retries and stops them after water confirmation', async () => {
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    let nowMs = Date.parse('2026-07-08T10:04:47.016Z');
+    const scheduler = new MessageScheduler(db, createNoopLogger(), () => nowMs);
+    const handler = createEnqueueFlippedBoatSailCommandHandler({ scheduler });
+    await handler.handle(createEnvelope());
+    const initial = await scheduler.claimNext();
+    scheduler.markSent(initial!);
+
+    nowMs += 2_000;
+    expect(scheduler.materializeDueActions()).toBe(1);
+    const filler = await scheduler.claimNext();
+    expect(FILLER_COMMANDS).toContain(
+      filler?.message as (typeof FILLER_COMMANDS)[number],
+    );
+    scheduler.markSent(filler!);
+    nowMs += 1_000;
+    const retry = await scheduler.claimNext();
+    expect(retry?.message).toBe('виплисти');
+    scheduler.markSent(retry!);
+    expect(scheduler.timed.list()[0]?.nextAt).toEqual(new Date(nowMs + 4_000));
+
+    nowMs += 4_000;
+    expect(scheduler.materializeDueActions()).toBe(1);
+    const secondFiller = await scheduler.claimNext();
+    expect(FILLER_COMMANDS).toContain(
+      secondFiller?.message as (typeof FILLER_COMMANDS)[number],
+    );
+    scheduler.markSent(secondFiller!);
+    nowMs += 1_000;
+    const secondRetry = await scheduler.claimNext();
+    scheduler.markSent(secondRetry!);
+    expect(scheduler.timed.list()[0]?.nextAt).toEqual(new Date(nowMs + 6_000));
+
+    nowMs += 6_000;
+    expect(scheduler.materializeDueActions()).toBe(1);
+    const cappedFiller = await scheduler.claimNext();
+    expect(FILLER_COMMANDS).toContain(
+      cappedFiller?.message as (typeof FILLER_COMMANDS)[number],
+    );
+    scheduler.markSent(cappedFiller!);
+    nowMs += 1_000;
+    const cappedRetry = await scheduler.claimNext();
+    scheduler.markSent(cappedRetry!);
+    expect(scheduler.timed.list()[0]?.nextAt).toEqual(new Date(nowMs + 6_000));
+
+    await handler.handle(
+      createEnvelope('@gazdazubb', BotsMessageType.BOAT_LEFT_MARINA),
+    );
+    expect(scheduler.timed.list()).toEqual([]);
   });
 });

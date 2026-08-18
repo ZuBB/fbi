@@ -14,6 +14,7 @@ const SPEED_POTION_VALUE_PER_STACK = 15;
 const VEGETABLE_SALAD_VALUE_PER_STACK = 12;
 
 const PRESTIGE_VALUE = 'prestige';
+const EXTENDED_PRESTIGE_VALUE = 'profile:extended-prestige';
 const FIELD_SEPARATOR = '|';
 const DOUBLE_MONEY_CHANCE_VALUE = 'double-money-chance';
 const COOLDOWN_VALUE = 'cooldown';
@@ -49,6 +50,10 @@ const SOURCE_BY_ICON: Record<string, string> = {
   '🧪': 'consumable',
   '🥗': 'consumable',
   '🗺️': 'location',
+  '🦦': 'pet:otter',
+  '🐱': 'pet:cat',
+  '🐸': 'pet:frog',
+  '🦆': 'pet:duck',
 };
 
 const sourceFor = (segment: string, index: number): string => {
@@ -57,6 +62,7 @@ const sourceFor = (segment: string, index: number): string => {
   }
 
   if (/^★+/u.test(segment)) return PRESTIGE_VALUE;
+  if (/^✦ЕП\d*/u.test(segment)) return EXTENDED_PRESTIGE_VALUE;
 
   const icon = Object.keys(SOURCE_BY_ICON).find((candidate): boolean =>
     segment.startsWith(candidate),

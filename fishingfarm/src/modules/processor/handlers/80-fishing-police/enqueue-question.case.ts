@@ -79,7 +79,9 @@ export function createEnqueueOllamaQuestionHandler({
 
       const isOwnQuestion =
         addressee === `@${runtimeConfig.chatter.senderUsername}`;
-      if (isOwnQuestion) scheduler.pause(FISHING_POLICE_VALUE);
+      if (isOwnQuestion) {
+        await scheduler.pauseUntil(FISHING_POLICE_VALUE, new Date(deadlineAt));
+      }
       try {
         await ollamaQuestionQueue.add(
           FISHING_POLICE_QUESTION_JOB_NAME,
