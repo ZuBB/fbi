@@ -38,7 +38,7 @@ const createEnvelope = (
 });
 
 describe('createEnqueueFullBoatDumpCommandsHandler', () => {
-  test('queues return and sail commands with top priority when boat is full', async () => {
+  test('queues only return until the game confirms arrival at shore', async () => {
     const messages: string[] = [];
     const handler = createEnqueueFullBoatDumpCommandsHandler({
       scheduler: {
@@ -52,10 +52,7 @@ describe('createEnqueueFullBoatDumpCommandsHandler', () => {
 
     await handler.handle(createEnvelope());
 
-    expect(messages).toEqual([
-      commands[FishingCommands.RETURN].text,
-      commands[FishingCommands.SAIL].text,
-    ]);
+    expect(messages).toEqual([commands[FishingCommands.RETURN].text]);
   });
 
   test('ignores partial boat loads and other players', async () => {

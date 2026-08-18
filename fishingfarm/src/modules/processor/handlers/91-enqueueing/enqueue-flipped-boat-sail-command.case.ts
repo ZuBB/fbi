@@ -57,7 +57,7 @@ export function createEnqueueFlippedBoatSailCommandHandler(
       if (position === SHORE_POSITION) {
         const isHumanReturn =
           RETURN_RESPONSE_TYPES.has(messageType) &&
-          !scheduler.wasCommandSentRecently({
+          !scheduler.wasCommandDeliveryAttemptedRecently({
             channel: data.originalEvent.channel,
             message: commands[FishingCommands.RETURN].text,
             observedAt: data.occuredAt,

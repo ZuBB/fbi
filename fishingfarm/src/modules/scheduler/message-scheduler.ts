@@ -134,7 +134,7 @@ export class MessageScheduler {
     return (): boolean => this.sentListeners.delete(listener);
   }
 
-  wasCommandSentRecently(options: {
+  wasCommandDeliveryAttemptedRecently(options: {
     channel: string;
     message: string;
     observedAt: string;
@@ -152,9 +152,18 @@ export class MessageScheduler {
           and(
             eq(outgoingCommands.channel, options.channel),
             eq(outgoingCommands.message, options.message),
-            eq(outgoingCommands.status, SENT_VALUE),
-            gte(outgoingCommands.sent_at, sentAfter),
-            lte(outgoingCommands.sent_at, options.observedAt),
+            or(
+              and(
+                eq(outgoingCommands.status, SENT_VALUE),
+                gte(outgoingCommands.sent_at, sentAfter),
+                lte(outgoingCommands.sent_at, options.observedAt),
+              ),
+              and(
+                eq(outgoingCommands.status, DELIVERY_UNKNOWN_VALUE),
+                gte(outgoingCommands.last_attempt_at, sentAfter),
+                lte(outgoingCommands.last_attempt_at, options.observedAt),
+              ),
+            ),
           ),
         )
         .limit(1)

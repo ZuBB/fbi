@@ -128,6 +128,33 @@ describe('createEnqueueFlippedBoatSailCommandHandler', () => {
     );
   });
 
+  test('recovers when a return response resolves uncertain delivery', async () => {
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    let nowMs = Date.parse('2026-07-08T10:04:46.016Z');
+    const scheduler = new MessageScheduler(db, createNoopLogger(), () => nowMs);
+    const handler = createEnqueueFlippedBoatSailCommandHandler({ scheduler });
+    scheduler.urgent.appendMessage({
+      channel: channelName,
+      message: commands[FishingCommands.RETURN].text,
+    });
+    const returned = await scheduler.claimNext();
+    scheduler.markDeliveryUnknown(returned!, 'USERSTATE timeout');
+
+    nowMs += 1_000;
+    await handler.handle(
+      createEnvelope(
+        '@gazdazubb',
+        BotsMessageType.END_FISHING,
+        new Date(nowMs).toISOString(),
+      ),
+    );
+
+    expect(scheduler.urgent.list().map((row) => row.message)).toEqual([
+      commands[FishingCommands.SAIL].text,
+    ]);
+  });
+
   test('does not correlate a stale automated return', async () => {
     const db = createInMemoryDatabase();
     databases.add(db);

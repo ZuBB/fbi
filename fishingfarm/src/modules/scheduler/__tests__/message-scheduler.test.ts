@@ -572,7 +572,7 @@ describe('MessageScheduler', () => {
       message?: string;
       observedAt?: string;
     }): boolean =>
-      scheduler.wasCommandSentRecently({
+      scheduler.wasCommandDeliveryAttemptedRecently({
         channel: overrides.channel ?? '#target',
         message: overrides.message ?? 'return',
         observedAt:
@@ -588,24 +588,24 @@ describe('MessageScheduler', () => {
     ).toBe(false);
   });
 
-  test('does not correlate commands without successful delivery', async () => {
-    scheduler.urgent.appendMessage({ channel: '#pending', message: 'return' });
+  test('correlates uncertain delivery but not an unattempted command', async () => {
     scheduler.urgent.appendMessage({
       channel: '#uncertain',
       message: 'return',
     });
+    scheduler.urgent.appendMessage({ channel: '#pending', message: 'return' });
     const uncertain = await scheduler.claimNext();
     scheduler.markDeliveryUnknown(uncertain!, 'acknowledgement lost');
 
-    for (const channel of ['#pending', '#uncertain']) {
-      expect(
-        scheduler.wasCommandSentRecently({
-          channel,
-          message: 'return',
-          observedAt: new Date(nowMs + 1_000).toISOString(),
-          withinMs: 30_000,
-        }),
-      ).toBe(false);
-    }
+    const wasAttempted = (channel: string): boolean =>
+      scheduler.wasCommandDeliveryAttemptedRecently({
+        channel,
+        message: 'return',
+        observedAt: new Date(nowMs + 1_000).toISOString(),
+        withinMs: 30_000,
+      });
+
+    expect(wasAttempted('#pending')).toBe(false);
+    expect(wasAttempted('#uncertain')).toBe(true);
   });
 });

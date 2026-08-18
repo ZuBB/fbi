@@ -20,10 +20,7 @@ type CreateEnqueueFullBoatDumpCommandsHandlerOptions = {
 const HANDLER_NAME = 'enqueue-full-boat-dump-commands';
 // Temporary processor-side escape hatch until boat capacity becomes proper state
 // that the decider can react to directly.
-const DUMP_COMMANDS = [
-  commands[FishingCommands.RETURN].text,
-  commands[FishingCommands.SAIL].text,
-] as const;
+const RETURN_COMMAND = commands[FishingCommands.RETURN].text;
 
 const isFullBoatCatchForConfiguredPlayer = (
   event: MessageEventEnvelope,
@@ -50,11 +47,9 @@ export function createEnqueueFullBoatDumpCommandsHandler({
         return data;
       }
 
-      for (const command of DUMP_COMMANDS) {
-        scheduler.urgent.appendMessage(command);
-      }
+      scheduler.urgent.appendMessage(RETURN_COMMAND);
 
-      logger?.info('Enqueued full boat dump commands', {
+      logger?.info('Enqueued full boat return command', {
         addressee: data.transformedEvent.addressee,
         messageId: data.messageId,
       });
