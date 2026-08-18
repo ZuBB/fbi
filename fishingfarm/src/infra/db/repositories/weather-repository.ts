@@ -1,9 +1,6 @@
 import { asc, eq, sql } from 'drizzle-orm';
 
-const PERCENT_VALUE = 'percent';
-
 import {
-  WEATHER_BUFF_SOURCE,
   WEATHER_BUFF_TYPES,
   WEATHER_CONDITIONS,
   type WeatherBuffs,
@@ -13,7 +10,6 @@ import {
 } from '../../../shared/protocol/weather.js';
 import type { AppDatabase } from '../client.js';
 import {
-  currentBuffs,
   weatherBuffStats,
   weatherConditionStats,
   weatherHistory,
@@ -238,7 +234,6 @@ export class WeatherRepository {
       }
     }
 
-    this.syncCurrent(observation.buffs, db);
     return true;
   }
 
@@ -251,27 +246,5 @@ export class WeatherRepository {
         .limit(1)
         .get() !== undefined
     );
-  }
-
-  private syncCurrent(buffs: WeatherBuffs, db: DbExecutor = this.db): void {
-    db.delete(currentBuffs)
-      .where(eq(currentBuffs.buff_source, WEATHER_BUFF_SOURCE))
-      .run();
-    for (const type of WEATHER_BUFF_TYPES) {
-      const value = buffs[type] ?? 0;
-      if (value === 0) continue;
-      db.insert(currentBuffs)
-        .values({
-          buff_source: WEATHER_BUFF_SOURCE,
-          buff_type: type,
-          buff_operation: PERCENT_VALUE,
-          buff_value: value,
-        })
-        .onConflictDoUpdate({
-          target: [currentBuffs.buff_source, currentBuffs.buff_type],
-          set: { buff_value: value },
-        })
-        .run();
-    }
   }
 }

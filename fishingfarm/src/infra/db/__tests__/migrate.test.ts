@@ -361,6 +361,44 @@ describe('runDatabaseMigrations', (): void => {
     ).toBe(25);
   });
 
+  test('rebuilds the weather projection without snapshot rows', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run(`INSERT INTO weather_history (interval, details, is_blank)
+      VALUES ('2099-01-01T10:00:00.000Z',
+        '{"condition":"rain","buffs":{"rareness":25}}', 0)`);
+    db.$client.run(`INSERT INTO buffs_snapshot
+      (buff_source, buff_type, buff_operation, buff_value)
+      VALUES ('weather', 'rareness', 'percent', 99)`);
+    db.$client.run(`DELETE FROM __drizzle_migrations
+      WHERE name = '20260818210000_weather_buffs_projection'`);
+
+    runDatabaseMigrations(db);
+
+    expect(
+      db.$client
+        .query<{ count: number }, []>(`SELECT count(*) AS count
+          FROM buffs_snapshot WHERE buff_source = 'weather'`)
+        .get()?.count,
+    ).toBe(0);
+    expect(
+      db.$client
+        .query<{ buff_value: number; expires_at: string }, []>(`SELECT
+          buff_value, expires_at FROM buffs_projection
+          WHERE buff_source = 'weather' AND buff_type = 'rareness'`)
+        .get(),
+    ).toEqual({
+      buff_value: 25,
+      expires_at: '2099-01-01T11:00:00.000Z',
+    });
+
+    db.$client.run(`INSERT INTO weather_history (interval, details, is_blank)
+      VALUES ('2099-01-01T11:00:00.000Z', 'not-json', 0)`);
+    expect(() =>
+      db?.$client.query('SELECT * FROM buffs_projection').all(),
+    ).not.toThrow();
+  });
+
   test('repairs outgoing commands created before bot outcome processing existed', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);

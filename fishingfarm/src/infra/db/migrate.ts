@@ -290,10 +290,16 @@ const restoreHistoryTablesAfterLedgerReplay = (sqlite: Database): void => {
         WHERE status IN ('active', 'expired', 'left')
         ORDER BY started_at DESC, id DESC
         LIMIT 1
+      ),
+      latest_weather AS (
+        SELECT interval, details
+        FROM weather_history
+        ORDER BY interval DESC
+        LIMIT 1
       )
       SELECT buff_source, buff_type, buff_operation, buff_value,
         NULL AS expires_at FROM buffs_snapshot
-      WHERE buff_source <> 'location'
+      WHERE buff_source NOT IN ('location', 'weather')
       UNION ALL
       SELECT
         'recipes:' || consumable_kind || ':' || recipe_id ||
@@ -313,7 +319,22 @@ const restoreHistoryTablesAfterLedgerReplay = (sqlite: Database): void => {
         AND json_extract(location_buff.value, '$.type')
           IN ('rareness', 'cooldown', 'money')
         AND json_type(location_buff.value, '$.value')
-          IN ('integer', 'real')`);
+          IN ('integer', 'real')
+      UNION ALL
+      SELECT 'weather' AS buff_source,
+        weather_buff.key AS buff_type,
+        'percent' AS buff_operation,
+        CAST(weather_buff.value AS INTEGER) AS buff_value,
+        strftime('%Y-%m-%dT%H:%M:%fZ', latest_weather.interval, '+1 hour')
+          AS expires_at
+      FROM latest_weather,
+        json_each(
+          CASE WHEN json_valid(latest_weather.details)
+            THEN latest_weather.details ELSE '{}' END,
+          '$.buffs'
+        ) AS weather_buff
+      WHERE weather_buff.key IN ('chance-to-catch', 'rareness', 'curse')
+        AND weather_buff.type IN ('integer', 'real')`);
 };
 
 const ensureLegacyCurrentBuffsTable = (sqlite: Database): void => {

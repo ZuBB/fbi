@@ -6,6 +6,7 @@ import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
 } from '../../test-utils.js';
+import { BuffsRepository } from '../buffs-repository.js';
 import { WeatherRepository } from '../weather-repository.js';
 
 const state = (
@@ -89,7 +90,7 @@ describe('WeatherRepository', () => {
     ]);
   });
 
-  test('updates min, max, average, blanks, and current weather buffs', () => {
+  test('updates min, max, and average without writing weather snapshots', () => {
     db = createInMemoryDatabase();
     const repository = new WeatherRepository(db);
     repository.record(
@@ -121,6 +122,142 @@ describe('WeatherRepository', () => {
     `)
       .all();
     expect(current).toEqual([]);
+  });
+
+  test('projects supported positive weather buffs until the next interval', () => {
+    db = createInMemoryDatabase();
+    const weather = new WeatherRepository(db);
+    const buffs = new BuffsRepository(db);
+    weather.record(
+      '2026-01-01T10:00:20.000Z',
+      state('rain', {
+        'chance-to-catch': 30,
+        rareness: 19,
+        curse: -10,
+      }),
+    );
+
+    expect(buffs.findAllCurrent(new Date('2026-01-01T10:59:59.999Z'))).toEqual([
+      {
+        buff_source: 'weather',
+        buff_type: 'chance-to-catch',
+        buff_operation: 'percent',
+        buff_value: 30,
+      },
+      {
+        buff_source: 'weather',
+        buff_type: 'rareness',
+        buff_operation: 'percent',
+        buff_value: 19,
+      },
+    ]);
+    expect(buffs.findAllCurrent(new Date('2026-01-01T11:00:00.000Z'))).toEqual(
+      [],
+    );
+  });
+
+  test('newest blank or malformed interval suppresses older weather buffs', () => {
+    db = createInMemoryDatabase();
+    const weather = new WeatherRepository(db);
+    const buffs = new BuffsRepository(db);
+    weather.record('2026-01-01T10:00:20.000Z', state('rain', { rareness: 19 }));
+    weather.record('2026-01-01T11:00:20.000Z', state('clear', {}));
+
+    expect(buffs.findAllCurrent(new Date('2026-01-01T11:30:00.000Z'))).toEqual(
+      [],
+    );
+
+    db.$client.run(`INSERT INTO weather_history (interval, details, is_blank)
+      VALUES ('2026-01-01T12:00:00.000Z', 'not-json', 0)`);
+    expect(() =>
+      buffs.findAllCurrent(new Date('2026-01-01T12:30:00.000Z')),
+    ).not.toThrow();
+    expect(buffs.findAllCurrent(new Date('2026-01-01T12:30:00.000Z'))).toEqual(
+      [],
+    );
+  });
+
+  test('filters invalid weather entries without affecting other sources', () => {
+    db = createInMemoryDatabase();
+    const buffs = new BuffsRepository(db);
+    db.$client.run(`INSERT INTO buffs_snapshot
+      (buff_source, buff_type, buff_operation, buff_value)
+      VALUES ('equipment:rod', 'rareness', 'percent', 7)`);
+    db.$client.run(`INSERT INTO weather_history (interval, details, is_blank)
+      VALUES ('2026-01-01T10:00:00.000Z',
+        '{"condition":"rain","buffs":{"rareness":20,"curse":0,"chance-to-catch":"30","unknown":50}}',
+        0)`);
+
+    expect(buffs.findAllCurrent(new Date('2026-01-01T10:30:00.000Z'))).toEqual([
+      {
+        buff_source: 'equipment:rod',
+        buff_type: 'rareness',
+        buff_operation: 'percent',
+        buff_value: 7,
+      },
+      {
+        buff_source: 'weather',
+        buff_type: 'rareness',
+        buff_operation: 'percent',
+        buff_value: 20,
+      },
+    ]);
+  });
+
+  test('combines weather with snapshot, consumable, and location buffs', () => {
+    db = createInMemoryDatabase();
+    const weather = new WeatherRepository(db);
+    const buffs = new BuffsRepository(db);
+    db.$client.run(`INSERT INTO buffs_snapshot
+      (buff_source, buff_type, buff_operation, buff_value)
+      VALUES ('equipment:rod', 'rareness', 'percent', 7)`);
+    db.$client.run(`INSERT INTO cooked_consumables_history
+      (consumable_kind, recipe_id, buff_type, buff_value, stack_index,
+       started_at, expires_at)
+      VALUES ('meal', 'fish-soup', 'cooldown', 5, 1,
+       '2099-01-01T10:00:00.000Z', '2099-01-01T11:00:00.000Z')`);
+    db.$client.run(`INSERT INTO scouted_spots_history
+      (spot_name, buffs, started_at, status)
+      VALUES ('Lake', '[{"type":"money","value":15}]',
+       '2099-01-01T10:00:00.000Z', 'active')`);
+    weather.record('2099-01-01T10:00:20.000Z', state('fog', { rareness: 20 }));
+
+    expect(
+      buffs
+        .findAllCurrent(new Date('2099-01-01T10:30:00.000Z'))
+        .map((row) => row.buff_source),
+    ).toEqual([
+      'equipment:rod',
+      'location',
+      'recipes:meal:fish-soup:application-1:stack-1',
+      'weather',
+    ]);
+  });
+
+  test('weather projection reads do not mutate stored state', () => {
+    db = createInMemoryDatabase();
+    const weather = new WeatherRepository(db);
+    const buffs = new BuffsRepository(db);
+    weather.record('2026-01-01T10:00:20.000Z', state('fog', { rareness: 25 }));
+    const before = db.$client
+      .query<{ history: number; snapshots: number; stats: number }, []>(`SELECT
+        (SELECT count(*) FROM weather_history) AS history,
+        (SELECT count(*) FROM buffs_snapshot WHERE buff_source = 'weather')
+          AS snapshots,
+        (SELECT sum(occurred) FROM weather_condition_stats) AS stats`)
+      .get();
+
+    buffs.findAllCurrent(new Date('2026-01-01T10:30:00.000Z'));
+    buffs.findCurrent('weather', new Date('2026-01-01T10:30:00.000Z'));
+
+    const after = db.$client
+      .query<{ history: number; snapshots: number; stats: number }, []>(`SELECT
+        (SELECT count(*) FROM weather_history) AS history,
+        (SELECT count(*) FROM buffs_snapshot WHERE buff_source = 'weather')
+          AS snapshots,
+        (SELECT sum(occurred) FROM weather_condition_stats) AS stats`)
+      .get();
+    expect(after).toEqual(before);
   });
 
   test('initializes min and max when a buff first occurs after blank observations', () => {
