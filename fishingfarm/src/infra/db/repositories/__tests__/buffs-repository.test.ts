@@ -33,30 +33,49 @@ describe('BuffsRepository', () => {
     repository.ignoreScoutCandidate('2026-07-12T09:00:00.000Z');
     repository.recordScoutCandidate(
       'Confirmed',
-      [{ type: 'cooldown', value: 15 }],
+      [
+        { type: 'cooldown', value: 15 },
+        { type: 'rareness', value: 5 },
+      ],
       '2026-07-12T10:00:00.000Z',
     );
     repository.confirmArrival(
       'Confirmed',
-      [{ type: 'cooldown', value: 15 }],
+      [
+        { type: 'cooldown', value: 15 },
+        { type: 'rareness', value: 5 },
+      ],
       '2026-07-12T10:01:00.000Z',
     );
 
     expect(
       db.$client
-        .query<{ spot_name: string; started_at: string; status: string }, []>(
-          `SELECT spot_name, started_at, status
+        .query<
+          {
+            buffs: string;
+            spot_name: string;
+            started_at: string;
+            status: string;
+          },
+          []
+        >(
+          `SELECT buffs, spot_name, started_at, status
           FROM scouted_spots_history ORDER BY id`,
         )
         .all(),
     ).toEqual([
       {
         spot_name: 'Ignored',
+        buffs: JSON.stringify([{ type: 'money', value: 5 }]),
         started_at: '2026-07-12T09:00:00.000Z',
         status: 'ignored',
       },
       {
         spot_name: 'Confirmed',
+        buffs: JSON.stringify([
+          { type: 'cooldown', value: 15 },
+          { type: 'rareness', value: 5 },
+        ]),
         started_at: '2026-07-12T10:01:00.000Z',
         status: 'active',
       },

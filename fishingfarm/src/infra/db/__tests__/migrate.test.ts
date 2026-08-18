@@ -73,8 +73,7 @@ describe('runDatabaseMigrations', (): void => {
     expect(getColumnNames(db.$client, 'scouted_spots_history')).toEqual([
       'id',
       'spot_name',
-      'buff_type',
-      'buff_value',
+      'buffs',
       'started_at',
       'status',
     ]);
@@ -88,6 +87,11 @@ describe('runDatabaseMigrations', (): void => {
       'started_at',
       'status',
     ]);
+    expect(() =>
+      db?.$client.run(`INSERT INTO scouted_spots_history
+        (spot_name, buffs, started_at, status)
+        VALUES ('Invalid', 'not-json', '2026-08-18T10:00:00.000Z', 'scouted')`),
+    ).toThrow();
     expect(hasTable(db.$client, 'states')).toBe(false);
     expect(hasTable(db.$client, 'inventory')).toBe(true);
     expect(hasTable(db.$client, 'occupation_snapshots')).toBe(true);
@@ -169,7 +173,7 @@ describe('runDatabaseMigrations', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
     db.$client.run(`DELETE FROM __drizzle_migrations
-      WHERE name = '20260818120000_history_lifecycle_statuses'`);
+      WHERE name >= '20260818120000_history_lifecycle_statuses'`);
     db.$client.run('DROP TABLE cooked_consumables_history');
     db.$client.run('DROP TABLE scouted_spots_history');
     db.$client.run(`CREATE TABLE cooked_consumables_history (
@@ -200,6 +204,7 @@ describe('runDatabaseMigrations', (): void => {
     db.$client.run(`INSERT INTO scouted_spots_history
       (spot_name, buff_type, buff_value, arrived_at, ended_at) VALUES
       ('Active', 'money', 10, datetime('now', '-1 hour'), NULL),
+      ('Active', 'rareness', 5, datetime('now', '-1 hour'), NULL),
       ('Expired open', 'money', 10, datetime('now', '-3 hours'), NULL),
       ('Expired closed', 'money', 10, datetime('now', '-4 hours'),
        datetime('now', '-2 hours')),
@@ -232,6 +237,15 @@ describe('runDatabaseMigrations', (): void => {
       { spot_name: 'Expired open', status: 'expired' },
       { spot_name: 'Left', status: 'left' },
     ]);
+    const active = db.$client
+      .query<{ buffs: string }, []>(
+        `SELECT buffs FROM scouted_spots_history WHERE spot_name = 'Active'`,
+      )
+      .get();
+    expect(JSON.parse(active?.buffs ?? '[]')).toEqual([
+      { type: 'money', value: 10 },
+      { type: 'rareness', value: 5 },
+    ]);
   });
 
   test('moves non-weather states into inventory', (): void => {
@@ -257,6 +271,31 @@ describe('runDatabaseMigrations', (): void => {
         )
         .all(),
     ).toEqual([{ object_type: 'player-profile' }]);
+  });
+
+  test('preserves JSON location history when its ledger entry is rebuilt', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run(`INSERT INTO scouted_spots_history
+      (spot_name, buffs, started_at, status) VALUES
+      ('Preserved', '[{"type":"money","value":5}]',
+       '2026-08-18T10:00:00.000Z', 'ignored')`);
+    db.$client.run(`DELETE FROM __drizzle_migrations
+      WHERE name = '20260818130000_location_history_json'`);
+
+    runDatabaseMigrations(db);
+
+    expect(
+      db.$client
+        .query<{ buffs: string; status: string }, []>(
+          `SELECT buffs, status FROM scouted_spots_history
+          WHERE spot_name = 'Preserved'`,
+        )
+        .get(),
+    ).toEqual({
+      buffs: '[{"type":"money","value":5}]',
+      status: 'ignored',
+    });
   });
 
   test('repairs outgoing commands created before bot outcome processing existed', (): void => {

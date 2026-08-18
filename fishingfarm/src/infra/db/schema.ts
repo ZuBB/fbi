@@ -449,8 +449,7 @@ export const scoutedSpotsHistory = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     spot_name: text('spot_name').notNull(),
-    buff_type: text('buff_type').notNull(),
-    buff_value: integer('buff_value').notNull(),
+    buffs: text('buffs').notNull(),
     started_at: text('started_at').notNull(),
     status: text('status')
       .$type<'scouted' | 'ignored' | 'active' | 'expired' | 'left'>()
@@ -461,6 +460,10 @@ export const scoutedSpotsHistory = sqliteTable(
     check(
       'scouted_spots_history_status_check',
       sql`${table.status} IN ('scouted', 'ignored', 'active', 'expired', 'left')`,
+    ),
+    check(
+      'scouted_spots_history_buffs_json_check',
+      sql`json_valid(${table.buffs})`,
     ),
     index('scouted_spots_history_status_started_at_idx').on(
       table.status,

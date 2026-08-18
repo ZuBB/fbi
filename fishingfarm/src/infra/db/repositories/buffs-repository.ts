@@ -48,6 +48,11 @@ const IGNORED_VALUE = 'ignored';
 const EXPIRED_VALUE = 'expired';
 const ACTIVE_VALUE = 'active';
 const LEFT_VALUE = 'left';
+const LOCATION_BUFF_TYPES = new Set<LocationBuff['type']>([
+  'rareness',
+  'cooldown',
+  'money',
+]);
 const LOCATION_DURATION_MS =
   LOCATION_DURATION_HOURS *
   SECONDS_PER_MINUTE *
@@ -65,6 +70,24 @@ const PLAYER_PROJECTION_CONDITION = or(
   eq(currentBuffs.buff_source, 'boat'),
   eq(currentBuffs.buff_source, 'house'),
 );
+
+const parseLocationBuffs = (serialized: string): LocationBuff[] => {
+  try {
+    const parsed = JSON.parse(serialized) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((value): value is LocationBuff => {
+      if (typeof value !== 'object' || value === null) return false;
+      const candidate = value as Partial<LocationBuff>;
+      return (
+        LOCATION_BUFF_TYPES.has(candidate.type as LocationBuff['type']) &&
+        typeof candidate.value === 'number' &&
+        Number.isFinite(candidate.value)
+      );
+    });
+  } catch {
+    return [];
+  }
+};
 
 export const buildPlayerBuffProjection = (
   effects: ParsedBuffEffect[],
@@ -209,7 +232,7 @@ export class BuffsRepository {
   getLocationState(now = new Date()): LocationState {
     this.reconcileLocationHistory(now.toISOString());
     const latest = this.db
-      .select({ started_at: scoutedSpotsHistory.started_at })
+      .select()
       .from(scoutedSpotsHistory)
       .where(
         inArray(scoutedSpotsHistory.status, [
@@ -226,24 +249,12 @@ export class BuffsRepository {
       .get();
     if (!latest) return { kind: NONE_VALUE, buffs: [] };
 
-    const rows = this.db
-      .select()
-      .from(scoutedSpotsHistory)
-      .where(eq(scoutedSpotsHistory.started_at, latest.started_at))
-      .orderBy(scoutedSpotsHistory.id)
-      .all();
-    const buffs = rows.map(
-      (row): { type: LocationBuff['type']; value: number } => ({
-        type: row.buff_type as LocationBuff['type'],
-        value: row.buff_value,
-      }),
-    );
-    const status = rows[0]?.status;
-    if (status === LEFT_VALUE) {
+    const buffs = parseLocationBuffs(latest.buffs);
+    if (latest.status === LEFT_VALUE) {
       this.resetCurrent();
       return { kind: LEFT_VALUE, startedAt: latest.started_at, buffs };
     }
-    if (status === EXPIRED_VALUE) {
+    if (latest.status === EXPIRED_VALUE) {
       this.resetCurrent();
       return { kind: EXPIRED_VALUE, startedAt: latest.started_at, buffs };
     }
@@ -263,16 +274,14 @@ export class BuffsRepository {
   ): void {
     this.db.transaction((tx): void => {
       this.reconcileLocationHistory(scoutedAt, tx);
-      for (const buff of buffs)
-        tx.insert(scoutedSpotsHistory)
-          .values({
-            spot_name: spotName,
-            buff_type: buff.type,
-            buff_value: buff.value,
-            started_at: scoutedAt,
-            status: SCOUTED_VALUE,
-          })
-          .run();
+      tx.insert(scoutedSpotsHistory)
+        .values({
+          spot_name: spotName,
+          buffs: JSON.stringify(buffs),
+          started_at: scoutedAt,
+          status: SCOUTED_VALUE,
+        })
+        .run();
     });
   }
 
@@ -297,7 +306,7 @@ export class BuffsRepository {
     this.db.transaction((tx): void => {
       this.reconcileLocationHistory(arrivedAt, tx);
       const candidate = tx
-        .select({ started_at: scoutedSpotsHistory.started_at })
+        .select({ id: scoutedSpotsHistory.id })
         .from(scoutedSpotsHistory)
         .where(
           and(
@@ -315,26 +324,22 @@ export class BuffsRepository {
       this.syncCurrent(buffs, tx);
       if (candidate) {
         tx.update(scoutedSpotsHistory)
-          .set({ started_at: arrivedAt, status: ACTIVE_VALUE })
-          .where(
-            and(
-              eq(scoutedSpotsHistory.started_at, candidate.started_at),
-              eq(scoutedSpotsHistory.spot_name, spotName),
-              eq(scoutedSpotsHistory.status, SCOUTED_VALUE),
-            ),
-          )
+          .set({
+            buffs: JSON.stringify(buffs),
+            started_at: arrivedAt,
+            status: ACTIVE_VALUE,
+          })
+          .where(eq(scoutedSpotsHistory.id, candidate.id))
           .run();
       } else {
-        for (const buff of buffs)
-          tx.insert(scoutedSpotsHistory)
-            .values({
-              spot_name: spotName,
-              buff_type: buff.type,
-              buff_value: buff.value,
-              started_at: arrivedAt,
-              status: ACTIVE_VALUE,
-            })
-            .run();
+        tx.insert(scoutedSpotsHistory)
+          .values({
+            spot_name: spotName,
+            buffs: JSON.stringify(buffs),
+            started_at: arrivedAt,
+            status: ACTIVE_VALUE,
+          })
+          .run();
       }
     });
   }

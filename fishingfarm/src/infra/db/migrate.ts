@@ -11,6 +11,7 @@ const SPOT_HISTORY_MIGRATION = '20260802120000_consumable_and_spot_history';
 const BUFFS_SNAPSHOT_MIGRATION = '20260802130000_buffs_snapshot';
 const INVENTORY_MIGRATION = '20260802140000_inventory';
 const HISTORY_LIFECYCLE_MIGRATION = '20260818120000_history_lifecycle_statuses';
+const LOCATION_HISTORY_JSON_MIGRATION = '20260818130000_location_history_json';
 
 const currentSchema = {
   auth_credentials: [
@@ -161,7 +162,6 @@ const ensureLegacyBuffHistoryTable = (sqlite: Database): void => {
 
 const prepareHistoryTablesForLedgerReplay = (sqlite: Database): boolean => {
   if (
-    isNamedMigrationApplied(sqlite, HISTORY_LIFECYCLE_MIGRATION) ||
     !hasTable(sqlite, 'scouted_spots_history') ||
     !hasTable(sqlite, 'cooked_consumables_history')
   )
@@ -172,6 +172,19 @@ const prepareHistoryTablesForLedgerReplay = (sqlite: Database): boolean => {
   );
   if (!spotColumns.has('status') || !consumableColumns.has('status'))
     return false;
+  const currentHistoryMigration = spotColumns.has('buffs')
+    ? LOCATION_HISTORY_JSON_MIGRATION
+    : HISTORY_LIFECYCLE_MIGRATION;
+  if (isNamedMigrationApplied(sqlite, currentHistoryMigration)) return false;
+
+  const spotHistoryApplied = isNamedMigrationApplied(
+    sqlite,
+    SPOT_HISTORY_MIGRATION,
+  );
+  const lifecycleApplied = isNamedMigrationApplied(
+    sqlite,
+    HISTORY_LIFECYCLE_MIGRATION,
+  );
 
   sqlite.run(
     'DROP INDEX IF EXISTS scouted_spots_history_status_started_at_idx',
@@ -187,14 +200,36 @@ const prepareHistoryTablesForLedgerReplay = (sqlite: Database): boolean => {
     RENAME TO scouted_spots_history_lifecycle_backup`);
   sqlite.run(`ALTER TABLE cooked_consumables_history
     RENAME TO cooked_consumables_history_lifecycle_backup`);
-  sqlite.run(`CREATE TABLE IF NOT EXISTS buff_history (
-    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-    spot_name text NOT NULL,
-    buff_type text NOT NULL,
-    buff_value integer NOT NULL,
-    arrived_at text NOT NULL,
-    ended_at text
-  )`);
+  if (spotHistoryApplied) {
+    sqlite.run(`CREATE TABLE scouted_spots_history (
+      id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+      spot_name text NOT NULL,
+      buff_type text NOT NULL,
+      buff_value integer NOT NULL,
+      started_at text NOT NULL,
+      status text DEFAULT 'scouted' NOT NULL
+    )`);
+    if (!lifecycleApplied)
+      sqlite.run(`CREATE TABLE cooked_consumables_history (
+        id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+        consumable_kind text NOT NULL,
+        recipe_id text NOT NULL,
+        buff_type text NOT NULL,
+        buff_value integer NOT NULL,
+        stack_index integer DEFAULT 1 NOT NULL,
+        applied_at text NOT NULL,
+        expires_at text NOT NULL
+      )`);
+  } else {
+    sqlite.run(`CREATE TABLE IF NOT EXISTS buff_history (
+      id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+      spot_name text NOT NULL,
+      buff_type text NOT NULL,
+      buff_value integer NOT NULL,
+      arrived_at text NOT NULL,
+      ended_at text
+    )`);
+  }
   return true;
 };
 

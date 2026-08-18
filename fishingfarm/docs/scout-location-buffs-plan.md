@@ -28,10 +28,10 @@ Columns: `id`, `buff_source`, `buff_type`, `buff_value`.
 
 ### `scouted_spots_history`
 
-Columns: `id`, `spot_name`, `buff_type`, `buff_value`, `started_at`, `status`.
+Columns: `id`, `spot_name`, `buffs`, `started_at`, `status`.
 
 - Authoritative persisted history for scouting and location occupancy.
-- Buffs from one scout or arrival share the same spot name and start timestamp.
+- Each scout or arrival is one row; `buffs` contains the complete `LocationBuff[]` JSON array.
 - Location buffs naturally expire two hours after confirmed arrival.
 - Statuses are `scouted`, `ignored`, `active`, `expired`, and `left`.
 - Preserve completed history rows.
