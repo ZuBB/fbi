@@ -160,12 +160,12 @@ describe('runDatabaseMigrations', (): void => {
     ]);
     expect(
       db.$client
-        .query<{ buff_value: number }, []>(`
-        SELECT buff_value FROM buffs_snapshot
-        WHERE buff_source = 'location' AND buff_type = 'money'
+        .query<{ count: number }, []>(`
+        SELECT count(*) AS count FROM buffs_snapshot
+        WHERE buff_source = 'location'
       `)
-        .get()?.buff_value,
-    ).toBe(25);
+        .get()?.count,
+    ).toBe(0);
     expect(
       db.$client
         .query<{ spot_name: string }, []>(`
@@ -328,6 +328,37 @@ describe('runDatabaseMigrations', (): void => {
       buffs: '[{"type":"money","value":5}]',
       status: 'ignored',
     });
+  });
+
+  test('rebuilds the location projection without snapshot rows', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run(`INSERT INTO scouted_spots_history
+      (spot_name, buffs, started_at, status) VALUES
+      ('Projected', '[{"type":"money","value":25}]',
+       '2099-01-01T10:00:00.000Z', 'active')`);
+    db.$client.run(`INSERT INTO buffs_snapshot
+      (buff_source, buff_type, buff_operation, buff_value)
+      VALUES ('location', 'money', 'percent', 99)`);
+    db.$client.run(`DELETE FROM __drizzle_migrations
+      WHERE name = '20260818200000_location_buffs_projection'`);
+
+    runDatabaseMigrations(db);
+
+    expect(
+      db.$client
+        .query<{ count: number }, []>(`SELECT count(*) AS count
+          FROM buffs_snapshot WHERE buff_source = 'location'`)
+        .get()?.count,
+    ).toBe(0);
+    expect(hasView(db.$client, 'buffs_projection')).toBe(true);
+    expect(
+      db.$client
+        .query<{ buff_value: number }, []>(`SELECT buff_value
+          FROM buffs_projection
+          WHERE buff_source = 'location' AND buff_type = 'money'`)
+        .get()?.buff_value,
+    ).toBe(25);
   });
 
   test('repairs outgoing commands created before bot outcome processing existed', (): void => {

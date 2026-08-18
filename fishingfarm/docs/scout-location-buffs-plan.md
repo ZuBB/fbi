@@ -22,9 +22,9 @@ Columns: `id`, `buff_source`, `buff_type`, `buff_value`.
 - Generic current-value snapshot for all buff sources.
 - Use `location` for water-location buffs.
 - Enforce uniqueness on `(buff_source, buff_type)`.
-- Seed stable `location` rows for `rareness`, `cooldown`, and `money` with value zero.
-- Zero means the buff type is inactive.
-- Reset and update rows in place so their IDs remain stable.
+- Keep location rows out of `buffs_snapshot`.
+- Derive the latest active location's buffs from history in `buffs_projection`.
+- Apply the two-hour validity boundary when querying the projection.
 
 ### `scouted_spots_history`
 
@@ -36,7 +36,7 @@ Columns: `id`, `spot_name`, `buffs`, `started_at`, `status`.
 - Statuses are `scouted`, `ignored`, `active`, `expired`, and `left`.
 - Preserve completed history rows.
 
-After restart, reconcile stale statuses and reconstruct state from the latest activated history group. A group remains active only while `started_at + 2h` is in the future. Scouted groups become ignored after three minutes without confirmation.
+Readers derive effective state from the latest activated history group without mutating it. A group remains effective only while `started_at + 2h` is in the future. Write paths reconcile stale statuses; scouted groups become ignored after three minutes without confirmation when the next location write occurs.
 
 ## Parsing
 

@@ -128,17 +128,33 @@ export const buildPlayerBuffProjection = (
 export class BuffsRepository {
   constructor(private readonly db: AppDatabase) {}
 
-  findCurrent(source: string = LOCATION_BUFF_SOURCE): CurrentBuffRow[] {
+  findCurrent(
+    source: string = LOCATION_BUFF_SOURCE,
+    now = new Date(),
+  ): CurrentBuffRow[] {
     return this.db
-      .select()
-      .from(currentBuffs)
-      .where(eq(currentBuffs.buff_source, source))
-      .orderBy(asc(currentBuffs.buff_source), asc(currentBuffs.buff_type))
+      .select({
+        buff_source: buffsProjection.buff_source,
+        buff_type: buffsProjection.buff_type,
+        buff_operation: buffsProjection.buff_operation,
+        buff_value: buffsProjection.buff_value,
+      })
+      .from(buffsProjection)
+      .where(
+        and(
+          eq(buffsProjection.buff_source, source),
+          gt(buffsProjection.buff_value, 0),
+          or(
+            isNull(buffsProjection.expires_at),
+            gt(buffsProjection.expires_at, now.toISOString()),
+          ),
+        ),
+      )
+      .orderBy(asc(buffsProjection.buff_source), asc(buffsProjection.buff_type))
       .all();
   }
 
   findAllCurrent(now = new Date()): CurrentBuffRow[] {
-    this.getLocationState(now);
     return this.db
       .select({
         buff_source: buffsProjection.buff_source,
@@ -255,7 +271,6 @@ export class BuffsRepository {
   }
 
   getLocationState(now = new Date()): LocationState {
-    this.reconcileLocationHistory(now.toISOString());
     const latest = this.db
       .select()
       .from(scoutedSpotsHistory)
@@ -275,16 +290,14 @@ export class BuffsRepository {
     if (!latest) return { kind: NONE_VALUE, buffs: [] };
 
     const buffs = parseLocationBuffs(latest.buffs);
-    if (latest.status === LEFT_VALUE) {
-      this.resetCurrent();
+    if (latest.status === LEFT_VALUE)
       return { kind: LEFT_VALUE, startedAt: latest.started_at, buffs };
-    }
-    if (latest.status === EXPIRED_VALUE) {
-      this.resetCurrent();
+    if (
+      latest.status === EXPIRED_VALUE ||
+      Date.parse(latest.started_at) + LOCATION_DURATION_MS <= now.getTime()
+    )
       return { kind: EXPIRED_VALUE, startedAt: latest.started_at, buffs };
-    }
 
-    this.syncCurrent(buffs);
     return {
       kind: ACTIVE_VALUE,
       startedAt: latest.started_at,
@@ -346,7 +359,6 @@ export class BuffsRepository {
         .set({ status: LEFT_VALUE })
         .where(eq(scoutedSpotsHistory.status, ACTIVE_VALUE))
         .run();
-      this.syncCurrent(buffs, tx);
       if (candidate) {
         tx.update(scoutedSpotsHistory)
           .set({
@@ -376,7 +388,6 @@ export class BuffsRepository {
         .set({ status: LEFT_VALUE })
         .where(eq(scoutedSpotsHistory.status, ACTIVE_VALUE))
         .run();
-      this.resetCurrent(tx);
     });
   }
 
@@ -409,28 +420,5 @@ export class BuffsRepository {
         ),
       )
       .run();
-  }
-
-  private resetCurrent(db: DbExecutor = this.db): void {
-    db.delete(currentBuffs)
-      .where(eq(currentBuffs.buff_source, LOCATION_BUFF_SOURCE))
-      .run();
-  }
-
-  private syncCurrent(buffs: LocationBuff[], db: DbExecutor = this.db): void {
-    this.resetCurrent(db);
-    for (const buff of buffs.filter((candidate) => candidate.value !== 0))
-      db.insert(currentBuffs)
-        .values({
-          buff_source: LOCATION_BUFF_SOURCE,
-          buff_type: buff.type,
-          buff_operation: PERCENT_VALUE,
-          buff_value: buff.value,
-        })
-        .onConflictDoUpdate({
-          target: [currentBuffs.buff_source, currentBuffs.buff_type],
-          set: { buff_value: buff.value },
-        })
-        .run();
   }
 }

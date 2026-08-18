@@ -82,7 +82,7 @@ describe('BuffsRepository', () => {
     ]);
   });
 
-  test('ignores unconfirmed scout candidates after three minutes', () => {
+  test('reconciles stale scout candidates only on a location write', () => {
     db = createInMemoryDatabase();
     db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
@@ -93,6 +93,20 @@ describe('BuffsRepository', () => {
     );
 
     repository.getLocationState(new Date('2026-07-12T10:03:00.000Z'));
+
+    expect(
+      db.$client
+        .query<{ status: string }, []>(
+          `SELECT status FROM scouted_spots_history WHERE spot_name = 'Timed out'`,
+        )
+        .get()?.status,
+    ).toBe('scouted');
+
+    repository.recordScoutCandidate(
+      'Next',
+      [{ type: 'rareness', value: 5 }],
+      '2026-07-12T10:04:00.000Z',
+    );
 
     expect(
       db.$client
@@ -115,7 +129,9 @@ describe('BuffsRepository', () => {
 
     repository.endLocation('2026-07-12T10:30:00.000Z');
 
-    expect(repository.findCurrent()).toEqual([]);
+    expect(
+      repository.findCurrent('location', new Date('2026-07-12T10:30:00.000Z')),
+    ).toEqual([]);
     expect(repository.getLocationState().kind).toBe('left');
   });
   let db: AppDatabase | null = null;
@@ -135,10 +151,14 @@ describe('BuffsRepository', () => {
     );
     repository.confirmArrival(
       'Second',
-      [{ type: 'rareness', value: 10 }],
+      [
+        { type: 'rareness', value: 10 },
+        { type: 'money', value: 0 },
+      ],
       '2026-07-12T11:00:00.000Z',
     );
-    const after = repository.findCurrent();
+    const now = new Date('2026-07-12T11:30:00.000Z');
+    const after = repository.findCurrent('location', now);
     expect(after.map((row) => [row.buff_source, row.buff_type])).toEqual([
       ['location', 'rareness'],
     ]);
@@ -154,6 +174,11 @@ describe('BuffsRepository', () => {
       )
       .all();
     expect(oldRows.every((row) => row.status === 'left')).toBe(true);
+    expect(
+      repository
+        .findAllCurrent(now)
+        .filter((row) => row.buff_source === 'location'),
+    ).toEqual(after);
   });
 
   test('expires history and zeroes current values', () => {
@@ -168,7 +193,22 @@ describe('BuffsRepository', () => {
     expect(
       repository.getLocationState(new Date('2026-07-12T12:00:00.000Z')).kind,
     ).toBe('expired');
-    expect(repository.findCurrent()).toEqual([]);
+    expect(
+      repository.findCurrent('location', new Date('2026-07-12T12:00:00.000Z')),
+    ).toEqual([]);
+    expect(
+      db.$client
+        .query<{ status: string }, []>(`
+          SELECT status FROM scouted_spots_history WHERE spot_name = 'Old'
+        `)
+        .get()?.status,
+    ).toBe('active');
+    expect(
+      db.$client
+        .query<{ count: number }, []>(`SELECT count(*) AS count
+          FROM buffs_snapshot WHERE buff_source = 'location'`)
+        .get()?.count,
+    ).toBe(0);
   });
 
   test('restores current values from active history after restart-like drift', () => {
@@ -185,9 +225,25 @@ describe('BuffsRepository', () => {
       repository.getLocationState(new Date('2026-07-12T11:00:00.000Z')).kind,
     ).toBe('active');
     expect(
-      repository.findCurrent().find((row) => row.buff_type === 'cooldown')
-        ?.buff_value,
+      repository
+        .findCurrent('location', new Date('2026-07-12T11:00:00.000Z'))
+        .find((row) => row.buff_type === 'cooldown')?.buff_value,
     ).toBe(15);
+  });
+
+  test('uses the newest terminal location record', () => {
+    db = createInMemoryDatabase();
+    db.$client.run('DELETE FROM scouted_spots_history');
+    db.$client.run(`INSERT INTO scouted_spots_history
+      (spot_name, buffs, started_at, status) VALUES
+      ('Malformed active', '[{"type":"money","value":25}]',
+       '2026-07-12T10:00:00.000Z', 'active'),
+      ('Newer left', '[]', '2026-07-12T10:30:00.000Z', 'left')`);
+    const repository = new BuffsRepository(db);
+    const now = new Date('2026-07-12T11:00:00.000Z');
+
+    expect(repository.getLocationState(now).kind).toBe('left');
+    expect(repository.findCurrent('location', now)).toEqual([]);
   });
 
   test('rolls back a projection replacement when an insert fails', () => {
