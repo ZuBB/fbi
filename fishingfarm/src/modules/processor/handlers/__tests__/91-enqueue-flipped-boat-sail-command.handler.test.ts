@@ -8,6 +8,10 @@ import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { FILLER_COMMANDS } from '../../../../shared/protocol/commands/filler.js';
+import {
+  commands,
+  FishingCommands,
+} from '../../../../shared/protocol/commands/fishing.js';
 import { createNoopLogger } from '../../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../../../scheduler/index.js';
 import { createEnqueueFlippedBoatSailCommandHandler } from '../91-enqueueing/enqueue-flipped-boat-sail-command.case.js';
@@ -17,9 +21,10 @@ const channelName = `#${FISHING_BOT_NAME}`;
 const createEnvelope = (
   addressee = '@gazdazubb',
   messageType: BotsMessageType | null = BotsMessageType.PUSHED_TO_SHORE,
+  occuredAt = '2026-07-08T10:04:47.016Z',
 ): MessageEventEnvelope => ({
   messageId: 'message-1',
-  occuredAt: '2026-07-08T10:04:47.016Z',
+  occuredAt,
   originalEvent: {
     channel: channelName,
     tags: {},
@@ -77,6 +82,88 @@ describe('createEnqueueFlippedBoatSailCommandHandler', () => {
     await handler.handle(createEnvelope('@gazdazubb', null));
 
     expect(scheduler.urgent.list()).toEqual([]);
+  });
+
+  test('stays ashore after a human return response', async () => {
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    const scheduler = new MessageScheduler(db, createNoopLogger());
+    const handler = createEnqueueFlippedBoatSailCommandHandler({ scheduler });
+
+    await handler.handle(
+      createEnvelope('@gazdazubb', BotsMessageType.END_FISHING),
+    );
+
+    expect(scheduler.urgent.list()).toEqual([]);
+    expect(scheduler.timed.list()).toEqual([]);
+  });
+
+  test('recovers after a return command sent by the scheduler', async () => {
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    let nowMs = Date.parse('2026-07-08T10:04:46.016Z');
+    const scheduler = new MessageScheduler(db, createNoopLogger(), () => nowMs);
+    const handler = createEnqueueFlippedBoatSailCommandHandler({ scheduler });
+    scheduler.urgent.appendMessage({
+      channel: channelName,
+      message: commands[FishingCommands.RETURN].text,
+    });
+    const returned = await scheduler.claimNext();
+    scheduler.markSent(returned!);
+
+    nowMs += 1_000;
+    await handler.handle(
+      createEnvelope(
+        '@gazdazubb',
+        BotsMessageType.END_FISHING,
+        new Date(nowMs).toISOString(),
+      ),
+    );
+
+    expect(scheduler.urgent.list().map((row) => row.message)).toEqual([
+      commands[FishingCommands.SAIL].text,
+    ]);
+    expect(scheduler.timed.list()).toContainEqual(
+      expect.objectContaining({ id: 'water-recovery' }),
+    );
+  });
+
+  test('does not correlate a stale automated return', async () => {
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    let nowMs = Date.parse('2026-07-08T10:04:00.000Z');
+    const scheduler = new MessageScheduler(db, createNoopLogger(), () => nowMs);
+    const handler = createEnqueueFlippedBoatSailCommandHandler({ scheduler });
+    scheduler.urgent.appendMessage(commands[FishingCommands.RETURN].text);
+    const returned = await scheduler.claimNext();
+    scheduler.markSent(returned!);
+
+    nowMs += 30_001;
+    await handler.handle(
+      createEnvelope(
+        '@gazdazubb',
+        BotsMessageType.RETURN_FROM_FISHING,
+        new Date(nowMs).toISOString(),
+      ),
+    );
+
+    expect(scheduler.urgent.list()).toEqual([]);
+    expect(scheduler.timed.list()).toEqual([]);
+  });
+
+  test('cancels existing recovery after a human return response', async () => {
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    const scheduler = new MessageScheduler(db, createNoopLogger());
+    const handler = createEnqueueFlippedBoatSailCommandHandler({ scheduler });
+    await handler.handle(createEnvelope());
+
+    await handler.handle(
+      createEnvelope('@gazdazubb', BotsMessageType.END_FISHING),
+    );
+
+    expect(scheduler.urgent.list()).toEqual([]);
+    expect(scheduler.timed.list()).toEqual([]);
   });
 
   test('backs off retries and stops them after water confirmation', async () => {

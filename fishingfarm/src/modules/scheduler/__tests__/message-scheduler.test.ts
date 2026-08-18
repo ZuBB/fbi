@@ -561,4 +561,51 @@ describe('MessageScheduler', () => {
     expect(scheduler.processSentOutcomes()).toBe(0);
     expect(delivered).toEqual(['confirmed']);
   });
+
+  test('correlates recently sent commands by message, channel, and time', async () => {
+    scheduler.urgent.appendMessage({ channel: '#target', message: 'return' });
+    const sent = await scheduler.claimNext();
+    scheduler.markSent(sent!);
+
+    const recentlySent = (overrides: {
+      channel?: string;
+      message?: string;
+      observedAt?: string;
+    }): boolean =>
+      scheduler.wasCommandSentRecently({
+        channel: overrides.channel ?? '#target',
+        message: overrides.message ?? 'return',
+        observedAt:
+          overrides.observedAt ?? new Date(nowMs + 30_000).toISOString(),
+        withinMs: 30_000,
+      });
+
+    expect(recentlySent({})).toBe(true);
+    expect(recentlySent({ channel: '#other' })).toBe(false);
+    expect(recentlySent({ message: 'different' })).toBe(false);
+    expect(
+      recentlySent({ observedAt: new Date(nowMs + 30_001).toISOString() }),
+    ).toBe(false);
+  });
+
+  test('does not correlate commands without successful delivery', async () => {
+    scheduler.urgent.appendMessage({ channel: '#pending', message: 'return' });
+    scheduler.urgent.appendMessage({
+      channel: '#uncertain',
+      message: 'return',
+    });
+    const uncertain = await scheduler.claimNext();
+    scheduler.markDeliveryUnknown(uncertain!, 'acknowledgement lost');
+
+    for (const channel of ['#pending', '#uncertain']) {
+      expect(
+        scheduler.wasCommandSentRecently({
+          channel,
+          message: 'return',
+          observedAt: new Date(nowMs + 1_000).toISOString(),
+          withinMs: 30_000,
+        }),
+      ).toBe(false);
+    }
+  });
 });

@@ -46,6 +46,7 @@ import {
   asc,
   desc,
   eq,
+  gte,
   isNull,
   lte,
   max,
@@ -131,6 +132,34 @@ export class MessageScheduler {
   onSent(listener: SentListener): () => boolean {
     this.sentListeners.add(listener);
     return (): boolean => this.sentListeners.delete(listener);
+  }
+
+  wasCommandSentRecently(options: {
+    channel: string;
+    message: string;
+    observedAt: string;
+    withinMs: number;
+  }): boolean {
+    const observedAtMs = Date.parse(options.observedAt);
+    if (!Number.isFinite(observedAtMs) || options.withinMs < 0) return false;
+    const sentAfter = toIso(observedAtMs - options.withinMs);
+
+    return (
+      this.db
+        .select({ id: outgoingCommands.id })
+        .from(outgoingCommands)
+        .where(
+          and(
+            eq(outgoingCommands.channel, options.channel),
+            eq(outgoingCommands.message, options.message),
+            eq(outgoingCommands.status, SENT_VALUE),
+            gte(outgoingCommands.sent_at, sentAfter),
+            lte(outgoingCommands.sent_at, options.observedAt),
+          ),
+        )
+        .limit(1)
+        .get() !== undefined
+    );
   }
 
   notifyChange(): void {
