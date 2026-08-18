@@ -9,7 +9,7 @@ import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { createHandleLocationBuffsPersistenceCase } from '../90-persistence/handle-location-buffs.case.js';
 
 describe('90 persistence: location buff cases', () => {
-  test('ends location buffs when the configured player is pushed to shore', async () => {
+  test('preserves location buffs when the configured player is pushed to shore', async () => {
     const endedAt: string[] = [];
     const handler = createHandleLocationBuffsPersistenceCase({
       buffsRepository: {
@@ -23,6 +23,26 @@ describe('90 persistence: location buff cases', () => {
       transformedEvent: {
         addressee: '@gazdazubb',
         messageType: BotsMessageType.PUSHED_TO_SHORE,
+      },
+    } as unknown as MessageEventEnvelope);
+
+    expect(endedAt).toEqual([]);
+  });
+
+  test('ends location buffs when the configured player returns from fishing', async () => {
+    const endedAt: string[] = [];
+    const handler = createHandleLocationBuffsPersistenceCase({
+      buffsRepository: {
+        endLocation: (at: string) => endedAt.push(at),
+      } as unknown as BuffsRepository,
+      statesRepository: {} as StatesRepository,
+    });
+
+    await handler.handle({
+      occuredAt: '2026-07-12T10:30:00.000Z',
+      transformedEvent: {
+        addressee: '@gazdazubb',
+        messageType: BotsMessageType.RETURN_FROM_FISHING,
       },
     } as unknown as MessageEventEnvelope);
 

@@ -73,9 +73,9 @@ export function createHandleLocationBuffsPersistenceCase({
       const { messageType, addressee } = data.transformedEvent;
       if (!isConfiguredPlayer(addressee)) return data;
 
-      if (messageType === BotsMessageType.PUSHED_TO_SHORE) {
+      if (messageType === BotsMessageType.RETURN_FROM_FISHING) {
         buffsRepository.endLocation(data.occuredAt);
-        logger?.info('Ended location buffs after boat reached shore');
+        logger?.info('Ended location buffs after returning from fishing');
         return data;
       }
 
