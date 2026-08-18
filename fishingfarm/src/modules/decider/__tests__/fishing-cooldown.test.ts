@@ -11,24 +11,17 @@ describe('dynamic fishing cooldown', () => {
       buff_operation: 'percent' as const,
       buff_value,
     }));
+    expect(calculateDynamicFishingCooldownMs(buffs)).toBe(82_000);
     expect(
-      calculateDynamicFishingCooldownMs({ baseCooldownMs: 300_000, buffs }),
-    ).toBe(60_000);
-    expect(
-      calculateDynamicFishingCooldownMs({
-        baseCooldownMs: 300_000,
-        buffs: [
-          { ...buffs[0], buff_value: 10 },
-          { ...buffs[1], buff_value: 15 },
-        ],
-      }),
-    ).toBe(225_000);
+      calculateDynamicFishingCooldownMs([
+        { ...buffs[0], buff_value: 10 },
+        { ...buffs[1], buff_value: 15 },
+      ]),
+    ).toBe(230_000);
   });
 
   test('falls back to the base cooldown without a snapshot', () => {
-    expect(
-      calculateDynamicFishingCooldownMs({ baseCooldownMs: 300_000, buffs: [] }),
-    ).toBe(300_000);
+    expect(calculateDynamicFishingCooldownMs([])).toBe(300_000);
   });
 
   test('does not schedule fishing below the game minimum cooldown', () => {
@@ -40,8 +33,6 @@ describe('dynamic fishing cooldown', () => {
       buff_value,
     }));
 
-    expect(
-      calculateDynamicFishingCooldownMs({ baseCooldownMs: 300_000, buffs }),
-    ).toBe(60_000);
+    expect(calculateDynamicFishingCooldownMs(buffs)).toBe(60_000);
   });
 });

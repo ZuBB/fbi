@@ -70,6 +70,24 @@ describe('runDatabaseMigrations', (): void => {
     expect(hasTable(db.$client, 'buff_history')).toBe(false);
     expect(hasTable(db.$client, 'scouted_spots_history')).toBe(true);
     expect(hasTable(db.$client, 'cooked_consumables_history')).toBe(true);
+    expect(getColumnNames(db.$client, 'scouted_spots_history')).toEqual([
+      'id',
+      'spot_name',
+      'buff_type',
+      'buff_value',
+      'started_at',
+      'status',
+    ]);
+    expect(getColumnNames(db.$client, 'cooked_consumables_history')).toEqual([
+      'id',
+      'consumable_kind',
+      'recipe_id',
+      'buff_type',
+      'buff_value',
+      'stack_index',
+      'started_at',
+      'status',
+    ]);
     expect(hasTable(db.$client, 'states')).toBe(false);
     expect(hasTable(db.$client, 'inventory')).toBe(true);
     expect(hasTable(db.$client, 'occupation_snapshots')).toBe(true);
@@ -123,7 +141,8 @@ describe('runDatabaseMigrations', (): void => {
     expect(
       db.$client
         .query<{ spot_name: string }, []>(`
-        SELECT spot_name FROM scouted_spots_history WHERE ended_at IS NULL
+        SELECT spot_name FROM scouted_spots_history
+        ORDER BY started_at DESC LIMIT 1
       `)
         .get()?.spot_name,
     ).toBe('Затонулий корабель');
@@ -144,6 +163,75 @@ describe('runDatabaseMigrations', (): void => {
     runDatabaseMigrations(db);
 
     expect(getPendingDatabaseMigrationNames(db)).toEqual([]);
+  });
+
+  test('migrates legacy history timestamps into lifecycle statuses', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run(`DELETE FROM __drizzle_migrations
+      WHERE name = '20260818120000_history_lifecycle_statuses'`);
+    db.$client.run('DROP TABLE cooked_consumables_history');
+    db.$client.run('DROP TABLE scouted_spots_history');
+    db.$client.run(`CREATE TABLE cooked_consumables_history (
+      id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+      consumable_kind text NOT NULL,
+      recipe_id text NOT NULL,
+      buff_type text NOT NULL,
+      buff_value integer NOT NULL,
+      stack_index integer DEFAULT 1 NOT NULL,
+      applied_at text NOT NULL,
+      expires_at text NOT NULL
+    )`);
+    db.$client.run(`INSERT INTO cooked_consumables_history
+      (consumable_kind, recipe_id, buff_type, buff_value, stack_index,
+       applied_at, expires_at) VALUES
+      ('meal', 'carrot-soup', 'money', 12, 1,
+       datetime('now', '-1 hour'), datetime('now', '+1 hour')),
+      ('potion', 'luck-potion', 'rareness', 15, 1,
+       datetime('now', '-6 hours'), datetime('now', '-1 hour'))`);
+    db.$client.run(`CREATE TABLE scouted_spots_history (
+      id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+      spot_name text NOT NULL,
+      buff_type text NOT NULL,
+      buff_value integer NOT NULL,
+      arrived_at text NOT NULL,
+      ended_at text
+    )`);
+    db.$client.run(`INSERT INTO scouted_spots_history
+      (spot_name, buff_type, buff_value, arrived_at, ended_at) VALUES
+      ('Active', 'money', 10, datetime('now', '-1 hour'), NULL),
+      ('Expired open', 'money', 10, datetime('now', '-3 hours'), NULL),
+      ('Expired closed', 'money', 10, datetime('now', '-4 hours'),
+       datetime('now', '-2 hours')),
+      ('Left', 'money', 10, datetime('now', '-1 hour'),
+       datetime('now', '-30 minutes'))`);
+
+    runDatabaseMigrations(db);
+
+    expect(
+      db.$client
+        .query<{ recipe_id: string; status: string }, []>(
+          `SELECT recipe_id, status FROM cooked_consumables_history
+          ORDER BY recipe_id`,
+        )
+        .all(),
+    ).toEqual([
+      { recipe_id: 'carrot-soup', status: 'active' },
+      { recipe_id: 'luck-potion', status: 'expired' },
+    ]);
+    expect(
+      db.$client
+        .query<{ spot_name: string; status: string }, []>(
+          `SELECT spot_name, status FROM scouted_spots_history
+          ORDER BY spot_name`,
+        )
+        .all(),
+    ).toEqual([
+      { spot_name: 'Active', status: 'active' },
+      { spot_name: 'Expired closed', status: 'expired' },
+      { spot_name: 'Expired open', status: 'expired' },
+      { spot_name: 'Left', status: 'left' },
+    ]);
   });
 
   test('moves non-weather states into inventory', (): void => {

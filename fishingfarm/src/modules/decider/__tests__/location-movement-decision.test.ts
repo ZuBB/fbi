@@ -61,4 +61,53 @@ describe('syncLocationMovementDecision', () => {
       relocationQueuedAt: '2026-07-12T10:01:00.000Z',
     });
   });
+
+  test('marks a rejected scouting candidate ignored', async () => {
+    const ignored: string[] = [];
+    const row: StatesTable = {
+      changed_at: '2026-07-12T10:00:00.000Z',
+      object_type: 'location-scout-candidate',
+      player: '@gazdazubb',
+      valid_till: '2026-07-12T10:03:00.000Z',
+      state: JSON.stringify({
+        buffs: [{ type: 'money', value: 1 }],
+        handledAt: null,
+        observedAt: '2026-07-12T10:00:00.000Z',
+        relocationQueuedAt: null,
+        seed: null,
+        spotEmoji: null,
+        spotName: 'Weak spot',
+      }),
+    };
+    const statesRepository = {
+      upsertPlayerState: (next: { state: string }) => {
+        row.state = next.state;
+        return Promise.resolve();
+      },
+    } as unknown as StatesRepository;
+
+    await syncLocationMovementDecision({
+      buffsRepository: {
+        getLocationState: () => ({
+          kind: 'active',
+          startedAt: '2026-07-12T09:00:00.000Z',
+          buffs: [{ type: 'cooldown', value: 100 }],
+        }),
+        ignoreScoutCandidate: (startedAt: string) => ignored.push(startedAt),
+      } as unknown as BuffsRepository,
+      logger: { info: () => undefined } as unknown as Logger,
+      now: new Date('2026-07-12T10:01:00.000Z'),
+      scheduler: {
+        urgent: { prependMessageToHead: () => undefined },
+      } as unknown as MessageScheduler,
+      states: [row],
+      statesRepository,
+    });
+
+    expect(ignored).toEqual(['2026-07-12T10:00:00.000Z']);
+    expect(JSON.parse(row.state)).toMatchObject({
+      handledAt: '2026-07-12T10:01:00.000Z',
+      relocationQueuedAt: null,
+    });
+  });
 });

@@ -106,11 +106,11 @@ describe('syncMessageSchedulerCommandResponses', () => {
       states: [],
     });
 
-    expect(scheduler.timed.list()).toEqual([
+    expect(scheduler.timed.list()).toContainEqual(
       expect.objectContaining({
         id: PERMANENT_SCHEDULE_IDS.continuousFishing,
       }),
-    ]);
+    );
     expect(
       scheduler
         .inspect()

@@ -19,9 +19,9 @@ export type BuffOperation = 'percent' | 'multiply';
 export const playerBuffSource = (source: string): string => {
   if (source.startsWith(CONSUMABLE_VALUE)) {
     const recipe = source.slice('consumable:'.length);
-    if (Object.values(MEAL_IDS).includes(recipe))
+    if (Object.values(MEAL_IDS).some((value): boolean => value === recipe))
       return `recipes:meal:${recipe}`;
-    if (Object.values(POTION_IDS).includes(recipe))
+    if (Object.values(POTION_IDS).some((value): boolean => value === recipe))
       return `recipes:potion:${recipe}`;
     return `recipes:unknown:${recipe}`;
   }

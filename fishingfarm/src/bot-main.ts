@@ -1,5 +1,9 @@
 import { bootstrapBotRuntime } from './runtime/bot-runtime.js';
-import { getSystemLogger, initializeLogging, shutdownLogging } from './shared/index.js';
+import {
+  getSystemLogger,
+  initializeLogging,
+  shutdownLogging,
+} from './shared/index.js';
 
 const BOT_VALUE = 'bot';
 const logger = getSystemLogger();

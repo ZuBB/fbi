@@ -26,17 +26,17 @@ Columns: `id`, `buff_source`, `buff_type`, `buff_value`.
 - Zero means the buff type is inactive.
 - Reset and update rows in place so their IDs remain stable.
 
-### `buff_history`
+### `scouted_spots_history`
 
-Columns: `id`, `spot_name`, `buff_type`, `buff_value`, `arrived_at`, `ended_at`.
+Columns: `id`, `spot_name`, `buff_type`, `buff_value`, `started_at`, `status`.
 
-- Authoritative persisted history for location occupancy and timing.
-- Buffs from one arrival share the same spot name and arrival timestamp.
+- Authoritative persisted history for scouting and location occupancy.
+- Buffs from one scout or arrival share the same spot name and start timestamp.
 - Location buffs naturally expire two hours after confirmed arrival.
-- Null `ended_at` means the stay has not been explicitly closed.
+- Statuses are `scouted`, `ignored`, `active`, `expired`, and `left`.
 - Preserve completed history rows.
 
-After restart, reconstruct state from the latest history group. An unended group is active only while `arrived_at + 2h` is in the future. Reconcile `current_buffs` from that authoritative state on startup and before scout decisions.
+After restart, reconcile stale statuses and reconstruct state from the latest activated history group. A group remains active only while `started_at + 2h` is in the future. Scouted groups become ignored after three minutes without confirmation.
 
 ## Parsing
 
@@ -52,12 +52,12 @@ After restart, reconstruct state from the latest history group. An unended group
 
 For the latest location history, calculate:
 
-- `naturalExpiry = arrived_at + 2h`
+- `naturalExpiry = started_at + 2h`
 - `remainingTime = naturalExpiry - decisionTime`
 
 Decision branches:
 
-- No history, ended history, or `remainingTime <= 0`: move unconditionally.
+- No history, expired/left history, or `remainingTime <= 0`: move unconditionally.
 - `0 < remainingTime <= 10 minutes`: move unconditionally and bypass scoring.
 - `remainingTime > 10 minutes`: compare location buffs using:
   - `rareness = 1`
@@ -73,14 +73,14 @@ Immediately prepend qualifying relocation commands to the urgent scheduler. Disc
 
 On confirmed arrival, atomically:
 
-1. End previous active history rows at the confirmation timestamp.
+1. Mark previous active history rows as `left`.
 2. Reset all current `location` values to zero.
 3. Update confirmed current buff rows to their new values.
-4. Insert history rows only for buffs present in the confirmation.
+4. Promote the matching scouted group to `active` and reset its `started_at` to the confirmation time, or insert an active group when no candidate matches.
 
 On natural expiration:
 
-1. Set history `ended_at` to `arrived_at + 2h`.
+1. Mark the active history group as `expired`.
 2. Reset all current location values to zero.
 
 ## Verification

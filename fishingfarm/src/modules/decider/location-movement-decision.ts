@@ -15,13 +15,12 @@ import {
 import {
   isLocationScoutCandidateState,
   LOCATION_SCOUT_CANDIDATE_STATE,
+  SCOUT_CANDIDATE_TTL_MINUTES,
   type LocationScoutCandidateState,
 } from '../../shared/protocol/location-buffs.js';
 import type { Logger } from '../../shared/services/logger.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { decideLocationMovement } from './location-movement-policy.js';
-
-const SCOUT_RESULT_TTL_MINUTES = 3;
 
 const getCandidate = (
   states: StatesTable[],
@@ -81,6 +80,8 @@ export const syncLocationMovementDecision = async ({
     scheduler.urgent.prependMessageToHead(
       socialCommands[SocialCommands.RELOCATE].text,
     );
+  } else {
+    buffsRepository.ignoreScoutCandidate(candidate.state.observedAt);
   }
 
   await statesRepository.upsertPlayerState({
@@ -89,7 +90,9 @@ export const syncLocationMovementDecision = async ({
     player: candidate.player,
     validTill: new Date(
       Date.parse(candidate.state.observedAt) +
-        SCOUT_RESULT_TTL_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND,
+        SCOUT_CANDIDATE_TTL_MINUTES *
+          SECONDS_PER_MINUTE *
+          MILLISECONDS_PER_SECOND,
     ).toISOString(),
     state: JSON.stringify({
       ...candidate.state,

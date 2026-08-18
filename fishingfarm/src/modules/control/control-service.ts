@@ -1,8 +1,15 @@
 import { elysiaLogger } from '@logtape/elysia';
 import { Elysia, t } from 'elysia';
+
 import { runtimeConfig } from '../../shared/config/runtime.js';
-import type { ControlCommand, ControlEvent } from '../../shared/protocol/control.js';
-import { getElysiaLoggerCategory, type Logger } from '../../shared/services/logger.js';
+import type {
+  ControlCommand,
+  ControlEvent,
+} from '../../shared/protocol/control.js';
+import {
+  getElysiaLoggerCategory,
+  type Logger,
+} from '../../shared/services/logger.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { ControlEngine } from './control-engine.js';

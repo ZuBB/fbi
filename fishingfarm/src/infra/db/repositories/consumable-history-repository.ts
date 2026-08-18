@@ -1,9 +1,18 @@
-import { gt, like, or } from 'drizzle-orm';
+import { eq, inArray, like, or } from 'drizzle-orm';
 
+import {
+  MILLISECONDS_PER_SECOND,
+  SECONDS_PER_MINUTE,
+} from '../../../shared/constants/time.js';
 import {
   playerBuffSource,
   type SourceBuffsState,
 } from '../../../shared/protocol/current-buffs.js';
+import {
+  isRecipeId,
+  RECIPE_DURATION_HOURS,
+  type RecipeId,
+} from '../../../shared/protocol/recipes.js';
 import type { AppDatabase } from '../client.js';
 import {
   cookedConsumablesHistory,
@@ -17,6 +26,10 @@ type ConsumableKind = 'meal' | 'potion';
 const MEAL_SOURCE_PATTERN = 'recipes:meal:%';
 const POTION_SOURCE_PATTERN = 'recipes:potion:%';
 const PERCENT_VALUE = 'percent';
+const ACTIVE_VALUE = 'active';
+const EXPIRED_VALUE = 'expired';
+const MILLISECONDS_PER_HOUR =
+  SECONDS_PER_MINUTE * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 
 const historyKey = (row: CookedConsumableHistoryRow): string =>
   `${row.consumable_kind}:${row.recipe_id}:${row.buff_type}`;
@@ -25,8 +38,7 @@ const insertApplication = (
   db: DbTransaction,
   state: SourceBuffsState,
   kind: ConsumableKind,
-  recipeId: string,
-  expiresAt: string,
+  recipeId: RecipeId,
 ): void => {
   for (const effect of state.effects) {
     const stackCount = Math.max(effect.stackCount, 1);
@@ -39,15 +51,42 @@ const insertApplication = (
           buff_type: effect.type,
           buff_value: buffValue,
           stack_index: stackIndex,
-          applied_at: state.observedAt,
-          expires_at: expiresAt,
+          started_at: state.observedAt,
+          status: ACTIVE_VALUE,
         })
         .onConflictDoNothing()
         .run();
   }
 };
 
+const expireElapsed = (db: DbTransaction, observedAt: string): void => {
+  const observedAtMs = Date.parse(observedAt);
+  const activeRows = db
+    .select({
+      id: cookedConsumablesHistory.id,
+      recipeId: cookedConsumablesHistory.recipe_id,
+      startedAt: cookedConsumablesHistory.started_at,
+    })
+    .from(cookedConsumablesHistory)
+    .where(eq(cookedConsumablesHistory.status, ACTIVE_VALUE))
+    .all();
+  const expiredIds = activeRows
+    .filter((row): boolean => {
+      if (!isRecipeId(row.recipeId)) return false;
+      const durationMs =
+        RECIPE_DURATION_HOURS[row.recipeId] * MILLISECONDS_PER_HOUR;
+      return Date.parse(row.startedAt) + durationMs <= observedAtMs;
+    })
+    .map((row): number => row.id);
+  if (expiredIds.length > 0)
+    db.update(cookedConsumablesHistory)
+      .set({ status: EXPIRED_VALUE })
+      .where(inArray(cookedConsumablesHistory.id, expiredIds))
+      .run();
+};
+
 const syncCurrent = (db: DbTransaction, observedAt: string): void => {
+  expireElapsed(db, observedAt);
   db.delete(currentBuffs)
     .where(
       or(
@@ -59,8 +98,8 @@ const syncCurrent = (db: DbTransaction, observedAt: string): void => {
   const rows = db
     .select()
     .from(cookedConsumablesHistory)
-    .where(gt(cookedConsumablesHistory.expires_at, observedAt))
-    .orderBy(cookedConsumablesHistory.applied_at, cookedConsumablesHistory.id)
+    .where(eq(cookedConsumablesHistory.status, ACTIVE_VALUE))
+    .orderBy(cookedConsumablesHistory.started_at, cookedConsumablesHistory.id)
     .all();
   const totals = new Map<string, number>();
   for (const row of rows)
@@ -91,10 +130,10 @@ export const recordConsumableApplication = (
     /^recipes:(meal|potion):(.+)$/u,
   );
   if (!match || !state.validTill) return;
-  const [, kind, recipeId] = match as [string, ConsumableKind, string];
-  const expiresAt = state.validTill;
+  const [, kind, rawRecipeId] = match as [string, ConsumableKind, string];
+  if (!isRecipeId(rawRecipeId)) return;
   db.transaction((tx): void => {
-    insertApplication(tx, state, kind, recipeId, expiresAt);
+    insertApplication(tx, state, kind, rawRecipeId);
     syncCurrent(tx, state.observedAt);
   });
 };

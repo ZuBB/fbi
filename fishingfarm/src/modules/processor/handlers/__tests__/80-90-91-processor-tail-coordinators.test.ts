@@ -54,6 +54,7 @@ describe('80/90/91 processor tail coordinators', () => {
       },
       scheduler: {
         pause() {},
+        async pauseUntil() {},
         async resume() {},
       } as unknown as MessageScheduler,
     });

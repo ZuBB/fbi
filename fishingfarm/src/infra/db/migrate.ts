@@ -10,6 +10,7 @@ const migrationsFolder = path.resolve(process.cwd(), 'drizzle');
 const SPOT_HISTORY_MIGRATION = '20260802120000_consumable_and_spot_history';
 const BUFFS_SNAPSHOT_MIGRATION = '20260802130000_buffs_snapshot';
 const INVENTORY_MIGRATION = '20260802140000_inventory';
+const HISTORY_LIFECYCLE_MIGRATION = '20260818120000_history_lifecycle_statuses';
 
 const currentSchema = {
   auth_credentials: [
@@ -156,6 +157,64 @@ const ensureLegacyBuffHistoryTable = (sqlite: Database): void => {
       ended_at text
     )`);
   }
+};
+
+const prepareHistoryTablesForLedgerReplay = (sqlite: Database): boolean => {
+  if (
+    isNamedMigrationApplied(sqlite, HISTORY_LIFECYCLE_MIGRATION) ||
+    !hasTable(sqlite, 'scouted_spots_history') ||
+    !hasTable(sqlite, 'cooked_consumables_history')
+  )
+    return false;
+  const spotColumns = new Set(getTableColumns(sqlite, 'scouted_spots_history'));
+  const consumableColumns = new Set(
+    getTableColumns(sqlite, 'cooked_consumables_history'),
+  );
+  if (!spotColumns.has('status') || !consumableColumns.has('status'))
+    return false;
+
+  sqlite.run(
+    'DROP INDEX IF EXISTS scouted_spots_history_status_started_at_idx',
+  );
+  sqlite.run(
+    'DROP INDEX IF EXISTS cooked_consumables_history_status_started_at_idx',
+  );
+  sqlite.run('DROP INDEX IF EXISTS cooked_consumables_history_recipe_id_idx');
+  sqlite.run(
+    'DROP INDEX IF EXISTS cooked_consumables_history_application_effect_unique',
+  );
+  sqlite.run(`ALTER TABLE scouted_spots_history
+    RENAME TO scouted_spots_history_lifecycle_backup`);
+  sqlite.run(`ALTER TABLE cooked_consumables_history
+    RENAME TO cooked_consumables_history_lifecycle_backup`);
+  sqlite.run(`CREATE TABLE IF NOT EXISTS buff_history (
+    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+    spot_name text NOT NULL,
+    buff_type text NOT NULL,
+    buff_value integer NOT NULL,
+    arrived_at text NOT NULL,
+    ended_at text
+  )`);
+  return true;
+};
+
+const restoreHistoryTablesAfterLedgerReplay = (sqlite: Database): void => {
+  sqlite.run('DROP TABLE IF EXISTS scouted_spots_history');
+  sqlite.run('DROP TABLE IF EXISTS cooked_consumables_history');
+  sqlite.run(`ALTER TABLE scouted_spots_history_lifecycle_backup
+    RENAME TO scouted_spots_history`);
+  sqlite.run(`ALTER TABLE cooked_consumables_history_lifecycle_backup
+    RENAME TO cooked_consumables_history`);
+  sqlite.run(`CREATE INDEX scouted_spots_history_status_started_at_idx
+    ON scouted_spots_history (status, started_at)`);
+  sqlite.run(`CREATE INDEX cooked_consumables_history_status_started_at_idx
+    ON cooked_consumables_history (status, started_at)`);
+  sqlite.run(`CREATE INDEX cooked_consumables_history_recipe_id_idx
+    ON cooked_consumables_history (recipe_id)`);
+  sqlite.run(`CREATE UNIQUE INDEX
+    cooked_consumables_history_application_effect_unique
+    ON cooked_consumables_history
+      (recipe_id, buff_type, stack_index, started_at)`);
 };
 
 const ensureLegacyCurrentBuffsTable = (sqlite: Database): void => {
@@ -488,6 +547,7 @@ export function assertCurrentSchemaForDrizzleBaseline(sqlite: Database): void {
 }
 
 export function runDatabaseMigrations(db: AppDatabase): void {
+  const restoreCurrentHistory = prepareHistoryTablesForLedgerReplay(db.$client);
   ensureLegacyBuffHistoryTable(db.$client);
   ensureLegacyCurrentBuffsTable(db.$client);
   ensureInventoryMigrationTables(db.$client);
@@ -496,7 +556,12 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairGoodsCatalogTables(db.$client);
   repairMessageSchedulerSchema(db.$client);
   assertCurrentSchemaForDrizzleBaseline(db.$client);
-  migrate(db, { migrationsFolder });
+  try {
+    migrate(db, { migrationsFolder });
+  } finally {
+    if (restoreCurrentHistory)
+      restoreHistoryTablesAfterLedgerReplay(db.$client);
+  }
   addGoodsPriceColumnIfMissing(db.$client);
   repairGoodsIdentityColumn(db.$client);
   repairGoodsCatalogTables(db.$client);

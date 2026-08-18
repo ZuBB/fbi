@@ -21,6 +21,69 @@ const playerEffect = (source: string): ParsedBuffEffect => ({
 });
 
 describe('BuffsRepository', () => {
+  test('tracks scouted candidates through ignore and confirmation', () => {
+    db = createInMemoryDatabase();
+    db.$client.run('DELETE FROM scouted_spots_history');
+    const repository = new BuffsRepository(db);
+    repository.recordScoutCandidate(
+      'Ignored',
+      [{ type: 'money', value: 5 }],
+      '2026-07-12T09:00:00.000Z',
+    );
+    repository.ignoreScoutCandidate('2026-07-12T09:00:00.000Z');
+    repository.recordScoutCandidate(
+      'Confirmed',
+      [{ type: 'cooldown', value: 15 }],
+      '2026-07-12T10:00:00.000Z',
+    );
+    repository.confirmArrival(
+      'Confirmed',
+      [{ type: 'cooldown', value: 15 }],
+      '2026-07-12T10:01:00.000Z',
+    );
+
+    expect(
+      db.$client
+        .query<{ spot_name: string; started_at: string; status: string }, []>(
+          `SELECT spot_name, started_at, status
+          FROM scouted_spots_history ORDER BY id`,
+        )
+        .all(),
+    ).toEqual([
+      {
+        spot_name: 'Ignored',
+        started_at: '2026-07-12T09:00:00.000Z',
+        status: 'ignored',
+      },
+      {
+        spot_name: 'Confirmed',
+        started_at: '2026-07-12T10:01:00.000Z',
+        status: 'active',
+      },
+    ]);
+  });
+
+  test('ignores unconfirmed scout candidates after three minutes', () => {
+    db = createInMemoryDatabase();
+    db.$client.run('DELETE FROM scouted_spots_history');
+    const repository = new BuffsRepository(db);
+    repository.recordScoutCandidate(
+      'Timed out',
+      [{ type: 'money', value: 5 }],
+      '2026-07-12T10:00:00.000Z',
+    );
+
+    repository.getLocationState(new Date('2026-07-12T10:03:00.000Z'));
+
+    expect(
+      db.$client
+        .query<{ status: string }, []>(
+          `SELECT status FROM scouted_spots_history WHERE spot_name = 'Timed out'`,
+        )
+        .get()?.status,
+    ).toBe('ignored');
+  });
+
   test('ends active location buffs immediately', () => {
     db = createInMemoryDatabase();
     db.$client.run('DELETE FROM scouted_spots_history');
@@ -34,7 +97,7 @@ describe('BuffsRepository', () => {
     repository.endLocation('2026-07-12T10:30:00.000Z');
 
     expect(repository.findCurrent()).toEqual([]);
-    expect(repository.getLocationState().kind).toBe('ended');
+    expect(repository.getLocationState().kind).toBe('left');
   });
   let db: AppDatabase | null = null;
   afterEach(() => {
@@ -67,13 +130,11 @@ describe('BuffsRepository', () => {
       rareness: 10,
     });
     const oldRows = db.$client
-      .query<{ ended_at: string | null }, []>(
-        `SELECT ended_at FROM scouted_spots_history WHERE spot_name = 'First'`,
+      .query<{ status: string }, []>(
+        `SELECT status FROM scouted_spots_history WHERE spot_name = 'First'`,
       )
       .all();
-    expect(
-      oldRows.every((row) => row.ended_at === '2026-07-12T11:00:00.000Z'),
-    ).toBe(true);
+    expect(oldRows.every((row) => row.status === 'left')).toBe(true);
   });
 
   test('expires history and zeroes current values', () => {
@@ -231,7 +292,7 @@ describe('BuffsRepository', () => {
     expect(repository.findPlayerProjection()).toEqual([]);
   });
 
-  test('keeps individually observed consumable expirations', () => {
+  test('expires consumables from recipe durations', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
     const oldStack = {
@@ -269,32 +330,37 @@ describe('BuffsRepository', () => {
         .filter((row) =>
           row.buff_source.startsWith('recipes:potion:speed-potion'),
         ),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     expect(
       db.$client
         .query<
-          { applied_at: string; expires_at: string },
+          { started_at: string; status: string },
           []
-        >(`SELECT applied_at, expires_at FROM cooked_consumables_history
-          ORDER BY applied_at`)
+        >(`SELECT started_at, status FROM cooked_consumables_history
+          ORDER BY started_at`)
         .all(),
     ).toEqual([
       {
-        applied_at: '2026-08-01T10:00:00.000Z',
-        expires_at: '2026-08-01T10:40:00.000Z',
+        started_at: '2026-08-01T10:00:00.000Z',
+        status: 'active',
       },
       {
-        applied_at: '2026-08-01T10:41:00.000Z',
-        expires_at: '2026-08-01T15:00:00.000Z',
+        started_at: '2026-08-01T10:41:00.000Z',
+        status: 'active',
       },
       {
-        applied_at: '2026-08-01T10:41:00.000Z',
-        expires_at: '2026-08-01T15:00:00.000Z',
+        started_at: '2026-08-01T10:41:00.000Z',
+        status: 'active',
       },
     ]);
     expect(
       repository
         .findAllCurrent(new Date('2026-08-01T15:00:00.000Z'))
+        .filter((row) => row.buff_source.includes('speed-potion')),
+    ).toHaveLength(2);
+    expect(
+      repository
+        .findAllCurrent(new Date('2026-08-01T15:41:00.000Z'))
         .some((row) => row.buff_source.includes('speed-potion')),
     ).toBe(false);
   });

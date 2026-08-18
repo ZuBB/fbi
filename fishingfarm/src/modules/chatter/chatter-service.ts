@@ -39,8 +39,10 @@ const productionDependencies = (
 ): ChatterServiceDependencies => ({
   createClient: (options): Client => new Client(options),
   createIncomingQueue: createChatterIncomingQueue,
-  createTokenProvider: (): TwitchTokenService => new TwitchTokenService({ repository, logger }),
-  createTranscript: (): ChatTranscript => new ChatTranscript(runtimeConfig.logs.dir),
+  createTokenProvider: (): TwitchTokenService =>
+    new TwitchTokenService({ repository, logger }),
+  createTranscript: (): ChatTranscript =>
+    new ChatTranscript(runtimeConfig.logs.dir),
   now: Date.now,
   setTimeout: globalThis.setTimeout,
   clearTimeout: globalThis.clearTimeout,

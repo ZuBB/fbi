@@ -159,7 +159,10 @@ export function createExtractMessageMeaningHandler({
     goodsRepository,
     goodsCatalogCacheTtlMs,
   );
-  const recordUnknownGoods = createUnknownGoodsRecorder(goodsRepository, logger);
+  const recordUnknownGoods = createUnknownGoodsRecorder(
+    goodsRepository,
+    logger,
+  );
   return {
     name: HANDLER_NAME,
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {

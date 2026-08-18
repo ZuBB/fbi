@@ -1,22 +1,10 @@
-import { and, asc, desc, eq, gt, isNull, like, or } from 'drizzle-orm';
+// oxlint-disable max-lines -- projections and lifecycle transitions share transactions
+import { and, asc, desc, eq, gt, inArray, like, lte, or } from 'drizzle-orm';
 
 import {
   MILLISECONDS_PER_SECOND,
   SECONDS_PER_MINUTE,
 } from '../../../shared/constants/time.js';
-
-const LOCATION_DURATION_HOURS = 2;
-const DEFAULT_LOCATION_BUFF_PERCENT = 30;
-
-const LOCATION_VALUE = 'location';
-const CONSUMABLE_SOURCE_PREFIX = 'consumable:';
-const PERCENT_VALUE = 'percent';
-const COOLDOWN_VALUE = 'cooldown';
-const NONE_VALUE = 'none';
-const ENDED_VALUE = 'ended';
-const EXPIRED_VALUE = 'expired';
-const ACTIVE_VALUE = 'active';
-
 import {
   TWO_DAY_EVENT_BUFF_SOURCE,
   playerBuffSource,
@@ -26,6 +14,8 @@ import {
 } from '../../../shared/protocol/current-buffs.js';
 import {
   LOCATION_BUFF_SOURCE,
+  LOCATION_DURATION_HOURS,
+  SCOUT_CANDIDATE_TTL_MINUTES,
   type LocationBuff,
 } from '../../../shared/protocol/location-buffs.js';
 import type { AppDatabase } from '../client.js';
@@ -39,11 +29,6 @@ import type { LocationState } from './location-state.js';
 
 export type { LocationState } from './location-state.js';
 
-const LOCATION_DURATION_MS =
-  LOCATION_DURATION_HOURS *
-  SECONDS_PER_MINUTE *
-  SECONDS_PER_MINUTE *
-  MILLISECONDS_PER_SECOND;
 type DbTransaction = Parameters<Parameters<AppDatabase['transaction']>[0]>[0];
 type DbExecutor = AppDatabase | DbTransaction;
 
@@ -51,6 +36,25 @@ export type PlayerBuffProjectionRow = Pick<
   CurrentBuffRow,
   'buff_source' | 'buff_type' | 'buff_operation' | 'buff_value'
 >;
+
+const DEFAULT_LOCATION_BUFF_PERCENT = 30;
+const LOCATION_VALUE = 'location';
+const CONSUMABLE_SOURCE_PREFIX = 'consumable:';
+const PERCENT_VALUE = 'percent';
+const COOLDOWN_VALUE = 'cooldown';
+const NONE_VALUE = 'none';
+const SCOUTED_VALUE = 'scouted';
+const IGNORED_VALUE = 'ignored';
+const EXPIRED_VALUE = 'expired';
+const ACTIVE_VALUE = 'active';
+const LEFT_VALUE = 'left';
+const LOCATION_DURATION_MS =
+  LOCATION_DURATION_HOURS *
+  SECONDS_PER_MINUTE *
+  SECONDS_PER_MINUTE *
+  MILLISECONDS_PER_SECOND;
+const SCOUT_CANDIDATE_TTL_MS =
+  SCOUT_CANDIDATE_TTL_MINUTES * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
 
 const PLAYER_PROJECTION_CONDITION = or(
   like(currentBuffs.buff_source, 'equipment:%'),
@@ -99,6 +103,7 @@ export class BuffsRepository {
 
   findAllCurrent(now = new Date()): CurrentBuffRow[] {
     refreshConsumableProjection(this.db, now.toISOString());
+    this.getLocationState(now);
     return this.db
       .select()
       .from(currentBuffs)
@@ -202,11 +207,19 @@ export class BuffsRepository {
   }
 
   getLocationState(now = new Date()): LocationState {
+    this.reconcileLocationHistory(now.toISOString());
     const latest = this.db
-      .select({ arrived_at: scoutedSpotsHistory.arrived_at })
+      .select({ started_at: scoutedSpotsHistory.started_at })
       .from(scoutedSpotsHistory)
+      .where(
+        inArray(scoutedSpotsHistory.status, [
+          ACTIVE_VALUE,
+          EXPIRED_VALUE,
+          LEFT_VALUE,
+        ]),
+      )
       .orderBy(
-        desc(scoutedSpotsHistory.arrived_at),
+        desc(scoutedSpotsHistory.started_at),
         desc(scoutedSpotsHistory.id),
       )
       .limit(1)
@@ -216,7 +229,7 @@ export class BuffsRepository {
     const rows = this.db
       .select()
       .from(scoutedSpotsHistory)
-      .where(eq(scoutedSpotsHistory.arrived_at, latest.arrived_at))
+      .where(eq(scoutedSpotsHistory.started_at, latest.started_at))
       .orderBy(scoutedSpotsHistory.id)
       .all();
     const buffs = rows.map(
@@ -225,31 +238,55 @@ export class BuffsRepository {
         value: row.buff_value,
       }),
     );
-    if (rows.some((row): boolean => row.ended_at !== null)) {
+    const status = rows[0]?.status;
+    if (status === LEFT_VALUE) {
       this.resetCurrent();
-      return { kind: ENDED_VALUE, buffs };
+      return { kind: LEFT_VALUE, startedAt: latest.started_at, buffs };
     }
-
-    const expiresAt = new Date(
-      Date.parse(latest.arrived_at) + LOCATION_DURATION_MS,
-    ).toISOString();
-    if (Date.parse(expiresAt) <= now.getTime()) {
-      this.expireLocation(latest.arrived_at, expiresAt);
-      return {
-        kind: EXPIRED_VALUE,
-        arrivedAt: latest.arrived_at,
-        expiresAt,
-        buffs,
-      };
+    if (status === EXPIRED_VALUE) {
+      this.resetCurrent();
+      return { kind: EXPIRED_VALUE, startedAt: latest.started_at, buffs };
     }
 
     this.syncCurrent(buffs);
     return {
       kind: ACTIVE_VALUE,
-      arrivedAt: latest.arrived_at,
-      expiresAt,
+      startedAt: latest.started_at,
       buffs,
     };
+  }
+
+  recordScoutCandidate(
+    spotName: string,
+    buffs: LocationBuff[],
+    scoutedAt: string,
+  ): void {
+    this.db.transaction((tx): void => {
+      this.reconcileLocationHistory(scoutedAt, tx);
+      for (const buff of buffs)
+        tx.insert(scoutedSpotsHistory)
+          .values({
+            spot_name: spotName,
+            buff_type: buff.type,
+            buff_value: buff.value,
+            started_at: scoutedAt,
+            status: SCOUTED_VALUE,
+          })
+          .run();
+    });
+  }
+
+  ignoreScoutCandidate(scoutedAt: string): void {
+    this.db
+      .update(scoutedSpotsHistory)
+      .set({ status: IGNORED_VALUE })
+      .where(
+        and(
+          eq(scoutedSpotsHistory.started_at, scoutedAt),
+          eq(scoutedSpotsHistory.status, SCOUTED_VALUE),
+        ),
+      )
+      .run();
   }
 
   confirmArrival(
@@ -258,47 +295,90 @@ export class BuffsRepository {
     arrivedAt: string,
   ): void {
     this.db.transaction((tx): void => {
-      tx.update(scoutedSpotsHistory)
-        .set({ ended_at: arrivedAt })
-        .where(isNull(scoutedSpotsHistory.ended_at))
-        .run();
-      this.syncCurrent(buffs, tx);
-      for (const buff of buffs)
-        tx.insert(scoutedSpotsHistory)
-          .values({
-            spot_name: spotName,
-            buff_type: buff.type,
-            buff_value: buff.value,
-            arrived_at: arrivedAt,
-            ended_at: null,
-          })
-          .run();
-    });
-  }
-
-  endLocation(endedAt: string): void {
-    this.db.transaction((tx): void => {
-      tx.update(scoutedSpotsHistory)
-        .set({ ended_at: endedAt })
-        .where(isNull(scoutedSpotsHistory.ended_at))
-        .run();
-      this.resetCurrent(tx);
-    });
-  }
-
-  private expireLocation(arrivedAt: string, expiresAt: string): void {
-    this.db.transaction((tx): void => {
-      tx.update(scoutedSpotsHistory)
-        .set({ ended_at: expiresAt })
+      this.reconcileLocationHistory(arrivedAt, tx);
+      const candidate = tx
+        .select({ started_at: scoutedSpotsHistory.started_at })
+        .from(scoutedSpotsHistory)
         .where(
           and(
-            eq(scoutedSpotsHistory.arrived_at, arrivedAt),
-            isNull(scoutedSpotsHistory.ended_at),
+            eq(scoutedSpotsHistory.spot_name, spotName),
+            eq(scoutedSpotsHistory.status, SCOUTED_VALUE),
           ),
         )
+        .orderBy(desc(scoutedSpotsHistory.started_at))
+        .limit(1)
+        .get();
+      tx.update(scoutedSpotsHistory)
+        .set({ status: LEFT_VALUE })
+        .where(eq(scoutedSpotsHistory.status, ACTIVE_VALUE))
+        .run();
+      this.syncCurrent(buffs, tx);
+      if (candidate) {
+        tx.update(scoutedSpotsHistory)
+          .set({ started_at: arrivedAt, status: ACTIVE_VALUE })
+          .where(
+            and(
+              eq(scoutedSpotsHistory.started_at, candidate.started_at),
+              eq(scoutedSpotsHistory.spot_name, spotName),
+              eq(scoutedSpotsHistory.status, SCOUTED_VALUE),
+            ),
+          )
+          .run();
+      } else {
+        for (const buff of buffs)
+          tx.insert(scoutedSpotsHistory)
+            .values({
+              spot_name: spotName,
+              buff_type: buff.type,
+              buff_value: buff.value,
+              started_at: arrivedAt,
+              status: ACTIVE_VALUE,
+            })
+            .run();
+      }
+    });
+  }
+
+  endLocation(leftAt: string): void {
+    this.db.transaction((tx): void => {
+      this.reconcileLocationHistory(leftAt, tx);
+      tx.update(scoutedSpotsHistory)
+        .set({ status: LEFT_VALUE })
+        .where(eq(scoutedSpotsHistory.status, ACTIVE_VALUE))
         .run();
       this.resetCurrent(tx);
     });
+  }
+
+  private reconcileLocationHistory(
+    observedAt: string,
+    db: DbExecutor = this.db,
+  ): void {
+    const observedAtMs = Date.parse(observedAt);
+    const scoutCutoff = new Date(
+      observedAtMs - SCOUT_CANDIDATE_TTL_MS,
+    ).toISOString();
+    const activeCutoff = new Date(
+      observedAtMs - LOCATION_DURATION_MS,
+    ).toISOString();
+    db.update(scoutedSpotsHistory)
+      .set({ status: IGNORED_VALUE })
+      .where(
+        and(
+          eq(scoutedSpotsHistory.status, SCOUTED_VALUE),
+          lte(scoutedSpotsHistory.started_at, scoutCutoff),
+        ),
+      )
+      .run();
+    db.update(scoutedSpotsHistory)
+      .set({ status: EXPIRED_VALUE })
+      .where(
+        and(
+          eq(scoutedSpotsHistory.status, ACTIVE_VALUE),
+          lte(scoutedSpotsHistory.started_at, activeCutoff),
+        ),
+      )
+      .run();
   }
 
   private resetCurrent(db: DbExecutor = this.db): void {

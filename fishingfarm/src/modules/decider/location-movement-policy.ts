@@ -3,7 +3,10 @@ import {
   MILLISECONDS_PER_SECOND,
   SECONDS_PER_MINUTE,
 } from '../../shared/constants/time.js';
-import type { LocationBuff } from '../../shared/protocol/location-buffs.js';
+import {
+  LOCATION_DURATION_HOURS,
+  type LocationBuff,
+} from '../../shared/protocol/location-buffs.js';
 
 const NEAR_EXPIRY_MINUTES = 10;
 const COOLDOWN_SCORE_WEIGHT = 1;
@@ -12,7 +15,7 @@ const MONEY_SCORE_WEIGHT = 0.2;
 
 const NONE_VALUE = 'none';
 const NO_LOCATION_HISTORY_VALUE = 'no-location-history';
-const ENDED_VALUE = 'ended';
+const LEFT_VALUE = 'left';
 const EXPIRED_VALUE = 'expired';
 const PREVIOUS_LOCATION_EXPIRED_VALUE = 'previous-location-expired';
 const CURRENT_LOCATION_NEAR_EXPIRY_VALUE = 'current-location-near-expiry';
@@ -54,11 +57,17 @@ export const decideLocationMovement = (
     return { shouldMove: true, reason: NO_LOCATION_HISTORY_VALUE };
   }
 
-  if (current.kind === ENDED_VALUE || current.kind === EXPIRED_VALUE) {
+  if (current.kind === LEFT_VALUE || current.kind === EXPIRED_VALUE) {
     return { shouldMove: true, reason: PREVIOUS_LOCATION_EXPIRED_VALUE };
   }
 
-  if (Date.parse(current.expiresAt) - now.getTime() <= NEAR_EXPIRY_MS) {
+  const expiresAt =
+    Date.parse(current.startedAt) +
+    LOCATION_DURATION_HOURS *
+      SECONDS_PER_MINUTE *
+      SECONDS_PER_MINUTE *
+      MILLISECONDS_PER_SECOND;
+  if (expiresAt - now.getTime() <= NEAR_EXPIRY_MS) {
     return { shouldMove: true, reason: CURRENT_LOCATION_NEAR_EXPIRY_VALUE };
   }
 

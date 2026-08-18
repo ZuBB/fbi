@@ -28,13 +28,13 @@ describe('player water position projection', () => {
   ])('projects shore from %s', async (messageType) => {
     const states: string[] = [];
     const handler = createProjectPlayerWaterPositionCase({
-      upsertPlayerState(row) {
+      upsertPlayerState(row: { state: string }) {
         states.push(row.state);
         return Promise.resolve();
       },
     } as unknown as StatesRepository);
     await handler.handle(event(messageType));
-    expect(JSON.parse(states[0]!)).toMatchObject({
+    expect(JSON.parse(states[0])).toMatchObject({
       position: 'shore',
       evidence: messageType,
     });
@@ -46,13 +46,13 @@ describe('player water position projection', () => {
   ])('projects water from %s', async (messageType) => {
     const states: string[] = [];
     const handler = createProjectPlayerWaterPositionCase({
-      upsertPlayerState(row) {
+      upsertPlayerState(row: { state: string }) {
         states.push(row.state);
         return Promise.resolve();
       },
     } as unknown as StatesRepository);
     await handler.handle(event(messageType));
-    expect(JSON.parse(states[0]!)).toMatchObject({
+    expect(JSON.parse(states[0])).toMatchObject({
       position: 'water',
       evidence: messageType,
     });

@@ -11,6 +11,7 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import {
   LOCATION_SCOUT_CANDIDATE_STATE,
+  SCOUT_CANDIDATE_TTL_MINUTES,
   type LocationBuffMeaningState,
 } from '../../../../shared/protocol/location-buffs.js';
 import type { Logger } from '../../../../shared/services/logger.js';
@@ -18,8 +19,6 @@ import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
-
-const SCOUT_CANDIDATE_TTL_MINUTES = 3;
 
 const PERSIST_LOCATION_BUFFS_VALUE = 'persist-location-buffs';
 
@@ -94,6 +93,11 @@ export function createHandleLocationBuffsPersistenceCase({
           buffs: meaning.buffs,
         });
       } else if (messageType === BotsMessageType.INTELLIGENCE_RESULT) {
+        buffsRepository.recordScoutCandidate(
+          meaning.spotName,
+          meaning.buffs,
+          data.occuredAt,
+        );
         const validTill = await persistScoutCandidate(
           data,
           meaning,

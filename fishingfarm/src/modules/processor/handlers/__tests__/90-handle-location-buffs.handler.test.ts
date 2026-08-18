@@ -31,8 +31,11 @@ describe('90 persistence: location buff cases', () => {
 
   test('persists a temporary scouting candidate for the decider', async () => {
     const saved: unknown[] = [];
+    const scouted: unknown[][] = [];
     const persistenceCase = createHandleLocationBuffsPersistenceCase({
-      buffsRepository: {} as BuffsRepository,
+      buffsRepository: {
+        recordScoutCandidate: (...args: unknown[]) => scouted.push(args),
+      } as unknown as BuffsRepository,
       statesRepository: {
         upsertPlayerState: (state: unknown) => {
           saved.push(state);
@@ -60,6 +63,13 @@ describe('90 persistence: location buff cases', () => {
     await persistenceCase.handle(event);
 
     expect(saved).toHaveLength(1);
+    expect(scouted).toEqual([
+      [
+        'Крижане джерело',
+        [{ type: 'cooldown', value: 15 }],
+        '2026-07-12T10:00:00.000Z',
+      ],
+    ]);
     expect(saved[0]).toMatchObject({
       changedAt: '2026-07-12T10:00:00.000Z',
       objectType: 'location-scout-candidate',

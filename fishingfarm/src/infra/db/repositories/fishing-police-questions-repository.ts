@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- question lifecycle operations share one repository
 import { and, desc, eq, lte } from 'drizzle-orm';
 
 const ANSWER_VALUE = 'answer';

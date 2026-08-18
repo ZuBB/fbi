@@ -30,7 +30,14 @@ const ACTIVE_VALUE = 'active';
 const NORMAL_PAUSE_SCOPE = 'normal';
 const ALL_PAUSE_SCOPE = 'all';
 const MAINTENANCE_SCHEDULE_PREFIX = 'maintenance:';
-const RECOVERY_RETRY_SECONDS = [3, 5, 7] as const;
+const FIRST_RECOVERY_RETRY_SECONDS = 3;
+const SECOND_RECOVERY_RETRY_SECONDS = 5;
+const THIRD_RECOVERY_RETRY_SECONDS = 7;
+const RECOVERY_RETRY_SECONDS = [
+  FIRST_RECOVERY_RETRY_SECONDS,
+  SECOND_RECOVERY_RETRY_SECONDS,
+  THIRD_RECOVERY_RETRY_SECONDS,
+] as const;
 const RECOVERY_FILLER_LEAD_MS = 1_000;
 
 // oxlint-disable max-lines -- orchestration façade; queue and inspection concerns live separately
@@ -815,7 +822,7 @@ export class MessageScheduler {
       )
       .all().length;
     const index = Math.min(attempts - 1, RECOVERY_RETRY_SECONDS.length - 1);
-    return RECOVERY_RETRY_SECONDS[Math.max(0, index)]!;
+    return RECOVERY_RETRY_SECONDS[Math.max(0, index)];
   }
 
   private logMaintenanceOutcome(

@@ -13,7 +13,11 @@ describe('location movement policy', () => {
       decideLocationMovement({ kind: 'none', buffs: [] }, [], NOW).shouldMove,
     ).toBe(true);
     expect(
-      decideLocationMovement({ kind: 'ended', buffs: [] }, [], NOW).shouldMove,
+      decideLocationMovement(
+        { kind: 'left', startedAt: '2026-07-12T10:00:00.000Z', buffs: [] },
+        [],
+        NOW,
+      ).shouldMove,
     ).toBe(true);
   });
 
@@ -21,8 +25,7 @@ describe('location movement policy', () => {
     const decision = decideLocationMovement(
       {
         kind: 'active',
-        arrivedAt: '2026-07-12T09:10:00.000Z',
-        expiresAt: '2026-07-12T11:10:00.000Z',
+        startedAt: '2026-07-12T09:10:00.000Z',
         buffs: [{ type: 'rareness', value: 100 }],
       },
       [{ type: 'money', value: 1 }],
@@ -37,8 +40,7 @@ describe('location movement policy', () => {
   test('uses weighted scoring outside the near-expiry window', () => {
     const current = {
       kind: 'active' as const,
-      arrivedAt: '2026-07-12T10:00:00.000Z',
-      expiresAt: '2026-07-12T12:00:00.000Z',
+      startedAt: '2026-07-12T10:00:00.000Z',
       buffs: [{ type: 'rareness' as const, value: 10 }],
     };
     expect(

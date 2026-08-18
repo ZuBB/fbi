@@ -451,12 +451,21 @@ export const scoutedSpotsHistory = sqliteTable(
     spot_name: text('spot_name').notNull(),
     buff_type: text('buff_type').notNull(),
     buff_value: integer('buff_value').notNull(),
-    arrived_at: text('arrived_at').notNull(),
-    ended_at: text('ended_at'),
+    started_at: text('started_at').notNull(),
+    status: text('status')
+      .$type<'scouted' | 'ignored' | 'active' | 'expired' | 'left'>()
+      .notNull()
+      .default('scouted'),
   },
   (table) => [
-    index('scouted_spots_history_arrived_at_idx').on(table.arrived_at),
-    index('scouted_spots_history_ended_at_idx').on(table.ended_at),
+    check(
+      'scouted_spots_history_status_check',
+      sql`${table.status} IN ('scouted', 'ignored', 'active', 'expired', 'left')`,
+    ),
+    index('scouted_spots_history_status_started_at_idx').on(
+      table.status,
+      table.started_at,
+    ),
   ],
 );
 
@@ -471,22 +480,31 @@ export const cookedConsumablesHistory = sqliteTable(
     buff_type: text('buff_type').$type<BuffEffectType>().notNull(),
     buff_value: integer('buff_value').notNull(),
     stack_index: integer('stack_index').notNull().default(1),
-    applied_at: text('applied_at').notNull(),
-    expires_at: text('expires_at').notNull(),
+    started_at: text('started_at').notNull(),
+    status: text('status')
+      .$type<'active' | 'expired'>()
+      .notNull()
+      .default('active'),
   },
   (table) => [
     check(
       'cooked_consumables_history_kind_check',
       sql`${table.consumable_kind} IN ('meal', 'potion')`,
     ),
-    index('cooked_consumables_history_applied_at_idx').on(table.applied_at),
-    index('cooked_consumables_history_expires_at_idx').on(table.expires_at),
+    check(
+      'cooked_consumables_history_status_check',
+      sql`${table.status} IN ('active', 'expired')`,
+    ),
+    index('cooked_consumables_history_status_started_at_idx').on(
+      table.status,
+      table.started_at,
+    ),
     index('cooked_consumables_history_recipe_id_idx').on(table.recipe_id),
     uniqueIndex('cooked_consumables_history_application_effect_unique').on(
       table.recipe_id,
       table.buff_type,
       table.stack_index,
-      table.applied_at,
+      table.started_at,
     ),
   ],
 );

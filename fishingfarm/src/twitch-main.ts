@@ -1,4 +1,7 @@
-import { bootstrapTwitchRuntime, TWITCH_VALUE } from './runtime/twitch-runtime.js';
+import {
+  bootstrapTwitchRuntime,
+  TWITCH_VALUE,
+} from './runtime/twitch-runtime.js';
 import { initializeLogging, shutdownLogging } from './shared/index.js';
 
 async function main(): Promise<void> {
