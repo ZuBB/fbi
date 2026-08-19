@@ -34,13 +34,17 @@ const row = (
 });
 
 describe('buff projection rebuild', () => {
-  test('keeps temporary source durations authoritative over a newer player summary', () => {
+  test('keeps temporary consumables history-backed during startup rebuild', () => {
     const playerEffects = [
       effect('boat', 30),
       effect('consumable:speed-potion', 60),
     ];
     const sourceCalls: Array<[string, unknown[]]> = [];
+    let deletedLegacyConsumables = false;
     const repository = {
+      deleteLegacyConsumableSnapshots: (): void => {
+        deletedLegacyConsumables = true;
+      },
       replacePlayerProjection: (effects: unknown[]): void => {
         expect(effects).toEqual(playerEffects);
       },
@@ -88,15 +92,14 @@ describe('buff projection rebuild', () => {
       repository,
     );
 
-    expect(sourceCalls).toEqual([
-      ['consumable:speed-potion', [effect('consumable:speed-potion', 15)]],
-      ['boat', [effect('boat', 21)]],
-    ]);
+    expect(deletedLegacyConsumables).toBe(true);
+    expect(sourceCalls).toEqual([['boat', [effect('boat', 21)]]]);
   });
 
   test('applies target-player source states that are newer than the summary', () => {
     const sourceCalls: Array<[string, unknown[]]> = [];
     const repository = {
+      deleteLegacyConsumableSnapshots: (): void => {},
       replacePlayerProjection: (): void => {},
       replaceSourceProjection: (source: string, effects: unknown[]): void => {
         sourceCalls.push([source, effects]);

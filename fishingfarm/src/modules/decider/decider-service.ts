@@ -90,9 +90,8 @@ const shouldProjectSourceState = (
   row: StatesTable,
   playerRow: StatesTable | undefined,
 ): boolean =>
-  source.mode === TEMPORARY_VALUE ||
-  !playerRow ||
-  row.changed_at > playerRow.changed_at;
+  source.mode !== TEMPORARY_VALUE &&
+  (!playerRow || row.changed_at > playerRow.changed_at);
 
 const decideSchedulesFromStates = async (
   context: DeciderStateContext,
@@ -143,6 +142,7 @@ export const rebuildBuffProjections = (
   states: StatesTable[],
   repository: BuffsRepository,
 ): void => {
+  repository.deleteLegacyConsumableSnapshots();
   const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
   const playerRow = states.find(
     (row): boolean =>

@@ -52,6 +52,8 @@ export type PlayerBuffProjectionRow = Pick<
 const DEFAULT_LOCATION_BUFF_PERCENT = 30;
 const LOCATION_VALUE = 'location';
 const CONSUMABLE_SOURCE_PREFIX = 'consumable:';
+const LEGACY_MEAL_SOURCE_PATTERN = 'recipes:meal:%';
+const LEGACY_POTION_SOURCE_PATTERN = 'recipes:potion:%';
 const BOAT_VALUE = 'boat';
 const PERCENT_VALUE = 'percent';
 const COOLDOWN_VALUE = 'cooldown';
@@ -195,6 +197,18 @@ export class BuffsRepository {
         tx.insert(currentBuffs).values(row).run();
       }
     });
+  }
+
+  deleteLegacyConsumableSnapshots(): void {
+    this.db
+      .delete(currentBuffs)
+      .where(
+        or(
+          like(currentBuffs.buff_source, LEGACY_MEAL_SOURCE_PATTERN),
+          like(currentBuffs.buff_source, LEGACY_POTION_SOURCE_PATTERN),
+        ),
+      )
+      .run();
   }
 
   replaceSourceProjection(

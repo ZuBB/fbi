@@ -391,6 +391,27 @@ describe('BuffsRepository', () => {
     expect(repository.findPlayerProjection()).toEqual([]);
   });
 
+  test('deletes legacy consumable snapshots without touching other buffs', () => {
+    db = createInMemoryDatabase();
+    const repository = new BuffsRepository(db);
+    db.$client.run(`INSERT INTO buffs_snapshot
+      (buff_source, buff_type, buff_operation, buff_value) VALUES
+      ('recipes:meal:carrot-soup', 'xp', 'percent', 10),
+      ('recipes:potion:speed-potion', 'cooldown', 'percent', 15),
+      ('equipment:rod', 'rareness', 'percent', 20)`);
+
+    repository.deleteLegacyConsumableSnapshots();
+
+    expect(repository.findAllCurrent()).toEqual([
+      {
+        buff_source: 'equipment:rod',
+        buff_type: 'rareness',
+        buff_operation: 'percent',
+        buff_value: 20,
+      },
+    ]);
+  });
+
   test('projects consumable history using recorded validity', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
