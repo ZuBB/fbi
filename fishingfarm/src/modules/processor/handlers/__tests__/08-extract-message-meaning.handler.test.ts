@@ -47,7 +47,7 @@ describe('createExtractMessageMeaningHandler', () => {
 
     expect(result?.transformedEvent.meaning).toEqual({
       objectType: BotsMessageType.CAUGHT_FISH,
-      state: { isBoatFull: true },
+      state: { currentBoatLoad: 110, boatCapacity: 110 },
     });
   });
 
@@ -66,7 +66,10 @@ describe('createExtractMessageMeaningHandler', () => {
       createEnvelope('зловив рибу', BotsMessageType.CAUGHT_FISH_LEGENDARY),
     );
 
-    expect(partial?.transformedEvent.meaning?.state.isBoatFull).toBe(false);
+    expect(partial?.transformedEvent.meaning?.state).toEqual({
+      currentBoatLoad: 21,
+      boatCapacity: 110,
+    });
     expect(missing?.transformedEvent.meaning).toBeNull();
   });
 

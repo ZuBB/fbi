@@ -21,6 +21,6 @@ export const extractCaughtFishMeaning = (
 
   return {
     objectType: BotsMessageType.CAUGHT_FISH,
-    state: { isBoatFull: currentBoatLoad >= boatCapacity },
+    state: { currentBoatLoad, boatCapacity },
   };
 };

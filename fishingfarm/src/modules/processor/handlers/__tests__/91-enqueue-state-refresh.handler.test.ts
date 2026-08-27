@@ -56,4 +56,21 @@ describe('enqueue state refresh', () => {
 
     expect(messages).toEqual([]);
   });
+
+  test('refreshes boat and equipment buffs after a prestige bump', async () => {
+    const messages: unknown[] = [];
+    const handler = createEnqueueStateRefreshHandler({
+      scheduler: {
+        urgent: {
+          appendMessage(message: unknown) {
+            messages.push(message);
+          },
+        },
+      } as unknown as MessageScheduler,
+    });
+
+    await handler.handle(event(BotsMessageType.PRESTIGE_BUMP));
+
+    expect(messages).toEqual(['човен', 'бафивсе']);
+  });
 });

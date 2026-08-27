@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { calculateDynamicFishingCooldownMs } from '../fishing-cooldown.js';
 
 describe('dynamic fishing cooldown', () => {
-  test('adds reductions from each source and each consumable stack before rounding up', () => {
+  test('multiplies reductions from each source and each consumable stack before rounding up', () => {
     const values = [17, 21, 4, 15, 15, 15, 30];
     const buffs = values.map((buff_value, index) => ({
       buff_source: `source-${index}`,
@@ -55,5 +55,23 @@ describe('dynamic fishing cooldown', () => {
     expect(calculateDynamicFishingCooldownMs(buffs, 'water')).toBe(120_000);
     expect(calculateDynamicFishingCooldownMs(buffs, 'shore')).toBe(240_000);
     expect(calculateDynamicFishingCooldownMs(buffs, 'unknown')).toBe(240_000);
+  });
+
+  test('matches the observed cooldown with three speed-potion stacks', () => {
+    const buffs = [
+      ['equipment:boots', 17],
+      ['boat', 13],
+      ['profile:prestige', 28],
+      ['recipes:potion:speed-potion:stack-1', 15],
+      ['recipes:potion:speed-potion:stack-2', 15],
+      ['recipes:potion:speed-potion:stack-3', 15],
+    ].map(([buff_source, buff_value]) => ({
+      buff_source: String(buff_source),
+      buff_type: 'cooldown',
+      buff_operation: 'percent' as const,
+      buff_value: Number(buff_value),
+    }));
+
+    expect(calculateDynamicFishingCooldownMs(buffs, 'water')).toBe(96_000);
   });
 });

@@ -49,6 +49,26 @@ describe('90 persistence: location buff cases', () => {
     expect(endedAt).toEqual(['2026-07-12T10:30:00.000Z']);
   });
 
+  test('ends location buffs when the configured player sells their catch', async () => {
+    const endedAt: string[] = [];
+    const handler = createHandleLocationBuffsPersistenceCase({
+      buffsRepository: {
+        endLocation: (at: string) => endedAt.push(at),
+      } as unknown as BuffsRepository,
+      statesRepository: {} as StatesRepository,
+    });
+
+    await handler.handle({
+      occuredAt: '2026-07-12T10:30:00.000Z',
+      transformedEvent: {
+        addressee: '@gazdazubb',
+        messageType: BotsMessageType.END_FISHING,
+      },
+    } as unknown as MessageEventEnvelope);
+
+    expect(endedAt).toEqual(['2026-07-12T10:30:00.000Z']);
+  });
+
   test('persists a temporary scouting candidate for the decider', async () => {
     const saved: unknown[] = [];
     const scouted: unknown[][] = [];

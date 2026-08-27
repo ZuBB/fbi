@@ -13,7 +13,8 @@ import { createEnqueueFullBoatDumpCommandsHandler } from '../91-enqueueing/enque
 const channelName = `#${FISHING_BOT_NAME}`;
 
 const createEnvelope = (
-  isBoatFull = true,
+  currentBoatLoad = 110,
+  boatCapacity = 110,
   addressee = '@gazdazubb',
 ): MessageEventEnvelope => ({
   messageId: 'message-1',
@@ -29,10 +30,12 @@ const createEnvelope = (
     addressee,
     messageTypeString: '🎣',
     messageType: BotsMessageType.CAUGHT_FISH_RARE,
-    message: 'catch message wording is irrelevant here',
+    message:
+      `зловив 🐟 Карась! +294 хутро (+17xp) 📈x1.5 ` +
+      `🚣${currentBoatLoad}/${boatCapacity} ⏳17:01`,
     meaning: {
       objectType: BotsMessageType.CAUGHT_FISH,
-      state: { isBoatFull },
+      state: { currentBoatLoad, boatCapacity },
     },
   },
 });
@@ -67,8 +70,8 @@ describe('createEnqueueFullBoatDumpCommandsHandler', () => {
       } as unknown as MessageScheduler,
     });
 
-    await handler.handle(createEnvelope(false));
-    await handler.handle(createEnvelope(true, '@someoneelse'));
+    await handler.handle(createEnvelope(109, 110));
+    await handler.handle(createEnvelope(110, 110, '@someoneelse'));
 
     expect(messages).toEqual([]);
   });

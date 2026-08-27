@@ -28,11 +28,15 @@ const isFullBoatCatchForConfiguredPlayer = (
   const { addressee, meaning } = event.transformedEvent;
   const configuredAddressee =
     `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+  const currentBoatLoad = meaning?.state.currentBoatLoad;
+  const boatCapacity = meaning?.state.boatCapacity;
 
   return (
     addressee?.toLowerCase() === configuredAddressee &&
     meaning?.objectType === BotsMessageType.CAUGHT_FISH &&
-    meaning.state.isBoatFull === true
+    typeof currentBoatLoad === 'number' &&
+    typeof boatCapacity === 'number' &&
+    currentBoatLoad === boatCapacity
   );
 };
 
@@ -51,6 +55,8 @@ export function createEnqueueFullBoatDumpCommandsHandler({
 
       logger?.info('Enqueued full boat return command', {
         addressee: data.transformedEvent.addressee,
+        boatCapacity: data.transformedEvent.meaning?.state.boatCapacity,
+        currentBoatLoad: data.transformedEvent.meaning?.state.currentBoatLoad,
         messageId: data.messageId,
       });
 

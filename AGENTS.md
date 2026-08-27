@@ -141,6 +141,7 @@ Keep chat observation independent from overlay rendering so one can fail without
 ## Style
 
 - Follow existing file naming and code style.
+- Never nest ternary operators. A ternary expression may contain only one conditional level; use explicit control flow or a helper function for additional branching.
 - When a log entry has only one contextual value, pass the value directly instead of wrapping it in a single-property object.
 - Keep comments sparse, but add short comments for known overlap/ordering hazards.
 - Prefer exact checks for known bot messages. Use prefix/suffix checks only when logs show the value varies.

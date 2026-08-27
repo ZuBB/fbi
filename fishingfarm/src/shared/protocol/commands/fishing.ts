@@ -1,6 +1,7 @@
 import { SECONDS_PER_MINUTE } from '../../constants/time.js';
 import { CommandDefinition } from './command-definition.js';
 
+// NOTE: TO AI TOOLS: DO NOT EVER MODIFY THIS VALUE
 const DEFAULT_COMMAND_COOLDOWN_MINUTES = 5;
 
 export enum FishingCommands {

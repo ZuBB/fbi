@@ -1,5 +1,6 @@
 import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type { CommandDefinition } from '../../../../shared/protocol/commands/command-definition.js';
 import {
   commands as fishingCommands,
   FishingCommands,
@@ -15,6 +16,24 @@ import type { MessageHandler } from '../_handler.interface.js';
 const ENQUEUE_STATE_REFRESH_VALUE = 'enqueue-state-refresh';
 
 const REFRESH_DEBOUNCE_MS = 2_000;
+
+function getRefreshCommands(
+  messageType: BotsMessageType | null,
+): CommandDefinition[] {
+  switch (messageType) {
+    case BotsMessageType.BOAT_IMPROVED:
+      return [fishingCommands[FishingCommands.BOAT_DETAILS]];
+    case BotsMessageType.REPOSITION:
+      return [profileCommands[ProfileCommands.BUFFS_ALL]];
+    case BotsMessageType.PRESTIGE_BUMP:
+      return [
+        fishingCommands[FishingCommands.BOAT_DETAILS],
+        profileCommands[ProfileCommands.BUFFS_ALL],
+      ];
+    default:
+      return [];
+  }
+}
 
 export const createEnqueueStateRefreshHandler = ({
   scheduler,
@@ -32,20 +51,19 @@ export const createEnqueueStateRefreshHandler = ({
       const { addressee, messageType } = data.transformedEvent;
       const isConfiguredPlayer =
         addressee?.replace(/^@/u, '').toLowerCase() === configuredPlayer;
-      const command = !isConfiguredPlayer
-        ? null
-        : messageType === BotsMessageType.BOAT_IMPROVED
-          ? fishingCommands[FishingCommands.BOAT_DETAILS]
-          : messageType === BotsMessageType.REPOSITION
-            ? profileCommands[ProfileCommands.BUFFS_ALL]
-            : null;
+      if (!isConfiguredPlayer) return data;
+      const commands = getRefreshCommands(messageType);
+      if (commands.length === 0) return data;
 
-      if (!command) return data;
       const now = Date.now();
       if (now - lastQueuedAt < REFRESH_DEBOUNCE_MS) return data;
       lastQueuedAt = now;
-      scheduler.urgent.appendMessage(command.text);
-      logger?.info(`Queued state refresh: ${command.id}`);
+
+      for (const command of commands) {
+        scheduler.urgent.appendMessage(command.text);
+        logger?.info(`Queued state refresh: ${command.id}`);
+      }
+
       return data;
     },
   };
