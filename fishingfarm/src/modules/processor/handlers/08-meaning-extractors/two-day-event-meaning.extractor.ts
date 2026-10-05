@@ -14,9 +14,10 @@ export const extractTwoDayEventMeaning = (
   message: string,
   observedAt: string,
 ): StateMeaning | null => {
-  if (!message.startsWith(NEW_EVENT_PREFIX)) return null;
-  const name = TWO_DAY_EVENT_NAMES.find((candidate) =>
-    message.includes(candidate),
+  const name = TWO_DAY_EVENT_NAMES.find(
+    (candidate) =>
+      message.startsWith(`${NEW_EVENT_PREFIX} ${candidate}!`) ||
+      message.startsWith(`${candidate}:`),
   );
   if (!name) return null;
   const remaining = message.match(/Залишилось:\s*(?:(\d+)г)?\s*(?:(\d+)хв)?/u);

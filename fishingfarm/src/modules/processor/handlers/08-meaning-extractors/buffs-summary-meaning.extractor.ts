@@ -56,7 +56,7 @@ const SOURCE_BY_ICON: Record<string, string> = {
   '🦆': 'pet:duck',
 };
 
-const sourceFor = (segment: string, index: number): string => {
+const sourceFor = (segment: string): string => {
   for (const name of RECIPE_NAMES) {
     if (segment.includes(name)) return `consumable:${recipeId(name)}`;
   }
@@ -68,7 +68,11 @@ const sourceFor = (segment: string, index: number): string => {
     segment.startsWith(candidate),
   );
 
-  return icon ? SOURCE_BY_ICON[icon] : `unknown:${index}`;
+  const label = segment
+    .split(/(?=[+-]?\d+%)/u)[0]
+    .trim()
+    .replace(/\s+x\d+$/iu, '');
+  return icon ? SOURCE_BY_ICON[icon] : `unknown:${label || segment}`;
 };
 
 const parseDuration = (segment: string, observedAt: string): string | null => {
@@ -91,10 +95,10 @@ export const extractBuffsSummaryMeaning = (
   if (body === message) return null;
 
   const effects: ParsedBuffEffect[] = [];
-  for (const [index, raw] of body.split(FIELD_SEPARATOR).entries()) {
+  for (const raw of body.split(FIELD_SEPARATOR)) {
     const segment = raw.trim();
     if (!segment) continue;
-    const source = sourceFor(segment, index);
+    const source = sourceFor(segment);
     const stackCount = Number(segment.match(/\bx(\d+)\b/iu)?.[1] ?? 1);
     const validTill = parseDuration(segment, observedAt);
 

@@ -1,0 +1,30 @@
+import { describe, expect, test } from 'bun:test';
+
+import { extractTwoDayEventMeaning } from '../two-day-event-meaning.extractor.js';
+
+const observedAt = '2026-10-04T21:32:15.140Z';
+
+describe('two-day event meaning', () => {
+  test.each([
+    'Штиль: Кулдаун рибалки -30%! Лови частіше! | Залишилось: 26г 27хв',
+    'Нова подія: Штиль! Кулдаун рибалки -30%! | Залишилось: 26г 27хв | !подія',
+  ])('recovers event expiry from %s', (message) => {
+    expect(extractTwoDayEventMeaning(message, observedAt)).toEqual({
+      objectType: 'two-day-event',
+      state: {
+        name: 'Штиль',
+        observedAt,
+        validTill: '2026-10-05T23:59:15.140Z',
+      },
+    });
+  });
+
+  test.each([
+    'Штиль: Кулдаун рибалки -30%!',
+    'Штиль: Кулдаун рибалки -30%! | Залишилось: 0хв',
+    'Невідома подія: +30%! | Залишилось: 26г 27хв',
+    'Порада: Штиль | Залишилось: 26г 27хв',
+  ])('ignores incomplete or unrelated messages: %s', (message) => {
+    expect(extractTwoDayEventMeaning(message, observedAt)).toBeNull();
+  });
+});

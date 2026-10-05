@@ -1,9 +1,50 @@
 import { describe, expect, test } from 'bun:test';
 
+import { buildPlayerBuffProjection } from '../../../../../infra/db/repositories/buffs-repository.js';
 import type { PlayerBuffsState } from '../../../../../shared/protocol/current-buffs.js';
 import { extractBuffsSummaryMeaning } from '../buffs-summary-meaning.extractor.js';
 
 describe('buffs summary meaning', () => {
+  test('keeps an unknown tonic source stable when a location is inserted', () => {
+    const observedAt = '2026-10-04T21:48:00.834Z';
+    const tonic = '🏝️Лагунний тонік -15%кд (3г59хв)';
+    const before = extractBuffsSummaryMeaning(
+      `бафи: 🦆+6%XP | ${tonic}`,
+      observedAt,
+    )?.state as PlayerBuffsState;
+    const after = extractBuffsSummaryMeaning(
+      `бафи: 🦆+6%XP | 🗺️💦 Водоспад (+10% рідкісність) | ${tonic}`,
+      observedAt,
+    )?.state as PlayerBuffsState;
+
+    expect(
+      after.effects.find((effect) => effect.type === 'cooldown'),
+    ).toMatchObject({
+      source: 'unknown:🏝️Лагунний тонік',
+      value: 15,
+      validTill: '2026-10-05T01:47:00.834Z',
+    });
+    expect(
+      buildPlayerBuffProjection(before.effects, Date.parse(observedAt)),
+    ).toEqual(buildPlayerBuffProjection(after.effects, Date.parse(observedAt)));
+  });
+
+  test('keeps unknown labels distinct and independent of values, stacks, and duration', () => {
+    const parse = (segment: string): string => {
+      const state = extractBuffsSummaryMeaning(
+        `бафи: ${segment}`,
+        '2026-10-04T21:48:00.834Z',
+      )?.state as PlayerBuffsState;
+      return state.effects[0].source;
+    };
+    expect(parse('🏝️Лагунний тонік x2 -30%кд (3г58хв)')).toBe(
+      parse('🏝️Лагунний тонік -15%кд (3г59хв)'),
+    );
+    expect(parse('🏝️Інший тонік -15%кд (3г59хв)')).not.toBe(
+      parse('🏝️Лагунний тонік -15%кд (3г59хв)'),
+    );
+  });
+
   test('parses effective multi-source and stacked buffs', () => {
     const message =
       'бафи: 🎣+30%улов +13%рідк | 🥾-26%кд | 🪶+12%швидк | 💍+13%рідк,+17%хутро,-8%кд | ⛵+34%хутро,-30%кд,+4%рідк | ★★★+12%хутро,+12%XP,+2%рідк,-4%кд | 🧪Зілля швидкості x3 -45%кд (3г01хв) | 🧪Рідкісний еліксир x2 +40%рідк (4г36хв)';

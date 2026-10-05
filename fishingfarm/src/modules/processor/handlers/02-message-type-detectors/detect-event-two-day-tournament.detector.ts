@@ -2,6 +2,7 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageTypeDetector } from './_detector.interface.js';
 
 const NEW_EVENT_PREFIX = 'Нова подія:';
+const REMAINING_TIME_MARKER = '| Залишилось:';
 
 const EVENT_PAIRS = [
   ['🌊', 'Шторм'],
@@ -10,15 +11,17 @@ const EVENT_PAIRS = [
   ['💰', 'Золота лихоманка'],
   ['🎣', 'Рибальський турнір'],
   ['🌅', 'Штиль'],
+  ['🌊', 'Штиль'],
   ['🌿', 'День травника'],
 ] as const;
 
 export const detectEventTwoDayTournamentDetector: MessageTypeDetector = {
   check: (message: string, messageType: string | null) => {
-    if (!message.startsWith(NEW_EVENT_PREFIX)) return false;
     return EVENT_PAIRS.some(
       ([emoji, name]) =>
-        message.includes(name) &&
+        (message.startsWith(`${NEW_EVENT_PREFIX} ${name}!`) ||
+          (message.startsWith(`${name}:`) &&
+            message.includes(REMAINING_TIME_MARKER))) &&
         (message.includes(emoji) || messageType?.includes(emoji)),
     );
   },
