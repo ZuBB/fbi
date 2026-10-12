@@ -22,6 +22,9 @@ import type { Logger } from '../../shared/services/logger.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { decideLocationMovement } from './location-movement-policy.js';
 
+const RELOCATION_DELAY_SECONDS = 20;
+const ONCE_SCHEDULE_TYPE = 'once';
+
 const getCandidate = (
   states: StatesTable[],
 ): {
@@ -77,8 +80,18 @@ export const syncLocationMovementDecision = async ({
   const handledAt = now.toISOString();
 
   if (decision.shouldMove) {
-    scheduler.urgent.prependMessageToHead(
+    scheduler.timed.scheduleMessage(
       socialCommands[SocialCommands.RELOCATE].text,
+      {
+        id: `scout-relocation:${candidate.state.observedAt}`,
+        schedule: {
+          type: ONCE_SCHEDULE_TYPE,
+          at: new Date(
+            now.getTime() + RELOCATION_DELAY_SECONDS * MILLISECONDS_PER_SECOND,
+          ),
+        },
+      },
+      (): void => {},
     );
   } else {
     buffsRepository.ignoreScoutCandidate(candidate.state.observedAt);

@@ -10,12 +10,15 @@ import {
   commands as socialCommands,
 } from '../../../shared/protocol/commands/social.js';
 import type { Logger } from '../../../shared/services/logger.js';
-import type { MessageScheduler } from '../../scheduler/index.js';
+import type {
+  MessageScheduler,
+  TimedMessageOptions,
+} from '../../scheduler/index.js';
 import { syncLocationMovementDecision } from '../location-movement-decision.js';
 
 describe('syncLocationMovementDecision', () => {
-  test('queues relocation once and marks the scouting candidate handled', async () => {
-    const messages: string[] = [];
+  test('schedules relocation after 20 seconds once and marks the candidate handled', async () => {
+    const messages: { message: string; options: TimedMessageOptions }[] = [];
     const row: StatesTable = {
       changed_at: '2026-07-12T10:00:00.000Z',
       object_type: 'location-scout-candidate',
@@ -44,8 +47,9 @@ describe('syncLocationMovementDecision', () => {
       logger: { info: () => undefined } as unknown as Logger,
       now: new Date('2026-07-12T10:01:00.000Z'),
       scheduler: {
-        urgent: {
-          prependMessageToHead: (message: string) => messages.push(message),
+        timed: {
+          scheduleMessage: (message: string, options: TimedMessageOptions) =>
+            messages.push({ message, options }),
         },
       } as unknown as MessageScheduler,
       states: [row],
@@ -55,7 +59,18 @@ describe('syncLocationMovementDecision', () => {
     await syncLocationMovementDecision(options);
     await syncLocationMovementDecision(options);
 
-    expect(messages).toEqual([socialCommands[SocialCommands.RELOCATE].text]);
+    expect(messages).toEqual([
+      {
+        message: socialCommands[SocialCommands.RELOCATE].text,
+        options: {
+          id: 'scout-relocation:2026-07-12T10:00:00.000Z',
+          schedule: {
+            type: 'once',
+            at: new Date('2026-07-12T10:01:20.000Z'),
+          },
+        },
+      },
+    ]);
     expect(JSON.parse(row.state)).toMatchObject({
       handledAt: '2026-07-12T10:01:00.000Z',
       relocationQueuedAt: '2026-07-12T10:01:00.000Z',
@@ -98,7 +113,11 @@ describe('syncLocationMovementDecision', () => {
       logger: { info: () => undefined } as unknown as Logger,
       now: new Date('2026-07-12T10:01:00.000Z'),
       scheduler: {
-        urgent: { prependMessageToHead: () => undefined },
+        timed: {
+          scheduleMessage: () => {
+            throw new Error('Rejected candidates must not schedule relocation');
+          },
+        },
       } as unknown as MessageScheduler,
       states: [row],
       statesRepository,
