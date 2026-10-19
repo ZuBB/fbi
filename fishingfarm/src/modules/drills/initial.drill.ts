@@ -4,7 +4,8 @@ import { OthersCommands } from '../../shared/protocol/commands/others.js';
 import { ProfileCommands } from '../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
 import { CurrentLocation, FactName } from '../world/world.types.js';
-import { command, done, DrillKind, failure, type Drill } from './drill.js';
+import { command, done, DrillContext, DrillKind, failure, type Drill } from './drill.js';
+import { CommandResult } from '../command-slot/command-result.js';
 
 type InitialMemory = { probed: boolean; mustReturn: boolean };
 
@@ -12,9 +13,7 @@ type InitialMemory = { probed: boolean; mustReturn: boolean };
 const INITIAL_REPLY_TIMEOUT_MS = 180_000;
 
 const STARTUP_QUERIES = [
-  { fact: FactName.Weather, command: OthersCommands.WEATHER },
-  { fact: FactName.Buffs, command: ProfileCommands.BUFFS_ALL },
-  { fact: FactName.Boat, command: FishingCommands.BOAT_DETAILS },
+  // { fact: FactName.Buffs, command: ProfileCommands.BUFFS_ALL },
   { fact: FactName.Profile, command: ProfileCommands.PROFILE },
   { fact: FactName.Inventory, command: ResourcesCommands.Inventory },
 ];
@@ -28,9 +27,14 @@ export const initialDrill: Drill<InitialMemory> = {
   replyTimeoutMs: INITIAL_REPLY_TIMEOUT_MS,
 
   // Only a departure that a probe caused obliges a return, even across restarts.
-  inherit: ({ mustReturn }) => ({ probed: false, mustReturn }),
+  inherit: (previousMemory: InitialMemory): InitialMemory => {
+    const { mustReturn } = previousMemory;
+    return { probed: false, mustReturn };
+  },
 
-  loop: ({ world, memory, run }) => {
+  loop: (context: DrillContext<InitialMemory>) => {
+    const { world, memory, run } = context;
+
     if (memory.mustReturn && world.location?.value === CurrentLocation.Sea) {
       return command(FishingCommands.RETURN, 'Undo the probe departure');
     }
@@ -50,7 +54,7 @@ export const initialDrill: Drill<InitialMemory> = {
     return done();
   },
 
-  onResult: (memory, result) => {
+  onResult: (memory: InitialMemory, result: CommandResult) => {
     if (!result.ok) {
       return failure(`${result.command}: ${result.reason}`);
     }
