@@ -4,6 +4,7 @@ import { CommandOutcome } from '../../../shared/protocol/commands/command-outcom
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { OthersCommands } from '../../../shared/protocol/commands/others.js';
 import { ProfileCommands } from '../../../shared/protocol/commands/profile.js';
+import { ResourcesCommands } from '../../../shared/protocol/commands/resources.js';
 import { SocialCommands } from '../../../shared/protocol/commands/social.js';
 import {
   ResultReason,
@@ -16,8 +17,15 @@ import {
 } from '../../world/world.types.js';
 import { aggressiveFishingDrill } from '../aggressive-fishing.drill.js';
 import { StepKind } from '../drill.js';
+import {
+  bankingDrill,
+  expeditioningDrill,
+  gardeningDrill,
+} from '../empty.drills.js';
+import { guildXpMiningDrill } from '../guild-xp-mining.drill.js';
 import { initialDrill } from '../initial.drill.js';
 import { intelligenceDrill } from '../intelligence.drill.js';
+import { DRILLS, findDrill } from '../registry.js';
 import { scoutingDrill } from '../scouting/scouting.drill.js';
 import {
   ask,
@@ -152,6 +160,58 @@ describe('Aggressive fishing', () => {
   });
 });
 
+describe('Guild XP mining', () => {
+  test('runs ashore and walks its legs in order', () => {
+    expect(commandOf(ask(guildXpMiningDrill))).toBe(FishingCommands.RETURN);
+
+    const shore = world({ location: at(CurrentLocation.Shore) });
+    const legs = [0, 1, 2, 3].map((leg) =>
+      commandOf(ask(guildXpMiningDrill, { world: shore, memory: { leg } })),
+    );
+
+    expect(legs).toEqual([
+      ResourcesCommands.Gather,
+      FishingCommands.FISHING,
+      ResourcesCommands.Dig,
+      FishingCommands.FISHING,
+    ]);
+  });
+
+  test('advances only when its own leg starts', () => {
+    const onResult = guildXpMiningDrill.onResult!;
+
+    expect(
+      onResult(
+        { leg: 0 },
+        ok(ResourcesCommands.Gather, CommandOutcome.Started),
+      ),
+    ).toEqual({ leg: 1 });
+    expect(
+      onResult({ leg: 0 }, ok(FishingCommands.RETURN, CommandOutcome.Arrived)),
+    ).toEqual({ leg: 0 });
+    expect(
+      onResult({ leg: 3 }, ok(FishingCommands.FISHING, CommandOutcome.Caught)),
+    ).toEqual({ leg: 0 });
+    expect(
+      onResult(
+        { leg: 1 },
+        refused(FishingCommands.FISHING, ResultReason.Refused),
+      ),
+    ).toEqual({ leg: 1 });
+  });
+
+  test('waits for a resting tool', () => {
+    const step = ask(guildXpMiningDrill, {
+      world: world({
+        location: at(CurrentLocation.Shore),
+        cooldowns: cooldowns({ gather: later(44) }),
+      }),
+    });
+
+    expect(step).toMatchObject({ kind: StepKind.Wait, until: later(44) });
+  });
+});
+
 describe('Scouting', () => {
   const candidate = {
     id: 'spot-1',
@@ -233,5 +293,29 @@ describe('Intelligence', () => {
         ask(intelligenceDrill, { world: world({ shared: { weather: null } }) }),
       ),
     ).toBe(OthersCommands.WEATHER);
+  });
+});
+
+describe('catalog', () => {
+  test('has the agreed drills and kinds', () => {
+    expect(
+      DRILLS.map((drill) => [drill.id, drill.kind, drill.implemented]),
+    ).toEqual([
+      ['initial', 'startup', true],
+      ['aggressive-fishing', 'blocking', true],
+      ['guild-xp-mining', 'blocking', true],
+      ['scouting', 'nonblocking', true],
+      ['intelligence', 'nonblocking', true],
+      ['gardening', 'nonblocking', true],
+      ['banking', 'nonblocking', true],
+      ['expeditioning', 'nonblocking', false],
+    ]);
+    expect(findDrill('guild-xp-mining')).toBe(guildXpMiningDrill as never);
+  });
+
+  test('empty drills finish at once; expeditioning fails', () => {
+    expect(ask(gardeningDrill).kind).toBe(StepKind.Done);
+    expect(ask(bankingDrill).kind).toBe(StepKind.Done);
+    expect(ask(expeditioningDrill).kind).toBe(StepKind.Fail);
   });
 });

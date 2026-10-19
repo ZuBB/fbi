@@ -1,6 +1,9 @@
 # Drills: architecture proposal
 
-Status: proposal for review, 2026-10-09. Nothing here is implemented or approved.
+Status: accepted 2026-10-17. M0, M1, and the M3 drills are implemented on
+`feat/drills-dispatcher` behind `AUTOMATION_MODE`; see
+[Implementation status](#implementation-status) and the
+[dispatcher runbook](../dispatcher-mode.md).
 It answers the [architecture drivers](architecture-drivers.md), implements the
 [functional requirements](functional-requirements.md), and draws on the
 [architecture retrospective](architecture-retrospective.md). Facts about `main`
@@ -923,20 +926,28 @@ connections in the sender, several `PlayerDispatcher`s, then the `TeamDispatcher
 
 ## Decisions needed from the owner
 
+Answers recorded on 2026-10-17 follow each question.
+
 1. **Command preconditions.** Which commands work at sea, ashore, in the mine, and
    in the meadow? In particular: can you scout or query while mining or gathering?
+   *Not answered; implemented from recorded chat and still to confirm.* Return and
+   relocation need the sea; fishing needs sea or shore; gathering and digging need
+   the shore; scouting and queries are allowed anywhere, as legacy did, and logs
+   show no busy replies to them.
 2. **Reply timeouts.** Should 3 minutes apply to every command or only to Initial?
    A shorter default (about 30–60 s) keeps the slot moving after a lost reply.
+   *30 s by default; Initial keeps 3 minutes.*
 3. **Arbitration default.** Nonblocking drills first, as proposed, or the
-   blocking drill first?
+   blocking drill first? *Nonblocking first.*
 4. **Manual play.** Should playing by hand on the bot's account while drills run
    be supported? If yes, record own echoes so the matcher can mark ambiguity.
+   *Yes; own messages are recorded and hand-typed commands make results ambiguous.*
 5. **Water recovery semantics.** Is it acceptable that with no blocking drill
-   running, nothing re-sails automatically?
+   running, nothing re-sails automatically? *Accepted as proposed.*
 6. **Maintenance plans.** Retire the one-time maintenance CLI once Guild XP mining
-   and schedules exist, or keep the timed lane for it?
+   and schedules exist, or keep the timed lane for it? *Open; belongs to M4.*
 7. **Team accounts.** Confirm one Twitch account per player, all in the same
-   channel.
+   channel. *Confirmed: one account per player, all in `homkasfishingbot`.*
 
 ## What to revisit as the system grows
 
@@ -950,3 +961,33 @@ connections in the sender, several `PlayerDispatcher`s, then the `TeamDispatcher
 - Observation log retention and size.
 - If reading the world from SQLite on every step ever shows up in profiles, cache
   it in memory and invalidate it on writes. At current volumes it will not.
+
+## Implementation status
+
+As of 2026-10-19 on `feat/drills-dispatcher`:
+
+| Milestone | State |
+| --- | --- |
+| M0 foundations | Done. Command reply tables, `body` flags, gather and dig commands, `players`, the `observations` log, the world reader, and detector fixes. |
+| M1 core | Done behind `AUTOMATION_MODE=dispatcher`, with a dry-run default in development. |
+| M2 cutover and deletion | Not started; needs dispatcher mode in production first. |
+| M3 drills | Guild XP mining, Gardening, Banking, and the Expeditioning stub are done. The overlay panel is not; the protocol types exist on both sides. |
+| M4, M5 | Not started. |
+
+Where the code differs from the text above:
+
+- **Location is the latest evidence in the observation log**, not a separate fact
+  table. Reading the newest observation by game timestamp gives the same guarantees:
+  one store, older evidence never wins, and the message ID travels with the value.
+  Boat load, cooldowns, scout candidates, and staleness are read the same way.
+- **Overdue activities.** An expected end time never ends an activity. When it is
+  more than two minutes overdue, the dispatcher sends one sail probe at most every
+  ten minutes; from the mine or meadow it only refreshes the evidence.
+- **Retries.** A command that came back unanswered (not sent, timeout, uncertain,
+  ambiguous) holds its run for 15 s, so a dry run or a lost reply cannot spin.
+- **Duplicates.** Twitch's 30-second duplicate rule is checked per account, and a
+  dispatcher command sends a filler first instead of being rejected.
+- **Restarts during the startup probe.** A late answer to the previous boot's probe
+  passes its return obligation to the new Initial run.
+- **Adoption** never replaces a blocking drill chosen during startup.
+- **Import boundary.** `bun run drills:check-imports` is part of `bun run check`.

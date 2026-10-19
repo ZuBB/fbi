@@ -52,8 +52,9 @@ Until the overlay has a drill panel, send JSON over the control websocket
 
 Every reply is a `drills.result` event, and a `drills.snapshot` event is broadcast
 whenever the state changes. Reusing a `requestId` returns the first result instead of
-acting again. Drill IDs: `aggressive-fishing` (blocking); `scouting` and
-`intelligence` (background).
+acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining` (blocking);
+`scouting`, `intelligence`, `gardening`, `banking`, `expeditioning` (background).
+Expeditioning is listed but rejected.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.

@@ -1,5 +1,11 @@
 import { aggressiveFishingDrill } from './aggressive-fishing.drill.js';
 import type { Drill } from './drill.js';
+import {
+  bankingDrill,
+  expeditioningDrill,
+  gardeningDrill,
+} from './empty.drills.js';
+import { guildXpMiningDrill } from './guild-xp-mining.drill.js';
 import { initialDrill } from './initial.drill.js';
 import { intelligenceDrill } from './intelligence.drill.js';
 import { scoutingDrill } from './scouting/scouting.drill.js';
@@ -9,8 +15,12 @@ export type AnyDrill = Drill<unknown>;
 export const DRILLS: readonly AnyDrill[] = [
   initialDrill,
   aggressiveFishingDrill,
+  guildXpMiningDrill,
   scoutingDrill,
   intelligenceDrill,
+  gardeningDrill,
+  bankingDrill,
+  expeditioningDrill,
 ] as AnyDrill[];
 
 const BY_ID = new Map(

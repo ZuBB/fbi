@@ -97,6 +97,80 @@ describe('dispatcher lifecycle in the simulated game', () => {
     );
   });
 
+  test('keeps a blocking drill chosen during startup instead of adopting', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+
+    expect(
+      simulation.service.control.start('early', 'guild-xp-mining'),
+    ).toMatchObject({ ok: true });
+    await simulation.runUntil(() => startupCompleted(simulation), 60);
+    await simulation.runFor(3);
+
+    expect(simulation.activeRun(PLAYER.id, 'guild-xp-mining')?.status).toBe(
+      RunStatus.Running,
+    );
+    expect(
+      simulation.activeRun(PLAYER.id, 'aggressive-fishing'),
+    ).toBeUndefined();
+    expect(simulation.activeRun(PLAYER.id, 'scouting')).toBeDefined();
+  });
+
+  test('rejects starting a drill again while it is still stopping', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    await simulation.runUntil(() => startupCompleted(simulation), 60);
+    await simulation.runFor(2);
+
+    simulation.service.control.start('switch', 'guild-xp-mining');
+    expect(
+      simulation.service.control.start('back', 'aggressive-fishing'),
+    ).toMatchObject({ ok: false });
+
+    await simulation.runFor(2);
+    expect(
+      simulation.service.control.start('later', 'aggressive-fishing'),
+    ).toMatchObject({ ok: true });
+  });
+
+  test('switches blocking drills through the stop sequence', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    await simulation.runFor(30);
+    expect(simulation.game.player(PLAYER.login).location).toBe(
+      GameLocation.Sea,
+    );
+
+    const sentBefore = simulation.sent.length;
+    expect(
+      simulation.service.control.start('switch-1', 'guild-xp-mining'),
+    ).toMatchObject({ ok: true });
+    const bodySince = (): string[] =>
+      simulation.sent
+        .slice(sentBefore)
+        .map((entry) => entry.text)
+        .filter((text) => BODY.has(text));
+    await simulation.runUntil(() => bodySince().length >= 5, 15 * 60);
+
+    const body = bodySince();
+    expect(body.slice(0, 5)).toEqual([
+      'повернутись',
+      'збирати',
+      'р',
+      'копати',
+      'р',
+    ]);
+    expect(
+      simulation.activeRun(PLAYER.id, 'aggressive-fishing'),
+    ).toBeUndefined();
+    expect(simulation.activeRun(PLAYER.id, 'guild-xp-mining')?.status).toBe(
+      RunStatus.Running,
+    );
+  });
+
   test('returns a full boat and sails again', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore, capacity: 2 } },
@@ -156,6 +230,28 @@ describe('dispatcher lifecycle in the simulated game', () => {
     expect(
       simulation.runs(PLAYER.id).filter((run) => run.drillId === 'scouting'),
     ).toHaveLength(2);
+  });
+
+  test('completes empty drills at once and rejects unimplemented ones', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    await simulation.runUntil(() => startupCompleted(simulation), 60);
+
+    expect(simulation.service.control.start('g', 'gardening')).toMatchObject({
+      ok: true,
+    });
+    expect(
+      simulation.service.control.start('e', 'expeditioning'),
+    ).toMatchObject({
+      ok: false,
+    });
+    await simulation.runFor(2);
+
+    expect(
+      simulation.runs(PLAYER.id).find((run) => run.drillId === 'gardening')
+        ?.status,
+    ).toBe(RunStatus.Completed);
   });
 
   test('marks a reply ambiguous when the same account typed a command by hand', async () => {

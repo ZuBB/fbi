@@ -4,6 +4,7 @@ import type { AppDatabase } from '../../infra/db/index.js';
 import { playerSettings } from '../../infra/db/schema.js';
 import { aggressiveFishingDrill } from '../drills/aggressive-fishing.drill.js';
 import { DrillKind } from '../drills/drill.js';
+import { guildXpMiningDrill } from '../drills/guild-xp-mining.drill.js';
 import { intelligenceDrill } from '../drills/intelligence.drill.js';
 import { scoutingDrill } from '../drills/scouting/scouting.drill.js';
 import type { Lifecycle } from './lifecycle.js';
@@ -51,7 +52,7 @@ export class Adoption {
 
     const values = {
       player_id: this.playerId,
-      fallback_drill_id: null,
+      fallback_drill_id: guildXpMiningDrill.id,
       adopted_at: now.toISOString(),
       background_defaults_applied: 1,
       updated_at: now.toISOString(),
