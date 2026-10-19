@@ -8,6 +8,9 @@ const MESSAGE_METHODS = new Set([
   'warn',
 ]);
 
+// Drill step helpers take a human-facing reason, like a log message.
+const REASON_FUNCTIONS = new Set(['command', 'wait', 'fail', 'failure']);
+
 const parentOf = (node, ancestors) => node.parent ?? ancestors.at(-1);
 
 const isNonComputedPropertyKey = (node, ancestors) => {
@@ -74,6 +77,9 @@ const isMessageText = (_node, ancestors) =>
     }
     if (ancestor.type !== 'CallExpression') return false;
     const callee = ancestor.callee;
+    if (callee.type === 'Identifier' && REASON_FUNCTIONS.has(callee.name)) {
+      return true;
+    }
     return (
       callee.type === 'MemberExpression' &&
       !callee.computed &&

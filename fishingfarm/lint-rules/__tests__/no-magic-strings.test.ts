@@ -66,6 +66,17 @@ describe('local/no-magic-strings', () => {
     expect(diagnostics).toHaveLength(0);
   });
 
+  test('allows drill step reasons', () => {
+    const diagnostics = lint(`
+      declare const command: (id: string, reason: string) => unknown;
+      declare const wait: (reason: string) => unknown;
+      declare const SAIL: string;
+      export const loop = () => [command(SAIL, 'Go fishing'), wait('Rod cooldown')];
+    `);
+
+    expect(diagnostics).toHaveLength(0);
+  });
+
   test('allows test configuration to disable the rule', () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'no-magic-strings-'));
     temporaryDirectories.push(directory);

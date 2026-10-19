@@ -11,6 +11,9 @@ export type SchedulerMessageInput =
       originOccurrenceId?: string;
       originSeriesId?: string;
       requiredPosition?: 'shore' | 'water';
+      playerId?: string;
+      executionId?: string;
+      expiresAt?: Date;
     };
 
 export type ResolvedMessage = {
@@ -20,6 +23,9 @@ export type ResolvedMessage = {
   originOccurrenceId?: string;
   originSeriesId?: string;
   requiredPosition?: 'shore' | 'water';
+  playerId?: string;
+  executionId?: string;
+  expiresAt?: Date;
 };
 
 export type TimedSchedule =
@@ -70,6 +76,8 @@ export type ClaimedSchedulerMessage = {
   originOccurrenceId?: string;
   originSeriesId?: string;
   requiredPosition?: 'shore' | 'water';
+  executionId?: string;
+  playerId?: string;
 };
 
 export type RemoveResult = 'removed' | 'conflict' | 'not-found';

@@ -5,6 +5,8 @@ import { accepted, CommandOutcome } from './command-outcome.js';
 export enum OthersCommands {
   WEATHER = 'weather',
   GUIDE = 'guide',
+  // Text typed in the overlay that matches no registered command.
+  MANUAL = 'manual',
 }
 
 export const commands: Record<OthersCommands, CommandDefinition> = {
@@ -20,6 +22,11 @@ export const commands: Record<OthersCommands, CommandDefinition> = {
   [OthersCommands.GUIDE]: {
     id: OthersCommands.GUIDE,
     text: 'гайд',
+    cooldownSeconds: 0,
+  },
+  [OthersCommands.MANUAL]: {
+    id: OthersCommands.MANUAL,
+    text: '',
     cooldownSeconds: 0,
   },
 };

@@ -15,9 +15,16 @@ const STALLED_VALUE = 'stalled';
 
 export function createProcessorService({
   db,
+  legacyReactions = true,
   logger,
+  onProcessed,
   scheduler,
-}: ServiceDependencies & { scheduler: MessageScheduler }): {
+}: ServiceDependencies & {
+  legacyReactions?: boolean;
+  // Called after a message's pipeline has committed, so readers see its facts.
+  onProcessed?: () => void;
+  scheduler: MessageScheduler;
+}): {
   start(): Promise<void>;
   stop(): Promise<void>;
 } {
@@ -27,6 +34,7 @@ export function createProcessorService({
   const goodsRepository = new GoodsRepository(db);
   const ollamaQuestionQueue = createOllamaQuestionQueue();
   const dispatcher = createHandlersDispatcher({
+    legacyReactions,
     logger,
     db,
     ollamaQuestionQueue,
@@ -40,6 +48,7 @@ export function createProcessorService({
   const incomingWorker = createChatterIncomingWorker(
     async (job): Promise<void> => {
       await dispatcher.process(toMessageJobData(job.data));
+      onProcessed?.();
     },
   );
   incomingWorker.on(FAILED_VALUE, (job, error): void => {

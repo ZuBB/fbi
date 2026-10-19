@@ -1,0 +1,132 @@
+import type { CommandResult } from '../command-slot/command-result.js';
+import { ResultReason } from '../command-slot/command-result.js';
+import {
+  command,
+  DrillPhase,
+  fail,
+  isFailure,
+  StepKind,
+  wait,
+  type Step,
+} from '../drills/drill.js';
+import type { AnyDrill } from '../drills/registry.js';
+import type { PlayerWorld } from '../world/world.types.js';
+import type { Run, StepSnapshot } from './run.types.js';
+
+// After a command came back without an answer, wait before asking again.
+const RETRY_BACKOFF_MS = 15_000;
+
+const UNANSWERED = new Set([
+  ResultReason.NotSent,
+  ResultReason.Timeout,
+  ResultReason.Uncertain,
+  ResultReason.Ambiguous,
+]);
+
+export const snapshotOf = (step: Step): StepSnapshot => {
+  switch (step.kind) {
+    case StepKind.Command:
+      return {
+        kind: step.kind,
+        reason: step.reason,
+        command: step.request.command,
+      };
+    case StepKind.Wait:
+      return {
+        kind: step.kind,
+        reason: step.reason,
+        until: step.until?.toISOString(),
+      };
+    case StepKind.Fail:
+      return { kind: step.kind, reason: step.reason };
+    default:
+      return { kind: step.kind };
+  }
+};
+
+// The dispatcher runs pre-loop and stop lists itself; the drill only owns its loop.
+export const nextStep = (
+  run: Run,
+  drill: AnyDrill,
+  world: PlayerWorld,
+  now: Date,
+): Step => {
+  if (run.retryAt && run.retryAt > now) {
+    return wait('Retrying after an unanswered command', run.retryAt);
+  }
+
+  if (run.phase === DrillPhase.PreLoop && drill.preLoop?.[run.cursor]) {
+    return command(
+      drill.preLoop[run.cursor],
+      `Pre-loop step ${run.cursor + 1}`,
+    );
+  }
+
+  if (run.phase === DrillPhase.Stop && drill.stop?.[run.cursor]) {
+    return command(drill.stop[run.cursor], `Stop step ${run.cursor + 1}`);
+  }
+
+  try {
+    return drill.loop({
+      world,
+      memory: run.memory,
+      run: {
+        id: run.id,
+        startedAt: run.startedAt ?? run.createdAt,
+        phase: run.phase,
+      },
+      now,
+    });
+  } catch (error) {
+    return fail(`Drill error: ${String(error)}`);
+  }
+};
+
+export enum DeliveryKind {
+  Progress = 'progress',
+  Failed = 'failed',
+}
+
+export type Delivery =
+  | { kind: DeliveryKind.Progress; run: Run }
+  | { kind: DeliveryKind.Failed; run: Run; reason: string };
+
+// Applies a settled result to the run that issued it, once.
+export const applyResult = (
+  run: Run,
+  drill: AnyDrill,
+  result: CommandResult,
+  issuedIn: DrillPhase,
+  now: Date,
+): Delivery => {
+  const retryAt =
+    !result.ok && UNANSWERED.has(result.reason)
+      ? new Date(now.getTime() + RETRY_BACKOFF_MS)
+      : null;
+
+  if (issuedIn !== run.phase) {
+    return { kind: DeliveryKind.Progress, run };
+  }
+
+  if (run.phase === DrillPhase.Stop) {
+    return {
+      kind: DeliveryKind.Progress,
+      run: { ...run, cursor: run.cursor + 1 },
+    };
+  }
+
+  if (run.phase === DrillPhase.PreLoop) {
+    const cursor = result.ok ? run.cursor + 1 : run.cursor;
+    return { kind: DeliveryKind.Progress, run: { ...run, cursor, retryAt } };
+  }
+
+  const memory = drill.onResult
+    ? drill.onResult(run.memory, result)
+    : run.memory;
+
+  if (isFailure(memory)) {
+    return { kind: DeliveryKind.Failed, run, reason: memory.reason };
+  }
+
+  return { kind: DeliveryKind.Progress, run: { ...run, memory, retryAt } };
+};

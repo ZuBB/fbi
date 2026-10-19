@@ -21,6 +21,9 @@ import type { MessageHandler } from './_handler.interface.js';
 import { HandlersDispatcher } from './handlers-dispatcher.js';
 
 type CreateHandlersDispatcherOptions = {
+  // Legacy automatic reactions (full-boat return, flipped-boat sail, state
+  // refresh). The dispatcher replaces them, so dispatcher mode turns them off.
+  legacyReactions?: boolean;
   logger?: Logger;
   now?: () => Date;
   ollamaQuestionQueue: {
@@ -41,8 +44,15 @@ type CreateHandlersDispatcherOptions = {
 export function createHandlersDispatcher(
   options: CreateHandlersDispatcherOptions,
 ): HandlersDispatcher {
-  const { db, logger, now, ollamaQuestionQueue, scheduler, repositories } =
-    options;
+  const {
+    db,
+    legacyReactions = true,
+    logger,
+    now,
+    ollamaQuestionQueue,
+    scheduler,
+    repositories,
+  } = options;
   const { fishingPoliceQuestionsRepository, goodsRepository } = repositories;
   const handlers: MessageHandler[] = [
     createRecordOwnMessageHandler({ db, now }),
@@ -60,7 +70,7 @@ export function createHandlersDispatcher(
       scheduler,
     }),
     createPersistMessageHandler({ db, logger, now }),
-    createEnqueueingHandler({ logger, scheduler }),
+    createEnqueueingHandler({ legacyReactions, logger, scheduler }),
   ];
 
   return new HandlersDispatcher({ handlers });

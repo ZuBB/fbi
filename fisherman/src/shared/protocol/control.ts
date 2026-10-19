@@ -1,5 +1,20 @@
+import type { DrillsSnapshot } from './drills';
+
 export type ControlCommand =
-  | { type: 'chat.command'; command: string }
+  | { type: 'chat.command'; command: string; requestId?: string }
+  | { type: 'drills.snapshot' }
+  | {
+      type: 'drills.start';
+      requestId: string;
+      drillId: string;
+      playerId?: string;
+    }
+  | {
+      type: 'drills.stop';
+      requestId: string;
+      drillId: string;
+      playerId?: string;
+    }
   | { type: 'bot.start' }
   | { type: 'bot.stop' }
   | { type: 'bot.pause' }
@@ -17,4 +32,12 @@ export type ControlEvent =
       type: 'scheduler.next-command';
       command: string | null;
       sendAt: string | null;
+    }
+  | { type: 'drills.snapshot'; snapshot: DrillsSnapshot }
+  | {
+      type: 'drills.result';
+      requestId: string;
+      ok: boolean;
+      runId?: string;
+      error?: string;
     };

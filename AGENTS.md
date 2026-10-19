@@ -77,6 +77,26 @@ For every bug fix or new feature that affects `fishingfarm`, finish verification
 They share one same-host SQLite database. Redis/BullMQ remains the incoming chat and Ollama job
 transport. Run `bun run db:migrate` before either long-running process.
 
+## Drills And The Dispatcher
+
+`AUTOMATION_MODE` selects who drives the game: `legacy` (decider, permanent schedules,
+processor reactions) or `dispatcher` (drills). Never run both; see
+`fishingfarm/docs/dispatcher-mode.md`.
+
+- `modules/world/`: the read-only `PlayerWorld`, built from the `observations` log. Add new
+  evidence there, not in drills.
+- `modules/drills/`: one file per drill. A drill may import only `drills/drill.ts`, world types,
+  command IDs and results, and plain game data; `bun run drills:check-imports` enforces it.
+  Loops are level-triggered: decide from the world, never assume the last command worked.
+- `modules/command-slot/`: one command in flight per player, typed reply matching, timeouts,
+  and the preconditions table. What may be sent where lives only in `preconditions.ts`.
+- `modules/dispatcher/`: lifecycle rules (`lifecycle.ts`), the single priority order
+  (`arbitration.ts`), the per-player step loop, and `PlayerControl`, the only way to change intent.
+
+When a command gains a new reply, add the message type to that command's `replies` table in
+`shared/protocol/commands/`; an unlisted reply makes the command time out. Dispatcher tests use
+the fake game in `modules/dispatcher/__tests__/support/` and never send live commands.
+
 ## Database Access
 
 - Use Drizzle's query builder for runtime database queries.

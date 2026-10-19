@@ -39,6 +39,9 @@ const RECOVERY_RETRY_SECONDS = [
   THIRD_RECOVERY_RETRY_SECONDS,
 ] as const;
 const RECOVERY_FILLER_LEAD_MS = 1_000;
+const EXPIRED_VALUE = 'expired';
+const RECOVERED_CLAIM_VALUE = 'claim recovered after restart';
+const FILLER_OCCURRENCE_PREFIX = 'filler:execution:';
 
 // oxlint-disable max-lines -- orchestration façade; queue and inspection concerns live separately
 import {
@@ -46,13 +49,16 @@ import {
   asc,
   desc,
   eq,
+  gt,
   gte,
+  isNotNull,
   isNull,
   lte,
   max,
   min,
   or,
   sql,
+  type SQL,
 } from 'drizzle-orm';
 
 import type { AppDatabase } from '../../infra/db/client.js';
@@ -210,6 +216,9 @@ export class MessageScheduler {
         origin_occurrence_id: message.originOccurrenceId ?? null,
         origin_series_id: message.originSeriesId ?? null,
         required_position: message.requiredPosition ?? null,
+        player_id: message.playerId ?? null,
+        execution_id: message.executionId ?? null,
+        expires_at: message.expiresAt ? message.expiresAt.toISOString() : null,
         status: message.skipCommandSending ? 'skipped' : 'pending',
       })
       .onConflictDoNothing()
@@ -314,6 +323,22 @@ export class MessageScheduler {
   }
 
   recoverClaims(): void {
+    // A dispatcher command may already have reached the game, so it is never
+    // resent blindly; its owner decides from observed state.
+    this.db
+      .update(outgoingCommands)
+      .set({
+        status: DELIVERY_UNKNOWN_VALUE,
+        last_error: RECOVERED_CLAIM_VALUE,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(
+          eq(outgoingCommands.status, SENDING_VALUE),
+          isNotNull(outgoingCommands.execution_id),
+        ),
+      )
+      .run();
     this.db
       .update(outgoingCommands)
       .set({
@@ -322,6 +347,24 @@ export class MessageScheduler {
       })
       .where(eq(outgoingCommands.status, SENDING_VALUE))
       .run();
+  }
+
+  expireOverdueCommands(): number {
+    const result = this.db
+      .update(outgoingCommands)
+      .set({
+        status: EXPIRED_VALUE,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(
+          eq(outgoingCommands.status, PENDING_VALUE),
+          lte(outgoingCommands.expires_at, toIso(this.nowMs())),
+        ),
+      )
+      .run();
+    if (result.changes > 0) this.notifyChange();
+    return result.changes;
   }
 
   materializeDueActions(limit = DEFAULT_PROCESSING_BATCH_SIZE): number {
@@ -359,6 +402,7 @@ export class MessageScheduler {
 
   async claimNext(): Promise<ClaimedSchedulerMessage | null> {
     this.clearExpiredPauses();
+    this.expireOverdueCommands();
     const pauses = this.db
       .select({ scope: schedulerPauses.scope })
       .from(schedulerPauses)
@@ -375,6 +419,8 @@ export class MessageScheduler {
       const candidate = this.findCandidate(lane);
       if (!candidate) continue;
       if (this.isConsecutiveDuplicate(candidate)) {
+        const filler = this.claimFillerBefore(candidate);
+        if (filler) return filler;
         this.db
           .update(outgoingCommands)
           .set({
@@ -892,6 +938,10 @@ export class MessageScheduler {
             isNull(outgoingCommands.next_attempt_at),
             lte(outgoingCommands.next_attempt_at, now),
           ),
+          or(
+            isNull(outgoingCommands.expires_at),
+            gt(outgoingCommands.expires_at, now),
+          ),
         ),
       );
     const rows =
@@ -934,6 +984,49 @@ export class MessageScheduler {
       : false;
   }
 
+  // Twitch drops a message identical to the previous one within 30 s. A
+  // dispatcher command keeps its place and a filler goes out first instead.
+  private claimFillerBefore(
+    candidate: OutgoingCommandRow,
+  ): ClaimedSchedulerMessage | null {
+    if (!candidate.execution_id) return null;
+    const attemptAt = toIso(this.nowMs());
+    const filler = this.db
+      .insert(outgoingCommands)
+      .values({
+        channel: candidate.channel,
+        message: selectFillerCommand(),
+        lane: candidate.lane,
+        priority: candidate.priority,
+        queue_position: candidate.queue_position,
+        origin_occurrence_id: `${FILLER_OCCURRENCE_PREFIX}${candidate.execution_id}`,
+        player_id: candidate.player_id,
+        status: SENDING_VALUE,
+        attempt_count: 1,
+        last_attempt_at: attemptAt,
+      })
+      .onConflictDoNothing()
+      .returning()
+      .get();
+    if (!filler) return null;
+    this.setState(LAST_ATTEMPT_AT_VALUE, attemptAt);
+    this.recordAttempt(filler.id, 1, CLAIMED_VALUE);
+    return this.toClaimed(filler, 1);
+  }
+
+  // Twitch's duplicate rule is per account. Rows without a player belong to
+  // the configured sender account, whose player ID is its Twitch user ID.
+  private sameAccount(playerId: string | null): SQL | undefined {
+    const senderId = runtimeConfig.chatter.senderUserId;
+    if (playerId === null || playerId === senderId) {
+      return or(
+        isNull(outgoingCommands.player_id),
+        eq(outgoingCommands.player_id, senderId),
+      );
+    }
+    return eq(outgoingCommands.player_id, playerId);
+  }
+
   private isConsecutiveDuplicate(candidate: OutgoingCommandRow): boolean {
     if (candidate.origin_series_id === WATER_RECOVERY_SERIES_ID) return false;
     const last = this.db
@@ -942,7 +1035,12 @@ export class MessageScheduler {
         sentAt: outgoingCommands.sent_at,
       })
       .from(outgoingCommands)
-      .where(eq(outgoingCommands.status, 'sent'))
+      .where(
+        and(
+          eq(outgoingCommands.status, 'sent'),
+          this.sameAccount(candidate.player_id),
+        ),
+      )
       .orderBy(desc(outgoingCommands.sent_at), desc(outgoingCommands.id))
       .limit(1)
       .get();
@@ -967,6 +1065,8 @@ export class MessageScheduler {
       originOccurrenceId: row.origin_occurrence_id ?? undefined,
       originSeriesId: row.origin_series_id ?? undefined,
       requiredPosition: row.required_position ?? undefined,
+      executionId: row.execution_id ?? undefined,
+      playerId: row.player_id ?? undefined,
     };
   }
 
