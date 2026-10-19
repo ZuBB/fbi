@@ -206,6 +206,7 @@ const startPermanentSchedules = async (options: {
 };
 
 const createStatePoller = (options: {
+  automation: boolean;
   buffsRepository: BuffsRepository;
   commandResponseScheduleMemory: ReturnType<
     typeof createCommandResponseScheduleMemory
@@ -232,10 +233,12 @@ const createStatePoller = (options: {
         );
       const states = await options.statesRepository.findCurrentStates();
       rebuildBuffProjections(states, options.buffsRepository);
-      await decideSchedulesFromStates({
-        ...options,
-        states,
-      });
+      if (options.automation) {
+        await decideSchedulesFromStates({
+          ...options,
+          states,
+        });
+      }
     } finally {
       polling = false;
     }
@@ -323,11 +326,15 @@ const attachWorkerLogging = (
 };
 
 export function createDeciderService({
+  automation = true,
   commandResponseScheduleMemory = createCommandResponseScheduleMemory(),
   db,
   logger,
   scheduler,
 }: ServiceDependencies & {
+  // Legacy automation: permanent schedules and state-driven decisions. Police
+  // answers and buff projections run in every automation mode.
+  automation?: boolean;
   commandResponseScheduleMemory?: ReturnType<
     typeof createCommandResponseScheduleMemory
   >;
@@ -354,6 +361,7 @@ export function createDeciderService({
     questionsRepository,
   });
   const poller = createStatePoller({
+    automation,
     buffsRepository: new BuffsRepository(db),
     commandResponseScheduleMemory,
     fishingPoliceQuestionsRepository: questionsRepository,
@@ -372,11 +380,13 @@ export function createDeciderService({
   let worker: ReturnType<typeof createOllamaQuestionWorker> | null = null;
   return {
     async start(): Promise<void> {
-      await startPermanentSchedules({
-        enqueueOutgoingMessage,
-        logger,
-        scheduler,
-      });
+      if (automation) {
+        await startPermanentSchedules({
+          enqueueOutgoingMessage,
+          logger,
+          scheduler,
+        });
+      }
       worker = createOllamaQuestionWorker(handleJob);
       attachWorkerLogging(worker, logger);
       await poller.start();

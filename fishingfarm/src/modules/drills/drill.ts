@@ -1,0 +1,94 @@
+import type { Commands } from '../../shared/protocol/commands/commands.js';
+import type {
+  CommandRequest,
+  CommandResult,
+} from '../command-slot/command-result.js';
+import type { PlayerWorld } from '../world/world.types.js';
+
+export enum DrillKind {
+  Startup = 'startup',
+  Blocking = 'blocking',
+  Nonblocking = 'nonblocking',
+}
+
+export enum DrillPhase {
+  PreLoop = 'pre-loop',
+  Loop = 'loop',
+  Stop = 'stop',
+}
+
+export enum StepKind {
+  Command = 'command',
+  Wait = 'wait',
+  Done = 'done',
+  Fail = 'fail',
+}
+
+export type Step =
+  | { kind: StepKind.Command; request: CommandRequest; reason: string }
+  | { kind: StepKind.Wait; until?: Date; reason: string }
+  | { kind: StepKind.Done }
+  | { kind: StepKind.Fail; reason: string };
+
+export type RunInfo = {
+  id: string;
+  startedAt: Date;
+  phase: DrillPhase;
+};
+
+export type DrillContext<Memory> = {
+  world: PlayerWorld;
+  memory: Memory;
+  run: RunInfo;
+  now: Date;
+};
+
+export type Failure = { failed: true; reason: string };
+
+export type NoMemory = Record<string, never>;
+
+export type Drill<Memory> = {
+  id: string;
+  name: string;
+  kind: DrillKind;
+  implemented: boolean;
+  initialMemory: Memory;
+  // Blocking drills only; run once and in order by the dispatcher.
+  preLoop?: Commands[];
+  // Blocking drills only; run in order by the dispatcher when stopping.
+  stop?: Commands[];
+  replyTimeoutMs?: number;
+  // What a run recreated on startup keeps from the previous run of this drill.
+  inherit?: (previous: Memory) => Memory;
+  // Level-triggered: asked again after every change, so it must not assume
+  // that its last command succeeded.
+  loop: (context: DrillContext<Memory>) => Step;
+  // Only results of commands this run issued.
+  onResult?: (memory: Memory, result: CommandResult) => Memory | Failure;
+};
+
+export const command = (
+  request: Commands | CommandRequest,
+  reason: string,
+): Step => ({
+  kind: StepKind.Command,
+  request: typeof request === 'string' ? { command: request } : request,
+  reason,
+});
+
+export const wait = (reason: string, until?: Date): Step => ({
+  kind: StepKind.Wait,
+  reason,
+  until,
+});
+
+export const done = (): Step => ({ kind: StepKind.Done });
+
+export const fail = (reason: string): Step => ({ kind: StepKind.Fail, reason });
+
+export const failure = (reason: string): Failure => ({ failed: true, reason });
+
+export const isFailure = (value: unknown): value is Failure =>
+  typeof value === 'object' &&
+  value !== null &&
+  (value as Partial<Failure>).failed === true;

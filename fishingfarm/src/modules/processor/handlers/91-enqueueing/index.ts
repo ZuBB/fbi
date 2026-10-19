@@ -8,14 +8,24 @@ import { createEnqueueStateRefreshHandler } from './enqueue-state-refresh.case.j
 import { createPauseForFishingSadnessHandler } from './pause-for-fishing-sadness.case.js';
 
 export function createEnqueueingCases(options: {
+  legacyReactions?: boolean;
   logger?: Logger;
   scheduler: MessageScheduler;
 }): MessageHandler[] {
-  return [
+  // Pauses are safety behavior and stay on in every automation mode.
+  const safety = [
     createPauseForFishingSadnessHandler(options),
+    createControlMessageSchedulerHandler(options),
+  ];
+
+  if (options.legacyReactions === false) {
+    return safety;
+  }
+
+  return [
+    ...safety,
     createEnqueueFullBoatDumpCommandsHandler(options),
     createEnqueueFlippedBoatSailCommandHandler(options),
-    createControlMessageSchedulerHandler(options),
     createEnqueueStateRefreshHandler(options),
   ];
 }

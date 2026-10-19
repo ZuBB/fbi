@@ -6,6 +6,7 @@ import type { MessageHandler } from './_handler.interface.js';
 type CreatePersistMessageHandlerOptions = {
   db: AppDatabase;
   logger?: Logger;
+  now?: () => Date;
 };
 
 const HANDLER_NAME = 'persist';
@@ -13,8 +14,9 @@ const HANDLER_NAME = 'persist';
 export function createPersistMessageHandler({
   db,
   logger,
+  now,
 }: CreatePersistMessageHandlerOptions): MessageHandler {
-  const cases = createPersistenceCases({ db, logger });
+  const cases = createPersistenceCases({ db, logger, now });
 
   return {
     name: HANDLER_NAME,

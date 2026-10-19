@@ -16,7 +16,7 @@ const event = (id: string, login = 'viewer'): MessageEvent => ({
 });
 
 describe('IncomingMessageHandler', (): void => {
-  test('tracks activity but queues neither self messages nor duplicates', async (): Promise<void> => {
+  test('tracks activity, queues own messages flagged as self, and skips duplicates', async (): Promise<void> => {
     const queued: unknown[] = [];
     const jobOptions: unknown[] = [];
     let inboundCount = 0;
@@ -56,8 +56,10 @@ describe('IncomingMessageHandler', (): void => {
 
     expect(inboundCount).toBe(3);
     expect(transcript).toHaveLength(3);
-    expect(queued).toHaveLength(1);
-    expect(jobOptions).toEqual([{ jobId: 'one' }]);
+    expect(queued).toHaveLength(2);
+    expect(queued[0]).toMatchObject({ self: true });
+    expect(queued[1]).toMatchObject({ self: false });
+    expect(jobOptions).toEqual([{ jobId: 'self' }, { jobId: 'one' }]);
     expect(closeCount).toBe(1);
   });
 });

@@ -1,0 +1,156 @@
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  or,
+  type SQL,
+} from 'drizzle-orm';
+
+import type { AppDatabase } from '../client.js';
+import {
+  observations,
+  type ObservationKind,
+  type ObservationRow,
+} from '../schema.js';
+
+export type NewObservation = {
+  messageId: string;
+  playerId: string | null;
+  kind: ObservationKind;
+  type: string | null;
+  text: string;
+  meaning: unknown;
+  occurredAt: string;
+  recordedAt: string;
+};
+
+const GAME_KIND = 'game';
+const PLAYER_KIND = 'player';
+
+const playerScope = (playerId: string | null | undefined): SQL | undefined => {
+  if (playerId === undefined) {
+    return undefined;
+  }
+
+  return playerId === null
+    ? isNull(observations.player_id)
+    : eq(observations.player_id, playerId);
+};
+
+export class ObservationsRepository {
+  constructor(private readonly db: AppDatabase) {}
+
+  record(observation: NewObservation): boolean {
+    const result = this.db
+      .insert(observations)
+      .values({
+        message_id: observation.messageId,
+        player_id: observation.playerId,
+        kind: observation.kind,
+        type: observation.type,
+        text: observation.text,
+        meaning:
+          observation.meaning === undefined || observation.meaning === null
+            ? null
+            : JSON.stringify(observation.meaning),
+        occurred_at: observation.occurredAt,
+        recorded_at: observation.recordedAt,
+      })
+      .onConflictDoNothing()
+      .run();
+
+    return result.changes > 0;
+  }
+
+  // Latest game evidence of the given types. `null` reads shared evidence,
+  // which has no player, and `undefined` reads evidence for any player.
+  latest(
+    playerId: string | null | undefined,
+    types: readonly string[],
+  ): ObservationRow | null {
+    if (types.length === 0) {
+      return null;
+    }
+
+    return (
+      this.db
+        .select()
+        .from(observations)
+        .where(
+          and(
+            eq(observations.kind, GAME_KIND),
+            playerScope(playerId),
+            inArray(observations.type, [...types]),
+          ),
+        )
+        .orderBy(desc(observations.occurred_at), desc(observations.recorded_at))
+        .limit(1)
+        .get() ?? null
+    );
+  }
+
+  // Candidate replies recorded after a delivery attempt, oldest first.
+  repliesSince(options: {
+    playerId: string;
+    includeShared: boolean;
+    types: readonly string[];
+    occurredAfter: string;
+    recordedAfter: string;
+  }): ObservationRow[] {
+    if (options.types.length === 0) {
+      return [];
+    }
+
+    return this.db
+      .select()
+      .from(observations)
+      .where(
+        and(
+          eq(observations.kind, GAME_KIND),
+          options.includeShared
+            ? or(
+                eq(observations.player_id, options.playerId),
+                isNull(observations.player_id),
+              )
+            : eq(observations.player_id, options.playerId),
+          inArray(observations.type, [...options.types]),
+          gte(observations.occurred_at, options.occurredAfter),
+          gte(observations.recorded_at, options.recordedAfter),
+        ),
+      )
+      .orderBy(asc(observations.occurred_at), asc(observations.recorded_at))
+      .all();
+  }
+
+  playerMessagesBetween(
+    playerId: string,
+    from: string,
+    to: string,
+  ): ObservationRow[] {
+    return this.db
+      .select()
+      .from(observations)
+      .where(
+        and(
+          eq(observations.kind, PLAYER_KIND),
+          eq(observations.player_id, playerId),
+          gte(observations.occurred_at, from),
+          lt(observations.occurred_at, to),
+        ),
+      )
+      .orderBy(asc(observations.occurred_at))
+      .all();
+  }
+
+  pruneRecordedBefore(cutoff: string): number {
+    return this.db
+      .delete(observations)
+      .where(lt(observations.recorded_at, cutoff))
+      .run().changes;
+  }
+}

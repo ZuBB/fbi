@@ -7,6 +7,7 @@ import type { FishingPoliceQuestionJobData } from '../../../shared/protocol/fish
 import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 import { filterOutMessageHandler } from './00-filter-out-message.handler.js';
+import { createRecordOwnMessageHandler } from './00-record-own-message.handler.js';
 import { extractMessageTypeSourceStringHandler } from './01-extract-message-type-source-string.handler.js';
 import { extractMessageAdresseeHandler } from './02-extract-message-adressee.handler.js';
 import { normalizeMessageHandler } from './03-normalize-message.handler.js';
@@ -20,7 +21,11 @@ import type { MessageHandler } from './_handler.interface.js';
 import { HandlersDispatcher } from './handlers-dispatcher.js';
 
 type CreateHandlersDispatcherOptions = {
+  // Legacy automatic reactions (full-boat return, flipped-boat sail, state
+  // refresh). The dispatcher replaces them, so dispatcher mode turns them off.
+  legacyReactions?: boolean;
   logger?: Logger;
+  now?: () => Date;
   ollamaQuestionQueue: {
     add(
       name: string,
@@ -39,9 +44,18 @@ type CreateHandlersDispatcherOptions = {
 export function createHandlersDispatcher(
   options: CreateHandlersDispatcherOptions,
 ): HandlersDispatcher {
-  const { db, logger, ollamaQuestionQueue, scheduler, repositories } = options;
+  const {
+    db,
+    legacyReactions = true,
+    logger,
+    now,
+    ollamaQuestionQueue,
+    scheduler,
+    repositories,
+  } = options;
   const { fishingPoliceQuestionsRepository, goodsRepository } = repositories;
   const handlers: MessageHandler[] = [
+    createRecordOwnMessageHandler({ db, now }),
     filterOutMessageHandler,
     extractMessageTypeSourceStringHandler,
     extractMessageAdresseeHandler,
@@ -55,8 +69,8 @@ export function createHandlersDispatcher(
       ollamaQuestionQueue,
       scheduler,
     }),
-    createPersistMessageHandler({ db, logger }),
-    createEnqueueingHandler({ logger, scheduler }),
+    createPersistMessageHandler({ db, logger, now }),
+    createEnqueueingHandler({ legacyReactions, logger, scheduler }),
   ];
 
   return new HandlersDispatcher({ handlers });

@@ -1,0 +1,129 @@
+import type {
+  BuffsRepository,
+  ObservationsRepository,
+} from '../../infra/db/index.js';
+import type { ObservationRow } from '../../infra/db/schema.js';
+import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
+import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
+import type { Commands } from '../../shared/protocol/commands/commands.js';
+import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
+import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
+import {
+  commands as socialCommands,
+  SocialCommands,
+} from '../../shared/protocol/commands/social.js';
+import type { PlayerWaterPosition } from '../../shared/protocol/player-water-position.js';
+import { parseWaitMs } from '../../shared/utils/game-durations.js';
+import { FISHING_COOLDOWN_TYPES } from './evidence.js';
+import { calculateDynamicFishingCooldownMs } from './fishing-cooldown.js';
+import { isRecord, parseMeaning } from './observed-fact.js';
+import type { Cooldowns } from './world.types.js';
+
+const NEXT_ALLOWED_AT_KEY = 'nextAllowedAt';
+const READY = new Date(0);
+const SCOUT_COOLDOWN_MS =
+  socialCommands[SocialCommands.SCOUT].cooldownSeconds *
+  MILLISECONDS_PER_SECOND;
+
+const waitedUntil = (row: ObservationRow): Date => {
+  const waitMs = parseWaitMs(row.text) ?? 0;
+
+  return new Date(Date.parse(row.occurred_at) + waitMs);
+};
+
+const readFishing = (
+  observations: ObservationsRepository,
+  buffs: BuffsRepository,
+  playerId: string,
+  position: PlayerWaterPosition,
+  now: Date,
+): Date => {
+  const row = observations.latest(playerId, [
+    ...FISHING_COOLDOWN_TYPES,
+    BotsMessageType.ROD_NOT_READY,
+  ]);
+
+  if (!row) {
+    return READY;
+  }
+
+  // The rod's own "wait N" answer is exact; otherwise estimate from buffs.
+  if (row.type === BotsMessageType.ROD_NOT_READY) {
+    return waitedUntil(row);
+  }
+
+  const cooldownMs = calculateDynamicFishingCooldownMs(
+    buffs.findAllCurrent(now),
+    position,
+  );
+
+  return new Date(Date.parse(row.occurred_at) + cooldownMs);
+};
+
+const readScout = (
+  observations: ObservationsRepository,
+  playerId: string,
+): Date => {
+  const row = observations.latest(playerId, [
+    BotsMessageType.INTELLIGENCE_RESULT,
+    BotsMessageType.INTELLIGENCE_NOT_READY,
+  ]);
+
+  if (!row) {
+    return READY;
+  }
+
+  if (row.type === BotsMessageType.INTELLIGENCE_RESULT) {
+    return new Date(Date.parse(row.occurred_at) + SCOUT_COOLDOWN_MS);
+  }
+
+  const meaning = parseMeaning(row);
+  const nextAllowedAt = isRecord(meaning)
+    ? meaning[NEXT_ALLOWED_AT_KEY]
+    : undefined;
+
+  return typeof nextAllowedAt === 'string'
+    ? new Date(nextAllowedAt)
+    : waitedUntil(row);
+};
+
+const readTool = (
+  observations: ObservationsRepository,
+  playerId: string,
+  notReadyType: BotsMessageType,
+): Date => {
+  const row = observations.latest(playerId, [notReadyType]);
+
+  return row ? waitedUntil(row) : READY;
+};
+
+export const readCooldowns = (options: {
+  buffs: BuffsRepository;
+  now: Date;
+  observations: ObservationsRepository;
+  playerId: string;
+  position: PlayerWaterPosition;
+}): Cooldowns => {
+  const { buffs, now, observations, playerId, position } = options;
+  const values = {
+    fishing: readFishing(observations, buffs, playerId, position, now),
+    scout: readScout(observations, playerId),
+    gather: readTool(
+      observations,
+      playerId,
+      BotsMessageType.GATHERING_NOT_READY,
+    ),
+    dig: readTool(observations, playerId, BotsMessageType.MINING_NOT_READY),
+  };
+  const byCommand = new Map<Commands, Date>([
+    [FishingCommands.FISHING, values.fishing],
+    [SocialCommands.SCOUT, values.scout],
+    [ResourcesCommands.Gather, values.gather],
+    [ResourcesCommands.Dig, values.dig],
+  ]);
+
+  return {
+    ...values,
+    of: (command: Commands): Date => byCommand.get(command) ?? READY,
+  };
+};

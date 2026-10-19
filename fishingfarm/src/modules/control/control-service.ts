@@ -11,11 +11,21 @@ import {
   type Logger,
 } from '../../shared/services/logger.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
+import type { PlayerControl } from '../dispatcher/player-control.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { ControlEngine } from './control-engine.js';
+import {
+  createDrillsSnapshotEvent,
+  handleDrillsCommand,
+} from './drills-control.js';
 
 type LiveSocket = { send(message: ControlEvent): void };
-type ControlServiceOptions = { logger: Logger; scheduler: MessageScheduler };
+type ControlServiceOptions = {
+  // Present in dispatcher mode; drill controls and manual commands go through it.
+  drills?: PlayerControl;
+  logger: Logger;
+  scheduler: MessageScheduler;
+};
 type ControlAppHandle = {
   listen(options: { hostname: string; port: number }): unknown;
   stop(): Promise<unknown>;
@@ -59,11 +69,20 @@ const createBroadcaster = (sockets: Set<LiveSocket>) => {
 export const createControlMessageHandler =
   (options: {
     broadcast(event: ControlEvent): void;
+    drills?: PlayerControl;
     engine: ControlEngine;
     logger: Logger;
     scheduler: MessageScheduler;
   }) =>
   (socket: LiveSocket, message: ControlCommand): void => {
+    if (
+      options.drills &&
+      handleDrillsCommand(options.drills, socket, message, (event): void =>
+        options.broadcast(event),
+      )
+    ) {
+      return;
+    }
     if (message.type === CHAT_COMMAND_VALUE) {
       const command = message.command?.trim();
       if (!command) {
@@ -90,6 +109,7 @@ export const createControlMessageHandler =
 
 const createControlApp = (options: {
   broadcast(event: ControlEvent): void;
+  drills?: PlayerControl;
   engine: ControlEngine;
   logger: Logger;
   scheduler: MessageScheduler;
@@ -113,11 +133,15 @@ const createControlApp = (options: {
         command: t.Optional(t.String()),
         action: t.Optional(t.String()),
         payload: t.Optional(t.Any()),
+        requestId: t.Optional(t.String()),
+        drillId: t.Optional(t.String()),
+        playerId: t.Optional(t.String()),
       }),
       open(ws): void {
         options.sockets.add(ws as LiveSocket);
         ws.send(options.engine.currentState());
         ws.send(createNextCommandEvent(options.scheduler));
+        if (options.drills) ws.send(createDrillsSnapshotEvent(options.drills));
         options.logger.info(
           `Control websocket client connected; clients: ${options.sockets.size}`,
         );
@@ -135,6 +159,7 @@ const createControlApp = (options: {
 };
 
 export function createControlService({
+  drills,
   logger,
   scheduler,
 }: ControlServiceOptions): ServiceLifecycle {
@@ -149,6 +174,7 @@ export function createControlService({
       if (app) return;
       const nextApp = createControlApp({
         broadcast,
+        drills,
         engine,
         logger,
         scheduler,
@@ -162,10 +188,17 @@ export function createControlService({
       unsubscribeScheduler = scheduler.onChange((): void => {
         broadcast(createNextCommandEvent(scheduler));
       });
+      let lastDrillsSnapshot = '';
       tickTimer = setInterval((): void => {
         const event = engine.tick();
         if (event) broadcast(event);
         broadcast(createNextCommandEvent(scheduler));
+        if (!drills || sockets.size === 0) return;
+        const snapshot = createDrillsSnapshotEvent(drills);
+        const serialized = JSON.stringify(snapshot);
+        if (serialized === lastDrillsSnapshot) return;
+        lastDrillsSnapshot = serialized;
+        broadcast(snapshot);
       }, runtimeConfig.main.tickIntervalMs);
       logger.info('Main control service listening', {
         host: runtimeConfig.host,

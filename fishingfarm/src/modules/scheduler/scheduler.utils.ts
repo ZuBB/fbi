@@ -60,6 +60,9 @@ export const resolveMessage = (
     originOccurrenceId: input.originOccurrenceId,
     originSeriesId: input.originSeriesId,
     requiredPosition: input.requiredPosition,
+    playerId: input.playerId,
+    executionId: input.executionId,
+    expiresAt: input.expiresAt,
   };
 };
 

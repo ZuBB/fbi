@@ -22,6 +22,7 @@ const DEFAULT_TOKEN_REFRESH_MINUTES = 5;
 const DEFAULT_DECIDER_POLL_INTERVAL_MS = 2000;
 const DEFAULT_CONTROL_PORT = 8082;
 const DEFAULT_REDIS_PORT = 6379;
+const DEFAULT_DISPATCHER_REPLY_TIMEOUT_MS = 30_000;
 
 const TEXT__VALUE = ',';
 const DEVELOPMENT_VALUE = 'development';
@@ -47,6 +48,30 @@ const sqliteFilePath = path.resolve(
 );
 const dataDir = path.dirname(sqliteFilePath);
 const logsDir = path.resolve(readOptionalString('LOG_DIR', defaultLogsDir));
+
+export enum AutomationMode {
+  // The decider, permanent schedules, and processor reactions drive the game.
+  Legacy = 'legacy',
+  // Drills under the player dispatcher drive the game.
+  Dispatcher = 'dispatcher',
+}
+
+export const readAutomationMode = (
+  env: NodeJS.ProcessEnv = process.env,
+): AutomationMode => {
+  const value = env.AUTOMATION_MODE?.trim() || AutomationMode.Legacy;
+  const mode = Object.values(AutomationMode).find(
+    (candidate): boolean => candidate === value,
+  );
+
+  if (!mode) {
+    throw new Error(
+      `Invalid AUTOMATION_MODE "${value}". Expected one of: ${Object.values(AutomationMode).join(', ')}`,
+    );
+  }
+
+  return mode;
+};
 
 const portOptions = { integer: true, min: 1, max: MAXIMUM_PORT };
 const intervalOptions = { integer: true, min: 1 };
@@ -148,6 +173,19 @@ export const runtimeConfig = {
     skipCommandSendingCommandIds: readSkipCommandSendingCommandIds(
       process.env,
       appEnv,
+    ),
+  },
+  automation: {
+    mode: readAutomationMode(),
+    // Dispatcher commands are recorded but not sent until this is turned off.
+    dispatcherDryRun: readOptionalBoolean(
+      'DISPATCHER_DRY_RUN',
+      appEnv === DEVELOPMENT_VALUE,
+    ),
+    replyTimeoutMs: readOptionalNumber(
+      'DISPATCHER_REPLY_TIMEOUT_MS',
+      DEFAULT_DISPATCHER_REPLY_TIMEOUT_MS,
+      intervalOptions,
     ),
   },
   ollama: {

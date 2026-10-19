@@ -1,0 +1,39 @@
+import { commands } from '../../shared/protocol/commands/commands.js';
+import type { Commands } from '../../shared/protocol/commands/commands.js';
+import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
+import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
+import { SocialCommands } from '../../shared/protocol/commands/social.js';
+import { CurrentLocation } from '../../shared/protocol/current-location.js';
+import { DrillKind } from '../drills/drill.js';
+import type { PlayerWorld } from '../world/world.types.js';
+
+type Precondition = (world: PlayerWorld) => boolean;
+
+const isAt =
+  (...places: CurrentLocation[]): Precondition =>
+  (world: PlayerWorld): boolean =>
+    world.location !== null && places.includes(world.location.value);
+
+// What may be sent where. Commands that are not listed have no precondition:
+// the startup sail probes every location, and queries work anywhere.
+export const PRECONDITIONS: Partial<Record<Commands, Precondition>> = {
+  [FishingCommands.RETURN]: isAt(CurrentLocation.Sea),
+  [FishingCommands.FISHING]: isAt(CurrentLocation.Sea, CurrentLocation.Shore),
+  [ResourcesCommands.Gather]: isAt(CurrentLocation.Shore),
+  [ResourcesCommands.Dig]: isAt(CurrentLocation.Shore),
+  [SocialCommands.RELOCATE]: isAt(CurrentLocation.Sea),
+};
+
+// Only the startup and blocking runs move the avatar. Background runs may
+// query and relocate, which keeps the player at sea.
+export const commandAllowed = (
+  kind: DrillKind,
+  command: Commands,
+  world: PlayerWorld,
+): boolean => {
+  if (kind === DrillKind.Nonblocking && commands[command].body) {
+    return false;
+  }
+
+  return PRECONDITIONS[command]?.(world) ?? true;
+};

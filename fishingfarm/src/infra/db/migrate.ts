@@ -557,6 +557,23 @@ const repairGoodsCatalogTables = (sqlite: Database): void => {
   }
 };
 
+// Ownership columns for dispatcher commands, added idempotently so a rebuilt
+// migration ledger can replay the dispatcher migration safely.
+const repairDispatcherOutboxColumns = (
+  sqlite: Database,
+  existing: Set<string>,
+): void => {
+  for (const column of ['player_id', 'execution_id', 'expires_at']) {
+    if (!existing.has(column)) {
+      sqlite.run(`ALTER TABLE outgoing_commands ADD ${column} text`);
+    }
+  }
+  sqlite.run(`
+    CREATE INDEX IF NOT EXISTS outgoing_commands_execution_idx
+    ON outgoing_commands (execution_id)
+  `);
+};
+
 const repairMessageSchedulerSchema = (sqlite: Database): void => {
   if (hasTable(sqlite, 'scheduler_pauses')) {
     const pauseColumns = new Set(getTableColumns(sqlite, 'scheduler_pauses'));
@@ -607,6 +624,7 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
   if (!outgoingCommandColumns.has('required_position')) {
     sqlite.run('ALTER TABLE outgoing_commands ADD required_position text');
   }
+  repairDispatcherOutboxColumns(sqlite, outgoingCommandColumns);
   if (hasTable(sqlite, 'scheduled_actions')) {
     const scheduledActionColumns = new Set(
       getTableColumns(sqlite, 'scheduled_actions'),

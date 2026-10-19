@@ -1,0 +1,210 @@
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+
+import { PlayersRepository } from '../../../infra/db/index.js';
+import {
+  closeInMemoryDatabase,
+  createInMemoryDatabase,
+} from '../../../infra/db/test-utils.js';
+import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
+import { createRawMessageProcessor } from '../../processor/testing/raw-message-processor.js';
+import { MessageScheduler } from '../../scheduler/index.js';
+import { readPlayerWorld } from '../read-player-world.js';
+import { CurrentLocation, FactName, Occupation } from '../world.types.js';
+
+const PLAYER = { id: '1392174604', login: 'gazdazubb' };
+const T0 = Date.parse('2026-10-19T10:00:00.000Z');
+const at = (seconds: number): Date => new Date(T0 + seconds * 1_000);
+
+describe('readPlayerWorld', () => {
+  let db: ReturnType<typeof createInMemoryDatabase>;
+  let processRaw: ReturnType<typeof createRawMessageProcessor>;
+
+  beforeEach(() => {
+    db = createInMemoryDatabase();
+    new PlayersRepository(db).ensure(PLAYER);
+    processRaw = createRawMessageProcessor({
+      db,
+      scheduler: new MessageScheduler(db, createNoopLogger(), () => T0),
+    });
+  });
+
+  afterEach(() => closeInMemoryDatabase(db));
+
+  test('has no location without evidence', () => {
+    const world = readPlayerWorld(db, PLAYER.id, at(0));
+
+    expect(world.location).toBeNull();
+    expect(world.occupation).toBeNull();
+    expect(world.boat).toBeNull();
+  });
+
+  test('keeps the newest location even when older evidence arrives later', async () => {
+    const newer = await processRaw({
+      text: '🛳️ @gazdazubb виплив! Галеон (110 риб) | !рибалка ловити, !повернутись здати 🎣',
+      at: at(20),
+    });
+    await processRaw({
+      text: '🚣 @gazdazubb здав 37 риб → +12788💰',
+      at: at(10),
+    });
+
+    const world = readPlayerWorld(db, PLAYER.id, at(30));
+
+    expect(world.location).toEqual({
+      value: CurrentLocation.Sea,
+      observedAt: at(20),
+      messageId: newer,
+    });
+    expect(world.boat).toEqual({ load: 0, capacity: 110, isFull: false });
+  });
+
+  test('ignores replies addressed to other players', async () => {
+    await processRaw({
+      text: '⛏️ @ortusss пішов у шахту на 60 хв 🪨',
+      at: at(0),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(1)).location).toBeNull();
+  });
+
+  test('reports an activity until return evidence, even after its expected end', async () => {
+    await processRaw({
+      text: '⛏️ @gazdazubb пішов у шахту на 5 хв 🪨',
+      at: at(0),
+    });
+
+    const during = readPlayerWorld(db, PLAYER.id, at(60));
+    expect(during.location?.value).toBe(CurrentLocation.Mine);
+    expect(during.occupation).toEqual({
+      kind: Occupation.Mining,
+      endsAt: at(300),
+      overdue: false,
+    });
+
+    const late = readPlayerWorld(db, PLAYER.id, at(600));
+    expect(late.occupation).toMatchObject({
+      kind: Occupation.Mining,
+      overdue: true,
+    });
+
+    await processRaw({
+      text: '⛏️ @gazdazubb повернувся з шахти! +1850💰 | 🪨камінь x9 🪏',
+      at: at(610),
+    });
+
+    const back = readPlayerWorld(db, PLAYER.id, at(611));
+    expect(back.location?.value).toBe(CurrentLocation.Shore);
+    expect(back.occupation).toBeNull();
+  });
+
+  test('uses remaining time from an already-busy reply', async () => {
+    await processRaw({
+      text: '@gazdazubb, ти вже на галявині! ~47 хв залишилось 🌿',
+      at: at(0),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(1)).occupation).toEqual({
+      kind: Occupation.Gathering,
+      endsAt: at(47 * 60),
+      overdue: false,
+    });
+  });
+
+  test('derives a full boat from the catch load', async () => {
+    await processRaw({
+      text: '🎣 @gazdazubb зловив 🐟 Сазан! +386 хутро (+34xp) 📈x1.5 🚣110/110 ⏳23:41',
+      at: at(0),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(1)).boat).toEqual({
+      load: 110,
+      capacity: 110,
+      isFull: true,
+    });
+  });
+
+  test('takes exact cooldowns from not-ready replies', async () => {
+    await processRaw({
+      text: '@gazdazubb, вудка ще сохне! Зачекай 1хв 16с 🎣',
+      at: at(0),
+    });
+    await processRaw({
+      text: '@gazdazubb, зачекай 4хв 44с перед наступною розвідкою!',
+      at: at(5),
+    });
+    await processRaw({
+      text: '@gazdazubb, серп відпочиває! Зачекай 0хв 44с ⏳🌿',
+      at: at(10),
+    });
+
+    const { cooldowns } = readPlayerWorld(db, PLAYER.id, at(11));
+
+    expect(cooldowns.fishing).toEqual(at(76));
+    expect(cooldowns.scout).toEqual(at(5 + 284));
+    expect(cooldowns.gather).toEqual(at(54));
+    expect(cooldowns.dig).toEqual(new Date(0));
+  });
+
+  test('estimates the rod cooldown from the last catch', async () => {
+    await processRaw({
+      text: '🎣 @gazdazubb зловив 🐟 Сазан! +386 хутро (+34xp) 📈x1.5 🚣12/110 ⏳23:41',
+      at: at(0),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(1)).cooldowns.fishing).toEqual(
+      at(300),
+    );
+  });
+
+  test('reads the latest scouted spot as a candidate', async () => {
+    const id = await processRaw({
+      text: '🗺️ @gazdazubb знайшов ❄️ Крижане джерело (-15% кулдаун)! Напиши !пересунутись щоб перейти (3 хв)',
+      at: at(0),
+    });
+
+    const world = readPlayerWorld(db, PLAYER.id, at(1));
+
+    expect(world.scoutCandidate).toMatchObject({
+      id,
+      name: 'Крижане джерело',
+      observedAt: at(0),
+      expiresAt: at(180),
+    });
+    expect(world.cooldowns.scout).toEqual(at(300));
+  });
+
+  test('counts broadcast weather as observed for every player', async () => {
+    await processRaw({
+      text: '🌤️ Погода: 🌧️ Дощ | +10% улов | +5% рідкісність',
+      at: at(0),
+      recordedAt: at(2),
+    });
+
+    const world = readPlayerWorld(db, PLAYER.id, at(3));
+
+    expect(world.observedSince(FactName.Weather, at(1))).toBe(true);
+    expect(world.observedSince(FactName.Weather, at(3))).toBe(false);
+    expect(world.observedSince(FactName.Profile, at(0))).toBe(false);
+    expect(world.shared.weather?.observedAt).toEqual(at(0));
+  });
+
+  test('marks buffs stale after a relocation until they are refreshed', async () => {
+    await processRaw({
+      text: '✨ @gazdazubb бафи: 🎣+10%улов +5%рідк',
+      at: at(0),
+    });
+    await processRaw({
+      text: '⚓ @gazdazubb переміщується на 💧 Мілководдя (+3% рідкісність)! Бонус активний!',
+      at: at(10),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(11)).stale.buffs).toBe(true);
+
+    await processRaw({
+      text: '✨ @gazdazubb бафи: 🎣+10%улов +8%рідк',
+      at: at(20),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(21)).stale.buffs).toBe(false);
+  });
+});

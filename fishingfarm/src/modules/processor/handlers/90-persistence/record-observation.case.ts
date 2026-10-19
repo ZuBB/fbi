@@ -1,0 +1,54 @@
+import type {
+  ObservationsRepository,
+  PlayersRepository,
+} from '../../../../infra/db/index.js';
+import { isFishingBotName } from '../../../../shared/constants/chat.js';
+import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
+
+const HANDLER_NAME = 'record-observation';
+const GAME_KIND = 'game';
+
+// Runs after every other persistence case so a recorded observation implies
+// that the facts it carries are already stored.
+export const createRecordObservationCase = ({
+  now,
+  observations,
+  players,
+}: {
+  now: () => Date;
+  observations: ObservationsRepository;
+  players: PlayersRepository;
+}): MessageHandler => ({
+  name: HANDLER_NAME,
+  handle(data: MessageEventEnvelope): MessageHandlerResult {
+    const { addressee, author, meaning, message, messageType } =
+      data.transformedEvent;
+
+    if (!isFishingBotName(author) || !messageType) {
+      return data;
+    }
+
+    const player = players.findByLogin(addressee);
+
+    if (addressee && !player) {
+      return data;
+    }
+
+    observations.record({
+      messageId: data.messageId,
+      playerId: player?.id ?? null,
+      kind: GAME_KIND,
+      type: messageType,
+      text: message,
+      meaning: meaning?.state ?? null,
+      occurredAt: data.occuredAt,
+      recordedAt: now().toISOString(),
+    });
+
+    return data;
+  },
+});

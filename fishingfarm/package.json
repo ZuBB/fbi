@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.build.json",
     "chat:export": "bun run scripts/export-chat-messages.ts",
     "db:check-access": "bun run scripts/check-db-access.ts",
+    "drills:check-imports": "bun run scripts/check-drill-imports.ts",
     "db:migrate": "bun run src/infra/db/migrate-cli.ts",
     "dev:twitch": "bun run --watch src/twitch-main.ts",
     "dev:bot": "bun run --watch src/bot-main.ts",
@@ -21,7 +22,7 @@
     "test": "bun test --path-ignore-patterns='**/*.ollama.test.ts' src",
     "test:ollama": "bun test src/modules/processor/handlers/__tests__/80-enqueue-ollama-question.ollama.test.ts",
     "typecheck": "tsc --noEmit",
-    "check": "bun run db:check-access && bun run lint && bun run typecheck && bun run test && bun run format"
+    "check": "bun run db:check-access && bun run drills:check-imports && bun run lint && bun run typecheck && bun run test && bun run format"
   },
   "dependencies": {
     "@logtape/elysia": "2.2.4",
