@@ -1,7 +1,9 @@
 import {
   BuffsRepository,
   GoodsRepository,
+  ObservationsRepository,
   OccupationSnapshotsRepository,
+  PlayersRepository,
   StatesRepository,
   WeatherRepository,
   type AppDatabase,
@@ -13,6 +15,7 @@ import { createHandleOccupationSnapshotsCase } from './handle-occupation-snapsho
 import { createHandleWeatherHandler } from './handle-weather.case.js';
 import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.js';
 import { createProjectPlayerWaterPositionCase } from './project-player-water-position.case.js';
+import { createRecordObservationCase } from './record-observation.case.js';
 import { createSaveCommandResponseStateHandler } from './save-command-response-state.case.js';
 import { createSaveInventoryGoodsHandler } from './save-inventory-goods.case.js';
 import { createSaveMarketGoodsHandler } from './save-market-goods.case.js';
@@ -22,9 +25,11 @@ import { createVerifyCurrentBuffsHandler } from './verify-current-buffs.case.js'
 export function createPersistenceCases({
   db,
   logger,
+  now = (): Date => new Date(),
 }: {
   db: AppDatabase;
   logger?: Logger;
+  now?: () => Date;
 }): MessageHandler[] {
   const buffsRepository = new BuffsRepository(db);
   const goodsRepository = new GoodsRepository(db);
@@ -47,5 +52,10 @@ export function createPersistenceCases({
     createProjectCurrentBuffsHandler(buffsRepository),
     createSaveCommandResponseStateHandler({ logger, statesRepository }),
     createSaveStateHandler({ statesRepository }),
+    createRecordObservationCase({
+      now,
+      observations: new ObservationsRepository(db),
+      players: new PlayersRepository(db),
+    }),
   ];
 }

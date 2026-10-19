@@ -56,6 +56,11 @@ const outgoingMessageStatuses = [
   'cancelled',
 ] as const;
 
+const outgoingCommandStatuses = [
+  ...outgoingMessageStatuses,
+  'expired',
+] as const;
+
 const outgoingCommandLanes = [
   'emergency',
   'urgent',
@@ -80,7 +85,7 @@ export const outgoingCommands = sqliteTable(
     origin_occurrence_id: text('origin_occurrence_id'),
     origin_series_id: text('origin_series_id'),
     required_position: text('required_position', { enum: ['shore', 'water'] }),
-    status: text('status', { enum: outgoingMessageStatuses })
+    status: text('status', { enum: outgoingCommandStatuses })
       .notNull()
       .default('pending'),
     attempt_count: integer('attempt_count').notNull().default(0),
@@ -96,6 +101,9 @@ export const outgoingCommands = sqliteTable(
       .default(sql`CURRENT_TIMESTAMP`),
     sent_at: text('sent_at'),
     bot_processed_at: text('bot_processed_at'),
+    player_id: text('player_id'),
+    execution_id: text('execution_id'),
+    expires_at: text('expires_at'),
   },
   (table) => [
     index('outgoing_commands_selection_idx').on(
@@ -639,6 +647,146 @@ export const weatherBuffStats = sqliteTable(
   ],
 );
 
+const observationKinds = ['game', 'player'] as const;
+const commandExecutionStatuses = ['pending', 'settled'] as const;
+const drillKinds = ['startup', 'blocking', 'nonblocking'] as const;
+const drillRunStatuses = [
+  'queued',
+  'starting',
+  'running',
+  'stopping',
+  'stopped',
+  'completed',
+  'failed',
+] as const;
+const drillPhases = ['pre-loop', 'loop', 'stop'] as const;
+
+export const players = sqliteTable(
+  'players',
+  {
+    id: text('id').primaryKey(),
+    twitch_login: text('twitch_login').notNull(),
+    created_at: text('created_at')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex('players_twitch_login_unique').on(table.twitch_login),
+  ],
+);
+
+// Accepted game messages and messages typed by our own players, keyed by the
+// Twitch message ID. The dispatcher matches replies and reads latest evidence here.
+export const observations = sqliteTable(
+  'observations',
+  {
+    message_id: text('message_id').primaryKey(),
+    player_id: text('player_id'),
+    kind: text('kind', { enum: observationKinds }).notNull(),
+    type: text('type'),
+    text: text('text').notNull(),
+    meaning: text('meaning'),
+    occurred_at: text('occurred_at').notNull(),
+    recorded_at: text('recorded_at').notNull(),
+  },
+  (table) => [
+    index('observations_player_kind_occurred_idx').on(
+      table.player_id,
+      table.kind,
+      table.occurred_at,
+    ),
+    index('observations_type_occurred_idx').on(table.type, table.occurred_at),
+    index('observations_recorded_idx').on(table.recorded_at),
+  ],
+);
+
+export const commandExecutions = sqliteTable(
+  'command_executions',
+  {
+    id: text('id').primaryKey(),
+    player_id: text('player_id').notNull(),
+    run_id: text('run_id'),
+    command_id: text('command_id').notNull(),
+    request: text('request').notNull(),
+    outgoing_id: integer('outgoing_id').notNull(),
+    status: text('status', { enum: commandExecutionStatuses })
+      .notNull()
+      .default('pending'),
+    result: text('result'),
+    timeout_ms: integer('timeout_ms').notNull(),
+    paused_ms: integer('paused_ms').notNull().default(0),
+    last_tick_at: text('last_tick_at'),
+    delivered: integer('delivered').notNull().default(0),
+    created_at: text('created_at').notNull(),
+    settled_at: text('settled_at'),
+  },
+  (table) => [
+    uniqueIndex('command_executions_player_pending_unique')
+      .on(table.player_id)
+      .where(sql`${table.status} = 'pending'`),
+    index('command_executions_run_idx').on(table.run_id),
+  ],
+);
+
+export const drillRuns = sqliteTable(
+  'drill_runs',
+  {
+    id: text('id').primaryKey(),
+    player_id: text('player_id').notNull(),
+    drill_id: text('drill_id').notNull(),
+    kind: text('kind', { enum: drillKinds }).notNull(),
+    status: text('status', { enum: drillRunStatuses }).notNull(),
+    phase: text('phase', { enum: drillPhases }).notNull(),
+    cursor: integer('cursor').notNull().default(0),
+    memory: text('memory').notNull(),
+    memory_version: integer('memory_version').notNull().default(1),
+    limits: text('limits'),
+    last_step: text('last_step'),
+    reason: text('reason'),
+    retry_at: text('retry_at'),
+    boot_id: text('boot_id'),
+    created_at: text('created_at').notNull(),
+    started_at: text('started_at'),
+    updated_at: text('updated_at').notNull(),
+    ended_at: text('ended_at'),
+  },
+  (table) => [
+    uniqueIndex('drill_runs_player_blocking_active_unique')
+      .on(table.player_id)
+      .where(
+        sql`${table.kind} = 'blocking' AND ${table.status} IN ('starting', 'running', 'stopping')`,
+      ),
+    uniqueIndex('drill_runs_player_blocking_queued_unique')
+      .on(table.player_id)
+      .where(sql`${table.kind} = 'blocking' AND ${table.status} = 'queued'`),
+    uniqueIndex('drill_runs_player_drill_active_unique')
+      .on(table.player_id, table.drill_id)
+      .where(
+        sql`${table.status} IN ('queued', 'starting', 'running', 'stopping')`,
+      ),
+    index('drill_runs_player_status_idx').on(table.player_id, table.status),
+  ],
+);
+
+export const playerSettings = sqliteTable('player_settings', {
+  player_id: text('player_id').primaryKey(),
+  fallback_drill_id: text('fallback_drill_id'),
+  adopted_at: text('adopted_at'),
+  background_defaults_applied: integer('background_defaults_applied')
+    .notNull()
+    .default(0),
+  updated_at: text('updated_at')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const controlRequests = sqliteTable('control_requests', {
+  id: text('id').primaryKey(),
+  payload_hash: text('payload_hash').notNull(),
+  result: text('result').notNull(),
+  created_at: text('created_at').notNull(),
+});
+
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
 export type ScoutedSpotHistoryRow = typeof scoutedSpotsHistory.$inferSelect;
 export type CookedConsumableHistoryRow =
@@ -653,6 +801,7 @@ export type UpsertAuthCredentialRow = Omit<
 >;
 
 export type OutgoingMessageStatus = (typeof outgoingMessageStatuses)[number];
+export type OutgoingCommandStatus = (typeof outgoingCommandStatuses)[number];
 export type OutgoingCommandLane = (typeof outgoingCommandLanes)[number];
 export type OutgoingCommandRow = typeof outgoingCommands.$inferSelect;
 export type ScheduledActionRow = typeof scheduledActions.$inferSelect;
@@ -708,6 +857,16 @@ export type NewStateRow = {
   player?: string | null;
   state: string;
 };
+
+export type PlayerRow = typeof players.$inferSelect;
+export type ObservationRow = typeof observations.$inferSelect;
+export type ObservationKind = (typeof observationKinds)[number];
+export type CommandExecutionRow = typeof commandExecutions.$inferSelect;
+export type DrillRunRow = typeof drillRuns.$inferSelect;
+export type DrillKindValue = (typeof drillKinds)[number];
+export type DrillRunStatusValue = (typeof drillRunStatuses)[number];
+export type DrillPhaseValue = (typeof drillPhases)[number];
+export type PlayerSettingsRow = typeof playerSettings.$inferSelect;
 
 export type GoodsTable = typeof goods.$inferSelect;
 

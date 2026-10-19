@@ -4,7 +4,9 @@ Status: requirements captured for reconsideration on 2026-10-04. This document
 records the intended product behavior, independent of the archived implementation.
 It does not claim that every requirement was implemented or adequately verified.
 The companion [architecture retrospective](architecture-retrospective.md) records
-what we tried and why we are taking a fresh look.
+what we tried and why we are taking a fresh look. The
+[architecture drivers](architecture-drivers.md) record the owner's direction for
+the next attempt.
 
 ## Purpose
 
@@ -61,6 +63,8 @@ The gather/mine cycle was accepted as an incomplete initial strategy and can gro
 
 These rules apply to the configured player. Future support for multiple players
 must scope ownership, startup readiness, and blocking exclusivity to each player.
+Those players are expected to play as a team; see
+[architecture drivers](architecture-drivers.md#driver-3-from-one-player-to-a-team).
 
 ## Location and scouting
 

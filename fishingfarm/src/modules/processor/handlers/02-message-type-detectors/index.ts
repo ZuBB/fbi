@@ -1,5 +1,6 @@
 import { detectAchievementsDetector } from './detect-achievements.detector.js';
 import { detectActionRequiresSailingDetector } from './detect-action-requires-sailing.detector.js';
+import { detectActionRequiresShoreDetector } from './detect-action-requires-shore.detector.js';
 import { detectAdhocQuestStatusDetector } from './detect-adhoc-quest-status.detector.js';
 import { detectAfterRestartDetector } from './detect-after-restart.detector.js';
 import { detectAlreadyOnWaterDetector } from './detect-already-on-water.detector.js';
@@ -41,6 +42,7 @@ import { detectMiningProgressDetector } from './detect-mining-progress.detector.
 import { detectMiningReturnedDetector } from './detect-mining-returned.detector.js';
 import { detectMiningStartedDetector } from './detect-mining-started.detector.js';
 import { detectNoHarvestYetDetector } from './detect-no-harvest-yet.detector.js';
+import { detectNoScoutedPositionDetector } from './detect-no-scouted-position.detector.js';
 import { detectNotEnoughMembersForRaidDetector } from './detect-not-enough-members-for-raid.detector.js';
 import { detectOnRestartDetector } from './detect-on-restart.detector.js';
 import { detectPlayerLeveledUpDetector } from './detect-player-leveled-up.detector.js';
@@ -52,8 +54,10 @@ import { detectProfileResponseDetector } from './detect-profile-response.detecto
 import { detectPushedToShoreDetector } from './detect-pushed-to-shore.detector.js';
 import { detectRepositionToScoutedLocationDetector } from './detect-reposition-to-scouted-locatation.detector.js';
 import { detectRequrryingQuestInDetector } from './detect-requrring-quest-in.detector.js';
+import { detectReturnWithEmptyBoatDetector } from './detect-return-with-empty-boat.detector.js';
 import { detectRobberyBustedDetector } from './detect-robbery-busted.detector.js';
 import { detectRobberyNotReadyDetector } from './detect-robbery-not-ready.detector.js';
+import { detectRodNotReadyDetector } from './detect-rod-not-ready.detector.js';
 import { detectSeaMonsterAppearanceDetector } from './detect-sea-monster-appearance.detector.js';
 import { detectSeaMonsterTookHitDetector } from './detect-sea-monster-took-hit.detector.js';
 import { detectSeedPlantedDetector } from './detect-seed-planted.detector.js';
@@ -123,6 +127,10 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectDailyCupResultsDetector,
   detectBoatLeftMarinaDetector,
   detectActionRequiresSailingDetector,
+  detectActionRequiresShoreDetector,
+  detectReturnWithEmptyBoatDetector,
+  detectRodNotReadyDetector,
+  detectNoScoutedPositionDetector,
   detectBoatDetailsDetector,
   detectHintFromStrangerDetector,
   detectStillBusyWithGatheringDetector,

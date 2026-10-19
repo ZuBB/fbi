@@ -36,11 +36,9 @@ export class IncomingMessageHandler {
       });
     }
     const incoming = toIncomingIrcMessage(event, this.options.senderUsername);
-    if (
-      incoming.self ||
-      (event.message.id && this.seenIds.has(event.message.id))
-    )
-      return;
+    // Own messages are enqueued too: the processor records them so reply
+    // matching can detect commands typed by hand on a bot-driven account.
+    if (event.message.id && this.seenIds.has(event.message.id)) return;
     if (event.message.id) this.seenIds.add(event.message.id);
     await this.enqueue(client, event, incoming);
   };

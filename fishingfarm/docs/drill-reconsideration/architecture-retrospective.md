@@ -2,7 +2,8 @@
 
 Status: retrospective for a fresh design review, 2026-10-04. This describes the
 archived experiment, not the architecture the next implementation must adopt.
-See [functional requirements](functional-requirements.md) for intended behavior.
+See [functional requirements](functional-requirements.md) for intended behavior
+and [architecture drivers](architecture-drivers.md) for the owner's direction.
 
 ## Where the work is preserved
 
@@ -245,6 +246,10 @@ These are review questions, not already approved new requirements:
   contain no request ID? Which ambiguous cases should wait or fail?
 - Which abstractions reduce the amount of code someone must read, and which merely
   move that code into more files or inheritance layers?
+
+The [architecture drivers](architecture-drivers.md), recorded after this
+retrospective, add questions about a high-level dispatcher, cross-drill influence,
+and team play.
 
 There are real constraints independent of syntax: a local DB transaction cannot
 atomically commit a remote game command, and a response may arrive after restart,

@@ -1,4 +1,6 @@
+import { BotsMessageType } from '../bots-message-type.js';
 import { CommandDefinition } from './command-definition.js';
+import { accepted, CommandOutcome } from './command-outcome.js';
 
 export enum OthersCommands {
   WEATHER = 'weather',
@@ -10,6 +12,10 @@ export const commands: Record<OthersCommands, CommandDefinition> = {
     id: OthersCommands.WEATHER,
     text: '!погода',
     cooldownSeconds: 0,
+    broadcastReply: true,
+    replies: {
+      [BotsMessageType.WEATHER]: accepted(CommandOutcome.Answered),
+    },
   },
   [OthersCommands.GUIDE]: {
     id: OthersCommands.GUIDE,

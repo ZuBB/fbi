@@ -66,9 +66,11 @@ describe('00 filterOutMessageHandler', () => {
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
-  test('must return to shore', () => {
+  test('keeps must-return-to-shore reply for command outcomes', () => {
     const message = '@gazdazubb, спочатку повернись на берег! 🚣';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
   test('slot required', () => {
@@ -77,9 +79,11 @@ describe('00 filterOutMessageHandler', () => {
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
-  test('rod cooldown with recipient name', () => {
+  test('keeps rod cooldown reply for command outcomes', () => {
     const message = '@papagelu, вудка ще сохне! Зачекай 40с 🎣';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
   test('no seeds with bazaar or activity hint', () => {
@@ -147,14 +151,18 @@ describe('00 filterOutMessageHandler', () => {
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
-  test('currently gathering with return hint', () => {
-    const message = '@gazdazubb, ти зараз збираєш! Зачекай поки повернешся 🌿';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  test('keeps currently-gathering reply for command outcomes', () => {
+    const message = '@gazdazubb, ти зараз збираєш 🌿! Зачекай поки повернешся';
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
-  test('currently gathering with short wait', () => {
-    const message = '@gazdazubb, ти зараз збираєш! Зачекай 🌿';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+  test('keeps no-scouted-position reply for command outcomes', () => {
+    const message = '@gazdazubb, немає знайдених позицій! Спочатку !розвідка';
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
   test('daily quest already completed with tomorrow hint', () => {

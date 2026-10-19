@@ -1,0 +1,42 @@
+import type { BotsMessageType } from '../bots-message-type.js';
+
+export enum CommandOutcome {
+  Departed = 'departed',
+  AlreadyAtSea = 'already-at-sea',
+  InMine = 'in-mine',
+  InMeadow = 'in-meadow',
+  Arrived = 'arrived',
+  NotAtSea = 'not-at-sea',
+  NotAtShore = 'not-at-shore',
+  Caught = 'caught',
+  NothingCaught = 'nothing-caught',
+  PoliceCheck = 'police-check',
+  Muted = 'muted',
+  RodNotReady = 'rod-not-ready',
+  Started = 'started',
+  AlreadyBusy = 'already-busy',
+  ToolNotReady = 'tool-not-ready',
+  Scouted = 'scouted',
+  ScoutNotReady = 'scout-not-ready',
+  Relocated = 'relocated',
+  NoScoutedPosition = 'no-scouted-position',
+  Answered = 'answered',
+  Sent = 'sent',
+}
+
+export type CommandReply = {
+  outcome: CommandOutcome;
+  ok: boolean;
+};
+
+export type CommandReplies = Partial<Record<BotsMessageType, CommandReply>>;
+
+export const accepted = (outcome: CommandOutcome): CommandReply => ({
+  outcome,
+  ok: true,
+});
+
+export const refused = (outcome: CommandOutcome): CommandReply => ({
+  outcome,
+  ok: false,
+});
