@@ -6,6 +6,7 @@ import {
 import type { ObservationRow } from '../../infra/db/schema.js';
 import { MILLISECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
+import { isTwoDayEventState } from '../../shared/protocol/current-buffs.js';
 import {
   SCOUT_CANDIDATE_TTL_MINUTES,
   type LocationBuff,
@@ -32,6 +33,7 @@ import {
   type PlayerWorld,
   type ProfileFact,
   type ScoutCandidate,
+  type TwoDayEvent,
 } from './world.types.js';
 
 const SCOUT_CANDIDATE_TTL_MS =
@@ -92,6 +94,7 @@ export class WorldReader {
       }),
       shared: Object.freeze({
         weather: weather ? toFact(weather, parseMeaning(weather)) : null,
+        twoDayEvent: this.readTwoDayEvent(),
       }),
       observedSince: (fact: FactName, since: Date): boolean =>
         (latestRecorded.get(fact) ?? 0) >= since.getTime(),
@@ -178,6 +181,25 @@ export class WorldReader {
       level,
       prestigeLevel: numberField(meaning, PRESTIGE_LEVEL_KEY) ?? 0,
     });
+  }
+
+  // The event is a channel-wide state, so any player's report counts.
+  private readTwoDayEvent(): Fact<TwoDayEvent | null> | null {
+    const row = this.observations.latest(undefined, [
+      BotsMessageType.TWO_DAY_EVENT,
+    ]);
+    const meaning = parseMeaning(row);
+
+    if (!row) {
+      return null;
+    }
+
+    return toFact(
+      row,
+      isTwoDayEventState(meaning)
+        ? { name: meaning.name, endsAt: new Date(meaning.validTill) }
+        : null,
+    );
   }
 
   private readMeaningFact(

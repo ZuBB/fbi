@@ -4,6 +4,7 @@ import { accepted, CommandOutcome } from './command-outcome.js';
 
 export enum OthersCommands {
   WEATHER = 'weather',
+  TWO_DAY_EVENT = 'two-day-event',
   GUIDE = 'guide',
   // Text typed in the overlay that matches no registered command.
   MANUAL = 'manual',
@@ -17,6 +18,15 @@ export const commands: Record<OthersCommands, CommandDefinition> = {
     broadcastReply: true,
     replies: {
       [BotsMessageType.WEATHER]: accepted(CommandOutcome.Answered),
+    },
+  },
+  [OthersCommands.TWO_DAY_EVENT]: {
+    id: OthersCommands.TWO_DAY_EVENT,
+    text: '!подія',
+    cooldownSeconds: 0,
+    broadcastReply: true,
+    replies: {
+      [BotsMessageType.TWO_DAY_EVENT]: accepted(CommandOutcome.Answered),
     },
   },
   [OthersCommands.GUIDE]: {

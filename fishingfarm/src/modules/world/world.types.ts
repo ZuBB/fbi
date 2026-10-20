@@ -1,5 +1,6 @@
 import type { LocationState } from '../../infra/db/repositories/location-state.js';
 import type { Commands } from '../../shared/protocol/commands/commands.js';
+import type { TwoDayEventName } from '../../shared/protocol/current-buffs.js';
 import type { CurrentLocation } from '../../shared/protocol/current-location.js';
 import type { LocationBuff } from '../../shared/protocol/location-buffs.js';
 
@@ -64,8 +65,15 @@ export enum FactName {
   Inventory = 'inventory',
 }
 
+export type TwoDayEvent = {
+  name: TwoDayEventName;
+  endsAt: Date;
+};
+
 export type SharedWorld = Readonly<{
   weather: Fact<unknown> | null;
+  // The latest event report; its value is null when the end time is unreadable.
+  twoDayEvent: Fact<TwoDayEvent | null> | null;
 }>;
 
 export type PlayerWorld = Readonly<{

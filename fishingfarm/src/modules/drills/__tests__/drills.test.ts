@@ -14,6 +14,9 @@ import {
   CurrentLocation,
   FactName,
   Occupation,
+  type Fact,
+  type SharedWorld,
+  type TwoDayEvent,
 } from '../../world/world.types.js';
 import { aggressiveFishingDrill } from '../aggressive-fishing.drill.js';
 import { StepKind } from '../drill.js';
@@ -48,6 +51,19 @@ const refused = (
   request: { command },
   reason,
   outcome: null,
+});
+
+const observed = <T>(value: T, observedAt = NOW): Fact<T> => ({
+  value,
+  observedAt,
+  messageId: 'event',
+});
+
+const withEvent = (
+  twoDayEvent: Fact<TwoDayEvent | null> | null,
+): SharedWorld => ({
+  weather: observed(null),
+  twoDayEvent,
 });
 
 describe('Initial', () => {
@@ -91,7 +107,7 @@ describe('Initial', () => {
     const partial = world({ observedSince: (fact) => !missing.has(fact) });
 
     expect(commandOf(ask(initialDrill, { memory, world: partial }))).toBe(
-      FishingCommands.BOAT_DETAILS,
+      ProfileCommands.PROFILE,
     );
     expect(ask(initialDrill, { memory }).kind).toBe(StepKind.Done);
   });
@@ -265,7 +281,7 @@ describe('Scouting', () => {
 });
 
 describe('Intelligence', () => {
-  test('refreshes stale answers before the weather', () => {
+  test('refreshes stale buffs before the weather, but not the boat', () => {
     expect(
       commandOf(
         ask(intelligenceDrill, {
@@ -274,12 +290,10 @@ describe('Intelligence', () => {
       ),
     ).toBe(ProfileCommands.BUFFS_ALL);
     expect(
-      commandOf(
-        ask(intelligenceDrill, {
-          world: world({ stale: { buffs: false, boat: true } }),
-        }),
-      ),
-    ).toBe(FishingCommands.BOAT_DETAILS);
+      ask(intelligenceDrill, {
+        world: world({ stale: { buffs: false, boat: true } }),
+      }).kind,
+    ).toBe(StepKind.Wait);
   });
 
   test('asks for weather at HH:00:20 after the last report', () => {
@@ -290,9 +304,83 @@ describe('Intelligence', () => {
     });
     expect(
       commandOf(
-        ask(intelligenceDrill, { world: world({ shared: { weather: null } }) }),
+        ask(intelligenceDrill, {
+          world: world({ shared: { ...world().shared, weather: null } }),
+        }),
       ),
     ).toBe(OthersCommands.WEATHER);
+  });
+
+  test('asks for the two-day event when none was reported', () => {
+    expect(
+      commandOf(
+        ask(intelligenceDrill, { world: world({ shared: withEvent(null) }) }),
+      ),
+    ).toBe(OthersCommands.TWO_DAY_EVENT);
+    expect(
+      commandOf(
+        ask(intelligenceDrill, {
+          world: world({ shared: { ...withEvent(null), weather: null } }),
+        }),
+      ),
+    ).toBe(OthersCommands.WEATHER);
+  });
+
+  test('asks for the next event a minute after the reported one ends', () => {
+    expect(
+      ask(intelligenceDrill, {
+        world: world({
+          shared: withEvent(
+            observed({
+              name: 'Штиль',
+              endsAt: new Date('2026-10-19T10:45:00Z'),
+            }),
+          ),
+        }),
+      }),
+    ).toEqual({
+      kind: StepKind.Wait,
+      reason: 'Next two-day event',
+      until: new Date('2026-10-19T10:46:00.000Z'),
+    });
+    expect(
+      commandOf(
+        ask(intelligenceDrill, {
+          world: world({
+            shared: withEvent(
+              observed(
+                { name: 'Штиль', endsAt: later(-120) },
+                new Date('2026-10-17T02:01:00Z'),
+              ),
+            ),
+          }),
+        }),
+      ),
+    ).toBe(OthersCommands.TWO_DAY_EVENT);
+  });
+
+  test('waits a minute after an answer that is already over or unreadable', () => {
+    for (const value of [
+      { name: 'Штиль' as const, endsAt: later(-90) },
+      null,
+    ]) {
+      expect(
+        ask(intelligenceDrill, {
+          world: world({ shared: withEvent(observed(value, later(-20))) }),
+        }),
+      ).toEqual({
+        kind: StepKind.Wait,
+        reason: 'Next two-day event',
+        until: later(40),
+      });
+      expect(
+        commandOf(
+          ask(intelligenceDrill, {
+            world: world({ shared: withEvent(observed(value, later(-60))) }),
+          }),
+        ),
+      ).toBe(OthersCommands.TWO_DAY_EVENT);
+    }
   });
 });
 

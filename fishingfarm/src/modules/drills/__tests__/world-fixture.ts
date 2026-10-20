@@ -56,7 +56,14 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
   profile: null,
   inventory: null,
   stale: { buffs: false, boat: false },
-  shared: { weather: { value: null, observedAt: NOW, messageId: 'weather' } },
+  shared: {
+    weather: { value: null, observedAt: NOW, messageId: 'weather' },
+    twoDayEvent: {
+      value: { name: 'Штиль', endsAt: new Date('2026-10-20T23:00:00.000Z') },
+      observedAt: NOW,
+      messageId: 'event',
+    },
+  },
   observedSince: (): boolean => true,
   ...overrides,
 });

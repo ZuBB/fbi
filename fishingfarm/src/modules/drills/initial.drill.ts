@@ -1,11 +1,17 @@
 import { CommandOutcome } from '../../shared/protocol/commands/command-outcome.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
-import { OthersCommands } from '../../shared/protocol/commands/others.js';
 import { ProfileCommands } from '../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
-import { CurrentLocation, FactName } from '../world/world.types.js';
-import { command, done, DrillContext, DrillKind, failure, type Drill } from './drill.js';
 import { CommandResult } from '../command-slot/command-result.js';
+import { CurrentLocation, FactName } from '../world/world.types.js';
+import {
+  command,
+  done,
+  DrillContext,
+  DrillKind,
+  failure,
+  type Drill,
+} from './drill.js';
 
 type InitialMemory = { probed: boolean; mustReturn: boolean };
 

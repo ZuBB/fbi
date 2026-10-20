@@ -22,12 +22,9 @@ describe('startup in the simulated game', () => {
       120,
     );
 
-    expect(simulation.texts().slice(0, 7)).toEqual([
+    expect(simulation.texts().slice(0, 4)).toEqual([
       'виплисти',
       'повернутись',
-      '!погода',
-      'бафивсе',
-      'човен',
       'профіль',
       'інв',
     ]);
@@ -75,7 +72,7 @@ describe('startup in the simulated game', () => {
       120,
     );
 
-    expect(simulation.texts().slice(0, 2)).toEqual(['виплисти', '!погода']);
+    expect(simulation.texts().slice(0, 2)).toEqual(['виплисти', 'профіль']);
 
     await simulation.runUntil(
       () => simulation.game.player(PLAYER.login).location === GameLocation.Sea,

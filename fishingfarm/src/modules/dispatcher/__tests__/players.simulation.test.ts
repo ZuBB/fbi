@@ -37,7 +37,7 @@ test('keeps two players in the same channel apart', async () => {
   ]);
   expect(simulation.texts(SECOND.id).slice(0, 2)).toEqual([
     'виплисти',
-    '!погода',
+    'профіль',
   ]);
 
   await simulation.runFor(6 * 60);
