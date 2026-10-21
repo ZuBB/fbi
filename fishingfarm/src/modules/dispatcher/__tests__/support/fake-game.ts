@@ -15,11 +15,15 @@ export type GamePlayer = {
   capacity: number;
   rodReadyAt: number;
   scoutReadyAt: number;
-  toolReadyAt: number;
+  // Each tool rests after the player returns, however long the trip.
+  shovelReadyAt: number;
+  sickleReadyAt: number;
   activityEndsAt: number | null;
   scouted: boolean;
   // Lost replies: the game hears the command but its answer never arrives.
   silent: boolean;
+  // Inventory counts by the item's game name.
+  goods: Map<string, number>;
 };
 
 export type GameEvent = { at: number; text: string };
@@ -27,6 +31,31 @@ export type GameEvent = { at: number; text: string };
 const REPLY_DELAY_MS = 300;
 const COOLDOWN_MS = 300_000;
 const ACTIVITY_MS = 300_000;
+const SELL_PREFIX = 'продати ';
+const SELL_ALL = 'все';
+const PRICE = 65;
+// What the market trades, with the icons the inventory shows.
+const MARKET_GOODS = new Map([
+  ['Морква', '🥕'],
+  ['Морська сіль', '🧂'],
+  ['Гриб', '🍄'],
+  ['Ягоди', '🫐'],
+  ['Лотос', '🪷'],
+  ['Коралова ягода', '🪸'],
+  ["Черв'як", '🪱'],
+]);
+// Each return brings manor resources, which the inventory never lists, and goods.
+const MINE_LOOT: [string, number][] = [
+  ['Коралова ягода', 2],
+  ["Черв'як", 2],
+];
+const MEADOW_LOOT: [string, number][] = [
+  ['Гриб', 3],
+  ['Ягоди', 1],
+];
+
+const label = (name: string, quantity: number): string =>
+  `${MARKET_GOODS.get(name) ?? ''}${name} x${quantity}`;
 
 const waitText = (ms: number): string => {
   const seconds = Math.ceil(ms / 1_000);
@@ -46,10 +75,15 @@ export class FakeGame {
       capacity: 110,
       rodReadyAt: 0,
       scoutReadyAt: 0,
-      toolReadyAt: 0,
+      shovelReadyAt: 0,
+      sickleReadyAt: 0,
       activityEndsAt: null,
       scouted: false,
       silent: false,
+      goods: new Map([
+        ['Морква', 9],
+        ['Морська сіль', 18],
+      ]),
       ...state,
     };
 
@@ -91,12 +125,25 @@ export class FakeGame {
   takeDue(now: number): GameEvent[] {
     for (const player of this.players.values()) {
       if (player.activityEndsAt !== null && player.activityEndsAt <= now) {
+        const mine = player.location === GameLocation.Mine;
+        const loot = mine ? MINE_LOOT : MEADOW_LOOT;
+        const found = loot.map(([name, quantity]) => label(name, quantity));
+
+        for (const [name, quantity] of loot) {
+          player.goods.set(name, (player.goods.get(name) ?? 0) + quantity);
+        }
+
+        if (mine) {
+          player.shovelReadyAt = player.activityEndsAt + COOLDOWN_MS;
+        } else {
+          player.sickleReadyAt = player.activityEndsAt + COOLDOWN_MS;
+        }
+
         this.pending.push({
           at: player.activityEndsAt,
-          text:
-            player.location === GameLocation.Mine
-              ? `⛏️ @${player.login} повернувся з шахти! +1850💰 | 🪨камінь x9 🪏`
-              : `🌿 @${player.login} повернувся з галявини! +885💰 | 🪵дерево x17 🌲`,
+          text: mine
+            ? `⛏️ @${player.login} повернувся з шахти! +1850💰 | 🪨камінь x9 | ${found.join(' | ')} 🪏`
+            : `🌿 @${player.login} повернувся з галявини! +885💰 | 🪵дерево x17 | ${found.join(' | ')} 🌲`,
         });
         player.location = GameLocation.Shore;
         player.activityEndsAt = null;
@@ -115,6 +162,10 @@ export class FakeGame {
   private reply(player: GamePlayer, text: string, at: number): string[] {
     const name = `@${player.login}`;
     const busy = this.busyReply(player);
+
+    if (text.startsWith(SELL_PREFIX)) {
+      return [this.sell(player, text.slice(SELL_PREFIX.length))];
+    }
 
     switch (text) {
       case 'виплисти':
@@ -195,11 +246,47 @@ export class FakeGame {
         return [
           `${name}: ★★Lv.7 Ветеран (8245/10000xp) | 👑Герцог | 🎣 Вудка Посейдона`,
         ];
-      case 'інв':
-        return [`🎒 ${name} (253/270): 🥕Морква x9 | 🧂Морська сіль x18`];
+      case 'інв': {
+        const items = [...player.goods]
+          .filter(([, quantity]) => quantity > 0)
+          .map(([item, quantity]) => label(item, quantity));
+        const used = [...player.goods.values()].reduce((sum, n) => sum + n, 0);
+
+        return [`🎒 ${name} (${used}/270): ${items.join(' | ')}`];
+      }
       default:
         return [];
     }
+  }
+
+  // '<item words> <quantity>': the quantity is a number, 'все', or absent.
+  private sell(player: GamePlayer, request: string): string {
+    const words = request.trim().split(/\s+/u);
+    const last = words.at(-1) ?? '';
+    const counted = last === SELL_ALL || /^\d+$/u.test(last);
+    const asked = (counted ? words.slice(0, -1) : words).join(' ');
+    const item = [...MARKET_GOODS.keys()].find(
+      (candidate) => candidate.toLowerCase() === asked,
+    );
+
+    if (!item) {
+      return `@${player.login}, невідомий товар!`;
+    }
+
+    const owned = player.goods.get(item) ?? 0;
+    const quantity = last === SELL_ALL ? owned : Number(counted ? last : 1);
+
+    if (owned === 0) {
+      return `@${player.login}, у вас немає цього товару!`;
+    }
+
+    if (quantity > owned) {
+      return `@${player.login}, у вас тільки ${owned} шт!`;
+    }
+
+    player.goods.set(item, owned - quantity);
+
+    return `💰 @${player.login} продав на базар ${label(item, quantity)} за ${quantity * PRICE}💰 (${PRICE}💰/шт)`;
   }
 
   private busyReply(player: GamePlayer): string | null {
@@ -226,10 +313,12 @@ export class FakeGame {
     if (player.location === GameLocation.Sea) {
       return `${name}, спочатку повернись на берег! 🚣`;
     }
-    if (player.toolReadyAt > at) {
+    const readyAt = mining ? player.shovelReadyAt : player.sickleReadyAt;
+
+    if (readyAt > at) {
       return mining
-        ? `${name}, лопата відпочиває! Зачекай ${waitText(player.toolReadyAt - at)} ⏳🪏`
-        : `${name}, серп відпочиває! Зачекай ${waitText(player.toolReadyAt - at)} ⏳🌿`;
+        ? `${name}, лопата відпочиває! Зачекай ${waitText(readyAt - at)} ⏳🪏`
+        : `${name}, серп відпочиває! Зачекай ${waitText(readyAt - at)} ⏳🌿`;
     }
 
     player.location = mining ? GameLocation.Mine : GameLocation.Meadow;

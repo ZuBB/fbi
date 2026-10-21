@@ -63,8 +63,13 @@ export type Drill<Memory> = {
   // Level-triggered: asked again after every change, so it must not assume
   // that its last command succeeded.
   loop: (context: DrillContext<Memory>) => Step;
-  // Only results of commands this run issued.
-  onResult?: (memory: Memory, result: CommandResult) => Memory | Failure;
+  // Only results of commands this run issued. The world already includes the
+  // reply, so a drill can keep what an answer reported.
+  onResult?: (
+    memory: Memory,
+    result: CommandResult,
+    world: PlayerWorld,
+  ) => Memory | Failure;
 };
 
 export const command = (

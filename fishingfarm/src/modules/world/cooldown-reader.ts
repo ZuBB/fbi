@@ -7,7 +7,10 @@ import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
 import type { Commands } from '../../shared/protocol/commands/commands.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
-import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
+import {
+  commands as resourcesCommands,
+  ResourcesCommands,
+} from '../../shared/protocol/commands/resources.js';
 import {
   commands as socialCommands,
   SocialCommands,
@@ -23,6 +26,12 @@ const NEXT_ALLOWED_AT_KEY = 'nextAllowedAt';
 const READY = new Date(0);
 const SCOUT_COOLDOWN_MS =
   socialCommands[SocialCommands.SCOUT].cooldownSeconds *
+  MILLISECONDS_PER_SECOND;
+const GATHER_COOLDOWN_MS =
+  resourcesCommands[ResourcesCommands.Gather].cooldownSeconds *
+  MILLISECONDS_PER_SECOND;
+const DIG_COOLDOWN_MS =
+  resourcesCommands[ResourcesCommands.Dig].cooldownSeconds *
   MILLISECONDS_PER_SECOND;
 
 const waitedUntil = (row: ObservationRow): Date => {
@@ -87,14 +96,25 @@ const readScout = (
     : waitedUntil(row);
 };
 
+// The tool's own "wait N" answer is exact; otherwise it rests from the return.
 const readTool = (
   observations: ObservationsRepository,
   playerId: string,
-  notReadyType: BotsMessageType,
+  tool: {
+    returned: BotsMessageType;
+    notReady: BotsMessageType;
+    cooldownMs: number;
+  },
 ): Date => {
-  const row = observations.latest(playerId, [notReadyType]);
+  const row = observations.latest(playerId, [tool.returned, tool.notReady]);
 
-  return row ? waitedUntil(row) : READY;
+  if (!row) {
+    return READY;
+  }
+
+  return row.type === tool.notReady
+    ? waitedUntil(row)
+    : new Date(Date.parse(row.occurred_at) + tool.cooldownMs);
 };
 
 export const readCooldowns = (options: {
@@ -108,12 +128,16 @@ export const readCooldowns = (options: {
   const values = {
     fishing: readFishing(observations, buffs, playerId, position, now),
     scout: readScout(observations, playerId),
-    gather: readTool(
-      observations,
-      playerId,
-      BotsMessageType.GATHERING_NOT_READY,
-    ),
-    dig: readTool(observations, playerId, BotsMessageType.MINING_NOT_READY),
+    gather: readTool(observations, playerId, {
+      returned: BotsMessageType.GATHERING_RETURNED,
+      notReady: BotsMessageType.GATHERING_NOT_READY,
+      cooldownMs: GATHER_COOLDOWN_MS,
+    }),
+    dig: readTool(observations, playerId, {
+      returned: BotsMessageType.MINING_RETURNED,
+      notReady: BotsMessageType.MINING_NOT_READY,
+      cooldownMs: DIG_COOLDOWN_MS,
+    }),
   };
   const byCommand = new Map<Commands, Date>([
     [FishingCommands.FISHING, values.fishing],

@@ -17,8 +17,12 @@ import {
   type GoodsCatalogEntry,
   type UnknownGoodsCatalogCandidate,
 } from './08-meaning-extractors/goods-catalog-resolver.js';
+import { extractHaulMeaning } from './08-meaning-extractors/haul-meaning.extractor.js';
 import { extractIntelligenceNotReadyMeaning } from './08-meaning-extractors/intelligence-not-ready-meaning.extractor.js';
-import { extractInventoryMeaning } from './08-meaning-extractors/inventory-meaning.extractor.js';
+import {
+  extractInventoryMeaning,
+  type ExtractInventoryMeaningOptions,
+} from './08-meaning-extractors/inventory-meaning.extractor.js';
 import { extractLocationBuffMeaning } from './08-meaning-extractors/location-buff-meaning.extractor.js';
 import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
 import { extractProfileMeaning } from './08-meaning-extractors/profile-meaning.extractor.js';
@@ -29,13 +33,25 @@ import type {
   MessageHandlerResult,
 } from './_handler.interface.js';
 
-const HANDLER_NAME = 'extract-message-meaning';
-const DEFAULT_GOODS_CATALOG_CACHE_TTL_MS = 30_000;
-
 type CreateExtractMessageMeaningHandlerOptions = {
   goodsRepository: GoodsRepository;
   goodsCatalogCacheTtlMs?: number;
   logger?: Logger;
+};
+
+type CatalogExtractor = (
+  message: string,
+  options: ExtractInventoryMeaningOptions,
+) => StateMeaning | null;
+
+const HANDLER_NAME = 'extract-message-meaning';
+const DEFAULT_GOODS_CATALOG_CACHE_TTL_MS = 30_000;
+// Messages that name goods, resolved against the goods catalog.
+const CATALOG_EXTRACTORS: Partial<Record<BotsMessageType, CatalogExtractor>> = {
+  [BotsMessageType.INVENTORY]: extractInventoryMeaning,
+  [BotsMessageType.GOODS_AVAILABILITY]: extractMarketMeaning,
+  [BotsMessageType.MINING_RETURNED]: extractHaulMeaning,
+  [BotsMessageType.GATHERING_RETURNED]: extractHaulMeaning,
 };
 
 const appendMeaning = (
@@ -143,13 +159,6 @@ const extractSimpleMeaning = (
   }
 };
 
-const isCatalogBackedType = (messageType: BotsMessageType): boolean => {
-  return (
-    messageType === BotsMessageType.INVENTORY ||
-    messageType === BotsMessageType.GOODS_AVAILABILITY
-  );
-};
-
 export function createExtractMessageMeaningHandler({
   goodsRepository,
   goodsCatalogCacheTtlMs = DEFAULT_GOODS_CATALOG_CACHE_TTL_MS,
@@ -175,12 +184,10 @@ export function createExtractMessageMeaningHandler({
         return appendMeaning(data, extractFishingSadnessMeaning(message));
       }
 
-      if (isCatalogBackedType(messageType)) {
+      const extractor = CATALOG_EXTRACTORS[messageType];
+
+      if (extractor) {
         const candidates: UnknownGoodsCatalogCandidate[] = [];
-        const extractor =
-          messageType === BotsMessageType.INVENTORY
-            ? extractInventoryMeaning
-            : extractMarketMeaning;
         const meaning = extractor(message, {
           goodsCatalog: await getGoodsCatalog(),
           onUnknownGoods: (candidate): number => candidates.push(candidate),

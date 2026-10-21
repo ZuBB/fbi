@@ -23,7 +23,7 @@ export type InventoryState = {
   malformedSegments: string[];
 };
 
-type ExtractInventoryMeaningOptions = {
+export type ExtractInventoryMeaningOptions = {
   goodsCatalog?: GoodsCatalogEntry[];
   onUnknownGoods?: (candidate: UnknownGoodsCatalogCandidate) => void;
 };
@@ -32,7 +32,7 @@ const LEGACY_INVENTORY_ITEM_REGEX = /^(?<name>.+)\sx(?<quantity>\d+)$/u;
 const COMPACT_INVENTORY_ITEM_REGEX = /^(?<name>.+?)(?<quantity>\d+)$/u;
 const INVENTORY_CAPACITY_TOTAL = 180;
 
-const parseInventoryItem = (
+export const parseInventoryItem = (
   segment: string,
   itemRegex: RegExp,
   options: ExtractInventoryMeaningOptions,

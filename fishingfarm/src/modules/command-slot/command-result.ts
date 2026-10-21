@@ -7,6 +7,8 @@ export type CommandRequest = {
   candidateId?: string;
   // Exact chat text for a manual command; registered commands use their own.
   text?: string;
+  // Words after a registered command's text, such as a sale's item and quantity.
+  args?: string[];
 };
 
 export enum ResultReason {

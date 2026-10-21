@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { CommandOutcome } from '../../../shared/protocol/commands/command-outcome.js';
+import type { Commands } from '../../../shared/protocol/commands/commands.js';
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { OthersCommands } from '../../../shared/protocol/commands/others.js';
 import { ProfileCommands } from '../../../shared/protocol/commands/profile.js';
@@ -15,17 +16,23 @@ import {
   FactName,
   Occupation,
   type Fact,
+  type InventoryItem,
+  type PlayerWorld,
   type SharedWorld,
   type TwoDayEvent,
 } from '../../world/world.types.js';
 import { aggressiveFishingDrill } from '../aggressive-fishing.drill.js';
-import { StepKind } from '../drill.js';
+import { StepKind, type Failure } from '../drill.js';
 import {
   bankingDrill,
   expeditioningDrill,
   gardeningDrill,
 } from '../empty.drills.js';
-import { guildXpMiningDrill } from '../guild-xp-mining.drill.js';
+import {
+  guildXpMiningDrill,
+  Stage,
+  type GuildXpMiningMemory,
+} from '../guild-xp-mining.drill.js';
 import { initialDrill } from '../initial.drill.js';
 import { intelligenceDrill } from '../intelligence.drill.js';
 import { DRILLS, findDrill } from '../registry.js';
@@ -81,6 +88,7 @@ describe('Initial', () => {
       initialDrill.onResult!(
         initialDrill.initialMemory,
         ok(FishingCommands.SAIL, outcome),
+        world(),
       ),
     ).toEqual({ probed: true, mustReturn });
   });
@@ -117,6 +125,7 @@ describe('Initial', () => {
       initialDrill.onResult!(
         initialDrill.initialMemory,
         refused(FishingCommands.SAIL),
+        world(),
       ),
     ).toEqual({
       failed: true,
@@ -176,55 +185,438 @@ describe('Aggressive fishing', () => {
   });
 });
 
-describe('Guild XP mining', () => {
-  test('runs ashore and walks its legs in order', () => {
-    expect(commandOf(ask(guildXpMiningDrill))).toBe(FishingCommands.RETURN);
+const shore = world({ location: at(CurrentLocation.Shore) });
 
-    const shore = world({ location: at(CurrentLocation.Shore) });
-    const legs = [0, 1, 2, 3].map((leg) =>
-      commandOf(ask(guildXpMiningDrill, { world: shore, memory: { leg } })),
-    );
+const memory = (
+  overrides: Partial<GuildXpMiningMemory> = {},
+): GuildXpMiningMemory => ({
+  ...guildXpMiningDrill.initialMemory,
+  stage: Stage.Fish,
+  ...overrides,
+});
 
-    expect(legs).toEqual([
-      ResourcesCommands.Gather,
-      FishingCommands.FISHING,
-      ResourcesCommands.Dig,
-      FishingCommands.FISHING,
-    ]);
+const items = (...entries: [string, string, number][]): InventoryItem[] =>
+  entries.map(([id, name, quantity]) => ({ id, name, quantity }));
+
+const away = (overrides: Partial<PlayerWorld> = {}): PlayerWorld =>
+  world({
+    location: at(CurrentLocation.Mine),
+    occupation: { kind: Occupation.Mining, endsAt: later(300), overdue: false },
+    ...overrides,
   });
 
-  test('advances only when its own leg starts', () => {
-    const onResult = guildXpMiningDrill.onResult!;
+const onResult = (
+  from: GuildXpMiningMemory,
+  result: CommandResult,
+  input: PlayerWorld = shore,
+): GuildXpMiningMemory | Failure =>
+  guildXpMiningDrill.onResult!(from, result, input);
+
+const refusedWith = (
+  command: Commands,
+  outcome: CommandOutcome | null,
+  reason = ResultReason.Refused,
+): CommandResult => ({
+  ok: false,
+  executionId: 'execution',
+  command,
+  request: { command },
+  reason,
+  outcome,
+});
+
+const started = (command: Commands, when: Date): CommandResult => ({
+  ...ok(command, CommandOutcome.Started),
+  observedAt: when.toISOString(),
+});
+
+describe('Guild XP mining', () => {
+  test('returns ashore first, then fishes without noting the inventory', () => {
+    const initial = guildXpMiningDrill.initialMemory;
+
+    expect(commandOf(ask(guildXpMiningDrill))).toBe(FishingCommands.RETURN);
+    expect(commandOf(ask(guildXpMiningDrill, { world: shore }))).toBe(
+      FishingCommands.FISHING,
+    );
+    expect(
+      onResult(initial, ok(FishingCommands.RETURN, CommandOutcome.Arrived)),
+    ).toEqual(initial);
+    expect(
+      onResult(initial, ok(FishingCommands.FISHING, CommandOutcome.Caught)),
+    ).toEqual({ ...initial, stage: Stage.Activity, haul: [] });
+  });
+
+  test('fishes once the player is back and the rod is ready', () => {
+    expect(
+      commandOf(ask(guildXpMiningDrill, { memory: memory(), world: shore })),
+    ).toBe(FishingCommands.FISHING);
+    expect(
+      ask(guildXpMiningDrill, {
+        memory: memory(),
+        world: world({
+          location: at(CurrentLocation.Shore),
+          cooldowns: cooldowns({ fishing: later(40) }),
+        }),
+      }),
+    ).toMatchObject({ kind: StepKind.Wait, until: later(40) });
+    expect(
+      ask(guildXpMiningDrill, { memory: memory(), world: away() }),
+    ).toMatchObject({ kind: StepKind.Wait, until: later(300) });
+  });
+
+  test.each([
+    [
+      'a catch',
+      ok(FishingCommands.FISHING, CommandOutcome.Caught),
+      Stage.Activity,
+    ],
+    [
+      'a cursed catch',
+      refusedWith(FishingCommands.FISHING, CommandOutcome.Muted),
+      Stage.Activity,
+    ],
+    [
+      'a resting rod',
+      refusedWith(FishingCommands.FISHING, CommandOutcome.RodNotReady),
+      Stage.Fish,
+    ],
+    [
+      'a player still away',
+      refusedWith(FishingCommands.FISHING, CommandOutcome.InMine),
+      Stage.Fish,
+    ],
+    [
+      'no answer',
+      refusedWith(FishingCommands.FISHING, null, ResultReason.Timeout),
+      Stage.Fish,
+    ],
+  ])('after %s the round moves to stage %s', (_name, result, stage) => {
+    expect(onResult(memory(), result)).toMatchObject({ stage });
+  });
+
+  test('keeps the haul only of a trip this run started', () => {
+    const tripStartedAt = later(-300).toISOString();
+    const catchResult = ok(FishingCommands.FISHING, CommandOutcome.Caught);
+    const loot = items(['coral_berry', 'Коралова ягода', 2]);
+    const back = (observedAt: Date): PlayerWorld =>
+      world({
+        location: at(CurrentLocation.Shore),
+        haul: { value: loot, observedAt, messageId: 'returned' },
+      });
 
     expect(
+      onResult(memory({ tripStartedAt }), catchResult, back(later(-1))),
+    ).toMatchObject({ stage: Stage.Activity, haul: loot });
+    // A return from before the trip started belongs to an older trip.
+    expect(
+      onResult(memory({ tripStartedAt }), catchResult, back(later(-400))),
+    ).toMatchObject({ haul: [] });
+    // Before this run started any trip, no return is its haul.
+    expect(onResult(memory(), catchResult, back(later(-1)))).toMatchObject({
+      haul: [],
+    });
+  });
+
+  test('digs first, then gathers and digs in turn', () => {
+    const first = memory({ stage: Stage.Activity });
+
+    expect(
+      commandOf(ask(guildXpMiningDrill, { memory: first, world: shore })),
+    ).toBe(ResourcesCommands.Dig);
+
+    // Without a haul to sell the round goes straight back to fishing.
+    const second = onResult(
+      first,
+      started(ResourcesCommands.Dig, later(1)),
+    ) as GuildXpMiningMemory;
+    expect(second).toMatchObject({
+      stage: Stage.Fish,
+      activity: ResourcesCommands.Gather,
+      rounds: 1,
+      tripStartedAt: later(1).toISOString(),
+    });
+
+    const gathering = {
+      ...second,
+      stage: Stage.Activity,
+      haul: items(['flint', 'Кремінь', 1]),
+    };
+    expect(
+      commandOf(ask(guildXpMiningDrill, { memory: gathering, world: shore })),
+    ).toBe(ResourcesCommands.Gather);
+    expect(
+      onResult(gathering, started(ResourcesCommands.Gather, later(2))),
+    ).toMatchObject({
+      stage: Stage.Inventory,
+      activity: ResourcesCommands.Dig,
+      rounds: 2,
+    });
+    expect(
       onResult(
-        { leg: 0 },
-        ok(ResourcesCommands.Gather, CommandOutcome.Started),
+        gathering,
+        refusedWith(ResourcesCommands.Gather, CommandOutcome.ToolNotReady),
       ),
-    ).toEqual({ leg: 1 });
-    expect(
-      onResult({ leg: 0 }, ok(FishingCommands.RETURN, CommandOutcome.Arrived)),
-    ).toEqual({ leg: 0 });
-    expect(
-      onResult({ leg: 3 }, ok(FishingCommands.FISHING, CommandOutcome.Caught)),
-    ).toEqual({ leg: 0 });
-    expect(
-      onResult(
-        { leg: 1 },
-        refused(FishingCommands.FISHING, ResultReason.Refused),
-      ),
-    ).toEqual({ leg: 1 });
+    ).toEqual(gathering);
   });
 
   test('waits for a resting tool', () => {
     const step = ask(guildXpMiningDrill, {
+      memory: memory({ stage: Stage.Activity }),
       world: world({
         location: at(CurrentLocation.Shore),
-        cooldowns: cooldowns({ gather: later(44) }),
+        cooldowns: cooldowns({ dig: later(44) }),
       }),
     });
 
     expect(step).toMatchObject({ kind: StepKind.Wait, until: later(44) });
+  });
+
+  test('sells only what the trip brought, never more than the inventory holds', () => {
+    const checking = memory({
+      stage: Stage.Inventory,
+      haul: items(
+        ['coral_berry', 'Коралова ягода', 2],
+        ['flint', 'Кремінь', 2],
+        ['stone', 'камінь', 4],
+        ['lotus', 'Лотос', 3],
+      ),
+    });
+    // Own berries and garlic, a seed from scouting, a flint sold by hand,
+    // and stone that never reaches the inventory.
+    const report = away({
+      inventory: observed(
+        items(
+          ['garlic', 'Часник', 16],
+          ['coral_berry', 'Коралова ягода', 5],
+          ['flint', 'Кремінь', 1],
+          ['lotus', 'Лотос', 3],
+          ['pumpkin_seed', 'Насіння гарбуза', 1],
+        ),
+      ),
+    });
+
+    expect(
+      commandOf(ask(guildXpMiningDrill, { memory: checking, world: report })),
+    ).toBe(ResourcesCommands.Inventory);
+
+    const selling = onResult(
+      checking,
+      ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
+      report,
+    ) as GuildXpMiningMemory;
+    expect(selling).toMatchObject({ stage: Stage.Sell, haul: [] });
+    // The one flint left is the one the inventory keeps.
+    expect(selling.sales).toEqual([
+      { id: 'coral_berry', name: 'Коралова ягода', quantity: 2 },
+      { id: 'lotus', name: 'Лотос', quantity: 3 },
+    ]);
+    expect(
+      ask(guildXpMiningDrill, { memory: selling, world: report }),
+    ).toMatchObject({
+      kind: StepKind.Command,
+      request: {
+        command: ResourcesCommands.Sell,
+        args: ['коралова ягода', '2'],
+      },
+    });
+  });
+
+  test.each([
+    ['above the one kept', 2, 3, 2],
+    ['down to the one kept', 2, 2, 1],
+    ['only the one kept', 1, 1, 0],
+  ])('keeps one flint: %s', (_name, brought, held, expected) => {
+    const selling = onResult(
+      memory({
+        stage: Stage.Inventory,
+        haul: items(['flint', 'Кремінь', brought]),
+      }),
+      ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
+      away({ inventory: observed(items(['flint', 'Кремінь', held])) }),
+    ) as GuildXpMiningMemory;
+
+    expect(selling.sales).toEqual(
+      expected > 0
+        ? [{ id: 'flint', name: 'Кремінь', quantity: expected }]
+        : [],
+    );
+  });
+
+  test.each([
+    ['above the limit', 3, 5, 2],
+    ['at the limit', 2, 3, 0],
+    ['own worms already above it', 2, 25, 2],
+  ])(
+    'keeps up to three worms as bait: %s',
+    (_name, brought, held, expected) => {
+      const selling = onResult(
+        memory({
+          stage: Stage.Inventory,
+          haul: items(['worm', "Черв'як", brought]),
+        }),
+        ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
+        away({ inventory: observed(items(['worm', "Черв'як", held])) }),
+      ) as GuildXpMiningMemory;
+
+      expect(selling.sales).toEqual(
+        expected > 0
+          ? [{ id: 'worm', name: "Черв'як", quantity: expected }]
+          : [],
+      );
+    },
+  );
+
+  test('sells each item in turn, then goes fishing', () => {
+    const selling = memory({
+      stage: Stage.Sell,
+      sales: [
+        { id: 'lotus', name: 'Лотос', quantity: 2 },
+        { id: 'flint', name: 'Кремінь', quantity: 1 },
+      ],
+    });
+    const last = onResult(
+      selling,
+      ok(ResourcesCommands.Sell, CommandOutcome.Sold),
+    ) as GuildXpMiningMemory;
+
+    expect(
+      ask(guildXpMiningDrill, { memory: last, world: away() }),
+    ).toMatchObject({ request: { args: ['кремінь', '1'] } });
+
+    const done = onResult(
+      last,
+      ok(ResourcesCommands.Sell, CommandOutcome.Sold),
+    ) as GuildXpMiningMemory;
+    expect(
+      commandOf(ask(guildXpMiningDrill, { memory: done, world: shore })),
+    ).toBe(FishingCommands.FISHING);
+  });
+
+  test('keeps what the market refuses and carries an unanswered sale over', () => {
+    const worm = { id: 'worm', name: "Черв'як", quantity: 2 };
+    const selling = memory({
+      stage: Stage.Sell,
+      sales: [worm, { id: 'lotus', name: 'Лотос', quantity: 2 }],
+    });
+
+    expect(
+      onResult(
+        selling,
+        refusedWith(ResourcesCommands.Sell, CommandOutcome.UnknownGoods),
+      ),
+    ).toMatchObject({
+      sales: [{ id: 'lotus' }],
+      leftover: [],
+      unsellable: ['worm'],
+    });
+    expect(
+      onResult(
+        selling,
+        refusedWith(ResourcesCommands.Sell, CommandOutcome.NotEnough),
+      ),
+    ).toMatchObject({ sales: [{ id: 'lotus' }], leftover: [], unsellable: [] });
+
+    // A message the game never saw is sold again next round; the round goes on.
+    for (const reason of [
+      ResultReason.Uncertain,
+      ResultReason.Timeout,
+      ResultReason.NotSent,
+    ]) {
+      expect(
+        onResult(selling, refusedWith(ResourcesCommands.Sell, null, reason)),
+      ).toMatchObject({ sales: [{ id: 'lotus' }], leftover: [worm] });
+    }
+
+    // A reply that a hand-typed command could also explain most likely sold it.
+    expect(
+      onResult(
+        selling,
+        refusedWith(
+          ResourcesCommands.Sell,
+          CommandOutcome.Sold,
+          ResultReason.Ambiguous,
+        ),
+      ),
+    ).toMatchObject({ sales: [{ id: 'lotus' }], leftover: [] });
+
+    const keeping = memory({
+      stage: Stage.Inventory,
+      haul: items(['worm', "Черв'як", 3]),
+      unsellable: ['worm'],
+    });
+    expect(
+      onResult(
+        keeping,
+        ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
+        away({ inventory: observed(items(['worm', "Черв'як", 20])) }),
+      ),
+    ).toMatchObject({ sales: [] });
+  });
+
+  test('sells what an earlier round carried over together with the next haul', () => {
+    const leftover = [
+      { id: 'coral_berry', name: 'Коралова ягода', quantity: 2 },
+      { id: 'flint', name: 'Кремінь', quantity: 1 },
+    ];
+
+    // Even a trip that brought nothing checks the inventory for the leftover.
+    expect(
+      onResult(
+        memory({ stage: Stage.Activity, leftover }),
+        started(ResourcesCommands.Dig, later(1)),
+      ),
+    ).toMatchObject({ stage: Stage.Inventory });
+
+    const selling = onResult(
+      memory({
+        stage: Stage.Inventory,
+        haul: items(['coral_berry', 'Коралова ягода', 1]),
+        leftover,
+      }),
+      ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
+      // The flint is gone by hand, so only the berries are sold.
+      away({
+        inventory: observed(items(['coral_berry', 'Коралова ягода', 5])),
+      }),
+    ) as GuildXpMiningMemory;
+
+    expect(selling).toMatchObject({ leftover: [], haul: [] });
+    expect(selling.sales).toEqual([
+      { id: 'coral_berry', name: 'Коралова ягода', quantity: 3 },
+    ]);
+  });
+
+  test.each([Stage.Fish, Stage.Activity, Stage.Inventory, Stage.Sell])(
+    'stops with an alarm when it finds the player at sea in stage %s',
+    (stage) => {
+      const step = ask(guildXpMiningDrill, {
+        memory: memory({
+          stage,
+          sales: [{ id: 'lotus', name: 'Лотос', quantity: 1 }],
+        }),
+      });
+
+      expect(step).toMatchObject({ kind: StepKind.Fail });
+      expect(step.kind === StepKind.Fail && step.reason).toContain('AT SEA');
+    },
+  );
+
+  test('a run saved by an older version carries on with defaults', () => {
+    const baseline = { stage: 'baseline', baseline: { lotus: 8 } } as never;
+    expect(
+      commandOf(ask(guildXpMiningDrill, { memory: baseline, world: shore })),
+    ).toBe(FishingCommands.FISHING);
+
+    const digging = {
+      stage: Stage.Activity,
+      activity: ResourcesCommands.Dig,
+      rounds: 3,
+      sales: [],
+      unsellable: [],
+    } as never;
+    expect(
+      onResult(digging, started(ResourcesCommands.Dig, later(1))),
+    ).toMatchObject({ stage: Stage.Fish, rounds: 4, haul: [] });
   });
 });
 

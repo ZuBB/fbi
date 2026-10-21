@@ -22,6 +22,8 @@ test('keeps two players in the same channel apart', async () => {
       },
     },
   ]);
+  simulation.service.control.start('fish-1', 'aggressive-fishing', FIRST.id);
+  simulation.service.control.start('fish-2', 'aggressive-fishing', SECOND.id);
 
   await simulation.runUntil(
     () =>

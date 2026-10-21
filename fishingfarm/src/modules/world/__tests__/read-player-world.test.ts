@@ -97,6 +97,23 @@ describe('readPlayerWorld', () => {
     expect(back.occupation).toBeNull();
   });
 
+  test('reads what the latest trip brought back, named by the catalog', async () => {
+    const returned = await processRaw({
+      text: "⛏️ @gazdazubb повернувся з шахти! +347💰 | 🪨камінь x4 | 🪱Черв'як x2 | 🐚Тропічна сіль x1 🪏",
+      at: at(0),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(1)).haul).toEqual({
+      value: [
+        { id: 'stone', name: 'камінь', quantity: 4 },
+        { id: 'worm', name: "Черв'як", quantity: 2 },
+        { id: 'tropical_salt', name: 'Тропічна сіль', quantity: 1 },
+      ],
+      observedAt: at(0),
+      messageId: returned,
+    });
+  });
+
   test('uses remaining time from an already-busy reply', async () => {
     await processRaw({
       text: '@gazdazubb, ти вже на галявині! ~47 хв залишилось 🌿',
@@ -143,6 +160,30 @@ describe('readPlayerWorld', () => {
     expect(cooldowns.scout).toEqual(at(5 + 284));
     expect(cooldowns.gather).toEqual(at(54));
     expect(cooldowns.dig).toEqual(new Date(0));
+  });
+
+  test('rests a tool five minutes from the return, however long the trip', async () => {
+    await processRaw({
+      text: '🌿 @gazdazubb пішов на галявину на 30 хв 🌲',
+      at: at(0),
+    });
+    await processRaw({
+      text: '🌿 @gazdazubb повернувся з галявини! +885💰 | 🪵дерево x17 🌲',
+      at: at(1_800),
+    });
+
+    const rested = readPlayerWorld(db, PLAYER.id, at(1_801)).cooldowns;
+    expect(rested.gather).toEqual(at(2_100));
+    expect(rested.dig).toEqual(new Date(0));
+
+    // A later "wait N" answer is exact and wins over the estimate.
+    await processRaw({
+      text: '@gazdazubb, серп відпочиває! Зачекай 4хв 0с ⏳🌿',
+      at: at(1_860),
+    });
+    expect(readPlayerWorld(db, PLAYER.id, at(1_861)).cooldowns.gather).toEqual(
+      at(2_100),
+    );
   });
 
   test('estimates the rod cooldown from the last catch', async () => {

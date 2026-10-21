@@ -25,12 +25,17 @@ import { detectDailyQuestStatusDetector } from './detect-daily-quest-status.dete
 import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js';
 import { detectEquipmentBoughtDetector } from './detect-equipment-bought.detector.js';
 import { detectEventTwoDayTournamentDetector } from './detect-event-two-day-tournament.detector.js';
+import { detectFurBalanceDetector } from './detect-fur-balance.detector.js';
 import { detectGardenImprovedDetector } from './detect-garden-improved.detector.js';
 // import { detectDailyQuestCompletedDetector } from './detect-daily-quest-completed.detector.js';
 import { detectGatheringNotReadyDetector } from './detect-gathering-not-ready.detector.js';
 import { detectGatheringReturnedDetector } from './detect-gathering-returned.detector.js';
 import { detectGatheringStartedDetector } from './detect-gathering-started.detector.js';
 import { detectGoodsAvailabilityDetector } from './detect-goods-availability.detector.js';
+import { detectGoodsNotEnoughDetector } from './detect-goods-not-enough.detector.js';
+import { detectGoodsNotOwnedDetector } from './detect-goods-not-owned.detector.js';
+import { detectGoodsSoldDetector } from './detect-goods-sold.detector.js';
+import { detectGoodsUnknownDetector } from './detect-goods-unknown.detector.js';
 import { detectGuildDetector } from './detect-guild.detector.js';
 import { detectGuildsBankDepositedDetector } from './detect-guilds-bank-deposited.detector.js';
 import { detectGullStealFishDetector } from './detect-gull-steal-fish.detector.js';
@@ -154,6 +159,11 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectGatheringStartedDetector,
   detectGatheringReturnedDetector,
   detectSeaMonsterTookHitDetector,
+  detectGoodsSoldDetector,
+  detectGoodsUnknownDetector,
+  detectGoodsNotOwnedDetector,
+  detectGoodsNotEnoughDetector,
+  detectFurBalanceDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,

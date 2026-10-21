@@ -44,6 +44,12 @@ export const OCCUPATION_EVIDENCE: Record<
   },
 };
 
+// Returns from the mine or the meadow list what the trip brought back.
+export const HAUL_TYPES = [
+  BotsMessageType.MINING_RETURNED,
+  BotsMessageType.GATHERING_RETURNED,
+];
+
 export const CATCH_WITH_LOAD_TYPES = [
   BotsMessageType.CAUGHT_FISH_REGULAR,
   BotsMessageType.CAUGHT_FISH_RARE,

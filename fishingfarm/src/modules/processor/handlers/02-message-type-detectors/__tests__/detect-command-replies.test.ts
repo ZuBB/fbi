@@ -127,6 +127,26 @@ test.each([
     '⚓ @gazdazubb переміщується на 💧 Мілководдя (+3% рідкісність)! Бонус активний!',
     BotsMessageType.REPOSITION,
   ],
+  [
+    '💰 @ortusss продав на базар 🪻Лаванда x5 за 540💰 (108💰/шт)',
+    BotsMessageType.GOODS_SOLD,
+  ],
+  [
+    '💰 @gazdazubb продав на базар 🪸Коралова ягода x5 за 750💰 (150💰/шт)',
+    BotsMessageType.GOODS_SOLD,
+  ],
+  [
+    '💰 @gazdazubb: 105000 хутро (зароблено: 47216658, витрачено: 53137367)',
+    BotsMessageType.FUR_BALANCE,
+  ],
+  [
+    '💰 @ortusss: 0 хутро (зароблено: 5, витрачено: 5)',
+    BotsMessageType.FUR_BALANCE,
+  ],
+  ['@gazdazubb, невідомий товар!', BotsMessageType.GOODS_UNKNOWN],
+  ['@papagelu, у вас немає цього товару!', BotsMessageType.GOODS_NOT_OWNED],
+  ['@papagelu, у вас тільки 1 шт!', BotsMessageType.GOODS_NOT_ENOUGH],
+  ['@papagelu, у вас тільки 12 шт!', BotsMessageType.GOODS_NOT_ENOUGH],
 ] as const)('detects %s', async (raw, expected) => {
   expect(await detect(raw)).toBe(expected);
 });

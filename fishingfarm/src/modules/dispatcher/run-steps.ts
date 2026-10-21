@@ -97,6 +97,7 @@ export const applyResult = (
   drill: AnyDrill,
   result: CommandResult,
   issuedIn: DrillPhase,
+  world: PlayerWorld,
   now: Date,
 ): Delivery => {
   const retryAt =
@@ -121,7 +122,7 @@ export const applyResult = (
   }
 
   const memory = drill.onResult
-    ? drill.onResult(run.memory, result)
+    ? drill.onResult(run.memory, result, world)
     : run.memory;
 
   if (isFailure(memory)) {

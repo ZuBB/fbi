@@ -97,7 +97,8 @@ export class CommandSlot {
     this.options.db.transaction((): void => {
       const queued = this.options.scheduler.urgent.appendMessage({
         channel: this.options.channel,
-        message: request.text ?? definition.text,
+        message:
+          request.text ?? [definition.text, ...(request.args ?? [])].join(' '),
         skipCommandSending: skip,
         originOccurrenceId: `${EXECUTION_OCCURRENCE_PREFIX}${executionId}`,
         playerId,
