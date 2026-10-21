@@ -20,7 +20,6 @@ import { createSaveCommandResponseStateHandler } from './save-command-response-s
 import { createSaveInventoryGoodsHandler } from './save-inventory-goods.case.js';
 import { createSaveMarketGoodsHandler } from './save-market-goods.case.js';
 import { createSaveStateHandler } from './save-state.case.js';
-import { createVerifyCurrentBuffsHandler } from './verify-current-buffs.case.js';
 
 export function createPersistenceCases({
   db,
@@ -48,7 +47,6 @@ export function createPersistenceCases({
     createHandleWeatherHandler(weatherRepository),
     createHandleOccupationSnapshotsCase(occupationSnapshotsRepository),
     createProjectPlayerWaterPositionCase(statesRepository),
-    createVerifyCurrentBuffsHandler({ buffsRepository, logger }),
     createProjectCurrentBuffsHandler(buffsRepository),
     createSaveCommandResponseStateHandler({ logger, statesRepository }),
     createSaveStateHandler({ statesRepository }),
