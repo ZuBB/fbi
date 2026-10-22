@@ -156,8 +156,11 @@ export const deliveryAttempts = sqliteTable(
   ],
 );
 
+// `reason` is suffixed with `:@login` for a pause that holds one
+// player; `player_id` is null for a pause that holds everyone.
 export const schedulerPauses = sqliteTable('scheduler_pauses', {
   reason: text('reason').primaryKey(),
+  player_id: text('player_id'),
   until: text('until'),
   scope: text('scope', { enum: ['normal', 'all'] })
     .notNull()

@@ -10,6 +10,9 @@ import { toIncomingIrcMessage } from './incoming-message.mapper.js';
 
 type IncomingQueue = Pick<Queue<IncomingIrcMessageJobData>, 'add' | 'close'>;
 type Options = {
+  // Only the main player's connection forwards chat; every connection sees
+  // the same channel, so the others only count it as inbound activity.
+  readsChat: boolean;
   queue: IncomingQueue;
   logger: Logger;
   senderUsername: string;
@@ -27,6 +30,7 @@ export class IncomingMessageHandler {
 
   handle = async (client: TmiClient, event: MessageEvent): Promise<void> => {
     this.options.onInbound();
+    if (!this.options.readsChat) return;
     try {
       this.options.transcript.write(event);
     } catch (error) {

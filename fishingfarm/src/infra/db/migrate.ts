@@ -652,6 +652,9 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
         "ALTER TABLE scheduler_pauses ADD scope text DEFAULT 'normal' NOT NULL",
       );
     }
+    if (!pauseColumns.has('player_id')) {
+      sqlite.run('ALTER TABLE scheduler_pauses ADD player_id text');
+    }
   }
 
   // Legacy tables are repaired only until the migration that drops them runs.

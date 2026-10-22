@@ -30,7 +30,7 @@ export const buildDrillsSnapshot = (options: {
   db: AppDatabase;
   dispatchers: PlayerDispatcher[];
   now: Date;
-  paused: boolean;
+  paused: (playerId: string) => boolean;
   slot: CommandSlot;
 }): DrillsSnapshot => {
   const players = new PlayersRepository(options.db);
@@ -51,9 +51,7 @@ export const buildDrillsSnapshot = (options: {
 
       return {
         playerId,
-        login:
-          players.list().find((player) => player.id === playerId)?.login ??
-          playerId,
+        login: players.findById(playerId)?.login ?? playerId,
         startup: {
           status: dispatcher.lifecycle.startupState(),
           reason: startup?.reason ?? null,
@@ -69,7 +67,7 @@ export const buildDrillsSnapshot = (options: {
         pendingCommand: pending
           ? { command: pending.command_id, since: pending.created_at }
           : null,
-        paused: options.paused,
+        paused: options.paused(playerId),
         runs: dispatcher.runs.recent(playerId, RECENT_RUNS).map(toRunView),
       };
     }),

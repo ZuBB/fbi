@@ -2,12 +2,12 @@ import type { Logger } from '../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../scheduler/index.js';
 import { createEnqueueingCases } from './91-enqueueing/index.js';
 import type { MessageHandler } from './_handler.interface.js';
-import type { PlayerCheck } from './_own-players.js';
+import type { PlayerLookup } from './_own-players.js';
 
 const ENQUEUE_MESSAGE_EFFECTS_VALUE = 'enqueue-message-effects';
 
 export function createEnqueueingHandler(options: {
-  isOwnPlayer: PlayerCheck;
+  findOwnPlayer: PlayerLookup;
   logger?: Logger;
   scheduler: MessageScheduler;
 }): MessageHandler {

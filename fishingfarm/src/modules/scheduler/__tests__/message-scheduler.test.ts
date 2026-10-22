@@ -9,6 +9,7 @@ import {
   type AppDatabase,
 } from '../../../infra/db/client.js';
 import { runDatabaseMigrations } from '../../../infra/db/migrate.js';
+import { PlayersRepository } from '../../../infra/db/repositories/players-repository.js';
 import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
@@ -17,6 +18,10 @@ import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../message-scheduler.js';
 
 const logger = createNoopLogger();
+const MAIN = '@gazdazubb';
+const registerMain = (db: AppDatabase): void => {
+  new PlayersRepository(db).ensure({ login: MAIN, twitchUserId: '1' });
+};
 
 describe('MessageScheduler', () => {
   let db: AppDatabase;
@@ -25,6 +30,7 @@ describe('MessageScheduler', () => {
 
   beforeEach(() => {
     db = createInMemoryDatabase();
+    registerMain(db);
     nowMs = new Date('2026-07-10T10:00:00.000Z').getTime();
     scheduler = new MessageScheduler(db, logger, () => nowMs);
   });
@@ -38,7 +44,7 @@ describe('MessageScheduler', () => {
 
     const messages: string[] = [];
     for (let index = 0; index < 3; index += 1) {
-      const next = await scheduler.claimNext();
+      const next = await scheduler.claimNext(MAIN);
       expect(next).not.toBeNull();
       messages.push(next!.message);
       scheduler.markSent(next!);
@@ -50,36 +56,36 @@ describe('MessageScheduler', () => {
 
   test('rejects consecutive duplicate text sent less than 30 seconds ago', async () => {
     scheduler.urgent.appendMessage('same');
-    const sent = await scheduler.claimNext();
+    const sent = await scheduler.claimNext(MAIN);
     scheduler.markSent(sent!);
     nowMs += 2_000;
 
     scheduler.urgent.appendMessage('same');
     scheduler.urgent.appendMessage('different');
 
-    const next = await scheduler.claimNext();
+    const next = await scheduler.claimNext(MAIN);
     expect(next?.message).toBe('different');
     expect(scheduler.urgent.list()).toHaveLength(0);
   });
 
   test('allows consecutive duplicate text after 30 seconds', async () => {
     scheduler.urgent.appendMessage('same');
-    const sent = await scheduler.claimNext();
+    const sent = await scheduler.claimNext(MAIN);
     scheduler.markSent(sent!);
     nowMs += 30_000;
 
     scheduler.urgent.appendMessage('same');
 
-    const next = await scheduler.claimNext();
+    const next = await scheduler.claimNext(MAIN);
     expect(next?.message).toBe('same');
   });
 
   test('pause prevents selection until resume', async () => {
     scheduler.urgent.appendMessage('waiting');
     scheduler.pause('maintenance');
-    expect(await scheduler.claimNext()).toBeNull();
+    expect(await scheduler.claimNext(MAIN)).toBeNull();
     await scheduler.resume('maintenance');
-    expect((await scheduler.claimNext())?.message).toBe('waiting');
+    expect((await scheduler.claimNext(MAIN))?.message).toBe('waiting');
   });
 
   test('emergency messages remain available while normal queues are paused', async () => {
@@ -87,7 +93,7 @@ describe('MessageScheduler', () => {
     const emergencyId = scheduler.emergency.appendMessage('answer');
     scheduler.pause('fishing-police');
 
-    const answer = await scheduler.claimNext();
+    const answer = await scheduler.claimNext(MAIN);
 
     expect(answer).toMatchObject({
       id: emergencyId,
@@ -96,9 +102,9 @@ describe('MessageScheduler', () => {
     });
     scheduler.markSent(answer!);
     nowMs += 2_000;
-    expect(await scheduler.claimNext()).toBeNull();
+    expect(await scheduler.claimNext(MAIN)).toBeNull();
     await scheduler.resume('fishing-police');
-    expect((await scheduler.claimNext())?.message).toBe('normal');
+    expect((await scheduler.claimNext(MAIN))?.message).toBe('normal');
   });
 
   test('hard pause blocks every lane, survives recreation, and releases queued work', async () => {
@@ -106,20 +112,20 @@ describe('MessageScheduler', () => {
     scheduler.urgent.appendMessage('urgent');
     await scheduler.pauseAllUntil('mute', new Date(nowMs + 60_000));
 
-    expect(await scheduler.claimNext()).toBeNull();
+    expect(await scheduler.claimNext(MAIN)).toBeNull();
     expect(scheduler.inspect().emergency[0]?.blockedBy).toEqual(['pause:mute']);
     expect(scheduler.inspect().nextCandidate).toBeNull();
 
     const recreated = new MessageScheduler(db, logger, () => nowMs);
-    expect(await recreated.claimNext()).toBeNull();
+    expect(await recreated.claimNext(MAIN)).toBeNull();
 
     nowMs += 60_000;
-    expect((await recreated.claimNext())?.message).toBe('emergency');
+    expect((await recreated.claimNext(MAIN))?.message).toBe('emergency');
   });
 
   test('stores and retries emergency messages in the consolidated command table', async () => {
     const id = scheduler.emergency.appendMessage('answer');
-    const claimed = await scheduler.claimNext();
+    const claimed = await scheduler.claimNext(MAIN);
     scheduler.markFailed(claimed!, 'temporary');
 
     const normalCount = db.$client
@@ -146,19 +152,19 @@ describe('MessageScheduler', () => {
     expect(emergency).toMatchObject({ attempt_count: 1, status: 'pending' });
     expect(emergency?.next_attempt_at).not.toBeNull();
     nowMs += 1_000;
-    expect((await scheduler.claimNext())?.id).toBe(id);
+    expect((await scheduler.claimNext(MAIN))?.id).toBe(id);
   });
 
   test('recovers emergency claims and supports uncertain-delivery administration', async () => {
     const id = scheduler.emergency.appendMessage('answer');
-    const claimed = await scheduler.claimNext();
+    const claimed = await scheduler.claimNext(MAIN);
     const restarted = new MessageScheduler(db, logger, () => nowMs);
     restarted.recoverClaims();
 
-    expect((await restarted.claimNext())?.id).toBe(id);
+    expect((await restarted.claimNext(MAIN))?.id).toBe(id);
     restarted.markDeliveryUnknown(claimed!, 'unknown');
     expect(restarted.retryDeliveryUnknown(id)).toBe(true);
-    expect((await restarted.claimNext())?.id).toBe(id);
+    expect((await restarted.claimNext(MAIN))?.id).toBe(id);
   });
 
   test('inspects pending emergency messages and their pause eligibility', async () => {
@@ -191,33 +197,33 @@ describe('MessageScheduler', () => {
 
   test('holds uncertain delivery until explicit administrative retry', async () => {
     const id = scheduler.urgent.appendMessage('uncertain');
-    const claimed = await scheduler.claimNext();
+    const claimed = await scheduler.claimNext(MAIN);
     scheduler.markDeliveryUnknown(claimed!, 'connection lost after write');
 
-    expect(await scheduler.claimNext()).toBeNull();
+    expect(await scheduler.claimNext(MAIN)).toBeNull();
     expect(scheduler.retryDeliveryUnknown(id)).toBe(true);
-    expect((await scheduler.claimNext())?.message).toBe('uncertain');
+    expect((await scheduler.claimNext(MAIN))?.message).toBe('uncertain');
   });
 
   test('does not release a claim after its status changed', async () => {
     const id = scheduler.urgent.appendMessage('uncertain');
-    const claimed = await scheduler.claimNext();
+    const claimed = await scheduler.claimNext(MAIN);
     scheduler.markDeliveryUnknown(claimed!, 'write outcome unknown');
 
     scheduler.releaseClaim(claimed!, 'late connection event');
 
     expect(scheduler.retryDeliveryUnknown(id)).toBe(true);
-    const retried = await scheduler.claimNext();
+    const retried = await scheduler.claimNext(MAIN);
     expect(retried?.attemptCount).toBe(1);
   });
 
   test('releases a pre-transmission claim without consuming an attempt', async () => {
     scheduler.urgent.appendMessage('not written');
-    const first = await scheduler.claimNext();
+    const first = await scheduler.claimNext(MAIN);
     expect(first?.attemptCount).toBe(1);
     scheduler.releaseClaim(first!, 'connection changed before transmission');
 
-    const second = await scheduler.claimNext();
+    const second = await scheduler.claimNext(MAIN);
     expect(second?.message).toBe('not written');
     expect(second?.attemptCount).toBe(1);
   });
@@ -242,6 +248,7 @@ describe('MessageScheduler', () => {
       new Database(filename, { create: true, strict: true }),
     );
     runDatabaseMigrations(first);
+    registerMain(first);
     const second = createDrizzleDatabase(
       new Database(filename, { create: true, strict: true }),
     );
@@ -251,8 +258,8 @@ describe('MessageScheduler', () => {
       producer.urgent.appendMessage('only once');
 
       const claims = await Promise.all([
-        producer.claimNext(),
-        competing.claimNext(),
+        producer.claimNext(MAIN),
+        competing.claimNext(MAIN),
       ]);
 
       expect(claims.filter(Boolean)).toHaveLength(1);
@@ -269,7 +276,7 @@ describe('MessageScheduler', () => {
       delivered.push(message.message);
     });
     scheduler.urgent.appendMessage('confirmed');
-    const claimed = await scheduler.claimNext();
+    const claimed = await scheduler.claimNext(MAIN);
     scheduler.markSent(claimed!);
 
     expect(scheduler.processSentOutcomes()).toBe(1);

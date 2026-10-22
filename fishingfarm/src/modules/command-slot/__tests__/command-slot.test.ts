@@ -46,8 +46,10 @@ describe('CommandSlot', () => {
       at: new Date(clock + offsetMs),
       recordedAt: new Date(clock + offsetMs),
     });
+  const claimAny = async (): ReturnType<MessageScheduler['claimNext']> =>
+    (await scheduler.claimNext(P1.id)) ?? scheduler.claimNext(P2.id);
   const sendNext = async (): Promise<void> => {
-    const claimed = await scheduler.claimNext();
+    const claimed = await claimAny();
     if (claimed) scheduler.markSent(claimed);
   };
   const issue = (
@@ -204,12 +206,12 @@ describe('CommandSlot', () => {
       reason: ResultReason.NotSent,
       detail: 'expired',
     });
-    expect(await scheduler.claimNext()).toBeNull();
+    expect(await claimAny()).toBeNull();
   });
 
   test('is uncertain when the connection failed mid-send', async () => {
     issue(P1.id);
-    const claimed = (await scheduler.claimNext())!;
+    const claimed = (await claimAny())!;
     scheduler.markDeliveryUnknown(claimed, 'connection closed');
 
     expect(slot.settle(P1.id, now(), false).settled?.result).toMatchObject({

@@ -38,6 +38,8 @@ export type ClaimedSchedulerMessage = {
 export type PauseScope = 'normal' | 'all';
 export type PauseState = {
   reason: string;
+  // Null when the pause holds every player.
+  playerId: string | null;
   scope: PauseScope;
   until: Date | null;
 };

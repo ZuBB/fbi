@@ -55,6 +55,8 @@ describe('ChatterRuntime lifecycle', (): void => {
     let intervalClearCount = 0;
     const runtime = new ChatterRuntime({
       login: 'gazdazubb',
+      playerId: '@gazdazubb',
+      readsChat: true,
       createClient: (): TmiClient => {
         const client = new FakeClient();
         clients.push(client);

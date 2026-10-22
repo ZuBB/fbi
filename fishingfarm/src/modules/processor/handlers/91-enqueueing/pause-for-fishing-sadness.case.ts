@@ -7,27 +7,28 @@ import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
-import type { PlayerCheck } from '../_own-players.js';
+import type { PlayerLookup } from '../_own-players.js';
 
 const HANDLER_NAME = 'pause-for-fishing-sadness';
 const PAUSE_REASON = BotsMessageType.FISHING_SADNESS;
 
 export function createPauseForFishingSadnessHandler(options: {
-  isOwnPlayer: PlayerCheck;
+  findOwnPlayer: PlayerLookup;
   logger?: Logger;
   scheduler: MessageScheduler;
 }): MessageHandler {
-  const { isOwnPlayer, logger, scheduler } = options;
+  const { findOwnPlayer, logger, scheduler } = options;
 
   return {
     name: HANDLER_NAME,
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
       const { addressee, meaning, message, messageType } =
         data.transformedEvent;
-      if (
-        messageType !== BotsMessageType.FISHING_SADNESS ||
-        !isOwnPlayer(addressee)
-      ) {
+      const playerId =
+        messageType === BotsMessageType.FISHING_SADNESS
+          ? findOwnPlayer(addressee)
+          : null;
+      if (!playerId) {
         return data;
       }
 
@@ -50,6 +51,7 @@ export function createPauseForFishingSadnessHandler(options: {
       await scheduler.pauseAllUntil(
         PAUSE_REASON,
         new Date(scheduler.nowMs() + durationMinutes * MILLISECONDS_PER_MINUTE),
+        playerId,
       );
       return data;
     },

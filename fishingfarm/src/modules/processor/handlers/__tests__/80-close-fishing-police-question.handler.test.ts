@@ -7,8 +7,8 @@ import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import { createCloseFishingPoliceQuestionHandler } from '../80-fishing-police/close-question.case.js';
 
-const isOurPlayer = (addressee: string | null): boolean =>
-  addressee === '@gazdazubb';
+const ourPlayer = (addressee: string | null): string | null =>
+  addressee === '@gazdazubb' ? addressee : null;
 
 const channelName = `#${FISHING_BOT_NAME}`;
 const scheduler = { async resume() {} } as unknown as MessageScheduler;
@@ -39,7 +39,7 @@ describe('80 fishing police: close question', () => {
   test('closes latest pending question on passed police check', async () => {
     const calls: unknown[] = [];
     const handler = createCloseFishingPoliceQuestionHandler({
-      isOwnPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       scheduler,
       fishingPoliceQuestionsRepository: {
         async markLatestPendingQuestionAnsweredForAddressee(
@@ -68,7 +68,7 @@ describe('80 fishing police: close question', () => {
   test('ignores other message types and missing addressee', async () => {
     const calls: unknown[] = [];
     const handler = createCloseFishingPoliceQuestionHandler({
-      isOwnPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       scheduler,
       fishingPoliceQuestionsRepository: {
         async markLatestPendingQuestionAnsweredForAddressee() {
@@ -89,7 +89,7 @@ describe('80 fishing police: close question', () => {
   test('marks a missed own question failed and resumes normal scheduling', async () => {
     const calls: unknown[] = [];
     const handler = createCloseFishingPoliceQuestionHandler({
-      isOwnPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       scheduler: {
         async resume(reason: string) {
           calls.push({ resume: reason });

@@ -15,6 +15,7 @@ import { PlayerDispatcher } from './player-dispatcher.js';
 const SAFETY_TICK_MS = 2_000;
 // Keeps a deadline that has just passed from becoming a busy loop.
 const MIN_RESCHEDULE_MS = 50;
+const STARTUP_STAGGER_MS = 5_000;
 
 export type DispatcherServiceOptions = {
   bootId?: string;
@@ -61,7 +62,7 @@ export class DispatcherService implements ServiceLifecycle {
           db: options.db,
           dispatchers: this.dispatchers,
           now: this.now(),
-          paused: this.paused(),
+          paused: (playerId: string): boolean => this.paused(playerId),
           slot: this.slot,
         }),
       wake: (): void => this.wake(),
@@ -84,7 +85,9 @@ export class DispatcherService implements ServiceLifecycle {
 
     const bootId = this.options.bootId ?? randomUUID();
 
-    for (const player of this.options.players) {
+    const bootedAt = this.now().getTime();
+
+    for (const [index, player] of this.options.players.entries()) {
       this.dispatchers.push(
         new PlayerDispatcher({
           bootId,
@@ -92,9 +95,11 @@ export class DispatcherService implements ServiceLifecycle {
           defaultReplyTimeoutMs: this.options.defaultReplyTimeoutMs,
           logger,
           now: this.now,
-          paused: (): boolean => this.paused(),
+          paused: (): boolean => this.paused(player.id),
           playerId: player.id,
           slot: this.slot,
+          // Players start a few seconds apart instead of all at once.
+          startAt: new Date(bootedAt + index * STARTUP_STAGGER_MS),
         }),
       );
     }
@@ -148,8 +153,9 @@ export class DispatcherService implements ServiceLifecycle {
     return next;
   }
 
-  private paused(): boolean {
-    return this.options.scheduler.getPauseState().length > 0;
+  // Pauses that hold everyone, or only this player.
+  private paused(playerId: string): boolean {
+    return this.options.scheduler.getPauseState(playerId).length > 0;
   }
 
   private schedule(delayMs: number): void {

@@ -7,13 +7,13 @@ import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
-import type { PlayerCheck } from '../_own-players.js';
+import type { PlayerLookup } from '../_own-players.js';
 
 const FISHING_POLICE_VALUE = 'fishing-police';
 
 type CreateCloseFishingPoliceQuestionHandlerOptions = {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
-  isOwnPlayer: PlayerCheck;
+  findOwnPlayer: PlayerLookup;
   logger?: Logger;
   scheduler: MessageScheduler;
 };
@@ -23,7 +23,7 @@ const HANDLER_NAME = 'close-fishing-police-question';
 export function createCloseFishingPoliceQuestionHandler(
   params: CreateCloseFishingPoliceQuestionHandlerOptions,
 ): MessageHandler {
-  const { fishingPoliceQuestionsRepository, isOwnPlayer, scheduler } = params;
+  const { fishingPoliceQuestionsRepository, findOwnPlayer, scheduler } = params;
 
   return {
     name: HANDLER_NAME,
@@ -47,8 +47,9 @@ export function createCloseFishingPoliceQuestionHandler(
         return data;
       }
 
-      if (isOwnPlayer(addressee)) {
-        await scheduler.resume(FISHING_POLICE_VALUE);
+      const playerId = findOwnPlayer(addressee);
+      if (playerId) {
+        await scheduler.resume(FISHING_POLICE_VALUE, playerId);
       }
 
       return data;

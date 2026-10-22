@@ -20,7 +20,6 @@ import {
   deliveryAttempts,
   messageSchedulerState,
   outgoingCommands,
-  schedulerPauses,
   type OutgoingCommandRow,
 } from '../../infra/db/schema.js';
 import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
@@ -28,6 +27,7 @@ import type { Logger } from '../../shared/index.js';
 import { selectFillerCommand } from '../../shared/protocol/commands/filler.js';
 import { DurableEmergencyQueue, DurableUrgentQueue } from './durable-queues.js';
 import { createSchedulerInspection } from './scheduler-inspection.js';
+import { SchedulerPauses } from './scheduler-pauses.js';
 import type {
   ClaimedSchedulerMessage,
   PauseState,
@@ -70,12 +70,13 @@ const RELEASED_VALUE = 'released';
 const EMERGENCY_VALUE = 'emergency';
 const URGENT_VALUE = 'urgent';
 const NORMAL_PAUSE_SCOPE = 'normal';
-const ALL_PAUSE_SCOPE = 'all';
 const EXPIRED_VALUE = 'expired';
 const RECOVERED_CLAIM_VALUE = 'claim recovered after restart';
 const FILLER_OCCURRENCE_PREFIX = 'filler:execution:';
 
 const commandId = (id: number): string => `${OUTGOING_ID_PREFIX}${id}`;
+const lastAttemptKey = (playerId: string): string =>
+  `${LAST_ATTEMPT_AT_VALUE}:${playerId}`;
 
 // Rows from the removed timed and ordinal lanes may still be in history.
 const toLane = (lane: OutgoingCommandRow['lane']): SchedulerLane =>
@@ -104,6 +105,7 @@ export class MessageScheduler {
   readonly emergency = new DurableEmergencyQueue(this);
   readonly urgent = new DurableUrgentQueue(this);
   private readonly players: PlayersRepository;
+  private readonly pauses: SchedulerPauses;
 
   constructor(
     readonly db: AppDatabase,
@@ -111,6 +113,9 @@ export class MessageScheduler {
     readonly nowMs: () => number = Date.now,
   ) {
     this.players = new PlayersRepository(db);
+    this.pauses = new SchedulerPauses(db, logger, nowMs, (): void =>
+      this.notifyChange(),
+    );
   }
 
   onChange(listener: ChangeListener): () => boolean {
@@ -156,56 +161,41 @@ export class MessageScheduler {
     return commandId(persistedId);
   }
 
-  pause(reason: string): void {
-    this.setPause(reason, null, NORMAL_PAUSE_SCOPE);
+  // A pause with a player holds only that player; without one, everyone.
+  pause(reason: string, playerId?: string): void {
+    this.pauses.set(reason, null, NORMAL_PAUSE_SCOPE, playerId ?? null);
   }
 
-  async pauseUntil(reason: string, until: Date): Promise<void> {
+  async pauseUntil(
+    reason: string,
+    until: Date,
+    playerId?: string,
+  ): Promise<void> {
     validateDate(until, PAUSE_DEADLINE_VALUE);
-    this.setPause(reason, until.toISOString(), NORMAL_PAUSE_SCOPE);
+    this.pauses.set(
+      reason,
+      until.toISOString(),
+      NORMAL_PAUSE_SCOPE,
+      playerId ?? null,
+    );
   }
 
-  async pauseAllUntil(reason: string, until: Date): Promise<void> {
+  // Also holds emergency work, such as police answers.
+  async pauseAllUntil(
+    reason: string,
+    until: Date,
+    playerId?: string,
+  ): Promise<void> {
     validateDate(until, PAUSE_DEADLINE_VALUE);
-    const existing = this.db
-      .select()
-      .from(schedulerPauses)
-      .where(eq(schedulerPauses.reason, reason))
-      .get();
-    const existingUntilMs = existing?.until ? Date.parse(existing.until) : NaN;
-    const requestedUntilMs = until.getTime();
-    const effectiveUntilMs = Number.isFinite(existingUntilMs)
-      ? Math.max(existingUntilMs, requestedUntilMs)
-      : requestedUntilMs;
-
-    this.setPause(reason, toIso(effectiveUntilMs), ALL_PAUSE_SCOPE);
+    this.pauses.extendAll(reason, until, playerId ?? null);
   }
 
-  async resume(reason: string): Promise<void> {
-    const result = this.db
-      .delete(schedulerPauses)
-      .where(eq(schedulerPauses.reason, reason))
-      .run();
-    if (result.changes > 0) {
-      this.logger.info('Scheduler resumed', { reason });
-    }
-    this.notifyChange();
+  async resume(reason: string, playerId?: string): Promise<void> {
+    this.pauses.resume(reason, playerId ?? null);
   }
 
-  getPauseState(): PauseState[] {
-    this.clearExpiredPauses();
-    return this.db
-      .select()
-      .from(schedulerPauses)
-      .orderBy(asc(schedulerPauses.reason))
-      .all()
-      .map(
-        (row): PauseState => ({
-          reason: row.reason,
-          scope: row.scope,
-          until: row.until === null ? null : new Date(row.until),
-        }),
-      );
+  getPauseState(playerId?: string): PauseState[] {
+    return this.pauses.list(playerId);
   }
 
   recoverClaims(): void {
@@ -253,18 +243,19 @@ export class MessageScheduler {
     return result.changes;
   }
 
-  async claimNext(): Promise<ClaimedSchedulerMessage | null> {
-    this.clearExpiredPauses();
+  // Each player's account has its own throttle and duplicate window, so each
+  // player's sender claims only that player's commands.
+  async claimNext(playerId: string): Promise<ClaimedSchedulerMessage | null> {
     this.expireOverdueCommands();
-    for (const lane of this.claimableLanes()) {
-      const claimed = this.claimFromLane(lane);
+    for (const lane of this.pauses.claimableLanes(playerId)) {
+      const claimed = this.claimFromLane(lane, playerId);
       if (claimed) return claimed;
     }
     return null;
   }
 
-  millisecondsUntilNextAttempt(): number {
-    const value = this.getState(LAST_ATTEMPT_AT_VALUE);
+  millisecondsUntilNextAttempt(playerId: string): number {
+    const value = this.getState(lastAttemptKey(playerId));
     if (!value) return 0;
     const parsed = Date.parse(value);
     return Number.isFinite(parsed)
@@ -413,11 +404,16 @@ export class MessageScheduler {
     return rows.length;
   }
 
-  inspect(): SchedulerInspection {
-    return createSchedulerInspection(this);
+  // Without a player, the main player's view.
+  inspect(playerId?: string): SchedulerInspection {
+    const owner = playerId ?? this.players.findMain()?.id ?? null;
+    return createSchedulerInspection(this, owner);
   }
 
-  listLane(lane: SchedulerLane): OutgoingCommandRow[] {
+  listLane(
+    lane: SchedulerLane,
+    playerId?: string | null,
+  ): OutgoingCommandRow[] {
     return this.db
       .select()
       .from(outgoingCommands)
@@ -425,6 +421,7 @@ export class MessageScheduler {
         and(
           eq(outgoingCommands.lane, lane),
           eq(outgoingCommands.status, PENDING_VALUE),
+          playerId === undefined ? undefined : this.ownedBy(playerId),
         ),
       )
       .orderBy(asc(outgoingCommands.queue_position), asc(outgoingCommands.id))
@@ -446,39 +443,31 @@ export class MessageScheduler {
     );
   }
 
-  // Any pause holds urgent work; a hard pause also holds emergency work.
-  private claimableLanes(): SchedulerLane[] {
-    const pauses = this.db
-      .select({ scope: schedulerPauses.scope })
-      .from(schedulerPauses)
-      .all();
-    if (pauses.some((pause): boolean => pause.scope === ALL_PAUSE_SCOPE)) {
-      return [];
-    }
-    return pauses.length > 0
-      ? [EMERGENCY_VALUE]
-      : [EMERGENCY_VALUE, URGENT_VALUE];
-  }
-
   // Each pass either claims the candidate or moves it out of `pending`, so
   // the next pass sees a different row.
-  private claimFromLane(lane: SchedulerLane): ClaimedSchedulerMessage | null {
+  private claimFromLane(
+    lane: SchedulerLane,
+    playerId: string,
+  ): ClaimedSchedulerMessage | null {
     for (let pass = 0; pass < MAXIMUM_CANDIDATES_PER_CLAIM; pass += 1) {
-      const candidate = this.findCandidate(lane);
+      const candidate = this.findCandidate(lane, playerId);
       if (!candidate) return null;
       if (!this.isConsecutiveDuplicate(candidate)) {
-        const claimed = this.claim(candidate);
+        const claimed = this.claim(candidate, playerId);
         if (claimed) return claimed;
         continue;
       }
-      const filler = this.claimFillerBefore(candidate);
+      const filler = this.claimFillerBefore(candidate, playerId);
       if (filler) return filler;
       this.rejectDuplicate(candidate);
     }
     return null;
   }
 
-  private claim(candidate: OutgoingCommandRow): ClaimedSchedulerMessage | null {
+  private claim(
+    candidate: OutgoingCommandRow,
+    playerId: string,
+  ): ClaimedSchedulerMessage | null {
     const attempt = candidate.attempt_count + 1;
     const attemptAt = toIso(this.nowMs());
     const result = this.db
@@ -497,7 +486,7 @@ export class MessageScheduler {
       )
       .run();
     if (result.changes === 0) return null;
-    this.setState(LAST_ATTEMPT_AT_VALUE, attemptAt);
+    this.setState(lastAttemptKey(playerId), attemptAt);
     this.recordAttempt(candidate.id, attempt, CLAIMED_VALUE);
     return this.toClaimed(candidate, attempt);
   }
@@ -514,48 +503,10 @@ export class MessageScheduler {
       .run();
   }
 
-  private setPause(
-    reason: string,
-    until: string | null,
-    scope: 'normal' | 'all',
-  ): void {
-    this.db
-      .insert(schedulerPauses)
-      .values({ reason, scope, until })
-      .onConflictDoUpdate({
-        target: schedulerPauses.reason,
-        set: { scope, until, updated_at: sql`CURRENT_TIMESTAMP` },
-      })
-      .run();
-    this.logger.info('Scheduler paused', { reason, scope, until });
-    this.notifyChange();
-  }
-
-  private clearExpiredPauses(): void {
-    const now = toIso(this.nowMs());
-    const expired = and(
-      sql`${schedulerPauses.until} IS NOT NULL`,
-      lte(schedulerPauses.until, now),
-    );
-    const expiredPauses = this.db
-      .select({
-        reason: schedulerPauses.reason,
-        scope: schedulerPauses.scope,
-        until: schedulerPauses.until,
-      })
-      .from(schedulerPauses)
-      .where(expired)
-      .all();
-    const result = this.db.delete(schedulerPauses).where(expired).run();
-    if (result.changes > 0) {
-      for (const pause of expiredPauses) {
-        this.logger.info('Scheduler pause expired', pause);
-      }
-      this.notifyChange();
-    }
-  }
-
-  private findCandidate(lane: SchedulerLane): OutgoingCommandRow | null {
+  private findCandidate(
+    lane: SchedulerLane,
+    playerId: string,
+  ): OutgoingCommandRow | null {
     const now = toIso(this.nowMs());
     return (
       this.db
@@ -565,6 +516,7 @@ export class MessageScheduler {
           and(
             eq(outgoingCommands.lane, lane),
             eq(outgoingCommands.status, PENDING_VALUE),
+            this.ownedBy(playerId),
             or(
               isNull(outgoingCommands.next_attempt_at),
               lte(outgoingCommands.next_attempt_at, now),
@@ -585,6 +537,7 @@ export class MessageScheduler {
   // dispatcher command keeps its place and a filler goes out first instead.
   private claimFillerBefore(
     candidate: OutgoingCommandRow,
+    playerId: string,
   ): ClaimedSchedulerMessage | null {
     if (!candidate.execution_id) return null;
     const attemptAt = toIso(this.nowMs());
@@ -606,14 +559,14 @@ export class MessageScheduler {
       .returning()
       .get();
     if (!filler) return null;
-    this.setState(LAST_ATTEMPT_AT_VALUE, attemptAt);
+    this.setState(lastAttemptKey(playerId), attemptAt);
     this.recordAttempt(filler.id, 1, CLAIMED_VALUE);
     return this.toClaimed(filler, 1);
   }
 
-  // Twitch's duplicate rule is per account. Older rows without a player
-  // belong to the main player.
-  private sameAccount(playerId: string | null): SQL | undefined {
+  // Rows a player's account sends. Older rows without a player belong to the
+  // main player.
+  private ownedBy(playerId: string | null): SQL | undefined {
     const mainId = this.players.findMain()?.id ?? null;
     const owner = playerId ?? mainId;
     if (owner === null) return isNull(outgoingCommands.player_id);
@@ -634,7 +587,7 @@ export class MessageScheduler {
       .where(
         and(
           eq(outgoingCommands.status, SENT_VALUE),
-          this.sameAccount(candidate.player_id),
+          this.ownedBy(candidate.player_id),
         ),
       )
       .orderBy(desc(outgoingCommands.sent_at), desc(outgoingCommands.id))

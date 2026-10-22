@@ -16,6 +16,34 @@ const event = (id: string, login = 'viewer'): MessageEvent => ({
 });
 
 describe('IncomingMessageHandler', (): void => {
+  test('a connection that does not read chat only tracks activity', async (): Promise<void> => {
+    let inboundCount = 0;
+    const handler = createIncomingMessageHandler({
+      readsChat: false,
+      queue: {
+        add: async (): Promise<never> => {
+          throw new Error('must not enqueue');
+        },
+        close: async (): Promise<void> => {},
+      },
+      logger,
+      senderUsername: 'teammate_one',
+      dedupeLimit: 10,
+      onInbound: (): void => {
+        inboundCount++;
+      },
+      transcript: {
+        write(): void {
+          throw new Error('must not write the transcript');
+        },
+      },
+    });
+
+    await handler.handle(client, event('one'));
+
+    expect(inboundCount).toBe(1);
+  });
+
   test('tracks activity, queues own messages flagged as self, and skips duplicates', async (): Promise<void> => {
     const queued: unknown[] = [];
     const jobOptions: unknown[] = [];
@@ -23,6 +51,7 @@ describe('IncomingMessageHandler', (): void => {
     let closeCount = 0;
     const transcript: MessageEvent[] = [];
     const handler = createIncomingMessageHandler({
+      readsChat: true,
       queue: {
         add: async (
           _name: string,

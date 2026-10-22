@@ -28,6 +28,8 @@ type SenderResult =
   | { kind: 'failed' };
 
 type Options = {
+  // The player whose commands this connection sends.
+  playerId: string;
   scheduler: MessageScheduler;
   connection: ChatterConnectionController;
   logger: Logger;
@@ -116,9 +118,10 @@ export class ChatterSender {
   private async attempt(): Promise<SenderResult> {
     const target = this.options.connection.getSendTarget();
     if (!target) return { kind: IDLE_VALUE, nextDelayMs: IDLE_POLL_DELAY_MS };
-    const waitMs = this.options.scheduler.millisecondsUntilNextAttempt();
+    const { playerId, scheduler } = this.options;
+    const waitMs = scheduler.millisecondsUntilNextAttempt(playerId);
     if (waitMs > 0) return { kind: IDLE_VALUE, nextDelayMs: waitMs };
-    const message = await this.options.scheduler.claimNext();
+    const message = await scheduler.claimNext(playerId);
     return message
       ? deliver(target, message, this.options)
       : { kind: IDLE_VALUE, nextDelayMs: IDLE_POLL_DELAY_MS };
@@ -137,7 +140,9 @@ export class ChatterSender {
           ? result.nextDelayMs
           : Math.max(
               MINIMUM_RETRY_DELAY_MS,
-              this.options.scheduler.millisecondsUntilNextAttempt(),
+              this.options.scheduler.millisecondsUntilNextAttempt(
+                this.options.playerId,
+              ),
             );
       this.wake(delay);
     }

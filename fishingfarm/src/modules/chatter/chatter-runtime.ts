@@ -1,3 +1,7 @@
+import {
+  MILLISECONDS_PER_MINUTE,
+  MINUTES_PER_HOUR,
+} from '../../shared/constants/time.js';
 import type { Logger } from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { chatterConfig } from './chatter-config.js';
@@ -16,10 +20,15 @@ import { createChatterSender } from './sender/chatter-sender.js';
 
 const INITIAL_CONNECT_DID_NOT_JOIN_CONFIGURED_CHANNEL_VALUE =
   'initial connect did not join configured channel';
+const TWITCH_REFUSAL_PAUSE = 'twitch-refusal';
+const REFUSAL_PAUSE_MS = MILLISECONDS_PER_MINUTE * MINUTES_PER_HOUR;
 
 type RuntimeDependencies = {
-  // The account this connection logs in as.
+  // The account this connection logs in as, and the player it sends for.
   login: string;
+  playerId: string;
+  // Only the main player's connection forwards chat to the processor.
+  readsChat: boolean;
   createClient(): TmiClient;
   credentials: ChatterCredentials;
   queue: Parameters<typeof createIncomingMessageHandler>[0]['queue'];
@@ -50,6 +59,7 @@ export class ChatterRuntime {
     });
 
     this.incoming = createIncomingMessageHandler({
+      readsChat: dependencies.readsChat,
       queue: dependencies.queue,
       logger: dependencies.logger,
       senderUsername: dependencies.login,
@@ -119,6 +129,7 @@ export class ChatterRuntime {
       handleAuthenticationError: (error): boolean =>
         this.credentialGuard.handleAuthenticationError(error),
       armWatchdog: this.recovery.armWatchdog,
+      handleRefusal: this.handleRefusal,
       markRecoveryReady: this.recovery.markReady,
       wakeSender: this.sender.wake,
     });
@@ -126,6 +137,21 @@ export class ChatterRuntime {
     this.disposers.set(client, dispose);
 
     return client;
+  };
+
+  // The player stops sending for a while; other players are unaffected.
+  // Twitch keeps refusing until the cause is fixed, so this repeats hourly.
+  private handleRefusal = (reason: string, message: string): void => {
+    const { logger, playerId, scheduler } = this.dependencies;
+    const until = new Date(this.dependencies.now() + REFUSAL_PAUSE_MS);
+    logger.error(
+      `Twitch refused messages from ${playerId}: ${reason} (${message}); pausing it for an hour`,
+    );
+    void scheduler
+      .pauseAllUntil(TWITCH_REFUSAL_PAUSE, until, playerId)
+      .catch((error: unknown): void =>
+        logger.error('Failed to pause a refused player', { error }),
+      );
   };
 
   private disposeClient = (client: TmiClient): void => {
@@ -165,6 +191,7 @@ export class ChatterRuntime {
 
   private createSender(): ReturnType<typeof createChatterSender> {
     return createChatterSender({
+      playerId: this.dependencies.playerId,
       scheduler: this.dependencies.scheduler,
       connection: this.connection,
       logger: this.dependencies.logger,

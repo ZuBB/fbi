@@ -9,8 +9,8 @@ import {
   normalizeFishingPoliceQuestion,
 } from '../80-fishing-police/enqueue-question.case.js';
 
-const isOurPlayer = (addressee: string | null): boolean =>
-  addressee === '@gazdazubb';
+const ourPlayer = (addressee: string | null): string | null =>
+  addressee === '@gazdazubb' ? addressee : null;
 
 const channelName = `#${FISHING_BOT_NAME}`;
 const scheduler = {
@@ -44,7 +44,7 @@ describe('80 fishing police: enqueue Ollama question', () => {
   test('queues fishing police questions after persistence', async () => {
     const jobs: unknown[] = [];
     const handler = createEnqueueOllamaQuestionHandler({
-      isOwnPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       scheduler,
       ollamaQuestionQueue: {
         async add(name, data, options) {
@@ -79,7 +79,7 @@ describe('80 fishing police: enqueue Ollama question', () => {
   test('uses the police question minute suffix as the deadline window', async () => {
     const jobs: unknown[] = [];
     const handler = createEnqueueOllamaQuestionHandler({
-      isOwnPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       scheduler,
       ollamaQuestionQueue: {
         async add(name, data, options) {
@@ -119,7 +119,7 @@ describe('80 fishing police: enqueue Ollama question', () => {
   test('ignores non-police messages', async () => {
     const jobs: unknown[] = [];
     const handler = createEnqueueOllamaQuestionHandler({
-      isOwnPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       scheduler,
       ollamaQuestionQueue: {
         async add(name, data, options) {
@@ -136,7 +136,7 @@ describe('80 fishing police: enqueue Ollama question', () => {
   test('pauses only questions addressed to our player', async () => {
     const calls: string[] = [];
     const handler = createEnqueueOllamaQuestionHandler({
-      isOwnPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       scheduler: {
         async pauseUntil(reason: string, until: Date) {
           calls.push(`pause:${reason}:${until.toISOString()}`);
@@ -163,7 +163,7 @@ describe('80 fishing police: enqueue Ollama question', () => {
     const calls: string[] = [];
     const failure = new Error('queue unavailable');
     const handler = createEnqueueOllamaQuestionHandler({
-      isOwnPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       scheduler: {
         async pauseUntil(reason: string, until: Date) {
           calls.push(`pause:${reason}:${until.toISOString()}`);

@@ -7,6 +7,12 @@ import type { ChatterConnectionController } from './chatter-connection-controlle
 import { getSocketErrorMetadata } from './connection-diagnostics.js';
 
 type Disposer = () => void;
+// The parts of a raw IRC line a refusal check reads.
+type RawIrcLine = {
+  command: string;
+  tags: object;
+  params: readonly unknown[];
+};
 type Handlers = {
   connection: ChatterConnectionController;
   expectedChannelLogin: string;
@@ -17,6 +23,8 @@ type Handlers = {
   // Returns true when credential handling takes over from recovery.
   handleAuthenticationError(error: AuthenticationError): boolean;
   armWatchdog(reason: string): void;
+  // Twitch refused to let this account send; the reason is the NOTICE msg-id.
+  handleRefusal(reason: string, message: string): void;
   markRecoveryReady(): void;
   wakeSender(): void;
 };
@@ -35,6 +43,21 @@ const SOCKET_ERROR_VALUE = 'socketError';
 const READY_VALUE = 'ready';
 const ERROR_VALUE = 'error';
 const PONG_VALUE = 'pong';
+const IRC_MESSAGE_VALUE = 'ircMessage';
+const NOTICE_COMMAND = 'NOTICE';
+
+// NOTICE msg-ids that mean this account cannot send until something changes,
+// such as phone verification. Duplicates and slow mode are not refusals.
+const ACCOUNT_REFUSALS = new Set([
+  'msg_banned',
+  'msg_banned_phone_number_alias',
+  'msg_channel_suspended',
+  'msg_requires_verified_phone_number',
+  'msg_suspended',
+  'msg_timedout',
+  'msg_verified_email',
+  'msg_warned',
+]);
 
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -230,6 +253,23 @@ const registerError = (client: TmiClient, handlers: Handlers): Disposer => {
   };
 };
 
+const registerRefusals = (client: TmiClient, handlers: Handlers): Disposer => {
+  const listener = (ircMessage: RawIrcLine): void => {
+    if (!handlers.connection.isActive(client)) return;
+    if (ircMessage.command !== NOTICE_COMMAND) return;
+    const tags = ircMessage.tags as { msgId?: unknown };
+    const msgId = typeof tags.msgId === 'string' ? tags.msgId : null;
+    if (!msgId || !ACCOUNT_REFUSALS.has(msgId)) return;
+    const [text] = ircMessage.params;
+    handlers.handleRefusal(msgId, typeof text === 'string' ? text : '');
+  };
+
+  client.on(IRC_MESSAGE_VALUE, listener);
+  return (): void => {
+    client.off(IRC_MESSAGE_VALUE, listener);
+  };
+};
+
 const registerPong = (client: TmiClient, handlers: Handlers): Disposer => {
   const listener = (): void => {
     if (!handlers.connection.isActive(client)) return;
@@ -264,6 +304,7 @@ export const attachChatterClientListeners = (
     registerSocketError(client, handlers),
     registerError(client, handlers),
     registerPong(client, handlers),
+    registerRefusals(client, handlers),
   ];
 
   return (): void => {

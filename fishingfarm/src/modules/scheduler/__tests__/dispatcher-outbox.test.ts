@@ -40,7 +40,7 @@ describe('dispatcher outbox rows', () => {
     queue('виплисти', 'e1', 5_000);
     clock += 6_000;
 
-    expect(await scheduler.claimNext()).toBeNull();
+    expect(await scheduler.claimNext('@gazdazubb')).toBeNull();
     expect(
       db
         .select({ status: outgoingCommands.status })
@@ -51,14 +51,14 @@ describe('dispatcher outbox rows', () => {
 
   test('send a filler first instead of being rejected as a duplicate', async () => {
     queue('виплисти', 'e1');
-    scheduler.markSent((await scheduler.claimNext())!);
+    scheduler.markSent((await scheduler.claimNext('@gazdazubb'))!);
     clock += 2_000;
     queue('виплисти', 'e2');
 
-    const filler = (await scheduler.claimNext())!;
+    const filler = (await scheduler.claimNext('@gazdazubb'))!;
     scheduler.markSent(filler);
     clock += 1_000;
-    const command = (await scheduler.claimNext())!;
+    const command = (await scheduler.claimNext('@gazdazubb'))!;
 
     expect(FILLER_COMMANDS).toContain(filler.message as never);
     expect(command).toMatchObject({ message: 'виплисти', executionId: 'e2' });
@@ -67,8 +67,8 @@ describe('dispatcher outbox rows', () => {
   test('become delivery-unknown after a crash mid-send', async () => {
     queue('виплисти', 'e1');
     scheduler.urgent.appendMessage('бафивсе');
-    await scheduler.claimNext();
-    await scheduler.claimNext();
+    await scheduler.claimNext('@gazdazubb');
+    await scheduler.claimNext('@gazdazubb');
 
     scheduler.recoverClaims();
 

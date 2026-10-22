@@ -11,8 +11,8 @@ import { MessageScheduler } from '../../../scheduler/index.js';
 import { extractFishingSadnessMeaning } from '../08-meaning-extractors/fishing-sadness-meaning.extractor.js';
 import { createPauseForFishingSadnessHandler } from '../91-enqueueing/pause-for-fishing-sadness.case.js';
 
-const isOurPlayer = (addressee: string | null): boolean =>
-  addressee === '@gazdazubb';
+const ourPlayer = (addressee: string | null): string | null =>
+  addressee === '@gazdazubb' ? addressee : null;
 
 const databases = new Set<ReturnType<typeof createInMemoryDatabase>>();
 
@@ -52,7 +52,7 @@ describe('fishing sadness handling', () => {
     let nowMs = Date.parse('2026-07-30T10:00:00.000Z');
     const scheduler = new MessageScheduler(db, createNoopLogger(), () => nowMs);
     const handler = createPauseForFishingSadnessHandler({
-      isOwnPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       scheduler,
     });
     const event = {
@@ -75,6 +75,7 @@ describe('fishing sadness handling', () => {
     expect(scheduler.getPauseState()).toEqual([
       {
         reason: BotsMessageType.FISHING_SADNESS,
+        playerId: '@gazdazubb',
         scope: 'all',
         until: new Date(nowMs + 60_000),
       },

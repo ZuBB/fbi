@@ -4,6 +4,8 @@ import {
   AuthClientsRepository,
   AuthCredentialsRepository,
   PlayersRepository,
+  type AppDatabase,
+  type Player,
 } from '../infra/db/index.js';
 import { createChatterService } from '../modules/chatter/chatter-service.js';
 import { MessageScheduler } from '../modules/scheduler/index.js';
@@ -25,45 +27,63 @@ const CHATTER_VALUE = 'chatter';
 const logger = getSystemLogger();
 const scopedLogger = (scope: string): Logger => getAppLogger(scope);
 
-export async function bootstrapTwitchRuntime(): Promise<void> {
-  const db = await prepareRuntimeDatabase();
-  const scheduler = new MessageScheduler(db, scopedLogger('scheduler'));
-  const services: RuntimeService[] = [];
-  const main = new PlayersRepository(db).findMain();
-  if (!main) {
+// The main player's connection reads chat, so it starts first.
+const loadPlayers = (db: AppDatabase): Player[] => {
+  const players = new PlayersRepository(db)
+    .listEnabled()
+    .sort((a, b): number => Number(b.isMain) - Number(a.isMain));
+  if (!players[0]?.isMain) {
     throw new Error(
-      'No main player; add one with bun run players:add @login --main',
+      'No enabled main player; add one with bun run players:add @login --main',
     );
   }
+  return players;
+};
+
+// Each player has its own token service, shared by its token manager and its
+// chat connection, so only one refresh per account is ever in flight. A
+// player whose credential fails is suspended without affecting the others.
+const startPlayer = async (
+  db: AppDatabase,
+  scheduler: MessageScheduler,
+  player: Player,
+): Promise<RuntimeService[]> => {
   const clients = new AuthClientsRepository(db);
-  // One token service per account, shared by the token manager and chat, so
-  // only one refresh is ever in flight.
   const tokens = new TwitchTokenService({
-    account: { login: main.login, userId: main.twitchUserId },
+    account: { login: player.login, userId: player.twitchUserId },
     loadClient: (): ReturnType<AuthClientsRepository['find']> =>
       clients.find(runtimeConfig.tokenManager.provider),
     repository: new AuthCredentialsRepository(db),
     logger: scopedLogger(TOKEN_MANAGER_VALUE),
   });
+  const tokenManager = await startRuntimeService({
+    name: `${TOKEN_MANAGER_VALUE} ${player.id}`,
+    service: createTokenManagerService({
+      logger: scopedLogger(TOKEN_MANAGER_VALUE),
+      tokens,
+    }),
+  });
+  const chatter = await startRuntimeService({
+    name: `${CHATTER_VALUE} ${player.id}`,
+    service: createChatterService({ logger, player, scheduler, tokens }),
+  });
+  return [tokenManager, chatter];
+};
+
+export async function bootstrapTwitchRuntime(): Promise<void> {
+  const db = await prepareRuntimeDatabase();
+  const scheduler = new MessageScheduler(db, scopedLogger('scheduler'));
+  const services: RuntimeService[] = [];
+  const players = loadPlayers(db);
 
   scheduler.recoverClaims();
-  services.push(
-    await startRuntimeService({
-      name: TOKEN_MANAGER_VALUE,
-      service: createTokenManagerService({
-        logger: scopedLogger(TOKEN_MANAGER_VALUE),
-        tokens,
-      }),
-    }),
-  );
-  services.push(
-    await startRuntimeService({
-      name: CHATTER_VALUE,
-      service: createChatterService({ logger, scheduler, tokens }),
-    }),
-  );
+  for (const player of players) {
+    services.push(...(await startPlayer(db, scheduler, player)));
+  }
 
   registerRuntimeShutdown(TWITCH_VALUE, { db, services });
 
-  logger.info('Twitch runtime started');
+  logger.info('Twitch runtime started', {
+    players: players.map((player): string => player.id),
+  });
 }

@@ -137,32 +137,34 @@ export class Simulation {
 
     this.service.stepAll();
 
-    const claimed = await this.scheduler.claimNext();
+    for (const player of this.players) {
+      const claimed = await this.scheduler.claimNext(player.id);
 
-    if (claimed && this.dropping.delete(claimed.message)) {
-      this.scheduler.markDeliveryUnknown(claimed, DROPPED_ERROR);
-      this.dropped.push({
-        at: this.clockMs,
-        playerId: claimed.playerId ?? null,
-        text: claimed.message,
-      });
-    } else if (claimed) {
-      this.scheduler.markSent(claimed);
-      this.sent.push({
-        at: this.clockMs,
-        playerId: claimed.playerId ?? null,
-        text: claimed.message,
-      });
-      const login = claimed.playerId
-        ? this.loginById.get(claimed.playerId)
-        : null;
+      if (claimed && this.dropping.delete(claimed.message)) {
+        this.scheduler.markDeliveryUnknown(claimed, DROPPED_ERROR);
+        this.dropped.push({
+          at: this.clockMs,
+          playerId: claimed.playerId ?? null,
+          text: claimed.message,
+        });
+      } else if (claimed) {
+        this.scheduler.markSent(claimed);
+        this.sent.push({
+          at: this.clockMs,
+          playerId: claimed.playerId ?? null,
+          text: claimed.message,
+        });
+        const login = claimed.playerId
+          ? this.loginById.get(claimed.playerId)
+          : null;
 
-      if (login && !claimed.skipCommandSending) {
-        this.game.receive(login, claimed.message, this.clockMs);
+        if (login && !claimed.skipCommandSending) {
+          this.game.receive(login, claimed.message, this.clockMs);
+        }
       }
-    }
 
-    this.clockMs += TICK_MS;
+      this.clockMs += TICK_MS;
+    }
   }
 
   async runFor(seconds: number): Promise<void> {

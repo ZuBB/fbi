@@ -1,5 +1,13 @@
 # Chatter connection operations
 
+## One connection per player
+
+The twitch runtime opens one chat connection for each enabled player, each with its own token
+service, recovery, and sender. Only the main player's connection forwards chat to the processor
+and writes the transcript; the others join the channel too but only count what they receive as
+activity. A failing or suspended connection affects only its own player. Players are read at
+startup, so restart the twitch runtime after adding or enabling one.
+
 ## State and recovery
 
 The application sends only in `ready`, which requires the active transport generation to be ready and joined to the configured channel. Transport setup maps through `connecting`, `authenticating`, and `joining`. A questionable acknowledgement enters `degraded`; socket loss or stale health enters `recovering`.

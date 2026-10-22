@@ -1,5 +1,6 @@
 import { Client } from '@tmi.js/chat';
 
+import type { Player } from '../../infra/db/index.js';
 import { createChatterIncomingQueue } from '../../infra/queue/chat-queues.js';
 import { runtimeConfig, type ServiceDependencies } from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
@@ -29,6 +30,7 @@ type ChatterServiceDependencies = {
 };
 
 type CreateOptions = Omit<ServiceDependencies, 'db'> & {
+  player: Player;
   scheduler: MessageScheduler;
   tokens: TokenProvider;
 };
@@ -44,6 +46,14 @@ const productionDependencies = (): ChatterServiceDependencies => ({
   setInterval: globalThis.setInterval,
   clearInterval: globalThis.clearInterval,
 });
+
+// Only the main player's connection forwards chat, so the others need no queue.
+const unusedQueue: IncomingQueue = {
+  add: async (): Promise<never> => {
+    throw new Error('Only the main player connection enqueues chat');
+  },
+  close: async (): Promise<void> => {},
+} as unknown as IncomingQueue;
 
 // A thrown token error makes the chat library reconnect in a loop. A revoked
 // token gets a terminal login failure instead, which suspends chat.
@@ -71,18 +81,20 @@ export function createChatterService(
   options: CreateOptions,
   overrides: Partial<ChatterServiceDependencies> = {},
 ): { start(): Promise<void>; stop(): Promise<void> } {
-  const { logger, scheduler, tokens } = options;
+  const { logger, player, scheduler, tokens } = options;
   const dependencies = { ...productionDependencies(), ...overrides };
 
   return new ChatterRuntime({
-    login: tokens.account.login,
+    login: player.login,
+    playerId: player.id,
+    readsChat: player.isMain,
     createClient: (): TmiClient =>
       dependencies.createClient({
         token: (): Promise<string> => readAccessToken(tokens),
         channels: chatterConfig.channels,
       }),
     credentials: toCredentials(tokens),
-    queue: dependencies.createIncomingQueue(),
+    queue: player.isMain ? dependencies.createIncomingQueue() : unusedQueue,
     now: dependencies.now,
     scheduler,
     logger,

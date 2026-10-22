@@ -43,6 +43,8 @@ export type PlayerDispatcherOptions = {
   paused: () => boolean;
   playerId: string;
   slot: CommandSlot;
+  // Nothing happens for this player before this time.
+  startAt?: Date;
 };
 
 type IssuedRequest = CommandRequest & { phase?: DrillPhase };
@@ -96,7 +98,8 @@ export class PlayerDispatcher {
   }
 
   private stepAt(now: Date): Date | null {
-    const { playerId, slot } = this.options;
+    const { playerId, slot, startAt } = this.options;
+    if (startAt && now < startAt) return startAt;
     const paused = this.options.paused();
 
     this.lifecycle.ensureStartup(now);

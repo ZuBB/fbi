@@ -24,11 +24,12 @@ const inspectLane = (
   scheduler: MessageScheduler,
   lane: SchedulerLane,
   paused: PauseState[],
+  playerId: string | null,
 ): SchedulerInspectionEntry[] => {
   const blockedBy = blockingPauses(lane, paused).map(
     (item): string => `pause:${item.reason}`,
   );
-  return scheduler.listLane(lane).map((row, index) => ({
+  return scheduler.listLane(lane, playerId).map((row, index) => ({
     id: `${OUTGOING_ID_PREFIX}${row.id}`,
     backend: lane,
     message: row.message,
@@ -50,13 +51,16 @@ const findNextCandidate = (
   return paused.length > 0 ? null : (urgent[0] ?? null);
 };
 
+// One player's view: its commands, the pauses that hold it, and its throttle.
 export const createSchedulerInspection = (
   scheduler: MessageScheduler,
+  playerId: string | null,
 ): SchedulerInspection => {
-  const paused = scheduler.getPauseState();
-  const emergency = inspectLane(scheduler, EMERGENCY_VALUE, paused);
-  const urgent = inspectLane(scheduler, URGENT_VALUE, paused);
-  const remainingMs = scheduler.millisecondsUntilNextAttempt();
+  const paused = scheduler.getPauseState(playerId ?? undefined);
+  const emergency = inspectLane(scheduler, EMERGENCY_VALUE, paused, playerId);
+  const urgent = inspectLane(scheduler, URGENT_VALUE, paused, playerId);
+  const remainingMs =
+    playerId === null ? 0 : scheduler.millisecondsUntilNextAttempt(playerId);
   return {
     inspectedAt: new Date(scheduler.nowMs()),
     paused,
