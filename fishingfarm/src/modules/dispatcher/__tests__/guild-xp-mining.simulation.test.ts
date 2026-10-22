@@ -170,4 +170,30 @@ describe('guild XP mining in the simulated game', () => {
       GameLocation.Sea,
     );
   });
+
+  test('finds the player ashore when its return from the mine was missed', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.service.control.start('guild', DRILL);
+    await simulation.runUntil(() => startupCompleted(simulation), 120);
+    await simulation.runUntil(
+      () => simulation.game.player(PLAYER.login).location === GameLocation.Mine,
+      10 * 60,
+    );
+    await simulation.runFor(10);
+    const returnedAt = simulation.game.player(PLAYER.login).activityEndsAt!;
+
+    // The host slept through the return: the game announced it, nobody heard.
+    simulation.game.takeDue(returnedAt);
+    simulation.clockMs = returnedAt + 3 * 60_000;
+    await simulation.runFor(60);
+
+    expect(simulation.game.player(PLAYER.login).location).not.toBe(
+      GameLocation.Sea,
+    );
+    expect(simulation.activeRun(PLAYER.id, DRILL)?.status).toBe(
+      RunStatus.Running,
+    );
+  });
 });

@@ -51,6 +51,8 @@ export type PlayerDispatcherOptions = {
 
 type IssuedRequest = CommandRequest & { phase?: DrillPhase };
 
+const IMMEDIATE_TRANSACTION = 'immediate';
+
 const earliest = (dates: Date[]): Date | null =>
   dates.reduce<Date | null>(
     (best, date): Date => (best && best <= date ? best : date),
@@ -97,11 +99,15 @@ export class PlayerDispatcher {
     this.builtIn.queueManual(text);
   }
 
-  // One synchronous transaction, so steps for a player never overlap.
+  // One synchronous transaction, so steps for a player never overlap. It takes
+  // the write lock up front: a deferred one fails with SQLITE_BUSY_SNAPSHOT when
+  // the twitch process writes between its first read and first write.
   step(): Date | null {
     const now = this.options.now();
 
-    return this.options.db.transaction((): Date | null => this.stepAt(now));
+    return this.options.db.transaction((): Date | null => this.stepAt(now), {
+      behavior: IMMEDIATE_TRANSACTION,
+    });
   }
 
   private stepAt(now: Date): Date | null {
