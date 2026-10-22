@@ -1,26 +1,25 @@
 import { Client } from '@tmi.js/chat';
 
-import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import { createChatterIncomingQueue } from '../../infra/queue/chat-queues.js';
-import {
-  runtimeConfig,
-  type Logger,
-  type ServiceDependencies,
-} from '../../shared/index.js';
+import { runtimeConfig, type ServiceDependencies } from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
-import { TwitchTokenService } from '../token-manager/twitch-token-service.js';
+import { isReauthRequired } from '../token-manager/twitch-token-errors.js';
+import type { TwitchTokenService } from '../token-manager/twitch-token-service.js';
 import { chatterConfig } from './chatter-config.js';
 import { ChatterRuntime } from './chatter-runtime.js';
 import type { TmiClient } from './chatter-types.js';
+import type { ChatterCredentials } from './connection/chatter-credential-guard.js';
 import { ChatTranscript } from './incoming/chat-transcript.js';
 
 type IncomingQueue = ReturnType<typeof createChatterIncomingQueue>;
-type TokenProvider = Pick<TwitchTokenService, 'ensureFreshCredential'>;
+type TokenProvider = Pick<
+  TwitchTokenService,
+  'ensureFreshCredential' | 'getCredential' | 'markNeedsReauth'
+>;
 
 type ChatterServiceDependencies = {
   createClient(options: ConstructorParameters<typeof Client>[0]): TmiClient;
   createIncomingQueue(): IncomingQueue;
-  createTokenProvider(): TokenProvider;
   createTranscript(): ChatTranscript;
   now(): number;
   setTimeout: typeof globalThis.setTimeout;
@@ -29,18 +28,14 @@ type ChatterServiceDependencies = {
   clearInterval: typeof globalThis.clearInterval;
 };
 
-type CreateOptions = ServiceDependencies & {
+type CreateOptions = Omit<ServiceDependencies, 'db'> & {
   scheduler: MessageScheduler;
+  tokens: TokenProvider;
 };
 
-const productionDependencies = (
-  repository: AuthCredentialsRepository,
-  logger: Logger,
-): ChatterServiceDependencies => ({
+const productionDependencies = (): ChatterServiceDependencies => ({
   createClient: (options): Client => new Client(options),
   createIncomingQueue: createChatterIncomingQueue,
-  createTokenProvider: (): TwitchTokenService =>
-    new TwitchTokenService({ repository, logger }),
   createTranscript: (): ChatTranscript =>
     new ChatTranscript(runtimeConfig.logs.dir),
   now: Date.now,
@@ -50,26 +45,42 @@ const productionDependencies = (
   clearInterval: globalThis.clearInterval,
 });
 
+// A thrown token error makes the chat library reconnect in a loop. A revoked
+// token gets a terminal login failure instead, which suspends chat.
+const readAccessToken = async (tokens: TokenProvider): Promise<string> => {
+  try {
+    return (await tokens.ensureFreshCredential()).access_token;
+  } catch (error) {
+    if (!isReauthRequired(error)) throw error;
+    const stored = await tokens.getCredential();
+    if (!stored) throw error;
+    return stored.access_token;
+  }
+};
+
+const toCredentials = (tokens: TokenProvider): ChatterCredentials => ({
+  ensure: (): Promise<unknown> => tokens.ensureFreshCredential(),
+  refresh: (): Promise<unknown> =>
+    tokens.ensureFreshCredential({ force: true }),
+  markNeedsReauth: (reason: string): Promise<void> =>
+    tokens.markNeedsReauth(reason),
+  isReauthRequired,
+});
+
 export function createChatterService(
   options: CreateOptions,
   overrides: Partial<ChatterServiceDependencies> = {},
 ): { start(): Promise<void>; stop(): Promise<void> } {
-  const { db, logger, scheduler } = options;
-  const repository = new AuthCredentialsRepository(db);
-  const dependencies = {
-    ...productionDependencies(repository, logger),
-    ...overrides,
-  };
-  const tokenProvider = dependencies.createTokenProvider();
+  const { logger, scheduler, tokens } = options;
+  const dependencies = { ...productionDependencies(), ...overrides };
 
   return new ChatterRuntime({
     createClient: (): TmiClient =>
       dependencies.createClient({
-        token: async (): Promise<string> =>
-          (await tokenProvider.ensureFreshCredential()).access_token,
+        token: (): Promise<string> => readAccessToken(tokens),
         channels: chatterConfig.channels,
       }),
-    ensureCredential: tokenProvider.ensureFreshCredential.bind(tokenProvider),
+    credentials: toCredentials(tokens),
     queue: dependencies.createIncomingQueue(),
     now: dependencies.now,
     scheduler,

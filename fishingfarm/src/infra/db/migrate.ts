@@ -544,6 +544,22 @@ const repairGoodsCatalogTables = (sqlite: Database): void => {
   }
 };
 
+// Credential health columns, added idempotently like the outbox columns below.
+const repairAuthCredentialColumns = (sqlite: Database): void => {
+  if (!hasTable(sqlite, 'auth_credentials')) return;
+  const columns = new Set(getTableColumns(sqlite, 'auth_credentials'));
+  const additions = [
+    ['status', "text DEFAULT 'active' NOT NULL"],
+    ['last_error', 'text'],
+    ['validated_at', 'text'],
+  ] as const;
+  for (const [name, definition] of additions) {
+    if (!columns.has(name)) {
+      sqlite.run(`ALTER TABLE auth_credentials ADD ${name} ${definition}`);
+    }
+  }
+};
+
 // Ownership columns for dispatcher commands, added idempotently so a rebuilt
 // migration ledger can replay the dispatcher migration safely.
 const repairDispatcherOutboxColumns = (
@@ -681,6 +697,7 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairGoodsIdentityColumn(db.$client);
   repairGoodsCatalogTables(db.$client);
   repairMessageSchedulerSchema(db.$client);
+  repairAuthCredentialColumns(db.$client);
   assertCurrentSchemaForDrizzleBaseline(db.$client);
   try {
     migrate(db, { migrationsFolder });
@@ -692,6 +709,7 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairGoodsIdentityColumn(db.$client);
   repairGoodsCatalogTables(db.$client);
   repairMessageSchedulerSchema(db.$client);
+  repairAuthCredentialColumns(db.$client);
 }
 
 export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {

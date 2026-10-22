@@ -5,6 +5,7 @@ const RECONNECT_WATCHDOG_MS = 60_000;
 const RESTART_DELAY_MS = 1_000;
 const DRIFT_INTERVAL_MS = 15_000;
 const DRIFT_WARNING_MS = 5_000;
+const CREDENTIAL_RETRY_MS = 60_000;
 
 export const chatterConfig = {
   senderUsername: runtimeConfig.chatter.senderUsername,
@@ -15,4 +16,5 @@ export const chatterConfig = {
   restartDelayMs: RESTART_DELAY_MS,
   driftIntervalMs: DRIFT_INTERVAL_MS,
   driftWarningMs: DRIFT_WARNING_MS,
+  credentialRetryMs: CREDENTIAL_RETRY_MS,
 } as const;

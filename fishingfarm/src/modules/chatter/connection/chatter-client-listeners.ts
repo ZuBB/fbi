@@ -14,6 +14,8 @@ type Handlers = {
   connectionLogger: Logger;
   handleMessage(client: TmiClient, event: MessageEvent): Promise<void>;
   recover(reason: string, replaceImmediately?: boolean): Promise<void>;
+  // Returns true when credential handling takes over from recovery.
+  handleAuthenticationError(error: AuthenticationError): boolean;
   armWatchdog(reason: string): void;
   markRecoveryReady(): void;
   wakeSender(): void;
@@ -208,13 +210,18 @@ const registerError = (client: TmiClient, handlers: Handlers): Disposer => {
       error,
     });
 
-    const case1 = error instanceof AuthenticationError;
-    const case2 = handlers.connection.getSnapshot().state === READY_VALUE;
+    if (error instanceof AuthenticationError) {
+      const authenticationError: AuthenticationError = error;
+      if (handlers.handleAuthenticationError(authenticationError)) return;
+      void handlers.recover(
+        getErrorMessage(error),
+        !authenticationError.transient,
+      );
+      return;
+    }
+    if (handlers.connection.getSnapshot().state === READY_VALUE) return;
 
-    if (!case1 && case2) return;
-
-    const replace = case1 && !(error as AuthenticationError).transient;
-    void handlers.recover(getErrorMessage(error), replace);
+    void handlers.recover(getErrorMessage(error), false);
   };
 
   client.on(ERROR_VALUE, listener);

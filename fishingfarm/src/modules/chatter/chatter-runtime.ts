@@ -4,6 +4,10 @@ import { chatterConfig } from './chatter-config.js';
 import type { TmiClient } from './chatter-types.js';
 import { attachChatterClientListeners } from './connection/chatter-client-listeners.js';
 import { createChatterConnectionController } from './connection/chatter-connection-controller.js';
+import {
+  ChatterCredentialGuard,
+  type ChatterCredentials,
+} from './connection/chatter-credential-guard.js';
 import { createChatterRecoveryController } from './connection/chatter-recovery-controller.js';
 import type { ChatTranscript } from './incoming/chat-transcript.js';
 import { createIncomingMessageHandler } from './incoming/incoming-message-handler.js';
@@ -15,7 +19,7 @@ const INITIAL_CONNECT_DID_NOT_JOIN_CONFIGURED_CHANNEL_VALUE =
 
 type RuntimeDependencies = {
   createClient(): TmiClient;
-  ensureCredential(): Promise<unknown>;
+  credentials: ChatterCredentials;
   queue: Parameters<typeof createIncomingMessageHandler>[0]['queue'];
   scheduler: MessageScheduler;
   logger: Logger;
@@ -34,6 +38,7 @@ export class ChatterRuntime {
   private readonly recovery;
   private readonly sender;
   private readonly monitor;
+  private readonly credentialGuard;
   private readonly disposers = new Map<TmiClient, () => void>();
 
   constructor(private readonly dependencies: RuntimeDependencies) {
@@ -54,16 +59,31 @@ export class ChatterRuntime {
     this.recovery = this.createRecovery();
     this.sender = this.createSender();
     this.monitor = this.createMonitor();
+    this.credentialGuard = this.createCredentialGuard();
   }
 
+  // Without a usable credential chat stays suspended and retries quietly
+  // instead of failing the runtime.
   async start(): Promise<void> {
-    if (!(await this.dependencies.ensureCredential())) {
-      this.dependencies.logger.error(
-        'Twitch credential is missing; chatter cannot start',
-      );
-      return;
-    }
+    await this.credentialGuard.connectWhenReady();
+    this.monitor.start();
+    this.sender.start();
+  }
 
+  async stop(): Promise<void> {
+    if (this.connection.isStopping()) return;
+
+    this.connection.stop();
+    this.credentialGuard.stop();
+    this.recovery.stop();
+    this.sender.stop();
+    this.monitor.stop();
+    this.closeClient();
+
+    await this.incoming.stop();
+  }
+
+  private connectClient = (): void => {
     const client = this.createClient();
     this.connection.setClient(client);
     client.connect();
@@ -73,19 +93,9 @@ export class ChatterRuntime {
         INITIAL_CONNECT_DID_NOT_JOIN_CONFIGURED_CHANNEL_VALUE,
       );
     }
+  };
 
-    this.monitor.start();
-    this.sender.start();
-  }
-
-  async stop(): Promise<void> {
-    if (this.connection.isStopping()) return;
-
-    this.connection.stop();
-    this.recovery.stop();
-    this.sender.stop();
-    this.monitor.stop();
-
+  private closeClient = (): void => {
     const client = this.connection.getClient();
     this.connection.setClient(null);
 
@@ -93,9 +103,7 @@ export class ChatterRuntime {
       this.disposeClient(client);
       client.close();
     }
-
-    await this.incoming.stop();
-  }
+  };
 
   private createClient = (): TmiClient => {
     const client = this.dependencies.createClient();
@@ -106,6 +114,8 @@ export class ChatterRuntime {
       connectionLogger: this.dependencies.connectionLogger,
       handleMessage: this.incoming.handle,
       recover: this.recovery.recover,
+      handleAuthenticationError: (error): boolean =>
+        this.credentialGuard.handleAuthenticationError(error),
       armWatchdog: this.recovery.armWatchdog,
       markRecoveryReady: this.recovery.markReady,
       wakeSender: this.sender.wake,
@@ -132,6 +142,22 @@ export class ChatterRuntime {
       clearTimeout: this.dependencies.clearTimeout,
       watchdogMs: chatterConfig.reconnectWatchdogMs,
       restartDelayMs: chatterConfig.restartDelayMs,
+    });
+  }
+
+  private createCredentialGuard(): ChatterCredentialGuard {
+    return new ChatterCredentialGuard({
+      connection: this.connection,
+      credentials: this.dependencies.credentials,
+      connectClient: this.connectClient,
+      closeClient: this.closeClient,
+      recover: this.recovery.recover,
+      stopRecovery: (): void => this.recovery.stop(),
+      logger: this.dependencies.logger,
+      now: (): number => this.dependencies.now(),
+      setTimeout: this.dependencies.setTimeout,
+      clearTimeout: this.dependencies.clearTimeout,
+      retryMs: chatterConfig.credentialRetryMs,
     });
   }
 

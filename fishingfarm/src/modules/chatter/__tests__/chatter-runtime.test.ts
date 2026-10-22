@@ -59,7 +59,12 @@ describe('ChatterRuntime lifecycle', (): void => {
         clients.push(client);
         return client;
       },
-      ensureCredential: async (): Promise<object> => ({}),
+      credentials: {
+        ensure: async (): Promise<object> => ({}),
+        refresh: async (): Promise<object> => ({}),
+        markNeedsReauth: async (): Promise<void> => {},
+        isReauthRequired: (): boolean => false,
+      },
       queue: {
         add: async (): Promise<void> => {},
         close: async (): Promise<void> => {

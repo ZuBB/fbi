@@ -19,3 +19,7 @@ src/modules/processor/handlers/_future-detectors/
 
 _misc.md
 
+# local Twitch auth scratch files
+/token
+/keys
+

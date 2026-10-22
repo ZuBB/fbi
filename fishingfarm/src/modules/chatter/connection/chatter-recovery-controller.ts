@@ -29,7 +29,7 @@ export class ChatterRecoveryController {
   constructor(private readonly options: RecoveryOptions) {}
 
   recover = (reason: string, replaceImmediately = false): Promise<void> => {
-    if (this.options.connection.isStopping()) return Promise.resolve();
+    if (this.options.connection.isHalted()) return Promise.resolve();
     if (this.recoveryPromise) return this.recoveryPromise;
     this.options.connection.transition(RECOVERING_VALUE);
     this.recoveryPromise = this.runRecovery(reason, replaceImmediately).finally(
@@ -41,7 +41,7 @@ export class ChatterRecoveryController {
   };
 
   armWatchdog = (reason: string): void => {
-    if (this.options.connection.isStopping() || this.watchdog) return;
+    if (this.options.connection.isHalted() || this.watchdog) return;
     this.options.connection.setRecovery(reason);
     const capturedEpisode = ++this.episode;
     this.watchdog = this.options.setTimeout((): void => {
@@ -90,13 +90,13 @@ export class ChatterRecoveryController {
       this.options.connection.setGeneration(client.connectionStatus.generation);
       this.options.connection.transition(READY_VALUE);
     } catch (error) {
-      if (!this.options.connection.isStopping())
+      if (!this.options.connection.isHalted())
         await this.replaceClient(getErrorMessage(error));
     }
   }
 
   private async replaceClient(reason: string): Promise<void> {
-    if (this.options.connection.isStopping()) return;
+    if (this.options.connection.isHalted()) return;
     this.clearWatchdog();
     this.options.connection.markNotJoined();
     this.options.connection.transition(RECOVERING_VALUE);
@@ -128,7 +128,7 @@ export class ChatterRecoveryController {
   }
 
   private scheduleRetry(reason: string): void {
-    if (this.options.connection.isStopping() || this.retryTimer) return;
+    if (this.options.connection.isHalted() || this.retryTimer) return;
     this.options.connectionLogger.warn(
       'Scheduling replacement Twitch IRC client retry',
       {

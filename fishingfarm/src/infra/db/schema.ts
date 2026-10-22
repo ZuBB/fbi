@@ -16,6 +16,7 @@ import type {
 } from '../../shared/protocol/current-buffs.js';
 
 const DEFAULT_OUTGOING_PRIORITY = 5;
+const credentialStatuses = ['active', 'needs_reauth'] as const;
 
 export const authCredentials = sqliteTable(
   'auth_credentials',
@@ -29,6 +30,12 @@ export const authCredentials = sqliteTable(
     refresh_token: text('refresh_token').notNull(),
     expires_at: text('expires_at').notNull(),
     scopes: text('scopes').notNull().default('[]'),
+    // `needs_reauth` once Twitch rejects the refresh token; a new grant resets it.
+    status: text('status', { enum: credentialStatuses })
+      .notNull()
+      .default('active'),
+    last_error: text('last_error'),
+    validated_at: text('validated_at'),
     created_at: text('created_at')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
@@ -655,8 +662,9 @@ export type AuthCredentialsTable = typeof authCredentials.$inferSelect;
 export type AuthCredentialRow = AuthCredentialsTable;
 export type UpsertAuthCredentialRow = Omit<
   AuthCredentialsTable,
-  'id' | 'created_at' | 'updated_at'
+  'id' | 'status' | 'last_error' | 'validated_at' | 'created_at' | 'updated_at'
 >;
+export type CredentialStatus = (typeof credentialStatuses)[number];
 
 export type OutgoingCommandStatus = (typeof outgoingCommandStatuses)[number];
 export type OutgoingCommandLane = (typeof outgoingCommandLanes)[number];

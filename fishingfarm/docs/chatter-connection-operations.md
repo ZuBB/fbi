@@ -8,6 +8,19 @@ All recovery triggers share one operation. The current transport reconnects firs
 
 Runtime timer-gap warnings compare wall and monotonic elapsed time. A large wall gap alongside missing periodic work indicates host, container, or process suspension rather than a requested reconnect delay.
 
+## Credentials
+
+One token service per account refreshes the token; chat and the token manager share it, so only
+one refresh is in flight. The token is validated with Twitch at startup and hourly. Failed
+refreshes back off from 30 seconds up to 15 minutes, and Twitch's error message is logged.
+
+When Twitch rejects the refresh token (`Invalid refresh token`), the credential row is marked
+`needs_reauth` and no further refreshes are attempted. A `Login authentication failed` on IRC
+forces one refresh; a second failure within five minutes also marks the row `needs_reauth`. In
+that state chat is suspended rather than reconnecting, and the runtime keeps running. Chat
+reconnects by itself within a minute of the account being re-authorized, which writes a new
+grant and clears the state.
+
 ## Uncertain delivery
 
 If `say()` may have written a command but acknowledgement is lost, the scheduler records `delivery_unknown`. These rows are never claimed automatically because retrying could duplicate a game command.

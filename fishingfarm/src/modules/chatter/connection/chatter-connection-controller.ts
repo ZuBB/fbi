@@ -25,6 +25,7 @@ export class ChatterConnectionController {
   private lastPongAt: number | null = null;
   private acknowledgementFailures = 0;
   private stopping = false;
+  private suspended = false;
   private stateChangedAt: number;
   private recoveryStartedAt: number | null = null;
   private recoveryReason: string | null = null;
@@ -55,6 +56,14 @@ export class ChatterConnectionController {
 
   isStopping(): boolean {
     return this.stopping;
+  }
+  // Stopped for good, or suspended until the credential is usable again;
+  // recovery must not create clients in either case.
+  isHalted(): boolean {
+    return this.stopping || this.suspended;
+  }
+  isSuspended(): boolean {
+    return this.suspended;
   }
   isActive(client: TmiClient): boolean {
     return this.client === client && !this.stopping;
@@ -135,6 +144,16 @@ export class ChatterConnectionController {
   stop(): void {
     this.stopping = true;
     this.transition(STOPPING_VALUE);
+  }
+
+  suspend(): void {
+    this.suspended = true;
+    this.joined = false;
+    this.transition(DISCONNECTED_VALUE);
+  }
+
+  resume(): void {
+    this.suspended = false;
   }
 }
 

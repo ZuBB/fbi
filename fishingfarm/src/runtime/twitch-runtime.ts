@@ -1,8 +1,11 @@
 import type { Logger } from '@logtape/logtape';
 
+import { AuthCredentialsRepository } from '../infra/db/index.js';
 import { createChatterService } from '../modules/chatter/chatter-service.js';
 import { MessageScheduler } from '../modules/scheduler/index.js';
 import { createTokenManagerService } from '../modules/token-manager/token-manager-service.js';
+import { TwitchTokenService } from '../modules/token-manager/twitch-token-service.js';
+import { runtimeConfig } from '../shared/config/runtime.js';
 import { getAppLogger, getSystemLogger } from '../shared/services/logger.js';
 import {
   prepareRuntimeDatabase,
@@ -22,25 +25,31 @@ export async function bootstrapTwitchRuntime(): Promise<void> {
   const db = await prepareRuntimeDatabase();
   const scheduler = new MessageScheduler(db, scopedLogger('scheduler'));
   const services: RuntimeService[] = [];
+  // One token service per account, shared by the token manager and chat, so
+  // only one refresh is ever in flight.
+  const tokens = new TwitchTokenService({
+    account: {
+      login: runtimeConfig.chatter.senderUsername,
+      userId: runtimeConfig.chatter.senderUserId,
+    },
+    repository: new AuthCredentialsRepository(db),
+    logger: scopedLogger(TOKEN_MANAGER_VALUE),
+  });
 
   scheduler.recoverClaims();
   services.push(
     await startRuntimeService({
       name: TOKEN_MANAGER_VALUE,
       service: createTokenManagerService({
-        db,
         logger: scopedLogger(TOKEN_MANAGER_VALUE),
+        tokens,
       }),
     }),
   );
   services.push(
     await startRuntimeService({
       name: CHATTER_VALUE,
-      service: createChatterService({
-        db,
-        logger,
-        scheduler,
-      }),
+      service: createChatterService({ logger, scheduler, tokens }),
     }),
   );
 
