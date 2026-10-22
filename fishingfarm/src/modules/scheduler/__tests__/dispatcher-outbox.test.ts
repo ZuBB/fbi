@@ -23,7 +23,7 @@ describe('dispatcher outbox rows', () => {
   ): string =>
     scheduler.urgent.appendMessage({
       message,
-      playerId: '1392174604',
+      playerId: '@gazdazubb',
       executionId,
       expiresAt: new Date(clock + expiresInMs),
     });

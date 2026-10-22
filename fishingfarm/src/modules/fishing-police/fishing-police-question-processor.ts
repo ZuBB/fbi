@@ -23,7 +23,11 @@ type ProcessorOptions = {
     'answer'
   >;
   delayAnswer?: () => Promise<void>;
-  enqueueOutgoingMessage: (message: string) => Promise<string | void>;
+  enqueueOutgoingMessage: (
+    message: string,
+    addressee: string,
+  ) => Promise<string | void>;
+  isOwnPlayer: (addressee: string | null) => boolean;
   logger: Logger;
   now?: () => Date;
   ollamaQuestionQueue: FishingPoliceQueue;

@@ -1,4 +1,7 @@
-import { FishingPoliceQuestionsRepository } from '../../infra/db/index.js';
+import {
+  FishingPoliceQuestionsRepository,
+  PlayersRepository,
+} from '../../infra/db/index.js';
 import {
   createOllamaQuestionQueue,
   createOllamaQuestionWorker,
@@ -106,16 +109,24 @@ export function createFishingPoliceService({
   scheduler,
 }: ServiceDependencies & { scheduler: MessageScheduler }): ServiceLifecycle {
   const questionsRepository = new FishingPoliceQuestionsRepository(db);
+  const players = new PlayersRepository(db);
   const queue = createOllamaQuestionQueue();
   const handleJob = createFishingPoliceQuestionProcessor({
     answerService: new FishingPoliceAnswerService(),
     deterministicAnswerService: new FishingPoliceDeterministicAnswerService(),
     delayAnswer: delayFishingPoliceAnswer,
-    enqueueOutgoingMessage: async (message: string): Promise<string> =>
+    // Answers go out on the emergency lane, from the addressed player.
+    enqueueOutgoingMessage: async (
+      message: string,
+      addressee: string,
+    ): Promise<string> =>
       scheduler.emergency.appendMessage({
         channel: runtimeConfig.chatter.channelUsername,
         message,
+        playerId: players.findByLogin(addressee)?.id,
       }),
+    isOwnPlayer: (addressee: string | null): boolean =>
+      players.findByLogin(addressee) !== null,
     logger,
     ollamaQuestionQueue: queue,
     questionsRepository,

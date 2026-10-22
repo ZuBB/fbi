@@ -1,4 +1,3 @@
-import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import {
   MILLISECONDS_PER_SECOND,
   SECONDS_PER_MINUTE,
@@ -16,6 +15,7 @@ import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
+import type { PlayerCheck } from '../_own-players.js';
 
 const FISHING_POLICE_VALUE = 'fishing-police';
 
@@ -28,6 +28,7 @@ type OllamaQuestionQueue = {
 };
 
 type CreateEnqueueOllamaQuestionHandlerOptions = {
+  isOwnPlayer: PlayerCheck;
   logger?: Logger;
   ollamaQuestionQueue: OllamaQuestionQueue;
   scheduler: MessageScheduler;
@@ -57,6 +58,7 @@ export const normalizeFishingPoliceQuestion = (
 };
 
 export function createEnqueueOllamaQuestionHandler({
+  isOwnPlayer,
   logger,
   ollamaQuestionQueue,
   scheduler,
@@ -77,8 +79,7 @@ export function createEnqueueOllamaQuestionHandler({
       );
       const jobId = `ollama-question-${data.messageId}`;
 
-      const isOwnQuestion =
-        addressee === `@${runtimeConfig.chatter.senderUsername}`;
+      const isOwnQuestion = isOwnPlayer(addressee);
       if (isOwnQuestion) {
         await scheduler.pauseUntil(FISHING_POLICE_VALUE, new Date(deadlineAt));
       }

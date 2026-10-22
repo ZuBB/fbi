@@ -54,6 +54,7 @@ describe('ChatterRuntime lifecycle', (): void => {
     let queueCloseCount = 0;
     let intervalClearCount = 0;
     const runtime = new ChatterRuntime({
+      login: 'gazdazubb',
       createClient: (): TmiClient => {
         const client = new FakeClient();
         clients.push(client);

@@ -738,6 +738,59 @@ describe('runDatabaseMigrations', (): void => {
     ).toEqual([{ object_type: 'player-buffs' }]);
   });
 
+  test('moves players keyed by Twitch user ID to @login IDs', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run('DROP INDEX players_twitch_user_id_unique');
+    db.$client.run('DROP INDEX players_main_unique');
+    for (const column of ['twitch_user_id', 'is_main', 'enabled']) {
+      db.$client.run(`ALTER TABLE players DROP COLUMN ${column}`);
+    }
+    db.$client.run(`
+      INSERT INTO players (id, twitch_login) VALUES ('1392174604', 'gazdazubb')
+    `);
+    db.$client.run(`
+      INSERT INTO player_settings (player_id) VALUES ('1392174604')
+    `);
+    db.$client.run(`
+      INSERT INTO outgoing_commands (channel, message, player_id)
+      VALUES ('#channel', 'інв', '1392174604'), ('#channel', 'answer', NULL)
+    `);
+
+    runDatabaseMigrations(db);
+    runDatabaseMigrations(db);
+
+    expect(
+      db.$client
+        .query<Record<string, unknown>, []>(`
+          SELECT id, twitch_login, twitch_user_id, is_main, enabled FROM players
+        `)
+        .all(),
+    ).toEqual([
+      {
+        id: '@gazdazubb',
+        twitch_login: 'gazdazubb',
+        twitch_user_id: '1392174604',
+        is_main: 1,
+        enabled: 1,
+      },
+    ]);
+    expect(
+      db.$client
+        .query<{ player_id: string }, []>(
+          'SELECT player_id FROM player_settings',
+        )
+        .all(),
+    ).toEqual([{ player_id: '@gazdazubb' }]);
+    expect(
+      db.$client
+        .query<{ player_id: string | null }, []>(
+          'SELECT player_id FROM outgoing_commands ORDER BY id',
+        )
+        .all(),
+    ).toEqual([{ player_id: '@gazdazubb' }, { player_id: null }]);
+  });
+
   test('rejects an older partial custom schema', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     db.$client.run(`

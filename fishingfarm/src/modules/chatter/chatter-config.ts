@@ -8,7 +8,6 @@ const DRIFT_WARNING_MS = 5_000;
 const CREDENTIAL_RETRY_MS = 60_000;
 
 export const chatterConfig = {
-  senderUsername: runtimeConfig.chatter.senderUsername,
   channels: [runtimeConfig.chatter.channelUsername],
   expectedChannelLogin: runtimeConfig.chatter.channelUsername.toLowerCase(),
   incomingMessageDedupeLimit: INCOMING_MESSAGE_DEDUPE_LIMIT,

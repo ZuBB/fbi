@@ -17,8 +17,16 @@ import { MessageScheduler } from '../../scheduler/index.js';
 import { ResultReason } from '../command-result.js';
 import { CommandSlot } from '../command-slot.js';
 
-const P1 = { id: '1392174604', login: 'gazdazubb' };
-const P2 = { id: '9000000001', login: 'teammate_one' };
+const P1 = {
+  id: '@gazdazubb',
+  login: 'gazdazubb',
+  twitchUserId: '1392174604',
+};
+const P2 = {
+  id: '@teammate_one',
+  login: 'teammate_one',
+  twitchUserId: '9000000001',
+};
 const T0 = Date.parse('2026-10-19T10:00:00.000Z');
 
 describe('CommandSlot', () => {

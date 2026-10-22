@@ -45,7 +45,10 @@ describe('TwitchTokenService', () => {
   const createService = (): TwitchTokenService =>
     new TwitchTokenService({
       account: ACCOUNT,
-      client: { clientId: 'client', clientSecret: 'secret' },
+      loadClient: (): { clientId: string; clientSecret: string } => ({
+        clientId: 'client',
+        clientSecret: 'secret',
+      }),
       repository,
       logger: createNoopLogger(),
       now: (): number => nowMs,

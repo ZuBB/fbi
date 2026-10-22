@@ -6,7 +6,11 @@ import { RunStatus } from '../run.types.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
-const PLAYER = { id: '1392174604', login: 'gazdazubb' };
+const PLAYER = {
+  id: '@gazdazubb',
+  login: 'gazdazubb',
+  twitchUserId: '1392174604',
+};
 const BODY = new Set(['виплисти', 'повернутись', 'р', 'збирати', 'копати']);
 
 const startupCompleted = (simulation: Simulation): boolean =>

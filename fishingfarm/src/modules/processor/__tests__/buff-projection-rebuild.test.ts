@@ -90,6 +90,7 @@ describe('buff projection rebuild', () => {
         ),
       ],
       repository,
+      '@gazdazubb',
     );
 
     expect(deletedLegacyConsumables).toBe(true);
@@ -133,6 +134,7 @@ describe('buff projection rebuild', () => {
         ),
       ],
       repository,
+      '@gazdazubb',
     );
 
     expect(sourceCalls).toEqual([['boat', [newerBoat]]]);

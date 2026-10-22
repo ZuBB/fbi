@@ -4,6 +4,7 @@ import {
   PlayersRepository,
   type AppDatabase,
   type Player,
+  type PlayerRegistration,
 } from '../../../../infra/db/index.js';
 import {
   commandExecutions,
@@ -26,7 +27,10 @@ export const START = Date.parse('2026-10-19T10:00:07.000Z');
 const TICK_MS = 1_000;
 const DROPPED_ERROR = 'Twitch never confirmed the message';
 
-export type SimulatedPlayer = Player & { game?: Partial<GamePlayer> };
+export type SimulatedPlayer = PlayerRegistration & {
+  id: string;
+  game?: Partial<GamePlayer>;
+};
 
 type Sent = { at: number; playerId: string | null; text: string };
 

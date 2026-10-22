@@ -560,6 +560,73 @@ const repairAuthCredentialColumns = (sqlite: Database): void => {
   }
 };
 
+const PLAYER_REFERENCE_TABLES = [
+  'observations',
+  'command_executions',
+  'drill_runs',
+  'player_settings',
+  'outgoing_commands',
+] as const;
+
+const addPlayerIdentityColumns = (sqlite: Database): void => {
+  const columns = new Set(getTableColumns(sqlite, 'players'));
+  const additions = [
+    ['twitch_user_id', 'text'],
+    ['is_main', 'integer DEFAULT 0 NOT NULL'],
+    ['enabled', 'integer DEFAULT 1 NOT NULL'],
+  ] as const;
+  for (const [name, definition] of additions) {
+    if (!columns.has(name)) {
+      sqlite.run(`ALTER TABLE players ADD ${name} ${definition}`);
+    }
+  }
+};
+
+// Players used to be keyed by their numeric Twitch user ID. They are keyed by
+// `@login` now, with the user ID kept in `twitch_user_id`. This is repair code
+// rather than a migration because it must check the current schema, and
+// `outgoing_commands.player_id` itself is added by repair code. The oldest
+// player becomes the main one.
+const repairPlayerIdentity = (sqlite: Database): void => {
+  if (!hasTable(sqlite, 'players')) return;
+  const migrated = getTableColumns(sqlite, 'players').includes(
+    'twitch_user_id',
+  );
+  sqlite.transaction((): void => {
+    addPlayerIdentityColumns(sqlite);
+    if (!migrated) {
+      for (const table of PLAYER_REFERENCE_TABLES) {
+        if (!getTableColumns(sqlite, table).includes('player_id')) continue;
+        sqlite.run(`
+          UPDATE ${table}
+          SET player_id = (
+            SELECT '@' || twitch_login FROM players
+            WHERE players.id = ${table}.player_id
+          )
+          WHERE player_id IN (SELECT id FROM players)
+        `);
+      }
+      sqlite.run(`
+        UPDATE players
+        SET twitch_user_id = id, id = '@' || twitch_login
+      `);
+      sqlite.run(`
+        UPDATE players SET is_main = 1
+        WHERE rowid = (SELECT min(rowid) FROM players)
+          AND NOT EXISTS (SELECT 1 FROM players WHERE is_main = 1)
+      `);
+    }
+    sqlite.run(`
+      CREATE UNIQUE INDEX IF NOT EXISTS players_twitch_user_id_unique
+      ON players (twitch_user_id)
+    `);
+    sqlite.run(`
+      CREATE UNIQUE INDEX IF NOT EXISTS players_main_unique
+      ON players (is_main) WHERE is_main = 1
+    `);
+  })();
+};
+
 // Ownership columns for dispatcher commands, added idempotently so a rebuilt
 // migration ledger can replay the dispatcher migration safely.
 const repairDispatcherOutboxColumns = (
@@ -710,6 +777,7 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairGoodsCatalogTables(db.$client);
   repairMessageSchedulerSchema(db.$client);
   repairAuthCredentialColumns(db.$client);
+  repairPlayerIdentity(db.$client);
 }
 
 export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {

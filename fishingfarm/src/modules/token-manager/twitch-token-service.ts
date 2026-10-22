@@ -22,8 +22,8 @@ export type TwitchClientCredentials = {
 
 type TwitchTokenServiceOptions = {
   account: TwitchAccount;
-  client?: TwitchClientCredentials;
-  initialRefreshToken?: string;
+  // The Twitch application's credentials, stored by `bun run twitch:app`.
+  loadClient: () => TwitchClientCredentials | null;
   repository: AuthCredentialsRepository;
   logger?: Logger;
   fetch?: (input: string, init?: RequestInit) => Promise<Response>;
@@ -231,7 +231,12 @@ export class TwitchTokenService {
 
   private async resolveCredential(force: boolean): Promise<AuthCredentialRow> {
     const credential = await this.getCredential();
-    if (!credential) return this.importInitialRefreshToken();
+    if (!credential) {
+      throw new TwitchReauthRequiredError(
+        this.account.login,
+        `no stored credential; run bun run players:add @${this.account.login}`,
+      );
+    }
     if (credential.status === NEEDS_REAUTH_STATUS) {
       throw new TwitchReauthRequiredError(
         this.account.login,
@@ -250,34 +255,6 @@ export class TwitchTokenService {
       }
       throw error;
     }
-  }
-
-  private async importInitialRefreshToken(): Promise<AuthCredentialRow> {
-    const refreshToken =
-      this.options.initialRefreshToken ??
-      runtimeConfig.tokenManager.initialRefreshToken;
-    if (!refreshToken) {
-      throw new TwitchReauthRequiredError(
-        this.account.login,
-        'no stored credential',
-      );
-    }
-    if (this.now() < this.retryAt) return this.whileBackingOff(null);
-    this.logger.info(
-      `Importing the initial Twitch refresh token for @${this.account.login}`,
-    );
-    const tokens = await this.requestTokens(refreshToken, null);
-    await this.options.repository.upsertCredential({
-      provider: runtimeConfig.tokenManager.provider,
-      purpose: runtimeConfig.tokenManager.purpose,
-      username: this.account.login,
-      user_id: this.account.userId,
-      access_token: tokens.accessToken,
-      refresh_token: tokens.refreshToken ?? refreshToken,
-      expires_at: this.expiresAt(tokens),
-      scopes: JSON.stringify(tokens.scopes ?? []),
-    });
-    return this.requireCredential();
   }
 
   private async refresh(
@@ -323,13 +300,10 @@ export class TwitchTokenService {
   }
 
   private async postRefresh(refreshToken: string): Promise<RefreshedTokens> {
-    const client = this.options.client ?? {
-      clientId: runtimeConfig.tokenManager.clientId,
-      clientSecret: runtimeConfig.tokenManager.clientSecret,
-    };
-    if (!client.clientId || !client.clientSecret) {
+    const client = this.options.loadClient();
+    if (!client) {
       throw new TwitchTokenRequestError(
-        'TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET are required',
+        'Twitch app credentials are missing; run bun run twitch:app',
         { transient: false },
       );
     }

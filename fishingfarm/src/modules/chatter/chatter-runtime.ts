@@ -18,6 +18,8 @@ const INITIAL_CONNECT_DID_NOT_JOIN_CONFIGURED_CHANNEL_VALUE =
   'initial connect did not join configured channel';
 
 type RuntimeDependencies = {
+  // The account this connection logs in as.
+  login: string;
   createClient(): TmiClient;
   credentials: ChatterCredentials;
   queue: Parameters<typeof createIncomingMessageHandler>[0]['queue'];
@@ -50,7 +52,7 @@ export class ChatterRuntime {
     this.incoming = createIncomingMessageHandler({
       queue: dependencies.queue,
       logger: dependencies.logger,
-      senderUsername: chatterConfig.senderUsername,
+      senderUsername: dependencies.login,
       dedupeLimit: chatterConfig.incomingMessageDedupeLimit,
       transcript: dependencies.transcript,
       onInbound: (): void => this.connection.markInbound(),

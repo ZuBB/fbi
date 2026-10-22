@@ -1,6 +1,5 @@
 import type { FishingPoliceQuestionsRepository } from '../../infra/db/index.js';
 import type { FishingPoliceQuestionRow } from '../../infra/db/schema.js';
-import { runtimeConfig } from '../../shared/config/runtime.js';
 import type {
   FishingPoliceConfirmationJobData,
   FishingPoliceQuestionJobData,
@@ -27,14 +26,18 @@ type HandlerDependencies = {
     'answer'
   >;
   delayAnswer: () => Promise<void>;
-  enqueueOutgoingMessage: (message: string) => Promise<string | void>;
+  // Sends the answer from the addressed player's account.
+  enqueueOutgoingMessage: (
+    message: string,
+    addressee: string,
+  ) => Promise<string | void>;
+  isOwnPlayer: (addressee: string | null) => boolean;
   logger: Logger;
   now: () => Date;
   queue: FishingPoliceQueue;
   questionsRepository: FishingPoliceQuestionsRepository;
 };
 
-const ownAddressee = `@${runtimeConfig.chatter.senderUsername}`;
 const toIso = (date: Date): string => date.toISOString();
 
 const markFailedIfExpired = async (
@@ -76,7 +79,8 @@ const deliverAnswer = async (
   dependencies: HandlerDependencies,
 ): Promise<void> => {
   const computedAt = toIso(dependencies.now());
-  if (question.addressee !== ownAddressee) {
+  const { addressee } = question;
+  if (!addressee || !dependencies.isOwnPlayer(addressee)) {
     await dependencies.questionsRepository.appendAnswerAttempt(question.id, {
       answer,
       computedAt,
@@ -93,7 +97,10 @@ const deliverAnswer = async (
     );
     return;
   }
-  const outgoingMessageId = await dependencies.enqueueOutgoingMessage(answer);
+  const outgoingMessageId = await dependencies.enqueueOutgoingMessage(
+    answer,
+    addressee,
+  );
   const sentAt = outgoingMessageId ? undefined : toIso(dependencies.now());
   await dependencies.questionsRepository.appendAnswerAttempt(question.id, {
     answer,
@@ -122,7 +129,7 @@ const waitUntilDeliverable = async (
   question: FishingPoliceQuestionRow,
   dependencies: HandlerDependencies,
 ): Promise<FishingPoliceQuestionRow | null> => {
-  if (question.addressee !== ownAddressee) return question;
+  if (!dependencies.isOwnPlayer(question.addressee)) return question;
   await dependencies.delayAnswer();
   const current = await dependencies.questionsRepository.findQuestionById(
     question.id,

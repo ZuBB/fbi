@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm';
 
 import type { AppDatabase } from '../../infra/db/client.js';
+import { PlayersRepository } from '../../infra/db/repositories/players-repository.js';
 import {
   deliveryAttempts,
   messageSchedulerState,
@@ -22,7 +23,6 @@ import {
   schedulerPauses,
   type OutgoingCommandRow,
 } from '../../infra/db/schema.js';
-import { runtimeConfig } from '../../shared/config/runtime.js';
 import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import type { Logger } from '../../shared/index.js';
 import { selectFillerCommand } from '../../shared/protocol/commands/filler.js';
@@ -103,12 +103,15 @@ export class MessageScheduler {
   private readonly sentListeners = new Set<SentListener>();
   readonly emergency = new DurableEmergencyQueue(this);
   readonly urgent = new DurableUrgentQueue(this);
+  private readonly players: PlayersRepository;
 
   constructor(
     readonly db: AppDatabase,
     readonly logger: Logger,
     readonly nowMs: () => number = Date.now,
-  ) {}
+  ) {
+    this.players = new PlayersRepository(db);
+  }
 
   onChange(listener: ChangeListener): () => boolean {
     this.changeListeners.add(listener);
@@ -608,17 +611,17 @@ export class MessageScheduler {
     return this.toClaimed(filler, 1);
   }
 
-  // Twitch's duplicate rule is per account. Rows without a player belong to
-  // the configured sender account, whose player ID is its Twitch user ID.
+  // Twitch's duplicate rule is per account. Older rows without a player
+  // belong to the main player.
   private sameAccount(playerId: string | null): SQL | undefined {
-    const senderId = runtimeConfig.chatter.senderUserId;
-    if (playerId === null || playerId === senderId) {
-      return or(
-        isNull(outgoingCommands.player_id),
-        eq(outgoingCommands.player_id, senderId),
-      );
-    }
-    return eq(outgoingCommands.player_id, playerId);
+    const mainId = this.players.findMain()?.id ?? null;
+    const owner = playerId ?? mainId;
+    if (owner === null) return isNull(outgoingCommands.player_id);
+    if (owner !== mainId) return eq(outgoingCommands.player_id, owner);
+    return or(
+      isNull(outgoingCommands.player_id),
+      eq(outgoingCommands.player_id, owner),
+    );
   }
 
   private isConsecutiveDuplicate(candidate: OutgoingCommandRow): boolean {

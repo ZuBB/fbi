@@ -4,8 +4,16 @@ import { StartupState } from '../lifecycle.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
-const FIRST = { id: '1392174604', login: 'gazdazubb' };
-const SECOND = { id: '9000000001', login: 'teammate_one' };
+const FIRST = {
+  id: '@gazdazubb',
+  login: 'gazdazubb',
+  twitchUserId: '1392174604',
+};
+const SECOND = {
+  id: '@teammate_one',
+  login: 'teammate_one',
+  twitchUserId: '9000000001',
+};
 
 let simulation: Simulation;
 

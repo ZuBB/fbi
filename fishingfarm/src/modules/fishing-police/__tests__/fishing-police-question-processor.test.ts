@@ -17,6 +17,9 @@ import {
 import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { createFishingPoliceQuestionProcessor } from '../fishing-police-question-processor.js';
 
+const isOurPlayer = (addressee: string | null): boolean =>
+  addressee === '@gazdazubb';
+
 const logger = createNoopLogger();
 
 const questionJobData = (
@@ -70,6 +73,7 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
     }> = [];
     const rejectedAnswerCalls: string[][] = [];
     const processor = createFishingPoliceQuestionProcessor({
+      isOwnPlayer: isOurPlayer,
       answerService: {
         async answer(_question, rejectedAnswers): Promise<string> {
           rejectedAnswerCalls.push(rejectedAnswers ?? []);

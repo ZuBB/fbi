@@ -4,7 +4,6 @@ import { Channel } from '@tmi.js/chat';
 import { CommandTimeoutError, ConnectionClosedError } from '@tmi.js/chat';
 
 import { toMessageJobData } from '../../processor/processor-ingress.js';
-import { chatterConfig } from '../chatter-config.js';
 import { getSocketErrorMetadata } from '../connection/connection-diagnostics.js';
 import { toChatterConnectionState } from '../decisions/connection-state.decision.js';
 import { isCurrentSendAttempt } from '../decisions/current-send-attempt.decision.js';
@@ -45,7 +44,7 @@ const createMessageEvent = (
 const toIncomingIrcMessage = (
   event: ReturnType<typeof createMessageEvent>,
 ): ReturnType<typeof mapIncomingIrcMessage> =>
-  mapIncomingIrcMessage(event, chatterConfig.senderUsername);
+  mapIncomingIrcMessage(event, 'gazdazubb');
 
 describe('isCurrentSendAttempt', (): void => {
   test('requires the same client, generation, and ready state', (): void => {

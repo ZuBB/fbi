@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { FishingPoliceQuestionsRepository } from '../../../../infra/db/index.js';
-import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import { createCloseFishingPoliceQuestionHandler } from '../80-fishing-police/close-question.case.js';
+
+const isOurPlayer = (addressee: string | null): boolean =>
+  addressee === '@gazdazubb';
 
 const channelName = `#${FISHING_BOT_NAME}`;
 const scheduler = { async resume() {} } as unknown as MessageScheduler;
@@ -37,6 +39,7 @@ describe('80 fishing police: close question', () => {
   test('closes latest pending question on passed police check', async () => {
     const calls: unknown[] = [];
     const handler = createCloseFishingPoliceQuestionHandler({
+      isOwnPlayer: isOurPlayer,
       scheduler,
       fishingPoliceQuestionsRepository: {
         async markLatestPendingQuestionAnsweredForAddressee(
@@ -65,6 +68,7 @@ describe('80 fishing police: close question', () => {
   test('ignores other message types and missing addressee', async () => {
     const calls: unknown[] = [];
     const handler = createCloseFishingPoliceQuestionHandler({
+      isOwnPlayer: isOurPlayer,
       scheduler,
       fishingPoliceQuestionsRepository: {
         async markLatestPendingQuestionAnsweredForAddressee() {
@@ -85,6 +89,7 @@ describe('80 fishing police: close question', () => {
   test('marks a missed own question failed and resumes normal scheduling', async () => {
     const calls: unknown[] = [];
     const handler = createCloseFishingPoliceQuestionHandler({
+      isOwnPlayer: isOurPlayer,
       scheduler: {
         async resume(reason: string) {
           calls.push({ resume: reason });
@@ -102,15 +107,12 @@ describe('80 fishing police: close question', () => {
     });
 
     await handler.handle(
-      createEnvelope(
-        BotsMessageType.POLICE_CHECK_MISSED,
-        `@${runtimeConfig.chatter.senderUsername}`,
-      ),
+      createEnvelope(BotsMessageType.POLICE_CHECK_MISSED, '@gazdazubb'),
     );
 
     expect(calls).toEqual([
       {
-        addressee: `@${runtimeConfig.chatter.senderUsername}`,
+        addressee: '@gazdazubb',
         closedAt: '2026-07-07T03:06:34.796Z',
       },
       { resume: 'fishing-police' },

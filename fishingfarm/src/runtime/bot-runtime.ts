@@ -50,7 +50,10 @@ const createDispatcher = (
     defaultReplyTimeoutMs: runtimeConfig.automation.replyTimeoutMs,
     dryRun: runtimeConfig.automation.dispatcherDryRun,
     logger: dispatcherLogger,
-    players: new PlayersRepository(db).list(),
+    // Main first: control requests without a player go to the first one.
+    players: new PlayersRepository(db)
+      .listEnabled()
+      .sort((a, b): number => Number(b.isMain) - Number(a.isMain)),
     scheduler,
     skipCommandIds: runtimeConfig.commands.skipCommandSendingCommandIds,
     waitForBacklog: async (): Promise<void> => {
@@ -126,11 +129,11 @@ export async function bootstrapBotRuntime(): Promise<void> {
   const db = await prepareRuntimeDatabase();
   const scheduler = new MessageScheduler(db, scopedLogger('scheduler'));
 
-  // Players must exist before the processor resolves addressees to them.
-  new PlayersRepository(db).ensure({
-    id: runtimeConfig.chatter.senderUserId,
-    login: runtimeConfig.chatter.senderUsername,
-  });
+  if (new PlayersRepository(db).listEnabled().length === 0) {
+    logger.error(
+      'No enabled players; add one with bun run players:add @login --main',
+    );
+  }
 
   const dispatcher = createDispatcher(db, scheduler);
   const services: RuntimeService[] = [];

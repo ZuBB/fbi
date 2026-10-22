@@ -1,4 +1,3 @@
-import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { MILLISECONDS_PER_MINUTE } from '../../../../shared/constants/time.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
@@ -8,27 +7,26 @@ import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
+import type { PlayerCheck } from '../_own-players.js';
 
 const HANDLER_NAME = 'pause-for-fishing-sadness';
 const PAUSE_REASON = BotsMessageType.FISHING_SADNESS;
 
 export function createPauseForFishingSadnessHandler(options: {
+  isOwnPlayer: PlayerCheck;
   logger?: Logger;
   scheduler: MessageScheduler;
 }): MessageHandler {
-  const { logger, scheduler } = options;
+  const { isOwnPlayer, logger, scheduler } = options;
 
   return {
     name: HANDLER_NAME,
     async handle(data: MessageEventEnvelope): Promise<MessageHandlerResult> {
       const { addressee, meaning, message, messageType } =
         data.transformedEvent;
-      const configuredAddressee =
-        `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
-
       if (
         messageType !== BotsMessageType.FISHING_SADNESS ||
-        addressee?.toLowerCase() !== configuredAddressee
+        !isOwnPlayer(addressee)
       ) {
         return data;
       }

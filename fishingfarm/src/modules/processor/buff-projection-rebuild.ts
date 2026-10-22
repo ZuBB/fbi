@@ -1,5 +1,6 @@
 import {
   BuffsRepository,
+  PlayersRepository,
   StatesRepository,
   type AppDatabase,
 } from '../../infra/db/index.js';
@@ -69,17 +70,20 @@ const collectSourceEffects = (
   return sourceEffects;
 };
 
+// Buffs are projected for one player, the main one, until they become
+// per-player state.
 export const rebuildBuffProjections = (
   states: StatesTable[],
   repository: BuffsRepository,
+  playerId: string | null,
 ): void => {
   repository.deleteLegacyConsumableSnapshots();
-  const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
   const findPlayerRow = (objectType: string): StatesTable | undefined =>
     states.find(
       (row): boolean =>
         row.object_type === objectType &&
-        row.player?.toLowerCase() === targetPlayer,
+        playerId !== null &&
+        row.player?.toLowerCase() === playerId,
     );
   const playerRow = findPlayerRow(PLAYER_BUFFS_STATE);
   const player = parseStoredState(playerRow);
@@ -108,10 +112,15 @@ export const createBuffProjectionService = (options: {
   logger: Logger;
 }): ServiceLifecycle => {
   const buffs = new BuffsRepository(options.db);
+  const players = new PlayersRepository(options.db);
   const states = new StatesRepository(options.db);
   let timer: ReturnType<typeof setInterval> | null = null;
   const rebuild = async (): Promise<void> => {
-    rebuildBuffProjections(await states.findCurrentStates(), buffs);
+    rebuildBuffProjections(
+      await states.findCurrentStates(),
+      buffs,
+      players.findMain()?.id ?? null,
+    );
   };
 
   return {

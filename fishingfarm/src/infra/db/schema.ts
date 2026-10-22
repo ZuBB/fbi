@@ -526,19 +526,39 @@ const drillRunStatuses = [
 ] as const;
 const drillPhases = ['pre-loop', 'loop', 'stop'] as const;
 
+// One row per Twitch account we play. `id` is the lowercase `@login` and
+// `twitch_login` the same login without `@`; the main player's connection
+// reads chat. The columns after `twitch_login` are added by migration repair.
 export const players = sqliteTable(
   'players',
   {
     id: text('id').primaryKey(),
     twitch_login: text('twitch_login').notNull(),
+    twitch_user_id: text('twitch_user_id').notNull(),
+    is_main: integer('is_main').notNull().default(0),
+    enabled: integer('enabled').notNull().default(1),
     created_at: text('created_at')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
     uniqueIndex('players_twitch_login_unique').on(table.twitch_login),
+    uniqueIndex('players_twitch_user_id_unique').on(table.twitch_user_id),
+    uniqueIndex('players_main_unique')
+      .on(table.is_main)
+      .where(sql`${table.is_main} = 1`),
   ],
 );
+
+// The Twitch application's client credentials, shared by every player.
+export const authClients = sqliteTable('auth_clients', {
+  provider: text('provider').primaryKey(),
+  client_id: text('client_id').notNull(),
+  client_secret: text('client_secret').notNull(),
+  updated_at: text('updated_at')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
 
 // Accepted game messages and messages typed by our own players, keyed by the
 // Twitch message ID. The dispatcher matches replies and reads latest evidence here.
@@ -708,6 +728,7 @@ export type NewStateRow = {
 };
 
 export type PlayerRow = typeof players.$inferSelect;
+export type AuthClientRow = typeof authClients.$inferSelect;
 export type ObservationRow = typeof observations.$inferSelect;
 export type ObservationKind = (typeof observationKinds)[number];
 export type CommandExecutionRow = typeof commandExecutions.$inferSelect;

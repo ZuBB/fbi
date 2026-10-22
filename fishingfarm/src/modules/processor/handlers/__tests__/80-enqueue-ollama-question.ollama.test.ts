@@ -7,6 +7,9 @@ import { FishingPoliceAnswerService } from '../../../fishing-police/fishing-poli
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import { createEnqueueOllamaQuestionHandler } from '../80-fishing-police/enqueue-question.case.js';
 
+const isOurPlayer = (addressee: string | null): boolean =>
+  addressee === '@gazdazubb';
+
 const createEnvelope = (message: string): MessageEventEnvelope => ({
   messageId: crypto.randomUUID(),
   occuredAt: '2026-07-07T01:04:47.016Z',
@@ -29,6 +32,7 @@ const createEnvelope = (message: string): MessageEventEnvelope => ({
 test('80 fishing police answers queued questions with real local Ollama', async () => {
   const jobs: Array<{ question: string }> = [];
   const handler = createEnqueueOllamaQuestionHandler({
+    isOwnPlayer: isOurPlayer,
     scheduler: {
       pause() {},
       async resume() {},

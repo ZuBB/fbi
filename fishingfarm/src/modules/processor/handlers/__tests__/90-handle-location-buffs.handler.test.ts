@@ -5,10 +5,14 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { createHandleLocationBuffsPersistenceCase } from '../90-persistence/handle-location-buffs.case.js';
 
+const isOurPlayer = (addressee: string | null): boolean =>
+  addressee === '@gazdazubb';
+
 describe('90 persistence: location buff cases', () => {
   test('preserves location buffs when the configured player is pushed to shore', async () => {
     const endedAt: string[] = [];
     const handler = createHandleLocationBuffsPersistenceCase({
+      isMainPlayer: isOurPlayer,
       buffsRepository: {
         endLocation: (at: string) => endedAt.push(at),
       } as unknown as BuffsRepository,
@@ -28,6 +32,7 @@ describe('90 persistence: location buff cases', () => {
   test('ends location buffs when the configured player returns from fishing', async () => {
     const endedAt: string[] = [];
     const handler = createHandleLocationBuffsPersistenceCase({
+      isMainPlayer: isOurPlayer,
       buffsRepository: {
         endLocation: (at: string) => endedAt.push(at),
       } as unknown as BuffsRepository,
@@ -47,6 +52,7 @@ describe('90 persistence: location buff cases', () => {
   test('ends location buffs when the configured player sells their catch', async () => {
     const endedAt: string[] = [];
     const handler = createHandleLocationBuffsPersistenceCase({
+      isMainPlayer: isOurPlayer,
       buffsRepository: {
         endLocation: (at: string) => endedAt.push(at),
       } as unknown as BuffsRepository,
@@ -66,6 +72,7 @@ describe('90 persistence: location buff cases', () => {
   test('records a scouted location candidate', async () => {
     const scouted: unknown[][] = [];
     const persistenceCase = createHandleLocationBuffsPersistenceCase({
+      isMainPlayer: isOurPlayer,
       buffsRepository: {
         recordScoutCandidate: (...args: unknown[]) => scouted.push(args),
       } as unknown as BuffsRepository,

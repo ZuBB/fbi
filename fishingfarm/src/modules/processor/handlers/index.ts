@@ -18,6 +18,7 @@ import { createFishingPoliceHandler } from './80-handle-fishing-police.handler.j
 import { createPersistMessageHandler } from './90-persist-message.handler.js';
 import { createEnqueueingHandler } from './91-enqueue-message-effects.handler.js';
 import type { MessageHandler } from './_handler.interface.js';
+import { createOwnPlayerCheck } from './_own-players.js';
 import { HandlersDispatcher } from './handlers-dispatcher.js';
 
 type CreateHandlersDispatcherOptions = {
@@ -44,6 +45,7 @@ export function createHandlersDispatcher(
   const { db, logger, now, ollamaQuestionQueue, scheduler, repositories } =
     options;
   const { fishingPoliceQuestionsRepository, goodsRepository } = repositories;
+  const isOwnPlayer = createOwnPlayerCheck(db);
   const handlers: MessageHandler[] = [
     createRecordOwnMessageHandler({ db, now }),
     filterOutMessageHandler,
@@ -55,12 +57,13 @@ export function createHandlersDispatcher(
     createExtractMessageMeaningHandler({ goodsRepository, logger }),
     createFishingPoliceHandler({
       fishingPoliceQuestionsRepository,
+      isOwnPlayer,
       logger,
       ollamaQuestionQueue,
       scheduler,
     }),
     createPersistMessageHandler({ db, logger, now }),
-    createEnqueueingHandler({ logger, scheduler }),
+    createEnqueueingHandler({ isOwnPlayer, logger, scheduler }),
   ];
 
   return new HandlersDispatcher({ handlers });

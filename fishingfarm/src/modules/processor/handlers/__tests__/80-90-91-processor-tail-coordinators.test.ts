@@ -12,6 +12,9 @@ import { createFishingPoliceHandler } from '../80-handle-fishing-police.handler.
 import { createPersistMessageHandler } from '../90-persist-message.handler.js';
 import { createEnqueueingHandler } from '../91-enqueue-message-effects.handler.js';
 
+const isOurPlayer = (addressee: string | null): boolean =>
+  addressee === '@gazdazubb';
+
 const databases = new Set<ReturnType<typeof createInMemoryDatabase>>();
 
 afterEach(() => {
@@ -48,6 +51,7 @@ describe('80/90/91 processor tail coordinators', () => {
     const event = createEvent(BotsMessageType.FISHING_POLICE);
     const failure = new Error('queue unavailable');
     const handler = createFishingPoliceHandler({
+      isOwnPlayer: isOurPlayer,
       fishingPoliceQuestionsRepository: {} as FishingPoliceQuestionsRepository,
       ollamaQuestionQueue: {
         add: () => Promise.reject(failure),
@@ -65,6 +69,7 @@ describe('80/90/91 processor tail coordinators', () => {
   test('enqueueing coordinator passes unmatched messages through unchanged', async () => {
     const event = createEvent();
     const handler = createEnqueueingHandler({
+      isOwnPlayer: isOurPlayer,
       scheduler: {} as MessageScheduler,
     });
 

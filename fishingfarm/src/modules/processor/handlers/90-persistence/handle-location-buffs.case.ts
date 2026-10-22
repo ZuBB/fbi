@@ -1,5 +1,4 @@
 import type { BuffsRepository } from '../../../../infra/db/index.js';
-import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { LocationBuffMeaningState } from '../../../../shared/protocol/location-buffs.js';
@@ -8,12 +7,9 @@ import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
+import type { PlayerCheck } from '../_own-players.js';
 
 const PERSIST_LOCATION_BUFFS_VALUE = 'persist-location-buffs';
-
-const isConfiguredPlayer = (addressee: string | null): boolean =>
-  addressee?.toLowerCase() ===
-  `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
 
 const asLocationMeaning = (
   data: MessageEventEnvelope,
@@ -22,16 +18,18 @@ const asLocationMeaning = (
 
 export function createHandleLocationBuffsPersistenceCase({
   buffsRepository,
+  isMainPlayer,
   logger,
 }: {
   buffsRepository: BuffsRepository;
+  isMainPlayer: PlayerCheck;
   logger?: Logger;
 }): MessageHandler {
   return {
     name: PERSIST_LOCATION_BUFFS_VALUE,
     handle(data): MessageHandlerResult {
       const { messageType, addressee } = data.transformedEvent;
-      if (!isConfiguredPlayer(addressee)) return data;
+      if (!isMainPlayer(addressee)) return data;
 
       if (
         messageType === BotsMessageType.END_FISHING ||

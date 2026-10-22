@@ -14,7 +14,7 @@ import { ChatTranscript } from './incoming/chat-transcript.js';
 type IncomingQueue = ReturnType<typeof createChatterIncomingQueue>;
 type TokenProvider = Pick<
   TwitchTokenService,
-  'ensureFreshCredential' | 'getCredential' | 'markNeedsReauth'
+  'account' | 'ensureFreshCredential' | 'getCredential' | 'markNeedsReauth'
 >;
 
 type ChatterServiceDependencies = {
@@ -75,6 +75,7 @@ export function createChatterService(
   const dependencies = { ...productionDependencies(), ...overrides };
 
   return new ChatterRuntime({
+    login: tokens.account.login,
     createClient: (): TmiClient =>
       dependencies.createClient({
         token: (): Promise<string> => readAccessToken(tokens),

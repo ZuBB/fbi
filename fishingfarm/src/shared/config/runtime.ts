@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { FISHING_BOT_NAME } from '../constants/chat.js';
+import { FISHING_BOT_NAME, FISHING_BOT_USER_ID } from '../constants/chat.js';
 import {
   MILLISECONDS_PER_SECOND,
   SECONDS_PER_MINUTE,
@@ -51,12 +51,6 @@ const logsDir = path.resolve(readOptionalString('LOG_DIR', defaultLogsDir));
 
 const portOptions = { integer: true, min: 1, max: MAXIMUM_PORT };
 const intervalOptions = { integer: true, min: 1 };
-const twitch = {
-  senderUsername: 'gazdazubb',
-  senderUserId: '1392174604',
-  channelUsername: FISHING_BOT_NAME,
-  channelUserId: '1486257319',
-};
 
 const developmentSkipCommandSendingCommands = [
   FishingCommands.FISHING,
@@ -112,18 +106,14 @@ export const runtimeConfig = {
     port: DEFAULT_API_PORT,
     websocketPath: '/chat',
   },
+  // Players and their credentials live in the database; see `players:add`.
   chatter: {
-    senderUsername: twitch.senderUsername,
-    senderUserId: twitch.senderUserId,
-    channelUsername: twitch.channelUsername,
-    channelUserId: twitch.channelUserId,
+    channelUsername: FISHING_BOT_NAME,
+    channelUserId: FISHING_BOT_USER_ID,
   },
   tokenManager: {
     provider: 'twitch',
     purpose: 'chat',
-    clientId: process.env.TWITCH_CLIENT_ID ?? '',
-    clientSecret: process.env.TWITCH_CLIENT_SECRET ?? '',
-    initialRefreshToken: process.env.TWITCH_INITIAL_REFRESH_TOKEN ?? '',
     refreshSkewMs: readOptionalNumber(
       'TWITCH_TOKEN_REFRESH_SKEW_MS',
       DEFAULT_TOKEN_REFRESH_MINUTES *
