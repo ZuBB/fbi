@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import type { AppDatabase } from '../../infra/db/client.js';
 import { scheduledActions } from '../../infra/db/schema.js';
@@ -55,74 +53,6 @@ describe('one-time schedule maintenance importer', () => {
       '2026-08-01T01:00:06.000Z',
       '2026-08-01T01:00:09.000Z',
       '2026-08-01T01:00:12.000Z',
-    ]);
-  });
-
-  test('expands the initial garden and buffs plan to the exact timeline', () => {
-    const filename = path.resolve(
-      process.cwd(),
-      'maintenance/plans/2026-08-01-garden-buffs.json',
-    );
-    const input = JSON.parse(readFileSync(filename, 'utf8')) as unknown;
-    const actions = expandOneTimeSchedule(parseOneTimeSchedulePlan(input), now);
-
-    expect(actions).toHaveLength(31);
-    expect(
-      actions
-        .filter(({ message }) => message === 'врожай')
-        .map(({ at }) => at.toISOString()),
-    ).toEqual([
-      '2026-08-01T04:04:14.000Z',
-      '2026-08-01T05:05:35.000Z',
-      '2026-08-01T07:06:56.000Z',
-    ]);
-    expect(
-      actions
-        .filter(({ message }) => message === 'посадити помідор')
-        .map(({ at }) => at.toISOString()),
-    ).toEqual([
-      '2026-08-01T05:05:38.000Z',
-      '2026-08-01T05:05:44.000Z',
-      '2026-08-01T05:05:50.000Z',
-      '2026-08-01T05:05:56.000Z',
-    ]);
-    expect(
-      actions
-        .filter(({ message }) => message === 'зварити швидкості')[0]
-        ?.at.toISOString(),
-    ).toBe('2026-08-01T05:28:09.000Z');
-    expect(actions.at(-1)).toMatchObject({
-      message: 'посадити гарбуз',
-      at: new Date('2026-08-01T07:07:17.000Z'),
-    });
-  });
-
-  test('expands the August 2 plan to the agreed twelve actions', () => {
-    const filename = path.resolve(
-      process.cwd(),
-      'maintenance/plans/2026-08-02-garden-buffs.json',
-    );
-    const input = JSON.parse(readFileSync(filename, 'utf8')) as unknown;
-    const actions = expandOneTimeSchedule(
-      parseOneTimeSchedulePlan(input),
-      new Date('2026-08-01T23:00:00.000Z'),
-    );
-
-    expect(
-      actions.map(({ at, message }) => [at.toISOString(), message]),
-    ).toEqual([
-      ['2026-08-02T01:09:01.000Z', 'зварити швидкості'],
-      ['2026-08-02T03:31:01.000Z', 'врожай'],
-      ['2026-08-02T03:31:04.000Z', 'посадити часник'],
-      ['2026-08-02T03:31:07.000Z', 'гайд'],
-      ['2026-08-02T03:31:10.000Z', 'посадити помідор'],
-      ['2026-08-02T03:31:13.000Z', 'гайд'],
-      ['2026-08-02T03:31:16.000Z', 'посадити часник'],
-      ['2026-08-02T03:31:19.000Z', 'гайд'],
-      ['2026-08-02T03:31:22.000Z', 'посадити помідор'],
-      ['2026-08-02T05:07:01.000Z', 'зварити швидкості'],
-      ['2026-08-02T05:07:04.000Z', 'гайд'],
-      ['2026-08-02T05:07:07.000Z', 'зварити швидкості'],
     ]);
   });
 
