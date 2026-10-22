@@ -13,8 +13,8 @@ const DO_NOT_RETURN_ANY_ANSWER_FROM_THIS_LIST_RE_CHECK_TH_BE316CC9_VALUE =
   'Do not return any answer from this list. Re-check the puzzle and choose another valid answer.';
 const TEXT__VALUE_2 = '\n';
 
-import { FISHING_BOT_NAME } from '../../../shared/constants/chat.js';
-import { runtimeConfig } from '../../../shared/index.js';
+import { FISHING_BOT_NAME } from '../../shared/constants/chat.js';
+import { runtimeConfig } from '../../shared/index.js';
 
 type OllamaChatClient = Pick<Ollama, 'chat'>;
 

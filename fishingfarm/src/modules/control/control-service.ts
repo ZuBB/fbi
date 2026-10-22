@@ -21,8 +21,8 @@ import {
 
 type LiveSocket = { send(message: ControlEvent): void };
 type ControlServiceOptions = {
-  // Present in dispatcher mode; drill controls and manual commands go through it.
-  drills?: PlayerControl;
+  // Drill controls and manual commands go through it.
+  drills: PlayerControl;
   logger: Logger;
   scheduler: MessageScheduler;
 };
@@ -31,11 +31,6 @@ type ControlAppHandle = {
   stop(): Promise<unknown>;
 };
 
-const CHAT_COMMAND_VALUE = 'chat.command';
-const BOT_LOG_VALUE = 'bot.log';
-const WARN_VALUE = 'warn';
-const IGNORED_EMPTY_MANUAL_COMMAND_VALUE = 'Ignored empty manual command';
-const INFO_VALUE = 'info';
 const HEALTH_VALUE = '/health';
 const SCHEDULER_NEXT_COMMAND_VALUE = 'scheduler.next-command';
 
@@ -51,8 +46,6 @@ export const createNextCommandEvent = (
   const sendAt = Math.max(
     inspection.inspectedAt.getTime(),
     inspection.throttle.nextAttemptAt.getTime(),
-    candidate.eligibleAt?.getTime() ?? 0,
-    candidate.scheduledAt?.getTime() ?? 0,
   );
   return {
     type: SCHEDULER_NEXT_COMMAND_VALUE,
@@ -69,37 +62,15 @@ const createBroadcaster = (sockets: Set<LiveSocket>) => {
 export const createControlMessageHandler =
   (options: {
     broadcast(event: ControlEvent): void;
-    drills?: PlayerControl;
+    drills: PlayerControl;
     engine: ControlEngine;
-    logger: Logger;
-    scheduler: MessageScheduler;
   }) =>
   (socket: LiveSocket, message: ControlCommand): void => {
     if (
-      options.drills &&
       handleDrillsCommand(options.drills, socket, message, (event): void =>
         options.broadcast(event),
       )
     ) {
-      return;
-    }
-    if (message.type === CHAT_COMMAND_VALUE) {
-      const command = message.command?.trim();
-      if (!command) {
-        socket.send({
-          type: BOT_LOG_VALUE,
-          level: WARN_VALUE,
-          message: IGNORED_EMPTY_MANUAL_COMMAND_VALUE,
-        });
-        return;
-      }
-      const id = options.scheduler.urgent.prependMessageToHead(command);
-      options.logger.info(`Manual chat command queued: ${id}`);
-      socket.send({
-        type: BOT_LOG_VALUE,
-        level: INFO_VALUE,
-        message: `Queued manual command: ${command}`,
-      });
       return;
     }
     for (const event of options.engine.applyCommand(message))
@@ -109,7 +80,7 @@ export const createControlMessageHandler =
 
 const createControlApp = (options: {
   broadcast(event: ControlEvent): void;
-  drills?: PlayerControl;
+  drills: PlayerControl;
   engine: ControlEngine;
   logger: Logger;
   scheduler: MessageScheduler;
@@ -141,7 +112,7 @@ const createControlApp = (options: {
         options.sockets.add(ws as LiveSocket);
         ws.send(options.engine.currentState());
         ws.send(createNextCommandEvent(options.scheduler));
-        if (options.drills) ws.send(createDrillsSnapshotEvent(options.drills));
+        ws.send(createDrillsSnapshotEvent(options.drills));
         options.logger.info(
           `Control websocket client connected; clients: ${options.sockets.size}`,
         );
@@ -193,7 +164,7 @@ export function createControlService({
         const event = engine.tick();
         if (event) broadcast(event);
         broadcast(createNextCommandEvent(scheduler));
-        if (!drills || sockets.size === 0) return;
+        if (sockets.size === 0) return;
         const snapshot = createDrillsSnapshotEvent(drills);
         const serialized = JSON.stringify(snapshot);
         if (serialized === lastDrillsSnapshot) return;

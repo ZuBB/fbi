@@ -21,7 +21,6 @@ export const createDeliveryOutcomeService = (
       buffs.endLocation(new Date().toISOString());
   });
   const tick = (): void => {
-    scheduler.materializeDueActions();
     scheduler.processSentOutcomes();
   };
   return {

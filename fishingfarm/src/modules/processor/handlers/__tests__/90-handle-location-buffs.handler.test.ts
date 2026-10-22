@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type {
-  BuffsRepository,
-  StatesRepository,
-} from '../../../../infra/db/index.js';
+import type { BuffsRepository } from '../../../../infra/db/index.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { createHandleLocationBuffsPersistenceCase } from '../90-persistence/handle-location-buffs.case.js';
@@ -15,7 +12,6 @@ describe('90 persistence: location buff cases', () => {
       buffsRepository: {
         endLocation: (at: string) => endedAt.push(at),
       } as unknown as BuffsRepository,
-      statesRepository: {} as StatesRepository,
     });
 
     await handler.handle({
@@ -35,7 +31,6 @@ describe('90 persistence: location buff cases', () => {
       buffsRepository: {
         endLocation: (at: string) => endedAt.push(at),
       } as unknown as BuffsRepository,
-      statesRepository: {} as StatesRepository,
     });
 
     await handler.handle({
@@ -55,7 +50,6 @@ describe('90 persistence: location buff cases', () => {
       buffsRepository: {
         endLocation: (at: string) => endedAt.push(at),
       } as unknown as BuffsRepository,
-      statesRepository: {} as StatesRepository,
     });
 
     await handler.handle({
@@ -69,19 +63,12 @@ describe('90 persistence: location buff cases', () => {
     expect(endedAt).toEqual(['2026-07-12T10:30:00.000Z']);
   });
 
-  test('persists a temporary scouting candidate for the decider', async () => {
-    const saved: unknown[] = [];
+  test('records a scouted location candidate', async () => {
     const scouted: unknown[][] = [];
     const persistenceCase = createHandleLocationBuffsPersistenceCase({
       buffsRepository: {
         recordScoutCandidate: (...args: unknown[]) => scouted.push(args),
       } as unknown as BuffsRepository,
-      statesRepository: {
-        upsertPlayerState: (state: unknown) => {
-          saved.push(state);
-          return Promise.resolve();
-        },
-      } as unknown as StatesRepository,
     });
     const event = {
       occuredAt: '2026-07-12T10:00:00.000Z',
@@ -102,7 +89,6 @@ describe('90 persistence: location buff cases', () => {
 
     await persistenceCase.handle(event);
 
-    expect(saved).toHaveLength(1);
     expect(scouted).toEqual([
       [
         'Крижане джерело',
@@ -110,11 +96,5 @@ describe('90 persistence: location buff cases', () => {
         '2026-07-12T10:00:00.000Z',
       ],
     ]);
-    expect(saved[0]).toMatchObject({
-      changedAt: '2026-07-12T10:00:00.000Z',
-      objectType: 'location-scout-candidate',
-      player: '@gazdazubb',
-      validTill: '2026-07-12T10:03:00.000Z',
-    });
   });
 });

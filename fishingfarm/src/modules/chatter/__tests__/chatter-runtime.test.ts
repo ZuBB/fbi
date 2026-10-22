@@ -45,8 +45,6 @@ const createScheduler = (): MessageScheduler =>
   ({
     onChange: (): (() => boolean) => (): boolean => true,
     millisecondsUntilNextAttempt: (): number => 0,
-    nextTimedDelayMs: (): null => null,
-    getPauseState: (): [] => [],
     claimNext: async (): Promise<null> => null,
   }) as unknown as MessageScheduler;
 

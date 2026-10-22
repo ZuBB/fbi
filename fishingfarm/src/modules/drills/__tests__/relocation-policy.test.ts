@@ -3,11 +3,11 @@ import { describe, expect, test } from 'bun:test';
 import {
   decideLocationMovement,
   scoreLocationBuffs,
-} from '../location-movement-policy.js';
+} from '../scouting/relocation-policy.js';
 
 const NOW = new Date('2026-07-12T11:00:00.000Z');
 
-describe('location movement policy', () => {
+describe('relocation policy', () => {
   test('moves without history or after expiry', () => {
     expect(
       decideLocationMovement({ kind: 'none', buffs: [] }, [], NOW).shouldMove,

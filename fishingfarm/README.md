@@ -20,8 +20,8 @@ bun run dev:bot
 ```
 
 The Twitch runtime owns authentication, connection recovery, the weekly human-readable chat
-transcript, and outgoing delivery. The Bot runtime owns processing, decisions, durable schedule
-planning, and the control WebSocket. Both must use the same local SQLite file and log root.
+transcript, and outgoing delivery. The Bot runtime owns processing, the drill dispatcher,
+fishing-police answers, and the control WebSocket. Both must use the same local SQLite file and log root.
 
 Plain-text logs use Warsaw timestamps and rotate into weekly directories:
 

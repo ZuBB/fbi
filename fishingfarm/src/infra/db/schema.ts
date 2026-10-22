@@ -45,7 +45,7 @@ export const authCredentials = sqliteTable(
   ],
 );
 
-const outgoingMessageStatuses = [
+const outgoingCommandStatuses = [
   'pending',
   'sending',
   'sent',
@@ -54,13 +54,11 @@ const outgoingMessageStatuses = [
   'skipped',
   'rejected',
   'cancelled',
-] as const;
-
-const outgoingCommandStatuses = [
-  ...outgoingMessageStatuses,
   'expired',
 ] as const;
 
+// Only emergency and urgent are sent; timed and ordinal rows are history from
+// the removed legacy automation.
 const outgoingCommandLanes = [
   'emergency',
   'urgent',
@@ -122,41 +120,6 @@ export const outgoingCommands = sqliteTable(
   ],
 );
 
-export const scheduledActions = sqliteTable(
-  'scheduled_actions',
-  {
-    id: text('id').primaryKey(),
-    channel: text('channel').notNull(),
-    message: text('message').notNull(),
-    skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    schedule_type: text('schedule_type', {
-      enum: ['once', 'series'],
-    }).notNull(),
-    next_run_at: text('next_run_at').notNull(),
-    every_seconds: integer('every_seconds'),
-    end_at: text('end_at'),
-    target_lane: text('target_lane', { enum: ['timed'] })
-      .notNull()
-      .default('timed'),
-    missed_policy: text('missed_policy', { enum: ['enqueue', 'omit-stale'] })
-      .notNull()
-      .default('omit-stale'),
-    required_position: text('required_position', { enum: ['shore', 'water'] }),
-    status: text('status', { enum: ['active', 'cancelled', 'completed'] })
-      .notNull()
-      .default('active'),
-    created_at: text('created_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-  },
-  (table) => [
-    index('scheduled_actions_due_idx').on(table.status, table.next_run_at),
-  ],
-);
-
 export const deliveryAttempts = sqliteTable(
   'delivery_attempts',
   {
@@ -200,90 +163,9 @@ export const schedulerPauses = sqliteTable('scheduler_pauses', {
     .default(sql`CURRENT_TIMESTAMP`),
 });
 
-export const outgoingMessages = sqliteTable(
-  'outgoing_messages',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    channel: text('channel').notNull(),
-    message: text('message').notNull(),
-    skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    backend: text('backend', { enum: ['urgent', 'ordinal'] })
-      .notNull()
-      .default('ordinal'),
-    priority: integer('priority').notNull().default(DEFAULT_OUTGOING_PRIORITY),
-    queue_position: integer('queue_position').notNull().default(0),
-    origin_occurrence_id: text('origin_occurrence_id'),
-    origin_series_id: text('origin_series_id'),
-    status: text('status', { enum: outgoingMessageStatuses })
-      .notNull()
-      .default('pending'),
-    attempt_count: integer('attempt_count').notNull().default(0),
-    last_error: text('last_error'),
-    rejection_reason: text('rejection_reason'),
-    next_attempt_at: text('next_attempt_at'),
-    last_attempt_at: text('last_attempt_at'),
-    created_at: text('created_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    sent_at: text('sent_at'),
-  },
-  (table) => [
-    index('outgoing_messages_status_id_idx').on(table.status, table.id),
-    index('outgoing_messages_scheduler_idx').on(
-      table.status,
-      table.backend,
-      table.priority,
-      table.queue_position,
-    ),
-  ],
-);
-
-export const emergencyOutgoingMessages = sqliteTable(
-  'emergency_outgoing_messages',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    channel: text('channel').notNull(),
-    message: text('message').notNull(),
-    skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    status: text('status', { enum: outgoingMessageStatuses })
-      .notNull()
-      .default('pending'),
-    attempt_count: integer('attempt_count').notNull().default(0),
-    last_error: text('last_error'),
-    rejection_reason: text('rejection_reason'),
-    next_attempt_at: text('next_attempt_at'),
-    last_attempt_at: text('last_attempt_at'),
-    created_at: text('created_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    sent_at: text('sent_at'),
-  },
-  (table) => [
-    index('emergency_outgoing_messages_status_id_idx').on(
-      table.status,
-      table.id,
-    ),
-  ],
-);
-
 export const messageSchedulerState = sqliteTable('message_scheduler_state', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
-  updated_at: text('updated_at')
-    .notNull()
-    .default(sql`CURRENT_TIMESTAMP`),
-});
-
-export const timedSeriesState = sqliteTable('timed_series_state', {
-  series_id: text('series_id').primaryKey(),
-  last_processed_at: text('last_processed_at'),
-  cancelled_at: text('cancelled_at'),
   updated_at: text('updated_at')
     .notNull()
     .default(sql`CURRENT_TIMESTAMP`),
@@ -341,30 +223,6 @@ export const inventory = sqliteTable(
     uniqueIndex('inventory_object_type_player_unique')
       .on(table.object_type, table.player)
       .where(sql`${table.player} IS NOT NULL`),
-  ],
-);
-
-export const occupationSnapshots = sqliteTable(
-  'occupation_snapshots',
-  {
-    player: text('player').notNull(),
-    type: text('type').$type<'primary' | 'secondary'>().notNull(),
-    occupation_name: text('occupation_name')
-      .$type<'sailing' | 'digging' | 'gathering'>()
-      .notNull(),
-    started_at: text('started_at'),
-    finishing_at: text('finishing_at'),
-  },
-  (table) => [
-    primaryKey({ columns: [table.player, table.type] }),
-    check(
-      'occupation_snapshots_type_check',
-      sql`${table.type} IN ('primary', 'secondary')`,
-    ),
-    check(
-      'occupation_snapshots_name_check',
-      sql`${table.occupation_name} IN ('sailing', 'digging', 'gathering')`,
-    ),
   ],
 );
 
@@ -800,23 +658,9 @@ export type UpsertAuthCredentialRow = Omit<
   'id' | 'created_at' | 'updated_at'
 >;
 
-export type OutgoingMessageStatus = (typeof outgoingMessageStatuses)[number];
 export type OutgoingCommandStatus = (typeof outgoingCommandStatuses)[number];
 export type OutgoingCommandLane = (typeof outgoingCommandLanes)[number];
 export type OutgoingCommandRow = typeof outgoingCommands.$inferSelect;
-export type ScheduledActionRow = typeof scheduledActions.$inferSelect;
-
-export type OutgoingMessagesTable = typeof outgoingMessages.$inferSelect;
-export type EmergencyOutgoingMessagesTable =
-  typeof emergencyOutgoingMessages.$inferSelect;
-
-export type OutgoingMessageRow = OutgoingMessagesTable;
-export type NewOutgoingMessageRow = Pick<
-  OutgoingMessagesTable,
-  'channel' | 'message'
-> & {
-  skipCommandSending?: boolean;
-};
 
 export type FishingPoliceQuestionStatus =
   (typeof fishingPoliceQuestionStatuses)[number];
@@ -846,9 +690,6 @@ export type NewFishingPoliceQuestionRow = Pick<
 };
 
 export type StatesTable = typeof inventory.$inferSelect;
-export type OccupationSnapshotRow = typeof occupationSnapshots.$inferSelect;
-export type OccupationType = OccupationSnapshotRow['type'];
-export type OccupationName = OccupationSnapshotRow['occupation_name'];
 
 export type NewStateRow = {
   changedAt: string;

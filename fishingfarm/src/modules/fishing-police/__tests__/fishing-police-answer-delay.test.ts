@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   delayFishingPoliceAnswer,
   getFishingPoliceAnswerDelayMs,
-} from '../police-question/fishing-police-answer-delay.js';
+} from '../fishing-police-answer-delay.js';
 
 describe('fishing police answer delay', () => {
   test('selects an integer delay from two through five seconds', () => {

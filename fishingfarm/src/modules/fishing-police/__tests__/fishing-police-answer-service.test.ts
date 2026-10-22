@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { FishingPoliceAnswerService } from '../police-question/fishing-police-answer-service.js';
+import { FishingPoliceAnswerService } from '../fishing-police-answer-service.js';
 
 describe('FishingPoliceAnswerService', () => {
   test('returns a bang-prefixed numeric answer from Ollama JSON', async () => {

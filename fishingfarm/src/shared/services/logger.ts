@@ -39,7 +39,7 @@ export const logScopes = [
   'system',
   'token-manager',
   'scheduler',
-  'decider',
+  'fishing-police',
   'dispatcher',
   'processor',
 ] as const;

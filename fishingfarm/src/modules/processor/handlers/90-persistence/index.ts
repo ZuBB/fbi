@@ -2,7 +2,6 @@ import {
   BuffsRepository,
   GoodsRepository,
   ObservationsRepository,
-  OccupationSnapshotsRepository,
   PlayersRepository,
   StatesRepository,
   WeatherRepository,
@@ -11,12 +10,9 @@ import {
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler } from '../_handler.interface.js';
 import { createHandleLocationBuffsPersistenceCase } from './handle-location-buffs.case.js';
-import { createHandleOccupationSnapshotsCase } from './handle-occupation-snapshots.case.js';
 import { createHandleWeatherHandler } from './handle-weather.case.js';
 import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.js';
-import { createProjectPlayerWaterPositionCase } from './project-player-water-position.case.js';
 import { createRecordObservationCase } from './record-observation.case.js';
-import { createSaveCommandResponseStateHandler } from './save-command-response-state.case.js';
 import { createSaveInventoryGoodsHandler } from './save-inventory-goods.case.js';
 import { createSaveMarketGoodsHandler } from './save-market-goods.case.js';
 import { createSaveStateHandler } from './save-state.case.js';
@@ -34,21 +30,13 @@ export function createPersistenceCases({
   const goodsRepository = new GoodsRepository(db);
   const statesRepository = new StatesRepository(db);
   const weatherRepository = new WeatherRepository(db);
-  const occupationSnapshotsRepository = new OccupationSnapshotsRepository(db);
 
   return [
     createSaveMarketGoodsHandler({ goodsRepository, logger }),
     createSaveInventoryGoodsHandler({ goodsRepository, logger }),
-    createHandleLocationBuffsPersistenceCase({
-      buffsRepository,
-      logger,
-      statesRepository,
-    }),
+    createHandleLocationBuffsPersistenceCase({ buffsRepository, logger }),
     createHandleWeatherHandler(weatherRepository),
-    createHandleOccupationSnapshotsCase(occupationSnapshotsRepository),
-    createProjectPlayerWaterPositionCase(statesRepository),
     createProjectCurrentBuffsHandler(buffsRepository),
-    createSaveCommandResponseStateHandler({ logger, statesRepository }),
     createSaveStateHandler({ statesRepository }),
     createRecordObservationCase({
       now,

@@ -1,4 +1,4 @@
-import { MILLISECONDS_PER_SECOND } from '../../../shared/constants/time.js';
+import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 
 const RANDOM_DELAY_RANGE_SECONDS = 4;
 const MINIMUM_DELAY_SECONDS = 2;

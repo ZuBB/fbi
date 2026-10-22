@@ -1,18 +1,18 @@
-import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
-import type { FishingPoliceQuestionRow } from '../../../infra/db/schema.js';
-import { runtimeConfig } from '../../../shared/config/runtime.js';
+import type { FishingPoliceQuestionsRepository } from '../../infra/db/index.js';
+import type { FishingPoliceQuestionRow } from '../../infra/db/schema.js';
+import { runtimeConfig } from '../../shared/config/runtime.js';
 import type {
   FishingPoliceConfirmationJobData,
   FishingPoliceQuestionJobData,
-} from '../../../shared/protocol/fishing-police-challenge.js';
-import type { Logger } from '../../../shared/services/logger.js';
+} from '../../shared/protocol/fishing-police-challenge.js';
+import type { Logger } from '../../shared/services/logger.js';
+import type { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
+import type { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
 import {
   enqueueFishingPoliceConfirmation,
   type FishingPoliceQueue,
-} from '../../fishing-police/fishing-police-jobs.js';
-import { rejectAttemptAndEnqueueFishingPoliceRetry } from '../../fishing-police/fishing-police-retry.js';
-import type { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
-import type { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
+} from './fishing-police-jobs.js';
+import { rejectAttemptAndEnqueueFishingPoliceRetry } from './fishing-police-retry.js';
 
 const COMPUTED_VALUE = 'computed';
 const QUEUED_VALUE = 'queued';

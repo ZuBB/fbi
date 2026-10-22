@@ -80,7 +80,15 @@ describe('runDatabaseMigrations', (): void => {
 
     expect(hasTable(db.$client, 'chat_messages')).toBe(false);
     expect(hasTable(db.$client, 'auth_credentials')).toBe(true);
-    expect(hasTable(db.$client, 'emergency_outgoing_messages')).toBe(true);
+    for (const legacyTable of [
+      'emergency_outgoing_messages',
+      'occupation_snapshots',
+      'outgoing_messages',
+      'scheduled_actions',
+      'timed_series_state',
+    ]) {
+      expect(hasTable(db.$client, legacyTable)).toBe(false);
+    }
     expect(hasTable(db.$client, 'goods')).toBe(true);
     expect(hasTable(db.$client, 'goods_catalog')).toBe(true);
     expect(hasTable(db.$client, 'goods_catalog_candidates')).toBe(true);
@@ -118,23 +126,11 @@ describe('runDatabaseMigrations', (): void => {
     ).toThrow();
     expect(hasTable(db.$client, 'states')).toBe(false);
     expect(hasTable(db.$client, 'inventory')).toBe(true);
-    expect(hasTable(db.$client, 'occupation_snapshots')).toBe(true);
     expect(getColumnNames(db.$client, 'scheduler_pauses')).toContain('scope');
     expect(getColumnNames(db.$client, 'weather_history')).toEqual([
       'interval',
       'details',
       'is_blank',
-    ]);
-    expect(getColumnNames(db.$client, 'occupation_snapshots')).toEqual([
-      'player',
-      'type',
-      'occupation_name',
-      'started_at',
-      'finishing_at',
-    ]);
-    expect(getPrimaryKeyColumns(db.$client, 'occupation_snapshots')).toEqual([
-      'player',
-      'type',
     ]);
     expect(hasTable(db.$client, '__drizzle_migrations')).toBe(true);
     expect(getColumnNames(db.$client, 'goods')).toContain('internal_name');
@@ -693,70 +689,53 @@ describe('runDatabaseMigrations', (): void => {
     });
   });
 
-  test('repairs outgoing messages created before skip_command_sending existed', (): void => {
+  test('cancels unsent legacy commands and deletes legacy states', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
-    db.$client.run(
-      'ALTER TABLE outgoing_messages DROP COLUMN skip_command_sending',
-    );
-
-    runDatabaseMigrations(db);
-
-    expect(getColumnNames(db.$client, 'outgoing_messages')).toContain(
-      'skip_command_sending',
-    );
-    const column = db.$client
-      .query<{ name: string; notnull: number; dflt_value: string | null }, []>(
-        'PRAGMA table_info(outgoing_messages)',
-      )
-      .all()
-      .find(({ name }): boolean => name === 'skip_command_sending');
-    expect(column).toMatchObject({ notnull: 1, dflt_value: '0' });
-  });
-
-  test('renames legacy command schedules and their outgoing references', (): void => {
-    db = createDrizzleDatabase(new Database(':memory:'));
-    runDatabaseMigrations(db);
+    db.$client.run(`
+      INSERT INTO outgoing_commands (channel, message, lane, origin_occurrence_id)
+      VALUES
+        ('#channel', 'manual', 'urgent', NULL),
+        ('#channel', 'full boat', 'urgent', 'full-boat-return:1'),
+        ('#channel', 'weather', 'timed', 'occ:hourly-weather:1'),
+        ('#channel', 'drill', 'urgent', 'execution:abc'),
+        ('#channel', 'filler', 'urgent', 'filler:execution:abc'),
+        ('#channel', 'answer', 'emergency', NULL)
+    `);
+    db.$client.run(`
+      INSERT INTO inventory (changed_at, object_type, player, state) VALUES
+        ('2026-10-22T10:00:00.000Z', 'player-water-position', '@gazdazubb', '{}'),
+        ('2026-10-22T10:00:00.000Z', 'command-response:scout', '@gazdazubb', '{}'),
+        ('2026-10-22T10:00:00.000Z', 'player-buffs', '@gazdazubb', '{}')
+    `);
     db.$client.run(`
       DELETE FROM __drizzle_migrations
-      WHERE name = '20260730120000_continuous_command_schedules'
-    `);
-    db.$client.run(`
-      INSERT INTO scheduled_actions (
-        id, channel, message, schedule_type, next_run_at
-      ) VALUES
-        ('temporary-repeat-fishing-until-morning', '#channel', 'риба', 'once',
-          '2026-07-30T12:00:00.000Z'),
-        ('repeat-exploration-until-morning', '#channel', 'розвідка', 'once',
-          '2026-07-30T12:00:00.000Z')
-    `);
-    db.$client.run(`
-      INSERT INTO outgoing_commands (
-        channel, message, origin_series_id
-      ) VALUES
-        ('#channel', 'риба', 'temporary-repeat-fishing-until-morning'),
-        ('#channel', 'розвідка', 'repeat-exploration-until-morning')
+      WHERE name = '20261022120000_retire_legacy_automation'
     `);
 
     runDatabaseMigrations(db);
 
     expect(
       db.$client
-        .query<{ id: string }, []>(`
-      SELECT id FROM scheduled_actions ORDER BY id
-    `)
-        .all(),
-    ).toEqual([{ id: 'continuous-fishing' }, { id: 'continuous-scout' }]);
-    expect(
-      db.$client
-        .query<{ origin_series_id: string }, []>(`
-      SELECT origin_series_id FROM outgoing_commands ORDER BY id
-    `)
+        .query<{ message: string; status: string }, []>(
+          'SELECT message, status FROM outgoing_commands ORDER BY id',
+        )
         .all(),
     ).toEqual([
-      { origin_series_id: 'continuous-fishing' },
-      { origin_series_id: 'continuous-scout' },
+      { message: 'manual', status: 'cancelled' },
+      { message: 'full boat', status: 'cancelled' },
+      { message: 'weather', status: 'cancelled' },
+      { message: 'drill', status: 'pending' },
+      { message: 'filler', status: 'pending' },
+      { message: 'answer', status: 'pending' },
     ]);
+    expect(
+      db.$client
+        .query<{ object_type: string }, []>(
+          'SELECT object_type FROM inventory ORDER BY object_type',
+        )
+        .all(),
+    ).toEqual([{ object_type: 'player-buffs' }]);
   });
 
   test('rejects an older partial custom schema', (): void => {

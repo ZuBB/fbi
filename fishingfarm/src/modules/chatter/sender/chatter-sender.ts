@@ -121,7 +121,7 @@ export class ChatterSender {
     const message = await this.options.scheduler.claimNext();
     return message
       ? deliver(target, message, this.options)
-      : { kind: IDLE_VALUE, nextDelayMs: this.nextIdleDelay() };
+      : { kind: IDLE_VALUE, nextDelayMs: IDLE_POLL_DELAY_MS };
   }
 
   private async run(): Promise<void> {
@@ -141,13 +141,6 @@ export class ChatterSender {
             );
       this.wake(delay);
     }
-  }
-
-  private nextIdleDelay(): number {
-    const timedDelay = this.options.scheduler.nextTimedDelayMs();
-    return this.options.scheduler.getPauseState().length > 0
-      ? IDLE_POLL_DELAY_MS
-      : Math.min(timedDelay ?? IDLE_POLL_DELAY_MS, IDLE_POLL_DELAY_MS);
   }
 }
 

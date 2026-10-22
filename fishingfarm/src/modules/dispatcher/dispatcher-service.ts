@@ -8,7 +8,6 @@ import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
 import { CommandSlot } from '../command-slot/command-slot.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { buildDrillsSnapshot } from './drills-snapshot.js';
-import { retireLegacyAutomation } from './legacy-retirement.js';
 import { PlayerControl } from './player-control.js';
 import { PlayerDispatcher } from './player-dispatcher.js';
 
@@ -78,13 +77,9 @@ export class DispatcherService implements ServiceLifecycle {
   // Everything before the first decision; tests then drive stepAll() directly.
   async prepare(): Promise<void> {
     const { db, logger } = this.options;
-    const retired = retireLegacyAutomation(db);
     const withdrawn = this.slot.withdrawUnsent();
 
-    logger.info('Dispatcher retired legacy automation', {
-      ...retired,
-      withdrawn,
-    });
+    logger.info(`Dispatcher withdrew unsent commands: ${withdrawn}`);
     await this.options.waitForBacklog?.();
 
     const bootId = this.options.bootId ?? randomUUID();

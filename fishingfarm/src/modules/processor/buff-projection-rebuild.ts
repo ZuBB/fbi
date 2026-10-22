@@ -1,0 +1,131 @@
+import {
+  BuffsRepository,
+  StatesRepository,
+  type AppDatabase,
+} from '../../infra/db/index.js';
+import type { StatesTable } from '../../infra/db/schema.js';
+import { runtimeConfig } from '../../shared/config/runtime.js';
+import {
+  PLAYER_BUFFS_STATE,
+  TWO_DAY_EVENT_STATE,
+  BOAT_STATE,
+  SOURCE_BUFFS_STATE_PREFIX,
+  isPlayerBuffsState,
+  isSourceBuffsState,
+  isTwoDayEventState,
+  type SourceBuffsState,
+} from '../../shared/protocol/current-buffs.js';
+import type { Logger } from '../../shared/services/logger.js';
+import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
+
+const CALM_WEATHER_NAME = 'Штиль';
+const BOAT_VALUE = 'boat';
+const TEMPORARY_VALUE = 'temporary';
+
+const parseStoredState = (row: StatesTable | undefined): unknown => {
+  if (!row) return null;
+  try {
+    return JSON.parse(row.state) as unknown;
+  } catch {
+    return null;
+  }
+};
+
+const shouldProjectSourceState = (
+  source: SourceBuffsState,
+  row: StatesTable,
+  playerRow: StatesTable | undefined,
+): boolean =>
+  source.mode !== TEMPORARY_VALUE &&
+  (!playerRow || row.changed_at > playerRow.changed_at);
+
+const collectSourceEffects = (
+  states: StatesTable[],
+  playerRow: StatesTable | undefined,
+  boatRow: StatesTable | undefined,
+): Map<string, SourceBuffsState['effects']> => {
+  const sourceEffects = new Map<string, SourceBuffsState['effects']>();
+  for (const row of states) {
+    if (!row.object_type.startsWith(SOURCE_BUFFS_STATE_PREFIX)) continue;
+    const source = parseStoredState(row);
+    if (!isSourceBuffsState(source)) continue;
+    if (!shouldProjectSourceState(source, row, playerRow)) continue;
+    sourceEffects.set(source.source, [
+      ...(sourceEffects.get(source.source) ?? []),
+      ...source.effects,
+    ]);
+  }
+  const boat = parseStoredState(boatRow);
+  if (
+    boat &&
+    typeof boat === 'object' &&
+    Array.isArray((boat as { effects?: unknown }).effects)
+  ) {
+    sourceEffects.set(
+      BOAT_VALUE,
+      (boat as { effects: SourceBuffsState['effects'] }).effects,
+    );
+  }
+  return sourceEffects;
+};
+
+export const rebuildBuffProjections = (
+  states: StatesTable[],
+  repository: BuffsRepository,
+): void => {
+  repository.deleteLegacyConsumableSnapshots();
+  const targetPlayer = `@${runtimeConfig.chatter.senderUsername}`.toLowerCase();
+  const findPlayerRow = (objectType: string): StatesTable | undefined =>
+    states.find(
+      (row): boolean =>
+        row.object_type === objectType &&
+        row.player?.toLowerCase() === targetPlayer,
+    );
+  const playerRow = findPlayerRow(PLAYER_BUFFS_STATE);
+  const player = parseStoredState(playerRow);
+  repository.replacePlayerProjection(
+    isPlayerBuffsState(player) ? player.effects : [],
+  );
+  const sourceEffects = collectSourceEffects(
+    states,
+    playerRow,
+    findPlayerRow(BOAT_STATE),
+  );
+  for (const [source, effects] of sourceEffects)
+    repository.replaceSourceProjection(source, effects);
+  const event = parseStoredState(
+    states.find((row): boolean => row.object_type === TWO_DAY_EVENT_STATE),
+  );
+  repository.replaceTwoDayEventProjection(
+    isTwoDayEventState(event) && event.name === CALM_WEATHER_NAME,
+  );
+};
+
+// The world computes cooldowns from these projections, so they are rebuilt
+// from the stored states on a timer as well as by the processor.
+export const createBuffProjectionService = (options: {
+  db: AppDatabase;
+  logger: Logger;
+}): ServiceLifecycle => {
+  const buffs = new BuffsRepository(options.db);
+  const states = new StatesRepository(options.db);
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const rebuild = async (): Promise<void> => {
+    rebuildBuffProjections(await states.findCurrentStates(), buffs);
+  };
+
+  return {
+    async start(): Promise<void> {
+      await rebuild();
+      timer = setInterval((): void => {
+        void rebuild().catch((error): void =>
+          options.logger.error('Failed to rebuild buff projections', error),
+        );
+      }, runtimeConfig.background.pollIntervalMs);
+    },
+    async stop(): Promise<void> {
+      if (timer) clearInterval(timer);
+      timer = null;
+    },
+  };
+};

@@ -1,13 +1,13 @@
-import type { FishingPoliceQuestionsRepository } from '../../../infra/db/index.js';
+import type { FishingPoliceQuestionsRepository } from '../../infra/db/index.js';
 import {
   FISHING_POLICE_CONFIRMATION_JOB_NAME,
   type FishingPoliceConfirmationJobData,
   type OllamaQuestionJobData,
-} from '../../../shared/protocol/fishing-police-challenge.js';
-import type { Logger } from '../../../shared/services/logger.js';
-import type { FishingPoliceQueue } from '../../fishing-police/fishing-police-jobs.js';
+} from '../../shared/protocol/fishing-police-challenge.js';
+import type { Logger } from '../../shared/services/logger.js';
 import type { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
 import type { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
+import type { FishingPoliceQueue } from './fishing-police-jobs.js';
 import {
   createFishingPoliceConfirmationJobHandler,
   createFishingPoliceQuestionJobHandler,

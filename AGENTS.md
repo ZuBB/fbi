@@ -3,7 +3,7 @@
 This repo contains two related projects:
 
 - `fisherman/`: a WXT + React browser extension that observes game chat and sends events to the backend.
-- `fishingfarm/`: a Bun + Elysia backend with listener, processor, decider, and control runtimes.
+- `fishingfarm/`: a Bun + Elysia backend with listener, processor, dispatcher, and control runtimes.
 
 Work from the repo root unless a command explicitly says to run inside a subproject.
 
@@ -72,16 +72,14 @@ For every bug fix or new feature that affects `fishingfarm`, finish verification
 `fishingfarm` has two deployable runtimes:
 
 - `twitch`: owns Twitch authentication, connection, transcript, and outgoing delivery.
-- `bot`: owns processor, decider, durable schedule planning, and control.
+- `bot`: owns processor, the drill dispatcher, fishing-police answers, and control.
 
 They share one same-host SQLite database. Redis/BullMQ remains the incoming chat and Ollama job
 transport. Run `bun run db:migrate` before either long-running process.
 
 ## Drills And The Dispatcher
 
-`AUTOMATION_MODE` selects who drives the game: `legacy` (decider, permanent schedules,
-processor reactions) or `dispatcher` (drills). Never run both; see
-`fishingfarm/docs/dispatcher-mode.md`.
+Drills under the dispatcher are the only automation; see `fishingfarm/docs/dispatcher-mode.md`.
 
 - `modules/world/`: the read-only `PlayerWorld`, built from the `observations` log. Add new
   evidence there, not in drills.

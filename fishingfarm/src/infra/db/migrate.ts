@@ -29,18 +29,6 @@ const currentSchema = {
     'created_at',
     'updated_at',
   ],
-  outgoing_messages: [
-    'id',
-    'channel',
-    'message',
-    'skip_command_sending',
-    'status',
-    'attempt_count',
-    'last_error',
-    'created_at',
-    'updated_at',
-    'sent_at',
-  ],
   fishing_police_questions: [
     'id',
     'message_id',
@@ -58,7 +46,6 @@ const currentSchema = {
 
 const currentIndexes = [
   'auth_credentials_provider_user_purpose_unique',
-  'outgoing_messages_status_id_idx',
   'fishing_police_questions_message_id_unique',
   'fishing_police_questions_status_addressee_deadline_idx',
   'inventory_object_type_player_changed_at_idx',
@@ -584,6 +571,7 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
     }
   }
 
+  // Legacy tables are repaired only until the migration that drops them runs.
   if (hasTable(sqlite, 'outgoing_messages')) {
     const columns = new Set(getTableColumns(sqlite, 'outgoing_messages'));
     const additions = [

@@ -6,7 +6,6 @@ import type { MessageHandler } from './_handler.interface.js';
 const ENQUEUE_MESSAGE_EFFECTS_VALUE = 'enqueue-message-effects';
 
 export function createEnqueueingHandler(options: {
-  legacyReactions?: boolean;
   logger?: Logger;
   scheduler: MessageScheduler;
 }): MessageHandler {

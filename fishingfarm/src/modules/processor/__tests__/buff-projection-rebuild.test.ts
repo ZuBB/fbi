@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { BuffsRepository } from '../../../infra/db/index.js';
 import type { StatesTable } from '../../../infra/db/schema.js';
 import type { SourceBuffsState } from '../../../shared/protocol/current-buffs.js';
-import { rebuildBuffProjections } from '../decider-service.js';
+import { rebuildBuffProjections } from '../buff-projection-rebuild.js';
 
 const effect = (
   source: string,
