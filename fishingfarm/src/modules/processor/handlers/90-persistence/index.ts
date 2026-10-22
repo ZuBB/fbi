@@ -9,7 +9,7 @@ import {
 } from '../../../../infra/db/index.js';
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler } from '../_handler.interface.js';
-import { createMainPlayerCheck } from '../_own-players.js';
+import { createOwnPlayerLookup } from '../_own-players.js';
 import { createHandleLocationBuffsPersistenceCase } from './handle-location-buffs.case.js';
 import { createHandleWeatherHandler } from './handle-weather.case.js';
 import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.js';
@@ -31,17 +31,18 @@ export function createPersistenceCases({
   const goodsRepository = new GoodsRepository(db);
   const statesRepository = new StatesRepository(db);
   const weatherRepository = new WeatherRepository(db);
+  const findOwnPlayer = createOwnPlayerLookup(db);
 
   return [
     createSaveMarketGoodsHandler({ goodsRepository, logger }),
     createSaveInventoryGoodsHandler({ goodsRepository, logger }),
     createHandleLocationBuffsPersistenceCase({
       buffsRepository,
-      isMainPlayer: createMainPlayerCheck(db),
+      findOwnPlayer,
       logger,
     }),
     createHandleWeatherHandler(weatherRepository),
-    createProjectCurrentBuffsHandler(buffsRepository),
+    createProjectCurrentBuffsHandler(buffsRepository, findOwnPlayer),
     createSaveStateHandler({ statesRepository }),
     createRecordObservationCase({
       now,

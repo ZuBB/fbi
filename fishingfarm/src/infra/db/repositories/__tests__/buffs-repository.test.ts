@@ -8,6 +8,8 @@ import {
 } from '../../test-utils.js';
 import { BuffsRepository } from '../buffs-repository.js';
 
+const PLAYER = '@gazdazubb';
+
 const playerEffect = (source: string): ParsedBuffEffect => ({
   source,
   sourceLabel: source,
@@ -26,12 +28,14 @@ describe('BuffsRepository', () => {
     db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     repository.recordScoutCandidate(
+      PLAYER,
       'Ignored',
       [{ type: 'money', value: 5 }],
       '2026-07-12T09:00:00.000Z',
     );
-    repository.ignoreScoutCandidate('2026-07-12T09:00:00.000Z');
+    repository.ignoreScoutCandidate(PLAYER, '2026-07-12T09:00:00.000Z');
     repository.recordScoutCandidate(
+      PLAYER,
       'Confirmed',
       [
         { type: 'cooldown', value: 15 },
@@ -40,6 +44,7 @@ describe('BuffsRepository', () => {
       '2026-07-12T10:00:00.000Z',
     );
     repository.confirmArrival(
+      PLAYER,
       'Confirmed',
       [
         { type: 'cooldown', value: 15 },
@@ -87,12 +92,13 @@ describe('BuffsRepository', () => {
     db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     repository.recordScoutCandidate(
+      PLAYER,
       'Timed out',
       [{ type: 'money', value: 5 }],
       '2026-07-12T10:00:00.000Z',
     );
 
-    repository.getLocationState(new Date('2026-07-12T10:03:00.000Z'));
+    repository.getLocationState(PLAYER, new Date('2026-07-12T10:03:00.000Z'));
 
     expect(
       db.$client
@@ -103,6 +109,7 @@ describe('BuffsRepository', () => {
     ).toBe('scouted');
 
     repository.recordScoutCandidate(
+      PLAYER,
       'Next',
       [{ type: 'rareness', value: 5 }],
       '2026-07-12T10:04:00.000Z',
@@ -122,17 +129,18 @@ describe('BuffsRepository', () => {
     db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     repository.confirmArrival(
+      PLAYER,
       'Deep water',
       [{ type: 'money', value: 25 }],
       '2026-07-12T10:00:00.000Z',
     );
 
-    repository.endLocation('2026-07-12T10:30:00.000Z');
+    repository.endLocation(PLAYER, '2026-07-12T10:30:00.000Z');
 
     expect(
       repository.findCurrent('location', new Date('2026-07-12T10:30:00.000Z')),
     ).toEqual([]);
-    expect(repository.getLocationState().kind).toBe('left');
+    expect(repository.getLocationState(PLAYER).kind).toBe('left');
   });
   let db: AppDatabase | null = null;
   afterEach(() => {
@@ -145,11 +153,13 @@ describe('BuffsRepository', () => {
     db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     repository.confirmArrival(
+      PLAYER,
       'First',
       [{ type: 'money', value: 25 }],
       '2026-07-12T10:00:00.000Z',
     );
     repository.confirmArrival(
+      PLAYER,
       'Second',
       [
         { type: 'rareness', value: 10 },
@@ -176,7 +186,7 @@ describe('BuffsRepository', () => {
     expect(oldRows.every((row) => row.status === 'left')).toBe(true);
     expect(
       repository
-        .findAllCurrent(now)
+        .findAllCurrent(PLAYER, now)
         .filter((row) => row.buff_source === 'location'),
     ).toEqual(after);
   });
@@ -186,12 +196,14 @@ describe('BuffsRepository', () => {
     db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     repository.confirmArrival(
+      PLAYER,
       'Old',
       [{ type: 'money', value: 25 }],
       '2026-07-12T10:00:00.000Z',
     );
     expect(
-      repository.getLocationState(new Date('2026-07-12T12:00:00.000Z')).kind,
+      repository.getLocationState(PLAYER, new Date('2026-07-12T12:00:00.000Z'))
+        .kind,
     ).toBe('expired');
     expect(
       repository.findCurrent('location', new Date('2026-07-12T12:00:00.000Z')),
@@ -216,13 +228,15 @@ describe('BuffsRepository', () => {
     db.$client.run('DELETE FROM scouted_spots_history');
     const repository = new BuffsRepository(db);
     repository.confirmArrival(
+      PLAYER,
       'Active',
       [{ type: 'cooldown', value: 15 }],
       '2026-07-12T10:00:00.000Z',
     );
     db.$client.run(`DELETE FROM buffs_snapshot`);
     expect(
-      repository.getLocationState(new Date('2026-07-12T11:00:00.000Z')).kind,
+      repository.getLocationState(PLAYER, new Date('2026-07-12T11:00:00.000Z'))
+        .kind,
     ).toBe('active');
     expect(
       repository
@@ -235,21 +249,21 @@ describe('BuffsRepository', () => {
     db = createInMemoryDatabase();
     db.$client.run('DELETE FROM scouted_spots_history');
     db.$client.run(`INSERT INTO scouted_spots_history
-      (spot_name, buffs, started_at, status) VALUES
-      ('Malformed active', '[{"type":"money","value":25}]',
+      (player, spot_name, buffs, started_at, status) VALUES
+      ('@gazdazubb', 'Malformed active', '[{"type":"money","value":25}]',
        '2026-07-12T10:00:00.000Z', 'active'),
-      ('Newer left', '[]', '2026-07-12T10:30:00.000Z', 'left')`);
+      ('@gazdazubb', 'Newer left', '[]', '2026-07-12T10:30:00.000Z', 'left')`);
     const repository = new BuffsRepository(db);
     const now = new Date('2026-07-12T11:00:00.000Z');
 
-    expect(repository.getLocationState(now).kind).toBe('left');
+    expect(repository.getLocationState(PLAYER, now).kind).toBe('left');
     expect(repository.findCurrent('location', now)).toEqual([]);
   });
 
   test('rolls back a projection replacement when an insert fails', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
-    repository.replacePlayerProjection([
+    repository.replacePlayerProjection(PLAYER, [
       {
         source: 'existing',
         sourceLabel: 'Existing',
@@ -264,7 +278,7 @@ describe('BuffsRepository', () => {
     ]);
 
     expect(() =>
-      repository.replacePlayerProjection([
+      repository.replacePlayerProjection(PLAYER, [
         {
           source: 'duplicate',
           sourceLabel: 'Duplicate',
@@ -292,7 +306,7 @@ describe('BuffsRepository', () => {
 
     expect(
       repository
-        .findAllCurrent()
+        .findAllCurrent(PLAYER)
         .filter((row): boolean => row.buff_source === 'existing'),
     ).toEqual([
       expect.objectContaining({ buff_source: 'existing', buff_value: 10 }),
@@ -302,16 +316,16 @@ describe('BuffsRepository', () => {
   test('keeps authoritative boat rows outside player summary replacement', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
-    repository.replaceSourceProjection('boat', [
+    repository.replaceSourceProjection(PLAYER, 'boat', [
       { ...playerEffect('boat'), type: 'cooldown', value: 25 },
     ]);
 
-    repository.replacePlayerProjection([
+    repository.replacePlayerProjection(PLAYER, [
       { ...playerEffect('boat'), type: 'cooldown', value: 50 },
       playerEffect('equipment:ring'),
     ]);
 
-    expect(repository.findAllCurrent()).toEqual(
+    expect(repository.findAllCurrent(PLAYER)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           buff_source: 'boat',
@@ -327,7 +341,7 @@ describe('BuffsRepository', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
 
-    repository.replacePlayerProjection([
+    repository.replacePlayerProjection(PLAYER, [
       playerEffect('consumable:rare-elixir'),
       playerEffect('rod'),
       playerEffect('prestige'),
@@ -336,7 +350,9 @@ describe('BuffsRepository', () => {
       playerEffect('tool:mine'),
     ]);
 
-    expect(repository.findAllCurrent().map((row) => row.buff_source)).toEqual(
+    expect(
+      repository.findAllCurrent(PLAYER).map((row) => row.buff_source),
+    ).toEqual(
       expect.arrayContaining([
         'equipment:rod',
         'profile:prestige',
@@ -347,12 +363,12 @@ describe('BuffsRepository', () => {
     );
     expect(
       repository
-        .findAllCurrent()
+        .findAllCurrent(PLAYER)
         .some((row) => row.buff_source.startsWith('recipes:')),
     ).toBe(false);
     expect(
       repository
-        .findAllCurrent()
+        .findAllCurrent(PLAYER)
         .some((row) => row.buff_source.startsWith('player-summary:')),
     ).toBe(false);
   });
@@ -365,9 +381,9 @@ describe('BuffsRepository', () => {
       playerEffect('rod'),
     ];
 
-    repository.replacePlayerProjection(effects);
+    repository.replacePlayerProjection(PLAYER, effects);
 
-    expect(repository.findPlayerProjection()).toEqual([
+    expect(repository.findPlayerProjection(PLAYER)).toEqual([
       {
         buff_source: 'equipment:rod',
         buff_type: 'money',
@@ -381,14 +397,14 @@ describe('BuffsRepository', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
 
-    repository.replacePlayerProjection([
+    repository.replacePlayerProjection(PLAYER, [
       { ...playerEffect('rod'), value: 0, perStackValue: 0 },
     ]);
-    repository.replaceSourceProjection('boat', [
+    repository.replaceSourceProjection(PLAYER, 'boat', [
       { ...playerEffect('boat'), value: 0, perStackValue: 0 },
     ]);
 
-    expect(repository.findPlayerProjection()).toEqual([]);
+    expect(repository.findPlayerProjection(PLAYER)).toEqual([]);
   });
 
   test('deletes legacy consumable snapshots without touching other buffs', () => {
@@ -402,7 +418,7 @@ describe('BuffsRepository', () => {
 
     repository.deleteLegacyConsumableSnapshots();
 
-    expect(repository.findAllCurrent()).toEqual([
+    expect(repository.findAllCurrent(PLAYER)).toEqual([
       {
         buff_source: 'equipment:rod',
         buff_type: 'rareness',
@@ -429,14 +445,14 @@ describe('BuffsRepository', () => {
       validTill: '2026-08-01T15:00:00.000Z',
     };
 
-    repository.recordConsumableApplication({
+    repository.recordConsumableApplication(PLAYER, {
       mode: 'temporary',
       source: 'consumable:speed-potion',
       observedAt: '2026-08-01T10:00:00.000Z',
       validTill: oldStack.validTill,
       effects: [oldStack],
     });
-    repository.recordConsumableApplication({
+    repository.recordConsumableApplication(PLAYER, {
       mode: 'temporary',
       source: 'consumable:speed-potion',
       observedAt: '2026-08-01T10:41:00.000Z',
@@ -454,14 +470,14 @@ describe('BuffsRepository', () => {
 
     expect(
       repository
-        .findAllCurrent(new Date('2026-08-01T10:41:00.000Z'))
+        .findAllCurrent(PLAYER, new Date('2026-08-01T10:41:00.000Z'))
         .filter((row) =>
           row.buff_source.startsWith('recipes:potion:speed-potion'),
         ),
     ).toHaveLength(2);
     expect(
       repository
-        .findAllCurrent(new Date('2026-08-01T10:41:00.000Z'))
+        .findAllCurrent(PLAYER, new Date('2026-08-01T10:41:00.000Z'))
         .filter((row) => row.buff_source.includes('speed-potion'))
         .map((row) => row.buff_source),
     ).toEqual([
@@ -492,7 +508,7 @@ describe('BuffsRepository', () => {
     ]);
     expect(
       repository
-        .findAllCurrent(new Date('2026-08-01T15:00:00.000Z'))
+        .findAllCurrent(PLAYER, new Date('2026-08-01T15:00:00.000Z'))
         .filter((row) => row.buff_source.includes('speed-potion')),
     ).toHaveLength(0);
     expect(
@@ -503,7 +519,7 @@ describe('BuffsRepository', () => {
     ).toBe(3);
     expect(
       repository
-        .findAllCurrent(new Date('2026-08-01T15:41:00.000Z'))
+        .findAllCurrent(PLAYER, new Date('2026-08-01T15:41:00.000Z'))
         .some((row) => row.buff_source.includes('speed-potion')),
     ).toBe(false);
   });
@@ -512,7 +528,7 @@ describe('BuffsRepository', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
 
-    repository.replaceSourceProjection('equipment:amulet', [
+    repository.replaceSourceProjection(PLAYER, 'equipment:amulet', [
       {
         ...playerEffect('equipment:amulet'),
         type: 'gathering-yield',

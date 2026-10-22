@@ -4,6 +4,11 @@ import path from 'node:path';
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 
+import { TWO_DAY_EVENT_BUFF_SOURCE } from '../../shared/protocol/current-buffs.js';
+import {
+  BUFFS_PROJECTION_VIEW_SQL,
+  SHARED_BUFFS_PLAYER,
+} from './buffs-projection-view.js';
 import type { AppDatabase } from './client.js';
 
 const migrationsFolder = path.resolve(process.cwd(), 'drizzle');
@@ -560,6 +565,96 @@ const repairAuthCredentialColumns = (sqlite: Database): void => {
   }
 };
 
+// The rows were the main player's; the two-day event applies to everyone.
+const rebuildBuffsSnapshotWithPlayer = (
+  sqlite: Database,
+  mainPlayerId: string | null,
+): void => {
+  sqlite.run(`CREATE TABLE buffs_snapshot_by_player (
+    player text DEFAULT '${SHARED_BUFFS_PLAYER}' NOT NULL,
+    buff_source text NOT NULL,
+    buff_type text NOT NULL,
+    buff_operation text DEFAULT 'percent' NOT NULL,
+    buff_value integer DEFAULT 0 NOT NULL,
+    PRIMARY KEY (player, buff_source, buff_type),
+    CONSTRAINT buffs_snapshot_operation_check
+      CHECK (buff_operation IN ('percent', 'multiply'))
+  )`);
+  sqlite
+    .query(
+      `INSERT INTO buffs_snapshot_by_player
+        (player, buff_source, buff_type, buff_operation, buff_value)
+      SELECT
+        CASE WHEN buff_source = ?1 THEN ?2 ELSE ?3 END,
+        buff_source, buff_type, buff_operation, buff_value
+      FROM buffs_snapshot`,
+    )
+    .run(
+      TWO_DAY_EVENT_BUFF_SOURCE,
+      SHARED_BUFFS_PLAYER,
+      mainPlayerId ?? SHARED_BUFFS_PLAYER,
+    );
+  sqlite.run('DROP TABLE buffs_snapshot');
+  sqlite.run('ALTER TABLE buffs_snapshot_by_player RENAME TO buffs_snapshot');
+};
+
+const addPlayerColumn = (
+  sqlite: Database,
+  table: string,
+  mainPlayerId: string | null,
+): void => {
+  if (getTableColumns(sqlite, table).includes('player')) return;
+  sqlite.run(`ALTER TABLE ${table} ADD player text`);
+  // Before players were tracked separately, this history was the main one's.
+  if (mainPlayerId) {
+    sqlite.query(`UPDATE ${table} SET player = ?1`).run(mainPlayerId);
+  }
+};
+
+const findMainPlayerId = (sqlite: Database): string | null => {
+  if (
+    !hasTable(sqlite, 'players') ||
+    !getTableColumns(sqlite, 'players').includes('is_main')
+  )
+    return null;
+  return (
+    sqlite
+      .query<{ id: string }, []>('SELECT id FROM players WHERE is_main = 1')
+      .get()?.id ?? null
+  );
+};
+
+const PER_PLAYER_BUFF_TABLES = [
+  'buffs_snapshot',
+  'scouted_spots_history',
+  'cooked_consumables_history',
+  'weather_history',
+] as const;
+
+// Buffs, cooked consumables, and the location history belong to a player.
+// The view is recreated every time because the ledger-replay restore above
+// recreates its older, single-player form.
+const repairPerPlayerBuffs = (sqlite: Database): void => {
+  if (
+    !PER_PLAYER_BUFF_TABLES.every((table): boolean => hasTable(sqlite, table))
+  )
+    return;
+  sqlite.transaction((): void => {
+    sqlite.run('DROP VIEW IF EXISTS buffs_projection');
+    const mainPlayerId = findMainPlayerId(sqlite);
+    if (!getTableColumns(sqlite, 'buffs_snapshot').includes('player')) {
+      rebuildBuffsSnapshotWithPlayer(sqlite, mainPlayerId);
+    }
+    addPlayerColumn(sqlite, 'scouted_spots_history', mainPlayerId);
+    addPlayerColumn(sqlite, 'cooked_consumables_history', mainPlayerId);
+    sqlite.run(`
+      CREATE INDEX IF NOT EXISTS scouted_spots_history_player_status_idx
+      ON scouted_spots_history (player, status, started_at)
+    `);
+    sqlite.run(`CREATE VIEW buffs_projection AS ${BUFFS_PROJECTION_VIEW_SQL}`);
+  })();
+};
+
 const PLAYER_REFERENCE_TABLES = [
   'observations',
   'command_executions',
@@ -781,6 +876,7 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairMessageSchedulerSchema(db.$client);
   repairAuthCredentialColumns(db.$client);
   repairPlayerIdentity(db.$client);
+  repairPerPlayerBuffs(db.$client);
 }
 
 export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {

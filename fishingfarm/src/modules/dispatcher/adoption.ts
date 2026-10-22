@@ -14,12 +14,16 @@ import type { Lifecycle } from './lifecycle.js';
 const ADOPTED_DRILLS = [scoutingDrill.id, intelligenceDrill.id];
 
 // Runs once per player, after the first successful startup in dispatcher mode.
-// Later stops are explicit choices and survive restarts.
+// Later stops are explicit choices and survive restarts. Only the main player
+// adopts the background drills: weather and events are shared, and the other
+// players only mine for guild XP, which needs no scouting. Every player gets
+// the fallback drill.
 export class Adoption {
   constructor(
     private readonly db: AppDatabase,
     private readonly lifecycle: Lifecycle,
     private readonly playerId: string,
+    private readonly isMain: boolean,
   ) {}
 
   apply(now: Date): void {
@@ -33,7 +37,7 @@ export class Adoption {
       return;
     }
 
-    for (const drillId of ADOPTED_DRILLS) {
+    for (const drillId of this.isMain ? ADOPTED_DRILLS : []) {
       this.lifecycle.start(drillId, now);
     }
 

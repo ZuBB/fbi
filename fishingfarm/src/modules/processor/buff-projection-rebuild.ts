@@ -41,12 +41,12 @@ const shouldProjectSourceState = (
   (!playerRow || row.changed_at > playerRow.changed_at);
 
 const collectSourceEffects = (
-  states: StatesTable[],
+  playerStates: StatesTable[],
   playerRow: StatesTable | undefined,
   boatRow: StatesTable | undefined,
 ): Map<string, SourceBuffsState['effects']> => {
   const sourceEffects = new Map<string, SourceBuffsState['effects']>();
-  for (const row of states) {
+  for (const row of playerStates) {
     if (!row.object_type.startsWith(SOURCE_BUFFS_STATE_PREFIX)) continue;
     const source = parseStoredState(row);
     if (!isSourceBuffsState(source)) continue;
@@ -70,33 +70,42 @@ const collectSourceEffects = (
   return sourceEffects;
 };
 
-// Buffs are projected for one player, the main one, until they become
-// per-player state.
-export const rebuildBuffProjections = (
+const rebuildPlayerProjection = (
   states: StatesTable[],
   repository: BuffsRepository,
-  playerId: string | null,
+  playerId: string,
 ): void => {
-  repository.deleteLegacyConsumableSnapshots();
-  const findPlayerRow = (objectType: string): StatesTable | undefined =>
-    states.find(
-      (row): boolean =>
-        row.object_type === objectType &&
-        playerId !== null &&
-        row.player?.toLowerCase() === playerId,
-    );
-  const playerRow = findPlayerRow(PLAYER_BUFFS_STATE);
+  const playerStates = states.filter(
+    (row): boolean => row.player?.toLowerCase() === playerId,
+  );
+  const findRow = (objectType: string): StatesTable | undefined =>
+    playerStates.find((row): boolean => row.object_type === objectType);
+  const playerRow = findRow(PLAYER_BUFFS_STATE);
   const player = parseStoredState(playerRow);
   repository.replacePlayerProjection(
+    playerId,
     isPlayerBuffsState(player) ? player.effects : [],
   );
   const sourceEffects = collectSourceEffects(
-    states,
+    playerStates,
     playerRow,
-    findPlayerRow(BOAT_STATE),
+    findRow(BOAT_STATE),
   );
   for (const [source, effects] of sourceEffects)
-    repository.replaceSourceProjection(source, effects);
+    repository.replaceSourceProjection(playerId, source, effects);
+};
+
+// Rebuilds every player's projection from their own stored states, plus the
+// channel-wide two-day event.
+export const rebuildBuffProjections = (
+  states: StatesTable[],
+  repository: BuffsRepository,
+  playerIds: readonly string[],
+): void => {
+  repository.deleteLegacyConsumableSnapshots();
+  for (const playerId of playerIds) {
+    rebuildPlayerProjection(states, repository, playerId);
+  }
   const event = parseStoredState(
     states.find((row): boolean => row.object_type === TWO_DAY_EVENT_STATE),
   );
@@ -119,7 +128,7 @@ export const createBuffProjectionService = (options: {
     rebuildBuffProjections(
       await states.findCurrentStates(),
       buffs,
-      players.findMain()?.id ?? null,
+      players.list().map((player): string => player.id),
     );
   };
 

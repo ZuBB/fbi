@@ -231,7 +231,8 @@ Needs Phase 3. Can be developed alongside Phase 4.
 
 1. **Add a player column.** Buffs, consumables, location lifecycle and history, and the buff
    projection get one, and the world readers filter by player.
-2. **Keep shared facts shared.** Weather, the two-day event, and scouted spots stay global.
+2. **Keep shared facts shared.** Weather and the two-day event stay global. Scouted spots
+   are per player: the game only relocates a player to a spot that player scouted.
 3. **Default drills.** The main player keeps Scouting and Intelligence. The bots adopt
    neither and get only the fallback drill, Guild XP mining (default 2 below).
 4. **Check every world reader** for remaining global state.
@@ -248,10 +249,29 @@ Needs Phase 3. Can be developed alongside Phase 4.
 1. **Maintenance one-time plans are deleted** with legacy mode, together with
    `scheduled_actions` and the timed lane. The last plan ran on 2026-08-20 and none are
    pending.
-2. **Bots run only the fallback drill.** They skip Scouting and Intelligence; weather,
-   events, and scouted spots are shared, so the main player gathers them.
+2. **Bots run only the fallback drill.** They skip Scouting and Intelligence. Weather and
+   events are shared, so the main player gathers them, and Guild XP mining needs no
+   scouting. A bot that should fish needs Scouting started by hand.
 3. **A police question or fishing sadness pauses only the addressed player.** Restart
    pauses stay global.
+
+## Implementation notes
+
+Where the implementation differs from the plan above:
+
+- `auth_credentials` stays keyed by the Twitch user ID, which `players.twitch_user_id`
+  holds; it has no `player_id` column.
+- `players` keeps `twitch_login` next to the `@login` ID, because the replayable dispatcher
+  migration indexes it. The rewrite to `@login` IDs, the per-player buff columns, and the
+  per-player `buffs_projection` view are migration repair code, not SQL migrations, so a
+  rebuilt migration ledger can still replay.
+- A per-player pause is stored as `reason:@login` with a `player_id` column; a pause without
+  a player holds everyone.
+- A Twitch refusal pauses the player for an hour rather than until someone acts, so it
+  recovers by itself once the cause is fixed.
+- Game messages addressed to someone who is not one of our players no longer change buffs,
+  consumables, or locations. Before, anyone cooking in the channel shortened the main
+  player's computed fishing cooldown.
 
 ## Out of scope
 

@@ -104,6 +104,7 @@ describe('runDatabaseMigrations', (): void => {
       'buffs',
       'started_at',
       'status',
+      'player',
     ]);
     expect(getColumnNames(db.$client, 'cooked_consumables_history')).toEqual([
       'id',
@@ -114,6 +115,7 @@ describe('runDatabaseMigrations', (): void => {
       'stack_index',
       'started_at',
       'expires_at',
+      'player',
     ]);
     expect(hasView(db.$client, 'buffs_projection')).toBe(true);
     expect(getIndexNames(db.$client, 'cooked_consumables_history')).toContain(
@@ -145,12 +147,14 @@ describe('runDatabaseMigrations', (): void => {
     );
     expect(hasTable(db.$client, 'current_buffs')).toBe(false);
     expect(getColumnNames(db.$client, 'buffs_snapshot')).toEqual([
+      'player',
       'buff_source',
       'buff_type',
       'buff_operation',
       'buff_value',
     ]);
     expect(getPrimaryKeyColumns(db.$client, 'buffs_snapshot')).toEqual([
+      'player',
       'buff_source',
       'buff_type',
     ]);

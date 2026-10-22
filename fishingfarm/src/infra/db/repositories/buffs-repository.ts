@@ -29,6 +29,7 @@ import {
   SCOUT_CANDIDATE_TTL_MINUTES,
   type LocationBuff,
 } from '../../../shared/protocol/location-buffs.js';
+import { SHARED_BUFFS_PLAYER } from '../buffs-projection-view.js';
 import type { AppDatabase } from '../client.js';
 import type { CurrentBuffRow } from '../schema.js';
 import {
@@ -46,6 +47,10 @@ type DbExecutor = AppDatabase | DbTransaction;
 
 export type PlayerBuffProjectionRow = Pick<
   CurrentBuffRow,
+  'buff_source' | 'buff_type' | 'buff_operation' | 'buff_value'
+>;
+type ProjectionRow = Pick<
+  typeof buffsProjection.$inferSelect,
   'buff_source' | 'buff_type' | 'buff_operation' | 'buff_value'
 >;
 
@@ -84,6 +89,9 @@ const PLAYER_PROJECTION_CONDITION = or(
   like(currentBuffs.buff_source, 'unknown:%'),
   eq(currentBuffs.buff_source, 'house'),
 );
+
+const appliesTo = (playerId: string): ReturnType<typeof or> =>
+  or(eq(buffsProjection.player, playerId), isNull(buffsProjection.player));
 
 const parseLocationBuffs = (serialized: string): LocationBuff[] => {
   try {
@@ -133,7 +141,8 @@ export class BuffsRepository {
   findCurrent(
     source: string = LOCATION_BUFF_SOURCE,
     now = new Date(),
-  ): CurrentBuffRow[] {
+    playerId?: string,
+  ): ProjectionRow[] {
     return this.db
       .select({
         buff_source: buffsProjection.buff_source,
@@ -145,6 +154,7 @@ export class BuffsRepository {
       .where(
         and(
           eq(buffsProjection.buff_source, source),
+          playerId === undefined ? undefined : appliesTo(playerId),
           gt(buffsProjection.buff_value, 0),
           or(
             isNull(buffsProjection.expires_at),
@@ -156,7 +166,8 @@ export class BuffsRepository {
       .all();
   }
 
-  findAllCurrent(now = new Date()): CurrentBuffRow[] {
+  // A player's own buffs plus the ones that apply to everyone.
+  findAllCurrent(playerId: string, now = new Date()): ProjectionRow[] {
     return this.db
       .select({
         buff_source: buffsProjection.buff_source,
@@ -167,6 +178,7 @@ export class BuffsRepository {
       .from(buffsProjection)
       .where(
         and(
+          appliesTo(playerId),
           gt(buffsProjection.buff_value, 0),
           or(
             isNull(buffsProjection.expires_at),
@@ -178,23 +190,37 @@ export class BuffsRepository {
       .all();
   }
 
-  findPlayerProjection(): PlayerBuffProjectionRow[] {
+  findPlayerProjection(playerId: string): PlayerBuffProjectionRow[] {
     return this.db
-      .select()
+      .select({
+        buff_source: currentBuffs.buff_source,
+        buff_type: currentBuffs.buff_type,
+        buff_operation: currentBuffs.buff_operation,
+        buff_value: currentBuffs.buff_value,
+      })
       .from(currentBuffs)
-      .where(PLAYER_PROJECTION_CONDITION)
+      .where(
+        and(eq(currentBuffs.player, playerId), PLAYER_PROJECTION_CONDITION),
+      )
       .orderBy(asc(currentBuffs.buff_source), asc(currentBuffs.buff_type))
       .all();
   }
 
   replacePlayerProjection(
+    playerId: string,
     effects: ParsedBuffEffect[],
     nowMs = Date.now(),
   ): void {
     this.db.transaction((tx): void => {
-      tx.delete(currentBuffs).where(PLAYER_PROJECTION_CONDITION).run();
+      tx.delete(currentBuffs)
+        .where(
+          and(eq(currentBuffs.player, playerId), PLAYER_PROJECTION_CONDITION),
+        )
+        .run();
       for (const row of buildPlayerBuffProjection(effects, nowMs)) {
-        tx.insert(currentBuffs).values(row).run();
+        tx.insert(currentBuffs)
+          .values({ ...row, player: playerId })
+          .run();
       }
     });
   }
@@ -212,6 +238,7 @@ export class BuffsRepository {
   }
 
   replaceSourceProjection(
+    playerId: string,
     source: string,
     effects: ParsedBuffEffect[],
     nowMs = Date.now(),
@@ -220,9 +247,12 @@ export class BuffsRepository {
     this.db.transaction((tx): void => {
       tx.delete(currentBuffs)
         .where(
-          or(
-            eq(currentBuffs.buff_source, prefix),
-            like(currentBuffs.buff_source, `${prefix}:stack-%`),
+          and(
+            eq(currentBuffs.player, playerId),
+            or(
+              eq(currentBuffs.buff_source, prefix),
+              like(currentBuffs.buff_source, `${prefix}:stack-%`),
+            ),
           ),
         )
         .run();
@@ -252,6 +282,7 @@ export class BuffsRepository {
         const suffix = (totals.get(row.type) ?? 0) > 1 ? `:stack-${index}` : '';
         tx.insert(currentBuffs)
           .values({
+            player: playerId,
             buff_source: `${prefix}${suffix}`,
             buff_type: row.type,
             buff_operation: PERCENT_VALUE,
@@ -262,10 +293,11 @@ export class BuffsRepository {
     });
   }
 
-  recordConsumableApplication(state: SourceBuffsState): void {
-    recordConsumableApplication(this.db, state);
+  recordConsumableApplication(playerId: string, state: SourceBuffsState): void {
+    recordConsumableApplication(this.db, playerId, state);
   }
 
+  // The event is channel-wide, so it is stored once for every player.
   replaceTwoDayEventProjection(activeCalm: boolean): void {
     this.db.transaction((tx): void => {
       tx.delete(currentBuffs)
@@ -274,6 +306,7 @@ export class BuffsRepository {
       if (activeCalm) {
         tx.insert(currentBuffs)
           .values({
+            player: SHARED_BUFFS_PLAYER,
             buff_source: TWO_DAY_EVENT_BUFF_SOURCE,
             buff_type: COOLDOWN_VALUE,
             buff_operation: PERCENT_VALUE,
@@ -284,16 +317,19 @@ export class BuffsRepository {
     });
   }
 
-  getLocationState(now = new Date()): LocationState {
+  getLocationState(playerId: string, now = new Date()): LocationState {
     const latest = this.db
       .select()
       .from(scoutedSpotsHistory)
       .where(
-        inArray(scoutedSpotsHistory.status, [
-          ACTIVE_VALUE,
-          EXPIRED_VALUE,
-          LEFT_VALUE,
-        ]),
+        and(
+          eq(scoutedSpotsHistory.player, playerId),
+          inArray(scoutedSpotsHistory.status, [
+            ACTIVE_VALUE,
+            EXPIRED_VALUE,
+            LEFT_VALUE,
+          ]),
+        ),
       )
       .orderBy(
         desc(scoutedSpotsHistory.started_at),
@@ -319,7 +355,9 @@ export class BuffsRepository {
     };
   }
 
+  // A scout result can only be used by the player who scouted.
   recordScoutCandidate(
+    playerId: string,
     spotName: string,
     buffs: LocationBuff[],
     scoutedAt: string,
@@ -328,6 +366,7 @@ export class BuffsRepository {
       this.reconcileLocationHistory(scoutedAt, tx);
       tx.insert(scoutedSpotsHistory)
         .values({
+          player: playerId,
           spot_name: spotName,
           buffs: JSON.stringify(buffs),
           started_at: scoutedAt,
@@ -337,12 +376,13 @@ export class BuffsRepository {
     });
   }
 
-  ignoreScoutCandidate(scoutedAt: string): void {
+  ignoreScoutCandidate(playerId: string, scoutedAt: string): void {
     this.db
       .update(scoutedSpotsHistory)
       .set({ status: IGNORED_VALUE })
       .where(
         and(
+          eq(scoutedSpotsHistory.player, playerId),
           eq(scoutedSpotsHistory.started_at, scoutedAt),
           eq(scoutedSpotsHistory.status, SCOUTED_VALUE),
         ),
@@ -351,6 +391,7 @@ export class BuffsRepository {
   }
 
   confirmArrival(
+    playerId: string,
     spotName: string,
     buffs: LocationBuff[],
     arrivedAt: string,
@@ -362,6 +403,7 @@ export class BuffsRepository {
         .from(scoutedSpotsHistory)
         .where(
           and(
+            eq(scoutedSpotsHistory.player, playerId),
             eq(scoutedSpotsHistory.spot_name, spotName),
             eq(scoutedSpotsHistory.status, SCOUTED_VALUE),
           ),
@@ -369,10 +411,7 @@ export class BuffsRepository {
         .orderBy(desc(scoutedSpotsHistory.started_at))
         .limit(1)
         .get();
-      tx.update(scoutedSpotsHistory)
-        .set({ status: LEFT_VALUE })
-        .where(eq(scoutedSpotsHistory.status, ACTIVE_VALUE))
-        .run();
+      this.leaveActive(playerId, tx);
       if (candidate) {
         tx.update(scoutedSpotsHistory)
           .set({
@@ -385,6 +424,7 @@ export class BuffsRepository {
       } else {
         tx.insert(scoutedSpotsHistory)
           .values({
+            player: playerId,
             spot_name: spotName,
             buffs: JSON.stringify(buffs),
             started_at: arrivedAt,
@@ -395,14 +435,23 @@ export class BuffsRepository {
     });
   }
 
-  endLocation(leftAt: string): void {
+  endLocation(playerId: string, leftAt: string): void {
     this.db.transaction((tx): void => {
       this.reconcileLocationHistory(leftAt, tx);
-      tx.update(scoutedSpotsHistory)
-        .set({ status: LEFT_VALUE })
-        .where(eq(scoutedSpotsHistory.status, ACTIVE_VALUE))
-        .run();
+      this.leaveActive(playerId, tx);
     });
+  }
+
+  private leaveActive(playerId: string, db: DbExecutor): void {
+    db.update(scoutedSpotsHistory)
+      .set({ status: LEFT_VALUE })
+      .where(
+        and(
+          eq(scoutedSpotsHistory.player, playerId),
+          eq(scoutedSpotsHistory.status, ACTIVE_VALUE),
+        ),
+      )
+      .run();
   }
 
   private reconcileLocationHistory(

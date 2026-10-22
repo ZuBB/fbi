@@ -63,3 +63,22 @@ test('keeps two players in the same channel apart', async () => {
     ),
   ).toBe(true);
 });
+
+test('only the main player adopts the background drills; both fall back to mining', async () => {
+  simulation = await Simulation.create([
+    { ...FIRST, game: { location: GameLocation.Shore } },
+    { ...SECOND, game: { location: GameLocation.Shore } },
+  ]);
+
+  await simulation.runUntil(
+    () =>
+      simulation.activeRun(FIRST.id, 'guild-xp-mining') !== undefined &&
+      simulation.activeRun(SECOND.id, 'guild-xp-mining') !== undefined,
+    300,
+  );
+
+  expect(simulation.activeRun(FIRST.id, 'scouting')).toBeDefined();
+  expect(simulation.activeRun(FIRST.id, 'intelligence')).toBeDefined();
+  expect(simulation.activeRun(SECOND.id, 'scouting')).toBeUndefined();
+  expect(simulation.activeRun(SECOND.id, 'intelligence')).toBeUndefined();
+});

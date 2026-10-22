@@ -5,16 +5,17 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { createHandleLocationBuffsPersistenceCase } from '../90-persistence/handle-location-buffs.case.js';
 
-const isOurPlayer = (addressee: string | null): boolean =>
-  addressee === '@gazdazubb';
+const ourPlayer = (addressee: string | null): string | null =>
+  addressee === '@gazdazubb' ? addressee : null;
 
 describe('90 persistence: location buff cases', () => {
   test('preserves location buffs when the configured player is pushed to shore', async () => {
     const endedAt: string[] = [];
     const handler = createHandleLocationBuffsPersistenceCase({
-      isMainPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       buffsRepository: {
-        endLocation: (at: string) => endedAt.push(at),
+        endLocation: (playerId: string, at: string) =>
+          endedAt.push(`${playerId} ${at}`),
       } as unknown as BuffsRepository,
     });
 
@@ -32,9 +33,10 @@ describe('90 persistence: location buff cases', () => {
   test('ends location buffs when the configured player returns from fishing', async () => {
     const endedAt: string[] = [];
     const handler = createHandleLocationBuffsPersistenceCase({
-      isMainPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       buffsRepository: {
-        endLocation: (at: string) => endedAt.push(at),
+        endLocation: (playerId: string, at: string) =>
+          endedAt.push(`${playerId} ${at}`),
       } as unknown as BuffsRepository,
     });
 
@@ -46,15 +48,16 @@ describe('90 persistence: location buff cases', () => {
       },
     } as unknown as MessageEventEnvelope);
 
-    expect(endedAt).toEqual(['2026-07-12T10:30:00.000Z']);
+    expect(endedAt).toEqual(['@gazdazubb 2026-07-12T10:30:00.000Z']);
   });
 
   test('ends location buffs when the configured player sells their catch', async () => {
     const endedAt: string[] = [];
     const handler = createHandleLocationBuffsPersistenceCase({
-      isMainPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       buffsRepository: {
-        endLocation: (at: string) => endedAt.push(at),
+        endLocation: (playerId: string, at: string) =>
+          endedAt.push(`${playerId} ${at}`),
       } as unknown as BuffsRepository,
     });
 
@@ -66,13 +69,13 @@ describe('90 persistence: location buff cases', () => {
       },
     } as unknown as MessageEventEnvelope);
 
-    expect(endedAt).toEqual(['2026-07-12T10:30:00.000Z']);
+    expect(endedAt).toEqual(['@gazdazubb 2026-07-12T10:30:00.000Z']);
   });
 
   test('records a scouted location candidate', async () => {
     const scouted: unknown[][] = [];
     const persistenceCase = createHandleLocationBuffsPersistenceCase({
-      isMainPlayer: isOurPlayer,
+      findOwnPlayer: ourPlayer,
       buffsRepository: {
         recordScoutCandidate: (...args: unknown[]) => scouted.push(args),
       } as unknown as BuffsRepository,
@@ -98,6 +101,7 @@ describe('90 persistence: location buff cases', () => {
 
     expect(scouted).toEqual([
       [
+        '@gazdazubb',
         'Крижане джерело',
         [{ type: 'cooldown', value: 15 }],
         '2026-07-12T10:00:00.000Z',

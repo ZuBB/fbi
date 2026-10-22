@@ -14,6 +14,10 @@ import type {
   BuffEffectType,
   BuffOperation,
 } from '../../shared/protocol/current-buffs.js';
+import {
+  BUFFS_PROJECTION_VIEW_SQL,
+  SHARED_BUFFS_PLAYER,
+} from './buffs-projection-view.js';
 
 const DEFAULT_OUTGOING_PRIORITY = 5;
 const credentialStatuses = ['active', 'needs_reauth'] as const;
@@ -301,9 +305,12 @@ export const goodsCatalogCandidates = sqliteTable(
   ],
 );
 
+// One player's current buffs; the empty player holds the shared ones. The
+// table is a projection that the processor rebuilds from stored states.
 export const currentBuffs = sqliteTable(
   'buffs_snapshot',
   {
+    player: text('player').notNull().default(SHARED_BUFFS_PLAYER),
     buff_source: text('buff_source').notNull(),
     buff_type: text('buff_type').notNull(),
     buff_operation: text('buff_operation')
@@ -313,7 +320,9 @@ export const currentBuffs = sqliteTable(
     buff_value: integer('buff_value').notNull().default(0),
   },
   (table) => [
-    primaryKey({ columns: [table.buff_source, table.buff_type] }),
+    primaryKey({
+      columns: [table.player, table.buff_source, table.buff_type],
+    }),
     check(
       'buffs_snapshot_operation_check',
       sql`${table.buff_operation} IN ('percent', 'multiply')`,
@@ -325,6 +334,8 @@ export const scoutedSpotsHistory = sqliteTable(
   'scouted_spots_history',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
+    // The player who scouted or arrived; added by migration repair.
+    player: text('player'),
     spot_name: text('spot_name').notNull(),
     buffs: text('buffs').notNull(),
     started_at: text('started_at').notNull(),
@@ -353,6 +364,8 @@ export const cookedConsumablesHistory = sqliteTable(
   'cooked_consumables_history',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
+    // The player who cooked it; added by migration repair.
+    player: text('player'),
     consumable_kind: text('consumable_kind')
       .$type<'meal' | 'potion'>()
       .notNull(),
@@ -380,78 +393,13 @@ export const cookedConsumablesHistory = sqliteTable(
 );
 
 export const buffsProjection = sqliteView('buffs_projection', {
+  player: text('player'),
   buff_source: text('buff_source').notNull(),
   buff_type: text('buff_type').$type<BuffEffectType>().notNull(),
   buff_operation: text('buff_operation').$type<BuffOperation>().notNull(),
   buff_value: integer('buff_value').notNull(),
   expires_at: text('expires_at'),
-}).as(sql`
-  WITH latest_location AS (
-    SELECT buffs, started_at, status
-    FROM scouted_spots_history
-    WHERE status IN ('active', 'expired', 'left')
-    ORDER BY started_at DESC, id DESC
-    LIMIT 1
-  ),
-  latest_weather AS (
-    SELECT interval, details
-    FROM weather_history
-    ORDER BY interval DESC
-    LIMIT 1
-  )
-  SELECT
-    buff_source,
-    buff_type,
-    buff_operation,
-    buff_value,
-    NULL AS expires_at
-  FROM buffs_snapshot
-  WHERE buff_source NOT IN ('location', 'weather')
-  UNION ALL
-  SELECT
-    'recipes:' || consumable_kind || ':' || recipe_id ||
-      ':application-' || id || ':stack-' || stack_index AS buff_source,
-    buff_type,
-    'percent' AS buff_operation,
-    buff_value,
-    expires_at
-  FROM cooked_consumables_history
-  UNION ALL
-  SELECT
-    'location' AS buff_source,
-    json_extract(location_buff.value, '$.type') AS buff_type,
-    'percent' AS buff_operation,
-    CAST(json_extract(location_buff.value, '$.value') AS INTEGER) AS buff_value,
-    strftime(
-      '%Y-%m-%dT%H:%M:%fZ',
-      latest_location.started_at,
-      '+2 hours'
-    ) AS expires_at
-  FROM latest_location, json_each(latest_location.buffs) AS location_buff
-  WHERE latest_location.status = 'active'
-    AND json_extract(location_buff.value, '$.type')
-      IN ('rareness', 'cooldown', 'money')
-    AND json_type(location_buff.value, '$.value') IN ('integer', 'real')
-  UNION ALL
-  SELECT
-    'weather' AS buff_source,
-    weather_buff.key AS buff_type,
-    'percent' AS buff_operation,
-    CAST(weather_buff.value AS INTEGER) AS buff_value,
-    strftime(
-      '%Y-%m-%dT%H:%M:%fZ',
-      latest_weather.interval,
-      '+1 hour'
-    ) AS expires_at
-  FROM latest_weather,
-    json_each(
-      CASE WHEN json_valid(latest_weather.details)
-        THEN latest_weather.details ELSE '{}' END,
-      '$.buffs'
-    ) AS weather_buff
-  WHERE weather_buff.key IN ('chance-to-catch', 'rareness', 'curse')
-    AND weather_buff.type IN ('integer', 'real')
-`);
+}).as(sql.raw(BUFFS_PROJECTION_VIEW_SQL));
 
 export const weatherHistory = sqliteTable(
   'weather_history',

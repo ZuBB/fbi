@@ -45,10 +45,16 @@ describe('buff projection rebuild', () => {
       deleteLegacyConsumableSnapshots: (): void => {
         deletedLegacyConsumables = true;
       },
-      replacePlayerProjection: (effects: unknown[]): void => {
+      replacePlayerProjection: (playerId: string, effects: unknown[]): void => {
+        expect(playerId).toBe('@gazdazubb');
         expect(effects).toEqual(playerEffects);
       },
-      replaceSourceProjection: (source: string, effects: unknown[]): void => {
+      replaceSourceProjection: (
+        playerId: string,
+        source: string,
+        effects: unknown[],
+      ): void => {
+        expect(playerId).toBe('@gazdazubb');
         sourceCalls.push([source, effects]);
       },
       replaceTwoDayEventProjection: (): void => {},
@@ -90,7 +96,7 @@ describe('buff projection rebuild', () => {
         ),
       ],
       repository,
-      '@gazdazubb',
+      ['@gazdazubb'],
     );
 
     expect(deletedLegacyConsumables).toBe(true);
@@ -102,7 +108,12 @@ describe('buff projection rebuild', () => {
     const repository = {
       deleteLegacyConsumableSnapshots: (): void => {},
       replacePlayerProjection: (): void => {},
-      replaceSourceProjection: (source: string, effects: unknown[]): void => {
+      replaceSourceProjection: (
+        playerId: string,
+        source: string,
+        effects: unknown[],
+      ): void => {
+        expect(playerId).toBe('@gazdazubb');
         sourceCalls.push([source, effects]);
       },
       replaceTwoDayEventProjection: (): void => {},
@@ -134,7 +145,7 @@ describe('buff projection rebuild', () => {
         ),
       ],
       repository,
-      '@gazdazubb',
+      ['@gazdazubb'],
     );
 
     expect(sourceCalls).toEqual([['boat', [newerBoat]]]);

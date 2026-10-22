@@ -7,7 +7,7 @@ import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
-import type { PlayerCheck } from '../_own-players.js';
+import type { PlayerLookup } from '../_own-players.js';
 
 const PERSIST_LOCATION_BUFFS_VALUE = 'persist-location-buffs';
 
@@ -18,24 +18,25 @@ const asLocationMeaning = (
 
 export function createHandleLocationBuffsPersistenceCase({
   buffsRepository,
-  isMainPlayer,
+  findOwnPlayer,
   logger,
 }: {
   buffsRepository: BuffsRepository;
-  isMainPlayer: PlayerCheck;
+  findOwnPlayer: PlayerLookup;
   logger?: Logger;
 }): MessageHandler {
   return {
     name: PERSIST_LOCATION_BUFFS_VALUE,
     handle(data): MessageHandlerResult {
       const { messageType, addressee } = data.transformedEvent;
-      if (!isMainPlayer(addressee)) return data;
+      const playerId = findOwnPlayer(addressee);
+      if (!playerId) return data;
 
       if (
         messageType === BotsMessageType.END_FISHING ||
         messageType === BotsMessageType.RETURN_FROM_FISHING
       ) {
-        buffsRepository.endLocation(data.occuredAt);
+        buffsRepository.endLocation(playerId, data.occuredAt);
         logger?.info('Ended location buffs after fishing ended');
         return data;
       }
@@ -45,6 +46,7 @@ export function createHandleLocationBuffsPersistenceCase({
 
       if (messageType === BotsMessageType.REPOSITION) {
         buffsRepository.confirmArrival(
+          playerId,
           meaning.spotName,
           meaning.buffs,
           data.occuredAt,
@@ -55,6 +57,7 @@ export function createHandleLocationBuffsPersistenceCase({
         });
       } else if (messageType === BotsMessageType.INTELLIGENCE_RESULT) {
         buffsRepository.recordScoutCandidate(
+          playerId,
           meaning.spotName,
           meaning.buffs,
           data.occuredAt,

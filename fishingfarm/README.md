@@ -11,10 +11,13 @@ Development defaults to `APP_ENV=development`, `APP_HOST=127.0.0.1`, and port `8
 Production should set `APP_ENV=production`, bind the required `APP_HOST`, and explicitly
 set `CONTROL_WS_PORT`.
 
-Run migrations, then start the two development runtimes in separate terminals:
+Run migrations, store the Twitch app credentials and at least one player once (see
+[docs/keys.md](docs/keys.md)), then start the two development runtimes in separate terminals:
 
 ```bash
 bun run db:migrate
+bun run twitch:app
+bun run players:add @login --main
 bun run dev:twitch
 bun run dev:bot
 ```

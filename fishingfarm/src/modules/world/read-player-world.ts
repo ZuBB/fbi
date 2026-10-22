@@ -89,7 +89,7 @@ export class WorldReader {
         position: toWaterPosition(location),
       }),
       scoutCandidate: this.readScoutCandidate(playerId),
-      activeSpot: this.buffs.getLocationState(now),
+      activeSpot: this.buffs.getLocationState(playerId, now),
       profile: this.readProfile(playerId),
       inventory: this.readItems(playerId, [BotsMessageType.INVENTORY]),
       haul: this.readItems(playerId, HAUL_TYPES),

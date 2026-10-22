@@ -42,6 +42,8 @@ export type PlayerDispatcherOptions = {
   now: () => Date;
   paused: () => boolean;
   playerId: string;
+  // The main player adopts the background drills on its first startup.
+  isMain: boolean;
   slot: CommandSlot;
   // Nothing happens for this player before this time.
   startAt?: Date;
@@ -72,7 +74,12 @@ export class PlayerDispatcher {
       options.bootId,
     );
     this.world = new WorldReader(options.db);
-    this.adoption = new Adoption(options.db, this.lifecycle, options.playerId);
+    this.adoption = new Adoption(
+      options.db,
+      this.lifecycle,
+      options.playerId,
+      options.isMain,
+    );
     this.fallback = new Fallback(
       options.db,
       this.lifecycle,
