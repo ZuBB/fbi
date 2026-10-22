@@ -93,6 +93,23 @@ export class GoodsRepository {
     return this.db.select().from(goodsCatalog).orderBy(asc(goodsCatalog.id));
   }
 
+  // What the game calls each catalogued item, by internal name.
+  findGoodsNames(): Map<string, string> {
+    const rows = this.db
+      .select({
+        internalName: goodsCatalog.internal_name,
+        externalName: goodsCatalog.external_name,
+      })
+      .from(goodsCatalog)
+      .all();
+
+    return new Map(
+      rows.flatMap(({ externalName, internalName }): [string, string][] =>
+        externalName ? [[internalName, externalName]] : [],
+      ),
+    );
+  }
+
   async recordGoodsCatalogCandidates(
     candidates: NewGoodsCatalogCandidateRow[],
   ): Promise<void> {

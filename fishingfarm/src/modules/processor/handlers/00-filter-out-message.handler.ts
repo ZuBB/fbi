@@ -55,8 +55,6 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set<string>([
   'грядка порожня (овочі вже в інвентарі). !посадити <культура>',
   // "@gazdazubb, зачекайте 1г 59хв після зняття вкладу!",
   'після зняття вкладу!',
-  // "@kaktusoidka, невідомий товар!",
-  'невідомий товар!',
 ]);
 
 export const filterOutMessageHandler: MessageHandler = {

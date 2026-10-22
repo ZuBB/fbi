@@ -22,6 +22,10 @@ export enum CommandOutcome {
   NoScoutedPosition = 'no-scouted-position',
   Answered = 'answered',
   Sent = 'sent',
+  Sold = 'sold',
+  UnknownGoods = 'unknown-goods',
+  NotOwned = 'not-owned',
+  NotEnough = 'not-enough',
 }
 
 export type CommandReply = {

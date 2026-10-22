@@ -26,7 +26,7 @@ export const MESSAGE_TYPE_BY_MARKER = {
   '🌍': BotsMessageType.WEEKLY_QUEST_INFO,
   '🌤️': BotsMessageType.WEATHER,
   '🗺️': BotsMessageType.INTELLIGENCE_RESULT,
-  '💰': BotsMessageType.GOODS_SOLD,
+  // '💰' opens both a sale and the fur balance; dedicated detectors tell them apart.
   '🛒': BotsMessageType.GOODS_BOUGHT,
   '✨': BotsMessageType.BUFFS_SUMMARY,
   '🎒': BotsMessageType.INVENTORY,

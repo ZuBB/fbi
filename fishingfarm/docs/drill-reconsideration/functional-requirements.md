@@ -26,7 +26,7 @@ survive separately from the new implementation.
 | --- | --- | --- |
 | Initial | Startup | Discover current state, reconcile previous work, finish once per bot startup. Cannot be stopped. |
 | Aggressive fishing | Blocking | Sail, fish using existing cooldown behavior, return when the boat is full, empty it, sail again. |
-| Guild XP mining | Blocking | Gather for five minutes, fish once, mine for five minutes, fish once, repeat. |
+| Guild XP mining | Blocking | Return ashore if at sea. Then each round: fish once, dig or gather for five minutes (alternating, dig first), and while away sell exactly what the previous trip brought back, never more than the inventory holds; a sale whose message never reached the game is sold in the next round. The inventory keeps up to three worms as bait and one flint. Finding the player at sea mid-loop stops the drill. |
 | Scouting | Nonblocking | Scout about every five minutes, respecting responses, retry/cooldown behavior, and optional relocation. |
 | Intelligence | Nonblocking | Periodically refresh information, including existing hourly weather; eventually include event information. |
 | Gardening | Nonblocking | Selectable empty drill; starting it immediately completes it. |
@@ -165,9 +165,11 @@ at once. Preserve unrelated manual/emergency work and history.
 Start scouting and intelligence after Initial on a fresh framework setup.
 Afterwards, preserve explicit stopped state across restarts.
 
-Guild XP mining is the **temporary configurable default**. If ten minutes pass
-from bot startup without a blocking start or successful resume, start the chosen
-fallback, but never before Initial succeeds. Background activity does not suppress
+Guild XP mining is the **temporary configurable default**. If two minutes pass
+after Initial succeeds without a blocking start or successful resume, start the
+chosen fallback (shortened from ten minutes from bot startup on 2026-10-21).
+First-startup adoption takes only the background drills, so the fallback is
+what starts guild XP mining. Background activity does not suppress
 fallback. Entering pre-loop counts as starting. Any blocking start/resume disables
 fallback for that startup, even if the drill is later stopped. A recovered/imported
 blocking drill takes precedence over fallback. Preserve the user's later choice

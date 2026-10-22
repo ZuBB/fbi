@@ -63,6 +63,9 @@ export enum BotsMessageType {
   INVENTORY = 'inventory',
   GOODS_AVAILABILITY = 'goods-availability',
   GOODS_SOLD = 'sold-goods',
+  GOODS_UNKNOWN = 'goods-unknown',
+  GOODS_NOT_OWNED = 'goods-not-owned',
+  GOODS_NOT_ENOUGH = 'goods-not-enough',
   GOODS_BOUGHT = 'goods-bought',
   EQUIPMENT_BOUGHT = 'equipment-bought',
 
@@ -74,6 +77,7 @@ export enum BotsMessageType {
 
   // PROFILE
   PROFILE = 'profile',
+  FUR_BALANCE = 'fur-balance',
   BUFFS_SUMMARY = 'buffs-summary',
   BUFFS_DETAILS = 'buffs-details',
   PLAYER_LEVELED_UP = 'player-leveled-up',

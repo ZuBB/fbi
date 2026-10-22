@@ -23,6 +23,7 @@ import type { PlayerWorld } from '../world/world.types.js';
 import { Adoption } from './adoption.js';
 import { arbitrationOrder } from './arbitration.js';
 import { BuiltInRequests } from './built-in-requests.js';
+import { Fallback } from './fallback.js';
 import { Lifecycle, StartupState } from './lifecycle.js';
 import {
   applyResult,
@@ -57,6 +58,7 @@ export class PlayerDispatcher {
   readonly runs: RunStore;
   private readonly world: WorldReader;
   private readonly adoption: Adoption;
+  private readonly fallback: Fallback;
   private readonly builtIn: BuiltInRequests;
 
   constructor(private readonly options: PlayerDispatcherOptions) {
@@ -68,7 +70,8 @@ export class PlayerDispatcher {
       options.bootId,
     );
     this.world = new WorldReader(options.db);
-    this.adoption = new Adoption(
+    this.adoption = new Adoption(options.db, this.lifecycle, options.playerId);
+    this.fallback = new Fallback(
       options.db,
       this.lifecycle,
       this.runs,
@@ -104,6 +107,9 @@ export class PlayerDispatcher {
       this.deliver(state.settled, now);
     }
 
+    // Before the lifecycle, so a fallback run enters its loop before it is
+    // asked; a command asked in pre-loop would have its result dropped.
+    this.fallback.apply(now);
     this.lifecycle.apply(now);
 
     if (this.lifecycle.startupState() === StartupState.Completed) {
@@ -174,6 +180,9 @@ export class PlayerDispatcher {
 
       if (step.kind === StepKind.Fail) {
         this.lifecycle.fail(this.runs.find(run.id) ?? run, step.reason, now);
+        this.options.logger.error(
+          `Drill ${run.drillId} failed: ${step.reason}`,
+        );
       }
     }
 
@@ -227,8 +236,10 @@ export class PlayerDispatcher {
       return;
     }
 
+    const world = this.world.read(this.options.playerId, now);
+
     if (run.kind === DrillKind.Startup && run.status === RunStatus.Failed) {
-      this.inheritLateStartupResult(run, drill, result, now);
+      this.inheritLateStartupResult(run, drill, result, world, now);
       return;
     }
 
@@ -241,11 +252,11 @@ export class PlayerDispatcher {
     }
 
     const issuedIn = (result.request as IssuedRequest).phase ?? run.phase;
-    const delivery = applyResult(run, drill, result, issuedIn, now);
+    const delivery = applyResult(run, drill, result, issuedIn, world, now);
 
     if (delivery.kind === DeliveryKind.Failed) {
       this.lifecycle.fail(delivery.run, delivery.reason, now);
-      this.options.logger.warn(
+      this.options.logger.error(
         `Drill ${run.drillId} failed: ${delivery.reason}`,
       );
       return;
@@ -261,11 +272,12 @@ export class PlayerDispatcher {
     previous: Run,
     drill: AnyDrill,
     result: CommandResult,
+    world: PlayerWorld,
     now: Date,
   ): void {
     const current = this.lifecycle.startupRun();
     const memory = drill.onResult
-      ? drill.onResult(previous.memory, result)
+      ? drill.onResult(previous.memory, result, world)
       : previous.memory;
 
     if (

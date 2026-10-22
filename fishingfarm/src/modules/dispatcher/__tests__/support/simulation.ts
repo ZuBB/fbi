@@ -24,6 +24,7 @@ import { FakeGame, type GamePlayer } from './fake-game.js';
 
 export const START = Date.parse('2026-10-19T10:00:07.000Z');
 const TICK_MS = 1_000;
+const DROPPED_ERROR = 'Twitch never confirmed the message';
 
 export type SimulatedPlayer = Player & { game?: Partial<GamePlayer> };
 
@@ -34,6 +35,9 @@ type Sent = { at: number; playerId: string | null; text: string };
 export class Simulation {
   readonly game = new FakeGame();
   readonly sent: Sent[] = [];
+  // Messages Twitch swallowed: claimed, never confirmed, never delivered.
+  readonly dropped: Sent[] = [];
+  private readonly dropping = new Set<string>();
   service!: DispatcherService;
   private readonly processRaw;
   private readonly loginById = new Map<string, string>();
@@ -113,6 +117,11 @@ export class Simulation {
     this.game.receive(login, text, atMs);
   }
 
+  // The next message with this exact text is lost on its way to the game.
+  dropNext(text: string): void {
+    this.dropping.add(text);
+  }
+
   async tick(): Promise<void> {
     for (const event of this.game.takeDue(this.clockMs)) {
       await this.processRaw({
@@ -126,7 +135,14 @@ export class Simulation {
 
     const claimed = await this.scheduler.claimNext();
 
-    if (claimed) {
+    if (claimed && this.dropping.delete(claimed.message)) {
+      this.scheduler.markDeliveryUnknown(claimed, DROPPED_ERROR);
+      this.dropped.push({
+        at: this.clockMs,
+        playerId: claimed.playerId ?? null,
+        text: claimed.message,
+      });
+    } else if (claimed) {
       this.scheduler.markSent(claimed);
       this.sent.push({
         at: this.clockMs,

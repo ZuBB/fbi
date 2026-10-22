@@ -1,3 +1,4 @@
+import { SECONDS_PER_MINUTE } from '../../constants/time.js';
 import { BotsMessageType } from '../bots-message-type.js';
 import { CommandDefinition } from './command-definition.js';
 import {
@@ -12,7 +13,13 @@ export enum ResourcesCommands {
   Dig = 'dig',
   Market = 'market',
   Inventory = 'inventory',
+  Sell = 'sell',
 }
+
+// The sickle and the shovel rest this long after the player returns, however
+// long the trip was.
+const TOOL_COOLDOWN_MINUTES = 5;
+const TOOL_COOLDOWN_SECONDS = TOOL_COOLDOWN_MINUTES * SECONDS_PER_MINUTE;
 
 const ACTIVITY_REFUSALS: CommandReplies = {
   [BotsMessageType.ACTION_REQUIRES_SHORE]: refused(CommandOutcome.NotAtShore),
@@ -26,7 +33,7 @@ export const commands: Record<ResourcesCommands, CommandDefinition> = {
   [ResourcesCommands.Gather]: {
     id: ResourcesCommands.Gather,
     text: 'збирати',
-    cooldownSeconds: 0,
+    cooldownSeconds: TOOL_COOLDOWN_SECONDS,
     body: true,
     replies: {
       [BotsMessageType.GATHERING_STARTED]: accepted(CommandOutcome.Started),
@@ -40,7 +47,7 @@ export const commands: Record<ResourcesCommands, CommandDefinition> = {
   [ResourcesCommands.Dig]: {
     id: ResourcesCommands.Dig,
     text: 'копати',
-    cooldownSeconds: 0,
+    cooldownSeconds: TOOL_COOLDOWN_SECONDS,
     body: true,
     replies: {
       [BotsMessageType.MINING_STARTED]: accepted(CommandOutcome.Started),
@@ -61,6 +68,19 @@ export const commands: Record<ResourcesCommands, CommandDefinition> = {
     cooldownSeconds: 0,
     replies: {
       [BotsMessageType.INVENTORY]: accepted(CommandOutcome.Answered),
+    },
+  },
+  // Takes the item, possibly several words, and a quantity or 'все':
+  // 'продати коралова ягода 3'. It works away from the shore too.
+  [ResourcesCommands.Sell]: {
+    id: ResourcesCommands.Sell,
+    text: 'продати',
+    cooldownSeconds: 0,
+    replies: {
+      [BotsMessageType.GOODS_SOLD]: accepted(CommandOutcome.Sold),
+      [BotsMessageType.GOODS_UNKNOWN]: refused(CommandOutcome.UnknownGoods),
+      [BotsMessageType.GOODS_NOT_OWNED]: refused(CommandOutcome.NotOwned),
+      [BotsMessageType.GOODS_NOT_ENOUGH]: refused(CommandOutcome.NotEnough),
     },
   },
 };

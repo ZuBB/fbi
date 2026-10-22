@@ -1,5 +1,6 @@
 import {
   BuffsRepository,
+  GoodsRepository,
   ObservationsRepository,
   type AppDatabase,
 } from '../../infra/db/index.js';
@@ -18,6 +19,7 @@ import {
   BUFFS_CHANGED_TYPES,
   CATCH_WITH_LOAD_TYPES,
   FACT_TYPES,
+  HAUL_TYPES,
   SHARED_FACTS,
 } from './evidence.js';
 import {
@@ -30,6 +32,7 @@ import {
   FactName,
   type BoatState,
   type Fact,
+  type InventoryItem,
   type PlayerWorld,
   type ProfileFact,
   type ScoutCandidate,
@@ -42,6 +45,9 @@ const BOAT_CAPACITY_KEY = 'boatCapacity';
 const BOAT_LOAD_KEY = 'currentBoatLoad';
 const LEVEL_KEY = 'level';
 const PRESTIGE_LEVEL_KEY = 'prestigeLevel';
+const ITEMS_KEY = 'items';
+const INTERNAL_NAME_KEY = 'internalName';
+const QUANTITY_KEY = 'quantity';
 // '🛳️ @gazdazubb виплив! Галеон (110 риб) | ...'
 const MARINA_CAPACITY_PATTERN = /\((\d+) риб\)/u;
 
@@ -54,10 +60,12 @@ const numberField = (value: unknown, key: string): number | null => {
 export class WorldReader {
   private readonly observations: ObservationsRepository;
   private readonly buffs: BuffsRepository;
+  private readonly goods: GoodsRepository;
 
   constructor(db: AppDatabase) {
     this.observations = new ObservationsRepository(db);
     this.buffs = new BuffsRepository(db);
+    this.goods = new GoodsRepository(db);
   }
 
   read(playerId: string, now: Date): PlayerWorld {
@@ -83,7 +91,8 @@ export class WorldReader {
       scoutCandidate: this.readScoutCandidate(playerId),
       activeSpot: this.buffs.getLocationState(now),
       profile: this.readProfile(playerId),
-      inventory: this.readMeaningFact(playerId, BotsMessageType.INVENTORY),
+      inventory: this.readItems(playerId, [BotsMessageType.INVENTORY]),
+      haul: this.readItems(playerId, HAUL_TYPES),
       stale: Object.freeze({
         buffs: this.isNewer(playerId, BUFFS_CHANGED_TYPES, [
           BotsMessageType.BUFFS_SUMMARY,
@@ -202,13 +211,31 @@ export class WorldReader {
     );
   }
 
-  private readMeaningFact(
+  // Reports keep items by internal name; the catalog names them.
+  private readItems(
     playerId: string,
-    type: BotsMessageType,
-  ): Fact<unknown> | null {
-    const row = this.observations.latest(playerId, [type]);
+    types: BotsMessageType[],
+  ): Fact<InventoryItem[]> | null {
+    const row = this.observations.latest(playerId, types);
+    const meaning = parseMeaning(row);
+    const reported = isRecord(meaning) ? meaning[ITEMS_KEY] : undefined;
 
-    return row ? toFact(row, parseMeaning(row)) : null;
+    if (!row || !Array.isArray(reported)) {
+      return null;
+    }
+
+    const names = this.goods.findGoodsNames();
+    const items = reported.flatMap((item: unknown): InventoryItem[] => {
+      const id = isRecord(item) ? item[INTERNAL_NAME_KEY] : undefined;
+      const name = typeof id === 'string' ? names.get(id) : undefined;
+      const quantity = numberField(item, QUANTITY_KEY);
+
+      return typeof id === 'string' && name && quantity !== null
+        ? [{ id, name, quantity }]
+        : [];
+    });
+
+    return toFact(row, items);
   }
 
   private isNewer(

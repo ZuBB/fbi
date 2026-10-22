@@ -55,6 +55,7 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
   activeSpot: { kind: 'none', buffs: [] },
   profile: null,
   inventory: null,
+  haul: null,
   stale: { buffs: false, boat: false },
   shared: {
     weather: { value: null, observedAt: NOW, messageId: 'weather' },

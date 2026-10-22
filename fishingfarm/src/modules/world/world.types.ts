@@ -56,6 +56,14 @@ export type ProfileFact = {
   prestigeLevel: number;
 };
 
+export type InventoryItem = {
+  // The goods catalog's internal name.
+  id: string;
+  // What the game calls the item, as the market accepts it.
+  name: string;
+  quantity: number;
+};
+
 export enum FactName {
   Location = 'location',
   Weather = 'weather',
@@ -86,7 +94,10 @@ export type PlayerWorld = Readonly<{
   scoutCandidate: ScoutCandidate | null;
   activeSpot: ActiveSpot;
   profile: Fact<ProfileFact> | null;
-  inventory: Fact<unknown> | null;
+  // Only items the goods catalog knows.
+  inventory: Fact<InventoryItem[]> | null;
+  // What the latest mine or meadow trip brought back.
+  haul: Fact<InventoryItem[]> | null;
   // A newer game event changed something the last answer described.
   stale: Readonly<{ buffs: boolean; boat: boolean }>;
   shared: SharedWorld;

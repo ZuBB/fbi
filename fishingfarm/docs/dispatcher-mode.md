@@ -34,9 +34,14 @@ outbox gained expiry and duplicate handling.
    left the shore, then asks for weather, buffs, boat, profile, and inventory. Any
    unanswered or refused reply fails startup, which blocks all other drills until the
    bot restarts.
-5. On the first successful startup for a player, the dispatcher adopts what legacy
-   did: **Aggressive fishing**, **Scouting**, and **Intelligence**. A blocking drill
-   started during startup wins over the adopted fishing. Later stops are remembered.
+5. On the first successful startup for a player, the dispatcher adopts the
+   background part of what legacy did: **Scouting** and **Intelligence**. Later
+   stops are remembered.
+6. Two minutes after Initial succeeds, a player without a blocking drill gets the
+   fallback, **Guild XP mining** (`player_settings.fallback_drill_id`). Any blocking
+   drill seen during that boot, chosen during startup or resumed from before the
+   restart, disables the fallback until the next boot, even if it is stopped later.
+   **Aggressive fishing** runs only when started by hand.
 
 ## Controlling drills
 
@@ -73,8 +78,8 @@ start. Drill runs stay in the database and resume when dispatcher mode returns.
 ## Not done yet
 
 - The overlay drill panel (milestone M3 UI).
-- One-time schedules, stop targets, the ten-minute fallback, and importing a
-  maintenance plan as a drill (M4). Maintenance plans imported with
+- One-time schedules, stop targets, choosing the fallback drill from the overlay,
+  and importing a maintenance plan as a drill (M4). Maintenance plans imported with
   `maintenance:schedule` still run on the timed lane and will interleave with drills.
 - Per-account Twitch connections for team players (M5). A second player can already
   be registered and dispatched, but only the configured sender account can send.

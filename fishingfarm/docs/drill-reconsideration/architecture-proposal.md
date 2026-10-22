@@ -311,7 +311,11 @@ type Drill<Memory> = {
   preLoop?: CommandId[]; // blocking only; run once, in order
   stop?: CommandId[]; // blocking only; run in order when stopping
   loop: (context: DrillContext<Memory>) => Step;
-  onResult?: (memory: Memory, result: CommandResult) => Memory | Failure;
+  onResult?: (
+    memory: Memory,
+    result: CommandResult,
+    world: PlayerWorld,
+  ) => Memory | Failure;
 };
 ```
 
@@ -320,7 +324,9 @@ type Drill<Memory> = {
   last command succeeded.
 - `onResult` receives only results of commands this run issued. It is optional
   and exists for the few facts the world cannot tell, such as "the probe caused
-  this departure" or "the gather leg has started".
+  this departure" or "the gather leg has started". It also receives the world as
+  it stands after the reply, so a drill can keep what an answer reported, such
+  as the inventory guild XP mining must not sell.
 - Pre-loop and stop are data, run generically by the dispatcher with a cursor. They
   are empty by default, as the requirements state. `loop` is code, never data, so
   the experiment's "declared list plus a hand-written `execute`" cannot recur.
