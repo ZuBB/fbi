@@ -128,6 +128,28 @@ describe('90 persistence: inventory goods', () => {
     ]);
   });
 
+  test('clears the goods of an empty inventory without warnings', async () => {
+    const cleared: string[] = [];
+    const warnings: unknown[] = [];
+    const handler = createSaveInventoryGoodsHandler({
+      goodsRepository: {
+        clearGoods(ownedBy: string) {
+          cleared.push(ownedBy);
+        },
+      } as unknown as GoodsRepository,
+      logger: {
+        warn(message: string) {
+          warnings.push(message);
+        },
+      } as unknown as Logger,
+    });
+
+    await handler.handle(createEnvelope([], [], '@linenmornings'));
+
+    expect(cleared).toEqual(['linenmornings']);
+    expect(warnings).toEqual([]);
+  });
+
   test('logs and skips persistence when no items are parsed', async () => {
     const snapshots: unknown[] = [];
     const warnings: unknown[] = [];

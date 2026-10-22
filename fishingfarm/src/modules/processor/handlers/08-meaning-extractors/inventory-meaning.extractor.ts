@@ -31,6 +31,8 @@ export type ExtractInventoryMeaningOptions = {
 const LEGACY_INVENTORY_ITEM_REGEX = /^(?<name>.+)\sx(?<quantity>\d+)$/u;
 const COMPACT_INVENTORY_ITEM_REGEX = /^(?<name>.+?)(?<quantity>\d+)$/u;
 const INVENTORY_CAPACITY_TOTAL = 180;
+// The whole item list of an empty inventory: "🎒 @login (0/54): порожній".
+const EMPTY_INVENTORY_MARKER = 'порожній';
 
 export const parseInventoryItem = (
   segment: string,
@@ -89,6 +91,7 @@ export const extractInventoryMeaning = (
   const total = Number(
     capacityMatch?.groups?.total ?? INVENTORY_CAPACITY_TOTAL,
   );
+  const isEmpty = details.trim() === EMPTY_INVENTORY_MARKER;
   const isLegacyFormat = details.includes('|') || /\sx\d+/u.test(details);
   const itemRegex = isLegacyFormat
     ? LEGACY_INVENTORY_ITEM_REGEX
@@ -96,7 +99,7 @@ export const extractInventoryMeaning = (
   const segments = (
     isLegacyFormat
       ? parseLegacyInventorySegments(details)
-      : parseCompactInventorySegments(details)
+      : parseCompactInventorySegments(isEmpty ? '' : details)
   )
     .map((segment): string => segment.trim())
     .filter((segment): boolean => segment.length > 0);

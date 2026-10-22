@@ -31,6 +31,19 @@ const GOODS_CATALOG: GoodsCatalogEntry[] = [
 ];
 
 describe('extractInventoryMeaning', () => {
+  test('reads an empty inventory as no items, not as a malformed one', () => {
+    const meaning = extractInventoryMeaning(
+      '🎒 @linenmornings (0/54): порожній',
+      { goodsCatalog: GOODS_CATALOG },
+    );
+
+    expect(meaning?.state).toEqual({
+      capacity: { used: 0, total: 54 },
+      items: [],
+      malformedSegments: [],
+    });
+  });
+
   test('parses inventory goods from the bot response sample', () => {
     const meaning = extractInventoryMeaning(SAMPLE_INVENTORY_MESSAGE, {
       goodsCatalog: GOODS_CATALOG,
