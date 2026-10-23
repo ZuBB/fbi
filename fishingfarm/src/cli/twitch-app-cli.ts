@@ -1,11 +1,12 @@
 import { AuthClientsRepository, closeDatabase } from '../infra/db/index.js';
+import { TWITCH_TOKEN_URL } from '../modules/token-manager/token-manager.constants.js';
 import { prepareRuntimeDatabase } from '../runtime/lifecycle.js';
 import { runtimeConfig } from '../shared/config/runtime.js';
 import { parseCliArguments, readFlagValue } from './cli-arguments.js';
 
-const TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 const CLIENT_ID_FLAG = 'client-id';
 const CLIENT_SECRET_FLAG = 'client-secret';
+// Local so the fetch lint rule can see the method.
 const POST_METHOD = 'POST';
 const CLIENT_CREDENTIALS_GRANT = 'client_credentials';
 // `bun` and the script path come first in `process.argv`.
@@ -22,7 +23,7 @@ const verifyClient = async (
   clientId: string,
   clientSecret: string,
 ): Promise<void> => {
-  const response = await fetch(TOKEN_URL, {
+  const response = await fetch(TWITCH_TOKEN_URL, {
     method: POST_METHOD,
     body: new URLSearchParams({
       client_id: clientId,

@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-  authorizeWithDeviceCode,
-  CHAT_SCOPES,
-  type DevicePrompt,
-} from '../twitch-device-authorization.js';
+import { CHAT_SCOPES } from '../token-manager.constants.js';
+import type { DevicePrompt } from '../token-manager.types.js';
+import { authorizeWithDeviceCode } from '../twitch-device-authorization.js';
 
 type Call = { url: string; body: string };
 

@@ -1,13 +1,9 @@
-type RequestErrorOptions = {
-  status?: number;
-  transient: boolean;
-  revokedRefreshToken?: boolean;
-  cause?: unknown;
-};
-
-const REAUTH_REQUIRED_NAME = 'TwitchReauthRequiredError';
-const TOKEN_REQUEST_NAME = 'TwitchTokenRequestError';
-const MAXIMUM_CAUSE_DEPTH = 5;
+import {
+  MAXIMUM_CAUSE_DEPTH,
+  REAUTH_REQUIRED_ERROR_NAME,
+  TOKEN_REQUEST_ERROR_NAME,
+} from './token-manager.constants.js';
+import type { TokenRequestErrorOptions } from './token-manager.types.js';
 
 // Twitch rejected the stored grant; only a new authorization fixes it.
 export class TwitchReauthRequiredError extends Error {
@@ -18,7 +14,7 @@ export class TwitchReauthRequiredError extends Error {
     super(
       `Twitch credential for @${login} needs re-authorization${reason ? `: ${reason}` : ''}`,
     );
-    this.name = REAUTH_REQUIRED_NAME;
+    this.name = REAUTH_REQUIRED_ERROR_NAME;
   }
 }
 
@@ -29,9 +25,9 @@ export class TwitchTokenRequestError extends Error {
   readonly transient: boolean;
   readonly revokedRefreshToken: boolean;
 
-  constructor(message: string, options: RequestErrorOptions) {
+  constructor(message: string, options: TokenRequestErrorOptions) {
     super(message, { cause: options.cause });
-    this.name = TOKEN_REQUEST_NAME;
+    this.name = TOKEN_REQUEST_ERROR_NAME;
     this.status = options.status;
     this.transient = options.transient;
     this.revokedRefreshToken = options.revokedRefreshToken === true;

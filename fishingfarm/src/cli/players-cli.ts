@@ -6,11 +6,9 @@ import {
   type AppDatabase,
   type Player,
 } from '../infra/db/index.js';
-import {
-  authorizeWithDeviceCode,
-  CHAT_SCOPES,
-  type DevicePrompt,
-} from '../modules/token-manager/twitch-device-authorization.js';
+import { CHAT_SCOPES } from '../modules/token-manager/token-manager.constants.js';
+import type { DevicePrompt } from '../modules/token-manager/token-manager.types.js';
+import { authorizeWithDeviceCode } from '../modules/token-manager/twitch-device-authorization.js';
 import { prepareRuntimeDatabase } from '../runtime/lifecycle.js';
 import { runtimeConfig } from '../shared/config/runtime.js';
 import {

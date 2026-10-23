@@ -1,152 +1,46 @@
 // oxlint-disable max-lines -- refresh, validation, and backoff share one owner per account
 import type { Logger } from '@logtape/logtape';
 
-import type { AuthCredentialsRepository } from '../../infra/db/index.js';
 import type { AuthCredentialRow } from '../../infra/db/schema.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
-import {
-  MILLISECONDS_PER_MINUTE,
-  MILLISECONDS_PER_SECOND,
-} from '../../shared/constants/time.js';
+import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import { getAppLogger } from '../../shared/services/logger.js';
+import {
+  HTTP_UNAUTHORIZED,
+  NEEDS_REAUTH_STATUS,
+  POST_METHOD,
+  REFRESH_ACTION,
+  REFRESH_TOKEN_GRANT_TYPE,
+  REQUEST_TIMEOUT_MS,
+  TOKEN_MANAGER_LOGGER_SCOPE,
+  TWITCH_TOKEN_URL,
+  TWITCH_VALIDATE_URL,
+  VALIDATION_ACTION,
+} from './token-manager.constants.js';
+import type {
+  FetchLike,
+  RefreshedTokens,
+  TokenValidationResponse,
+  TwitchAccount,
+  TwitchTokenServiceOptions,
+} from './token-manager.types.js';
+import {
+  parseRefreshResponse,
+  parseScopes,
+  retryDelayMs,
+  toNetworkError,
+  toRequestError,
+} from './token-manager.utils.js';
 import {
   TwitchReauthRequiredError,
   TwitchTokenRequestError,
 } from './twitch-token-errors.js';
 
-export type TwitchAccount = { login: string; userId: string };
-export type TwitchClientCredentials = {
-  clientId: string;
-  clientSecret: string;
-};
-
-type TwitchTokenServiceOptions = {
-  account: TwitchAccount;
-  // The Twitch application's credentials, stored by `bun run twitch:app`.
-  loadClient: () => TwitchClientCredentials | null;
-  repository: AuthCredentialsRepository;
-  logger?: Logger;
-  fetch?: (input: string, init?: RequestInit) => Promise<Response>;
-  now?: () => number;
-};
-
-type RefreshedTokens = {
-  accessToken: string;
-  refreshToken: string | null;
-  expiresInSeconds: number;
-  scopes: string[] | null;
-};
-
-type ValidationResponse = { user_id?: string; expires_in?: number };
-
-const TOKEN_MANAGER_VALUE = 'token-manager';
-const NEEDS_REAUTH_STATUS = 'needs_reauth';
-const POST_METHOD = 'POST';
-const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
-const TWITCH_VALIDATE_URL = 'https://id.twitch.tv/oauth2/validate';
-const REQUEST_TIMEOUT_MS = 10_000;
-const FIRST_RETRY_DELAY_MS = 30_000;
-const MAXIMUM_RETRY_DELAY_MINUTES = 15;
-const MAXIMUM_RETRY_DELAY_MS =
-  MAXIMUM_RETRY_DELAY_MINUTES * MILLISECONDS_PER_MINUTE;
-const RETRY_BACKOFF_FACTOR = 2;
-const EMPTY_BODY_VALUE = 'no response body';
-const VALIDATION_ACTION = 'validation';
-const REFRESH_ACTION = 'token refresh';
-const HTTP_BAD_REQUEST = 400;
-const HTTP_UNAUTHORIZED = 401;
-const HTTP_TOO_MANY_REQUESTS = 429;
-const HTTP_SERVER_ERROR = 500;
-const INVALID_REFRESH_TOKEN_PATTERN = /invalid refresh token/iu;
-
-const parseScopes = (credential: AuthCredentialRow | null): string[] => {
-  if (!credential) return [];
-  try {
-    const parsed: unknown = JSON.parse(credential.scopes);
-    return Array.isArray(parsed)
-      ? parsed.filter((scope): scope is string => typeof scope === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-};
-
-const readErrorMessage = async (response: Response): Promise<string> => {
-  const text = await response.text().catch((): string => '');
-  try {
-    const parsed = JSON.parse(text) as { message?: unknown };
-    if (typeof parsed.message === 'string') return parsed.message;
-  } catch {
-    // Not JSON; the raw body is the best description available.
-  }
-  return text.trim() || response.statusText || EMPTY_BODY_VALUE;
-};
-
-const toRequestError = async (
-  action: string,
-  response: Response,
-): Promise<TwitchTokenRequestError> => {
-  const message = await readErrorMessage(response);
-  const { status } = response;
-  return new TwitchTokenRequestError(
-    `Twitch ${action} failed with HTTP ${status}: ${message}`,
-    {
-      status,
-      transient:
-        status >= HTTP_SERVER_ERROR || status === HTTP_TOO_MANY_REQUESTS,
-      revokedRefreshToken:
-        (status === HTTP_BAD_REQUEST || status === HTTP_UNAUTHORIZED) &&
-        INVALID_REFRESH_TOKEN_PATTERN.test(message),
-    },
-  );
-};
-
-const toNetworkError = (
-  action: string,
-  error: unknown,
-): TwitchTokenRequestError =>
-  error instanceof TwitchTokenRequestError
-    ? error
-    : new TwitchTokenRequestError(
-        `Twitch ${action} request failed: ${error instanceof Error ? error.message : String(error)}`,
-        { transient: true, cause: error },
-      );
-
-const parseRefreshResponse = (payload: unknown): RefreshedTokens => {
-  const body = payload as Record<string, unknown> | null;
-  if (
-    typeof body?.access_token !== 'string' ||
-    typeof body.expires_in !== 'number'
-  ) {
-    throw new TwitchTokenRequestError(
-      'Twitch token refresh returned an unexpected body',
-      { transient: true },
-    );
-  }
-  return {
-    accessToken: body.access_token,
-    refreshToken:
-      typeof body.refresh_token === 'string' ? body.refresh_token : null,
-    expiresInSeconds: body.expires_in,
-    scopes: Array.isArray(body.scope)
-      ? body.scope.filter((scope): scope is string => typeof scope === 'string')
-      : null,
-  };
-};
-
-const retryDelayMs = (failures: number, transient: boolean): number =>
-  transient
-    ? Math.min(
-        FIRST_RETRY_DELAY_MS * RETRY_BACKOFF_FACTOR ** (failures - 1),
-        MAXIMUM_RETRY_DELAY_MS,
-      )
-    : MAXIMUM_RETRY_DELAY_MS;
-
 // The only code that refreshes one account's Twitch token. Concurrent callers
 // share one request, and failed requests back off instead of retrying hot.
 export class TwitchTokenService {
   private readonly logger: Logger;
-  private readonly fetch: NonNullable<TwitchTokenServiceOptions['fetch']>;
+  private readonly fetch: FetchLike;
   private readonly now: () => number;
   private inFlight: Promise<AuthCredentialRow> | null = null;
   private failures = 0;
@@ -154,7 +48,7 @@ export class TwitchTokenService {
   private lastFailure: TwitchTokenRequestError | null = null;
 
   constructor(private readonly options: TwitchTokenServiceOptions) {
-    this.logger = options.logger ?? getAppLogger(TOKEN_MANAGER_VALUE);
+    this.logger = options.logger ?? getAppLogger(TOKEN_MANAGER_LOGGER_SCOPE);
     this.fetch = options.fetch ?? globalThis.fetch;
     this.now = options.now ?? Date.now;
   }
@@ -204,7 +98,7 @@ export class TwitchTokenService {
       return;
     }
     if (!response.ok) throw await toRequestError(VALIDATION_ACTION, response);
-    const body = (await response.json()) as ValidationResponse;
+    const body = (await response.json()) as Partial<TokenValidationResponse>;
     if (body.user_id !== this.account.userId) {
       this.logger.warn(
         `Twitch token for @${this.account.login} belongs to user ${String(body.user_id)}`,
@@ -310,7 +204,7 @@ export class TwitchTokenService {
     const response = await this.request(TWITCH_TOKEN_URL, REFRESH_ACTION, {
       method: POST_METHOD,
       body: new URLSearchParams({
-        grant_type: 'refresh_token',
+        grant_type: REFRESH_TOKEN_GRANT_TYPE,
         refresh_token: refreshToken,
         client_id: client.clientId,
         client_secret: client.clientSecret,

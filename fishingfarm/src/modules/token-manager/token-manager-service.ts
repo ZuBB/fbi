@@ -1,18 +1,12 @@
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import type { Logger } from '../../shared/services/logger.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
+import { VALIDATE_INTERVAL_MS } from './token-manager.constants.js';
+import type { TokenManagerOptions } from './token-manager.types.js';
 import {
   isReauthRequired,
   TwitchTokenRequestError,
 } from './twitch-token-errors.js';
-import type { TwitchTokenService } from './twitch-token-service.js';
-
-type TokenManagerOptions = {
-  logger: Logger;
-  tokens: TwitchTokenService;
-};
-
-const VALIDATE_INTERVAL_MS = 3_600_000;
 
 // Runs a credential check and reports a re-auth state once, until a check
 // succeeds again. Token request failures were already logged with their backoff.
