@@ -20,10 +20,8 @@ import {
 import { findDrill, type AnyDrill } from '../drills/registry.js';
 import { WorldReader } from '../world/read-player-world.js';
 import type { PlayerWorld } from '../world/world.types.js';
-import { Adoption } from './adoption.js';
 import { arbitrationOrder } from './arbitration.js';
 import { BuiltInRequests } from './built-in-requests.js';
-import { Fallback } from './fallback.js';
 import { Lifecycle, StartupState } from './lifecycle.js';
 import {
   applyResult,
@@ -42,8 +40,6 @@ export type PlayerDispatcherOptions = {
   now: () => Date;
   paused: () => boolean;
   playerId: string;
-  // The main player adopts the background drills on its first startup.
-  isMain: boolean;
   slot: CommandSlot;
   // Nothing happens for this player before this time.
   startAt?: Date;
@@ -63,8 +59,6 @@ export class PlayerDispatcher {
   readonly lifecycle: Lifecycle;
   readonly runs: RunStore;
   private readonly world: WorldReader;
-  private readonly adoption: Adoption;
-  private readonly fallback: Fallback;
   private readonly builtIn: BuiltInRequests;
 
   constructor(private readonly options: PlayerDispatcherOptions) {
@@ -76,18 +70,6 @@ export class PlayerDispatcher {
       options.bootId,
     );
     this.world = new WorldReader(options.db);
-    this.adoption = new Adoption(
-      options.db,
-      this.lifecycle,
-      options.playerId,
-      options.isMain,
-    );
-    this.fallback = new Fallback(
-      options.db,
-      this.lifecycle,
-      this.runs,
-      options.playerId,
-    );
     this.builtIn = new BuiltInRequests(options.slot, options.playerId);
   }
 
@@ -123,14 +105,8 @@ export class PlayerDispatcher {
       this.deliver(state.settled, now);
     }
 
-    // Before the lifecycle, so a fallback run enters its loop before it is
-    // asked; a command asked in pre-loop would have its result dropped.
-    this.fallback.apply(now);
+    // Nothing starts by itself: every drill besides Initial is started by hand.
     this.lifecycle.apply(now);
-
-    if (this.lifecycle.startupState() === StartupState.Completed) {
-      this.adoption.apply(now);
-    }
 
     if (state.busy) {
       return state.deadline;

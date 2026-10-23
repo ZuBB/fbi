@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 
+import { DrillKind } from '../../drills/drill.js';
 import { StartupState } from '../lifecycle.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
@@ -64,7 +65,7 @@ test('keeps two players in the same channel apart', async () => {
   ).toBe(true);
 });
 
-test('only the main player adopts the background drills; both fall back to mining', async () => {
+test('no player starts a drill by itself after startup', async () => {
   simulation = await Simulation.create([
     { ...FIRST, game: { location: GameLocation.Shore } },
     { ...SECOND, game: { location: GameLocation.Shore } },
@@ -72,13 +73,17 @@ test('only the main player adopts the background drills; both fall back to minin
 
   await simulation.runUntil(
     () =>
-      simulation.activeRun(FIRST.id, 'guild-xp-mining') !== undefined &&
-      simulation.activeRun(SECOND.id, 'guild-xp-mining') !== undefined,
+      simulation.startupState(FIRST.id) === StartupState.Completed &&
+      simulation.startupState(SECOND.id) === StartupState.Completed,
     300,
   );
+  await simulation.runFor(5 * 60);
 
-  expect(simulation.activeRun(FIRST.id, 'scouting')).toBeDefined();
-  expect(simulation.activeRun(FIRST.id, 'intelligence')).toBeDefined();
-  expect(simulation.activeRun(SECOND.id, 'scouting')).toBeUndefined();
-  expect(simulation.activeRun(SECOND.id, 'intelligence')).toBeUndefined();
+  for (const player of [FIRST, SECOND]) {
+    expect(
+      simulation
+        .runs(player.id)
+        .filter((run) => run.kind !== DrillKind.Startup),
+    ).toEqual([]);
+  }
 });

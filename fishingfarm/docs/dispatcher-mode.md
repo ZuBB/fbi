@@ -28,25 +28,24 @@ its unsent commands and drops its tables.
    left the shore, then asks for weather, buffs, boat, profile, and inventory. Any
    unanswered or refused reply fails startup, which blocks all other drills until the
    bot restarts.
-4. On the first successful startup for a player, the dispatcher adopts the
-   background drills **Scouting** and **Intelligence**. Later stops are remembered.
-5. Two minutes after Initial succeeds, a player without a blocking drill gets the
-   fallback, **Guild XP mining** (`player_settings.fallback_drill_id`). Any blocking
-   drill seen during that boot, chosen during startup or resumed from before the
-   restart, disables the fallback until the next boot, even if it is stopped later.
-   **Aggressive fishing** runs only when started by hand.
+4. Nothing else starts by itself. Drills that were active before the restart resume
+   once Initial succeeds; every other drill runs only when started from the overlay
+   or the control websocket.
 
 ## Controlling drills
 
-Until the overlay has a drill panel, send JSON over the control websocket
-(`ws://<host>:<CONTROL_WS_PORT>/control`):
+The overlay panel picks a player, starts and stops its drills, and sends chat
+commands as that player. It speaks JSON over the control websocket
+(`ws://<host>:<CONTROL_WS_PORT>/control`), which can also be used by hand:
 
 ```json
 { "type": "drills.snapshot" }
-{ "type": "drills.start", "requestId": "r-001", "drillId": "guild-xp-mining" }
+{ "type": "drills.start", "requestId": "r-001", "drillId": "guild-xp-mining", "playerId": "@gazdazubb" }
 { "type": "drills.stop", "requestId": "r-002", "drillId": "scouting" }
-{ "type": "chat.command", "command": "інв" }
+{ "type": "chat.command", "command": "інв", "playerId": "@gazdazubb" }
 ```
+
+Without `playerId`, a message goes to the main player.
 
 Every reply is a `drills.result` event, and a `drills.snapshot` event is broadcast
 whenever the state changes. Reusing a `requestId` returns the first result instead of
@@ -65,8 +64,6 @@ is `ambiguous`. Initial then fails; other drills look at the world again and car
 
 ## Not done yet
 
-- The overlay drill panel (milestone M3 UI).
-- One-time schedules, stop targets, and choosing the fallback drill from the overlay
-  (M4).
+- One-time schedules and stop targets (M4).
 - Per-account Twitch connections for team players (M5); see the
   [multi-player plan](multi-player.plan.md).

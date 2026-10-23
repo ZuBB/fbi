@@ -38,7 +38,7 @@ describe('startup in the simulated game', () => {
     );
   });
 
-  test('adopts background drills, then falls back to guild XP mining two minutes after startup', async () => {
+  test('starts no other drill after startup', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
@@ -46,40 +46,17 @@ describe('startup in the simulated game', () => {
       () => simulation.startupState(PLAYER.id) === StartupState.Completed,
       120,
     );
-    const succeededAt = simulation.clockMs;
 
-    await simulation.runFor(110);
+    await simulation.runFor(5 * 60);
 
-    expect(simulation.activeRun(PLAYER.id, 'scouting')?.status).toBe(
-      RunStatus.Running,
-    );
-    expect(simulation.activeRun(PLAYER.id, 'intelligence')?.status).toBe(
-      RunStatus.Running,
-    );
-    expect(
-      simulation.activeRun(PLAYER.id, 'aggressive-fishing'),
-    ).toBeUndefined();
-    expect(simulation.activeRun(PLAYER.id, 'guild-xp-mining')).toBeUndefined();
-
-    const before = simulation.sent.length;
-    await simulation.runUntil(
-      () => simulation.activeRun(PLAYER.id, 'guild-xp-mining') !== undefined,
-      30,
-    );
-    await simulation.runFor(10);
-
-    expect(simulation.clockMs - succeededAt).toBeGreaterThanOrEqual(120_000);
-    expect(simulation.texts()).toContain('розвідка');
-    // Its first command counts: the round goes on instead of asking again.
     expect(
       simulation
-        .texts()
-        .slice(before)
-        .filter((text) => ['р', 'копати', 'інв'].includes(text)),
-    ).toEqual(['р', 'копати']);
+        .runs(PLAYER.id)
+        .filter((run) => run.kind !== DrillKind.Startup),
+    ).toEqual([]);
   });
 
-  test('a blocking drill chosen this boot disables the fallback, even once stopped', async () => {
+  test('a stopped blocking drill is not replaced by another', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
@@ -101,12 +78,15 @@ describe('startup in the simulated game', () => {
     ).toEqual([['aggressive-fishing', RunStatus.Stopped]]);
   });
 
-  test('a fallback drill resumes after a restart instead of starting again', async () => {
+  test('a drill started by hand resumes after a restart instead of starting again', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
+    simulation.service.control.start('mine', 'guild-xp-mining');
     await simulation.runUntil(
-      () => simulation.activeRun(PLAYER.id, 'guild-xp-mining') !== undefined,
+      () =>
+        simulation.activeRun(PLAYER.id, 'guild-xp-mining')?.status ===
+        RunStatus.Running,
       5 * 60,
     );
 

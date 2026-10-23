@@ -233,8 +233,8 @@ Needs Phase 3. Can be developed alongside Phase 4.
    projection get one, and the world readers filter by player.
 2. **Keep shared facts shared.** Weather and the two-day event stay global. Scouted spots
    are per player: the game only relocates a player to a spot that player scouted.
-3. **Default drills.** The main player keeps Scouting and Intelligence. The bots adopt
-   neither and get only the fallback drill, Guild XP mining (default 2 below).
+3. **No default drills.** After Initial, no player starts a drill by itself; every drill is
+   started from the overlay (default 2 below).
 4. **Check every world reader** for remaining global state.
 
 ## Phase 6: Bring the bots online
@@ -249,9 +249,10 @@ Needs Phase 3. Can be developed alongside Phase 4.
 1. **Maintenance one-time plans are deleted** with legacy mode, together with
    `scheduled_actions` and the timed lane. The last plan ran on 2026-08-20 and none are
    pending.
-2. **Bots run only the fallback drill.** They skip Scouting and Intelligence. Weather and
-   events are shared, so the main player gathers them, and Guild XP mining needs no
-   scouting. A bot that should fish needs Scouting started by hand.
+2. **No drill starts by default.** The fallback drill and the adoption of Scouting and
+   Intelligence were removed: the overlay starts every drill for every player. Weather and
+   events are shared, so Intelligence is needed on one player only, and Guild XP mining
+   needs no scouting.
 3. **A police question or fishing sadness pauses only the addressed player.** Restart
    pauses stay global.
 
