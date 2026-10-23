@@ -5,6 +5,7 @@
   right: 16px;
   z-index: 2147483647;
   pointer-events: none;
+  color-scheme: dark;
   font-family:
     "IBM Plex Sans",
     "Segoe UI",
@@ -17,7 +18,7 @@
 }
 
 .fisherman-panel {
-  width: min(380px, calc(100vw - 32px));
+  width: min(360px, calc(100vw - 32px));
   pointer-events: auto;
   border: 1px solid rgba(172, 221, 190, 0.25);
   border-radius: 16px;
@@ -30,60 +31,99 @@
   backdrop-filter: blur(10px);
 }
 
-.fisherman-heading {
+/* Row 1: server and connection. */
+
+.fisherman-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: #f5fff7;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
   font-size: 12px;
 }
 
-.fisherman-heading > strong {
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.fisherman-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(240, 255, 244, 0.35);
 }
 
-.fisherman-heading > span {
+.fisherman-dot[data-state='open'] {
+  background: #89f0ab;
+  box-shadow: 0 0 8px rgba(137, 240, 171, 0.7);
+}
+
+.fisherman-dot[data-state='connecting'] {
+  background: #ffd86b;
+}
+
+.fisherman-dot[data-state='closed'],
+.fisherman-dot[data-state='error'] {
+  background: #ff8f8f;
+}
+
+.fisherman-header > strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #f5fff7;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fisherman-connection {
+  margin-left: auto;
   color: rgba(240, 255, 244, 0.72);
   font-size: 10px;
   text-transform: capitalize;
 }
 
-.fisherman-heading > span[data-state='open'] {
+.fisherman-connection[data-state='open'] {
   color: #89f0ab;
 }
 
-.fisherman-heading > span[data-state='connecting'] {
+.fisherman-connection[data-state='connecting'] {
   color: #ffd86b;
 }
 
-.fisherman-heading > span[data-state='closed'],
-.fisherman-heading > span[data-state='error'] {
+.fisherman-connection[data-state='closed'],
+.fisherman-connection[data-state='error'] {
   color: #ff8f8f;
 }
 
+.fisherman-panel .fisherman-collapse {
+  width: 24px;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* Rows 2-5 and the feedback line. */
+
 .fisherman-body {
   display: grid;
-  gap: 12px;
-  padding: 14px;
+  gap: 8px;
+  padding: 12px 14px 12px;
+  border-top: 1px solid rgba(164, 220, 186, 0.12);
   background:
     radial-gradient(circle at top right, rgba(97, 201, 141, 0.14), transparent 40%),
     linear-gradient(180deg, rgba(5, 20, 13, 0.92), rgba(4, 12, 8, 0.98));
 }
 
-.fisherman-next-command {
+.fisherman-row {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  border: 1px solid rgba(164, 220, 186, 0.12);
-  border-radius: 10px;
-  padding: 9px 10px;
-  background: rgba(1, 10, 5, 0.58);
+  min-height: 30px;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
 }
 
-.fisherman-next-command > span {
+.fisherman-label {
+  flex: 0 0 58px;
   color: rgba(227, 244, 233, 0.58);
   font-size: 9px;
   font-weight: 700;
@@ -91,163 +131,150 @@
   text-transform: uppercase;
 }
 
-.fisherman-next-command > div {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.fisherman-next-command time {
-  color: #89f0ab;
-  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.fisherman-next-command strong {
-  overflow: hidden;
-  color: #f5fff7;
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.fisherman-section {
-  display: grid;
-  gap: 8px;
-}
-
-.fisherman-section > span {
-  color: rgba(227, 244, 233, 0.72);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.fisherman-metric {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  color: rgba(229, 245, 235, 0.86);
-  font-size: 12px;
-}
-
-.fisherman-metric strong {
-  color: #f5fff7;
-  font-weight: 700;
-  text-transform: capitalize;
-}
-
-.fisherman-metric strong[data-state='open'] {
-  color: #89f0ab;
-}
-
-.fisherman-metric strong[data-state='connecting'] {
-  color: #ffd86b;
-}
-
-.fisherman-metric strong[data-state='closed'],
-.fisherman-metric strong[data-state='error'] {
-  color: #ff8f8f;
-}
-
-.fisherman-command label {
-  color: rgba(227, 244, 233, 0.72);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.fisherman-command > div {
-  display: flex;
-  gap: 8px;
-}
-
-.fisherman-command input {
+.fisherman-row select,
+.fisherman-row input {
   min-width: 0;
   flex: 1;
   border: 1px solid rgba(164, 220, 186, 0.2);
-  border-radius: 10px;
-  padding: 10px;
+  border-radius: 8px;
+  padding: 6px 8px;
   background: rgba(3, 15, 9, 0.9);
   color: #f3fff6;
   font: inherit;
+  font-size: 12px;
 }
 
-.fisherman-command button {
+.fisherman-row select {
+  cursor: pointer;
+}
+
+.fisherman-row option {
+  background: #06140d;
+  color: #f3fff6;
+}
+
+.fisherman-row select:focus,
+.fisherman-row input:focus {
+  border-color: rgba(137, 240, 171, 0.55);
+  outline: none;
+}
+
+.fisherman-panel button {
+  flex: none;
+  min-width: 52px;
   border: 1px solid rgba(164, 220, 186, 0.16);
-  border-radius: 12px;
-  padding: 10px 12px;
+  border-radius: 8px;
+  padding: 6px 10px;
   background: rgba(12, 40, 26, 0.92);
   color: #f3fff6;
   font: inherit;
   font-size: 12px;
   cursor: pointer;
   transition:
-    transform 120ms ease,
     background 120ms ease,
     border-color 120ms ease;
 }
 
-.fisherman-command button:hover:not(:disabled) {
-  transform: translateY(-1px);
+.fisherman-panel button:hover:not(:disabled) {
   background: rgba(23, 62, 40, 0.98);
   border-color: rgba(164, 220, 186, 0.32);
 }
 
-.fisherman-command button:disabled {
+.fisherman-panel button:disabled {
   cursor: default;
   opacity: 0.45;
 }
 
-.fisherman-log ul {
-  margin: 0;
-  padding: 9px 10px;
-  list-style: none;
-  border: 1px solid rgba(164, 220, 186, 0.12);
-  border-radius: 10px;
-  background: rgba(1, 10, 5, 0.78);
+.fisherman-drill-action[data-action='start'] {
+  border-color: rgba(137, 240, 171, 0.35);
+  color: #b9f7cb;
+}
+
+.fisherman-drill-action[data-action='stop'] {
+  border-color: rgba(255, 143, 143, 0.35);
+  color: #ffc9c9;
+}
+
+.fisherman-note {
+  flex: none;
+  color: #ffd86b;
+  font-size: 10px;
+}
+
+.fisherman-status {
+  flex: none;
+  color: rgba(210, 233, 217, 0.5);
+  font-size: 10px;
+}
+
+.fisherman-status[data-status='running'] {
+  color: #89f0ab;
+}
+
+.fisherman-status[data-status='queued'],
+.fisherman-status[data-status='starting'],
+.fisherman-status[data-status='stopping'] {
+  color: #ffd86b;
+}
+
+.fisherman-status[data-status='failed'] {
+  color: #ff8f8f;
+}
+
+.fisherman-stage {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: #f5fff7;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fisherman-row time {
+  flex: none;
+  color: #89f0ab;
   font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-}
-
-.fisherman-log-title {
-  display: block;
-  margin-bottom: 6px;
-  color: rgba(227, 244, 233, 0.58);
-  font-size: 9px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
-.fisherman-log li {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+.fisherman-row time[data-overdue='true'] {
+  color: #ffd86b;
+  font-size: 11px;
+}
+
+.fisherman-feedback {
+  display: flex;
+  min-width: 0;
   gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(164, 220, 186, 0.1);
   color: rgba(232, 243, 236, 0.86);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-size: 10px;
   line-height: 1.35;
 }
 
-.fisherman-log li + li {
-  margin-top: 5px;
-}
-
-.fisherman-log time {
+.fisherman-feedback time {
+  flex: none;
   color: rgba(210, 233, 217, 0.4);
   font-variant-numeric: tabular-nums;
 }
 
-.fisherman-log li[data-level='warn'] span {
+.fisherman-feedback span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fisherman-feedback[data-level='warn'] span {
   color: #ffd86b;
 }
 
-.fisherman-log li[data-level='error'] span {
+.fisherman-feedback[data-level='error'] span {
   color: #ff8f8f;
 }
 
@@ -258,6 +285,6 @@
   }
 
   .fisherman-panel {
-    width: min(280px, calc(100vw - 24px));
+    width: min(300px, calc(100vw - 24px));
   }
 }

@@ -1,29 +1,27 @@
-const MAXIMUM_DISPLAY_SECONDS = 5 * 60;
-
 export type CountdownDisplay = {
   text: string;
   expired: boolean;
 };
 
+const EXPIRED: CountdownDisplay = { text: '0:00', expired: true };
+
+function pad(value: number) {
+  return value.toString().padStart(2, '0');
+}
+
 export function getCountdownDisplay(
-  sendAt: string | null,
+  until: string | null,
   nowMs = Date.now(),
 ): CountdownDisplay {
-  if (!sendAt) return { text: '0:00', expired: true };
+  if (!until) return EXPIRED;
 
-  const deadlineMs = Date.parse(sendAt);
-  if (!Number.isFinite(deadlineMs) || deadlineMs <= nowMs) {
-    return { text: '0:00', expired: true };
-  }
+  const deadlineMs = Date.parse(until);
+  if (!Number.isFinite(deadlineMs) || deadlineMs <= nowMs) return EXPIRED;
 
-  const seconds = Math.min(
-    MAXIMUM_DISPLAY_SECONDS,
-    Math.ceil((deadlineMs - nowMs) / 1000),
-  );
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return {
-    text: `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`,
-    expired: false,
-  };
+  const seconds = Math.ceil((deadlineMs - nowMs) / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secondsText = pad(seconds % 60);
+  if (hours === 0) return { text: `${minutes}:${secondsText}`, expired: false };
+  return { text: `${hours}:${pad(minutes)}:${secondsText}`, expired: false };
 }

@@ -1,0 +1,108 @@
+import type {
+  DrillRunView,
+  DrillsSnapshot,
+  PlayerDrillsView,
+} from '@/src/shared/protocol/drills';
+
+export type DrillAction = 'start' | 'stop';
+
+export type DrillControlRow = {
+  drillId: string;
+  name: string;
+  status: string;
+  reason: string | null;
+  active: boolean;
+  // Null while a run is finishing its stop sequence.
+  action: DrillAction | null;
+};
+
+export const DRILL_ACTION_LABELS: Record<DrillAction, string> = {
+  start: 'Start',
+  stop: 'Stop',
+};
+
+export const STARTUP_KIND = 'startup';
+
+const STOPPING_STATUS = 'stopping';
+const ACTIVE_STATUSES = ['queued', 'starting', 'running', STOPPING_STATUS];
+const COMPLETED_STARTUP = 'completed';
+const IDLE_STATUS = 'off';
+
+export function isActiveRun(run: DrillRunView) {
+  return ACTIVE_STATUSES.includes(run.status);
+}
+
+function getAction(run: DrillRunView | undefined): DrillAction | null {
+  if (!run || !isActiveRun(run)) return 'start';
+  return run.status === STOPPING_STATUS ? null : 'stop';
+}
+
+export function getDrillControlRows(
+  snapshot: DrillsSnapshot,
+  player: PlayerDrillsView,
+): DrillControlRow[] {
+  return snapshot.drills
+    .filter((drill) => drill.implemented && drill.kind !== STARTUP_KIND)
+    .map((drill) => {
+      const runs = player.runs.filter((run) => run.drillId === drill.id);
+      // Runs arrive newest first; an active run outranks a newer finished one.
+      const run = runs.find(isActiveRun) ?? runs[0];
+      return {
+        drillId: drill.id,
+        name: drill.name,
+        status: run?.status ?? IDLE_STATUS,
+        reason: run?.reason ?? null,
+        active: run ? isActiveRun(run) : false,
+        action: getAction(run),
+      };
+    });
+}
+
+// A remembered player that left the snapshot falls back to the first one.
+export function selectPlayer(
+  snapshot: DrillsSnapshot | null,
+  playerId: string | null,
+): PlayerDrillsView | null {
+  const players = snapshot?.players ?? [];
+  return players.find((player) => player.playerId === playerId) ?? players[0] ?? null;
+}
+
+// Without a remembered drill, the first active one is the likeliest to stop.
+export function selectDrillRow(
+  rows: DrillControlRow[],
+  drillId: string | null,
+): DrillControlRow | null {
+  return (
+    rows.find((row) => row.drillId === drillId) ??
+    rows.find((row) => row.active) ??
+    rows[0] ??
+    null
+  );
+}
+
+// Drills only progress after startup completes and while the bot is not paused.
+export function getPlayerNote(player: PlayerDrillsView): string | null {
+  if (player.paused) return 'paused';
+  if (player.startup.status === COMPLETED_STARTUP) return null;
+  return `startup ${player.startup.status}`;
+}
+
+export function getPlayerLogin(
+  snapshot: DrillsSnapshot | null,
+  playerId: string,
+) {
+  const player = snapshot?.players.find(
+    (candidate) => candidate.playerId === playerId,
+  );
+  return player?.login ?? playerId;
+}
+
+export function describeDrillRequest(
+  snapshot: DrillsSnapshot | null,
+  action: DrillAction,
+  playerId: string,
+  drillId: string,
+) {
+  const drill = snapshot?.drills.find((candidate) => candidate.id === drillId);
+  return `${DRILL_ACTION_LABELS[action]} ${drill?.name ?? drillId} for ${getPlayerLogin(snapshot, playerId)}`;
+}

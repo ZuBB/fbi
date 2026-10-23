@@ -11,6 +11,8 @@ export const dashboardConfig = {
     url: controlSocketUrl,
     ...socketOptions,
   },
+  // Shown in the panel header, e.g. 127.0.0.1:8082.
+  serverHost: new URL(controlSocketUrl).host,
 
   overlayName: 'fisherman-overlay',
 };

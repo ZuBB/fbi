@@ -1,7 +1,13 @@
 import type { DrillsSnapshot } from './drills';
 
 export type ControlCommand =
-  | { type: 'chat.command'; command: string; requestId?: string }
+  | {
+      type: 'chat.command';
+      command: string;
+      requestId?: string;
+      // Dispatcher mode only; the default player when omitted.
+      playerId?: string;
+    }
   | { type: 'drills.snapshot' }
   | {
       type: 'drills.start';
