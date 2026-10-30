@@ -14,7 +14,7 @@ The application sends in `ready` and `degraded`, both of which require the activ
 
 `say()` waits at least 5 s for Twitch's USERSTATE confirmation (`commandTimeoutMinMs`), longer when the measured round trip is slow.
 
-All recovery triggers share one operation. The current transport reconnects first. Terminal authentication failure, failed transport recovery, or the non-extending 60-second recovery deadline replaces the client. Transport phase deadlines and jittered backoff remain owned by `@tmi.js/chat`.
+All recovery triggers share one operation: it replaces the client, on the next microtask after the event that reported the failure, and never reconnects it in place. Under Bun, `WebSocket.close()` fires `close` synchronously, so the library's own reconnect of an open socket schedules a second reconnect timer that `close()` cannot cancel; a replaced client is therefore retired (listeners disposed, closed, and its `connect()` disabled) so a late timer cannot reopen it. A replacement that fails before joining (its own reconnect, a throwing `connect()`, or the non-extending 60-second recovery deadline) is retired and retried after a delay that starts at one second and doubles with each consecutive failed start up to 30 seconds, resetting once a client joins; other requests made while it starts are ignored. Transport phase deadlines remain owned by `@tmi.js/chat`.
 
 Runtime timer-gap warnings compare wall and monotonic elapsed time. A large wall gap alongside missing periodic work indicates host, container, or process suspension rather than a requested reconnect delay.
 

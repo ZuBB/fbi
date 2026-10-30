@@ -13,6 +13,7 @@ import {
   type ChatterCredentials,
 } from './connection/chatter-credential-guard.js';
 import { createChatterRecoveryController } from './connection/chatter-recovery-controller.js';
+import { retireClient } from './connection/retire-client.js';
 import type { ChatTranscript } from './incoming/chat-transcript.js';
 import { createIncomingMessageHandler } from './incoming/incoming-message-handler.js';
 import { createEventLoopDriftMonitor } from './monitoring/event-loop-drift-monitor.js';
@@ -96,25 +97,16 @@ export class ChatterRuntime {
   }
 
   private connectClient = (): void => {
-    const client = this.createClient();
-    this.connection.setClient(client);
-    client.connect();
-
-    if (!this.connection.isReady()) {
-      this.recovery.armWatchdog(
-        INITIAL_CONNECT_DID_NOT_JOIN_CONFIGURED_CHANNEL_VALUE,
-      );
-    }
+    this.recovery.startClient(
+      INITIAL_CONNECT_DID_NOT_JOIN_CONFIGURED_CHANNEL_VALUE,
+    );
   };
 
   private closeClient = (): void => {
     const client = this.connection.getClient();
     this.connection.setClient(null);
 
-    if (client) {
-      this.disposeClient(client);
-      client.close();
-    }
+    if (client) this.retire(client);
   };
 
   private createClient = (): TmiClient => {
@@ -154,22 +146,24 @@ export class ChatterRuntime {
       );
   };
 
-  private disposeClient = (client: TmiClient): void => {
+  private retire = (client: TmiClient): void => {
     this.disposers.get(client)?.();
     this.disposers.delete(client);
+    retireClient(client);
   };
 
   private createRecovery(): ReturnType<typeof createChatterRecoveryController> {
     return createChatterRecoveryController({
       connection: this.connection,
       createClient: this.createClient,
-      disposeClient: this.disposeClient,
+      retireClient: this.retire,
       logger: this.dependencies.logger,
       connectionLogger: this.dependencies.connectionLogger,
       setTimeout: this.dependencies.setTimeout,
       clearTimeout: this.dependencies.clearTimeout,
       watchdogMs: chatterConfig.reconnectWatchdogMs,
       restartDelayMs: chatterConfig.restartDelayMs,
+      restartMaxDelayMs: chatterConfig.restartMaxDelayMs,
     });
   }
 

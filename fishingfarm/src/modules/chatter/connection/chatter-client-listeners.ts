@@ -193,7 +193,9 @@ const registerReconnecting = (
     handlers.connection.transition(RECOVERING_VALUE);
     handlers.connectionLogger.warn('Twitch IRC reconnecting', { ...event });
     handlers.armWatchdog(event.reason);
-    void handlers.recover(event.reason);
+    // Replace even a client that is still starting: letting the library
+    // finish this reconnect can open a second socket (see retire-client.ts).
+    void handlers.recover(event.reason, true);
   };
   client.on(RECONNECTING_VALUE, listener);
   return (): void => {
