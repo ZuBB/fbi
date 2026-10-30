@@ -796,6 +796,10 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
   if (!outgoingCommandColumns.has('bot_processed_at')) {
     sqlite.run('ALTER TABLE outgoing_commands ADD bot_processed_at text');
   }
+  sqlite.run(`
+    CREATE INDEX IF NOT EXISTS outgoing_commands_unprocessed_idx
+    ON outgoing_commands (bot_processed_at, status, sent_at, id)
+  `);
   if (!outgoingCommandColumns.has('required_position')) {
     sqlite.run('ALTER TABLE outgoing_commands ADD required_position text');
   }

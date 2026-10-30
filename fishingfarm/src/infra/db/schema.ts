@@ -128,6 +128,13 @@ export const outgoingCommands = sqliteTable(
       table.priority,
       table.queue_position,
     ),
+    // The bot's 250 ms poll for sent commands it has not processed yet.
+    index('outgoing_commands_unprocessed_idx').on(
+      table.bot_processed_at,
+      table.status,
+      table.sent_at,
+      table.id,
+    ),
     uniqueIndex('outgoing_commands_occurrence_unique')
       .on(table.origin_occurrence_id)
       .where(sql`${table.origin_occurrence_id} IS NOT NULL`),

@@ -402,6 +402,7 @@ describe('runDatabaseMigrations', (): void => {
   test('repairs outgoing commands created before bot outcome processing existed', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
+    db.$client.run('DROP INDEX outgoing_commands_unprocessed_idx');
     db.$client.run(
       'ALTER TABLE outgoing_commands DROP COLUMN bot_processed_at',
     );
@@ -415,6 +416,29 @@ describe('runDatabaseMigrations', (): void => {
     expect(getColumnNames(db.$client, 'outgoing_commands')).toContain(
       'bot_processed_at',
     );
+    expect(getIndexNames(db.$client, 'outgoing_commands')).toContain(
+      'outgoing_commands_unprocessed_idx',
+    );
+  });
+
+  test('polls unprocessed sent commands through an index', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+
+    const plan = db.$client
+      .query<{ detail: string }, [string, number]>(`
+        EXPLAIN QUERY PLAN
+        SELECT * FROM outgoing_commands
+        WHERE status = ?1 AND bot_processed_at IS NULL
+        ORDER BY sent_at, id
+        LIMIT ?2
+      `)
+      .all('sent', 100)
+      .map((row): string => row.detail);
+
+    expect(plan).toEqual([
+      'SEARCH outgoing_commands USING INDEX outgoing_commands_unprocessed_idx (bot_processed_at=? AND status=?)',
+    ]);
   });
 
   test('renames legacy player buff sources', (): void => {
