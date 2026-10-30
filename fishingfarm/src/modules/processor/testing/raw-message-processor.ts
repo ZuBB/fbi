@@ -22,7 +22,6 @@ const ID_PREFIX = 'raw-';
 // Runs raw chat lines through the production processor pipeline for tests.
 export const createRawMessageProcessor = (options: {
   db: AppDatabase;
-  legacyReactions?: boolean;
   now?: () => Date;
   scheduler: MessageScheduler;
 }): ((message: RawMessage) => Promise<string>) => {
@@ -30,7 +29,6 @@ export const createRawMessageProcessor = (options: {
   let recordedAt: Date | null = null;
   const dispatcher = createHandlersDispatcher({
     db: options.db,
-    legacyReactions: options.legacyReactions ?? false,
     now: (): Date => recordedAt ?? options.now?.() ?? new Date(),
     ollamaQuestionQueue: { add: async (): Promise<unknown> => undefined },
     repositories: {

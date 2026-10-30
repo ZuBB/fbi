@@ -25,6 +25,7 @@ export class ChatterConnectionController {
   private lastPongAt: number | null = null;
   private acknowledgementFailures = 0;
   private stopping = false;
+  private suspended = false;
   private stateChangedAt: number;
   private recoveryStartedAt: number | null = null;
   private recoveryReason: string | null = null;
@@ -56,11 +57,28 @@ export class ChatterConnectionController {
   isStopping(): boolean {
     return this.stopping;
   }
+  // Stopped for good, or suspended until the credential is usable again;
+  // recovery must not create clients in either case.
+  isHalted(): boolean {
+    return this.stopping || this.suspended;
+  }
+  isSuspended(): boolean {
+    return this.suspended;
+  }
   isActive(client: TmiClient): boolean {
     return this.client === client && !this.stopping;
   }
   isReady(): boolean {
     return this.state === READY_VALUE && this.joined;
+  }
+  // A missed confirmation is usually Twitch dropping one message, not a dead
+  // link, so a degraded connection keeps sending; repeated timeouts or a
+  // stale keepalive still restart it.
+  canSend(): boolean {
+    return (
+      (this.state === READY_VALUE || this.state === DEGRADED_VALUE) &&
+      this.joined
+    );
   }
   getClient(): TmiClient | null {
     return this.client;
@@ -96,7 +114,7 @@ export class ChatterConnectionController {
   }
 
   getSendTarget(): SendTarget | null {
-    return this.client && this.isReady()
+    return this.client && this.canSend()
       ? {
           client: this.client,
           generation: this.client.connectionStatus.generation,
@@ -108,7 +126,7 @@ export class ChatterConnectionController {
     return (
       target.client === this.client &&
       target.client.connectionStatus.generation === target.generation &&
-      this.isReady()
+      this.canSend()
     );
   }
 
@@ -135,6 +153,16 @@ export class ChatterConnectionController {
   stop(): void {
     this.stopping = true;
     this.transition(STOPPING_VALUE);
+  }
+
+  suspend(): void {
+    this.suspended = true;
+    this.joined = false;
+    this.transition(DISCONNECTED_VALUE);
+  }
+
+  resume(): void {
+    this.suspended = false;
   }
 }
 

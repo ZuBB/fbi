@@ -10,12 +10,13 @@ import { normalizeMessageHandler } from '../03-normalize-message.handler.js';
 import { detectBotMessageTypeHandler } from '../04-detect-bot-message-type.handler.js';
 import { createExtractMessageMeaningHandler } from '../08-extract-message-meaning.handler.js';
 
-test('extracts the addressed calm status through the processor pipeline', async () => {
-  const message =
-    '🌊 @gazdazubb, Штиль: Кулдаун рибалки -30%! Лови частіше! | Залишилось: 26г 27хв';
+const runPipeline = async (
+  message: string,
+  occuredAt: string,
+): Promise<MessageEventEnvelope> => {
   let event: MessageEventEnvelope = {
-    messageId: 'calm-status',
-    occuredAt: '2026-10-04T21:32:15.140Z',
+    messageId: 'event-status',
+    occuredAt,
     originalEvent: {
       channel: `#${FISHING_BOT_NAME}`,
       tags: {},
@@ -42,15 +43,52 @@ test('extracts the addressed calm status through the processor pipeline', async 
   ]) {
     event = (await handler.handle(event))!;
   }
-  expect(event.transformedEvent.messageType).toBe(
-    BotsMessageType.TWO_DAY_EVENT,
-  );
-  expect(event.transformedEvent.meaning).toEqual({
-    objectType: 'two-day-event',
-    state: {
-      name: 'Штиль',
-      observedAt: event.occuredAt,
-      validTill: '2026-10-05T23:59:15.140Z',
-    },
-  });
-});
+  return event;
+};
+
+test.each([
+  [
+    'Штиль',
+    '🌊 @gazdazubb, Штиль: Кулдаун рибалки -30%! Лови частіше! | Залишилось: 26г 27хв',
+    '2026-10-04T21:32:15.140Z',
+    '2026-10-05T23:59:15.140Z',
+  ],
+  // Chat lines the game sent; their emojis differ from the event's theme.
+  [
+    'Фестиваль врожаю',
+    '🎃 @gazdazubb, Фестиваль врожаю: Овочі дозрівають удвічі швидше! Подвійний дроп насіння. | Залишилось: 47г 59хв',
+    '2026-10-30T00:00:31.187Z',
+    '2026-10-31T23:59:31.187Z',
+  ],
+  [
+    'Фестиваль врожаю',
+    '🎃 Нова подія: Фестиваль врожаю! Овочі дозрівають удвічі швидше! Подвійний дроп насіння. | Залишилось: 47г 30хв | !подія',
+    '2026-10-30T00:29:30.436Z',
+    '2026-10-31T23:59:30.436Z',
+  ],
+  [
+    'Золота лихоманка',
+    '⛏️✨ Золота лихоманка: Шахта дає подвійні ресурси! | 🥇gazdazubb(13) | Залишилось: 47г 8хв',
+    '2026-10-04T21:32:15.140Z',
+    '2026-10-06T20:40:15.140Z',
+  ],
+  [
+    'Спокійний день',
+    '☀️ @gazdazubb, Спокійний день: Без активних подій — просто гарний день для рибалки. | Залишилось: 47г 59хв',
+    '2026-10-24T00:00:56.881Z',
+    '2026-10-25T23:59:56.881Z',
+  ],
+])(
+  'extracts the %s event through the processor pipeline',
+  async (name, message, occuredAt, validTill) => {
+    const event = await runPipeline(message, occuredAt);
+
+    expect(event.transformedEvent.messageType).toBe(
+      BotsMessageType.TWO_DAY_EVENT,
+    );
+    expect(event.transformedEvent.meaning).toEqual({
+      objectType: 'two-day-event',
+      state: { name, observedAt: occuredAt, validTill },
+    });
+  },
+);

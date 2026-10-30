@@ -10,12 +10,18 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+import type { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import type {
   BuffEffectType,
   BuffOperation,
 } from '../../shared/protocol/current-buffs.js';
+import {
+  BUFFS_PROJECTION_VIEW_SQL,
+  SHARED_BUFFS_PLAYER,
+} from './buffs-projection-view.js';
 
 const DEFAULT_OUTGOING_PRIORITY = 5;
+const credentialStatuses = ['active', 'needs_reauth'] as const;
 
 export const authCredentials = sqliteTable(
   'auth_credentials',
@@ -29,6 +35,12 @@ export const authCredentials = sqliteTable(
     refresh_token: text('refresh_token').notNull(),
     expires_at: text('expires_at').notNull(),
     scopes: text('scopes').notNull().default('[]'),
+    // `needs_reauth` once Twitch rejects the refresh token; a new grant resets it.
+    status: text('status', { enum: credentialStatuses })
+      .notNull()
+      .default('active'),
+    last_error: text('last_error'),
+    validated_at: text('validated_at'),
     created_at: text('created_at')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
@@ -45,22 +57,22 @@ export const authCredentials = sqliteTable(
   ],
 );
 
-const outgoingMessageStatuses = [
+const outgoingCommandStatuses = [
   'pending',
   'sending',
   'sent',
   'failed',
   'delivery_unknown',
+  // An ensure-mode command that Twitch never confirmed, waiting for a resend.
+  'redelivering',
   'skipped',
   'rejected',
   'cancelled',
-] as const;
-
-const outgoingCommandStatuses = [
-  ...outgoingMessageStatuses,
   'expired',
 ] as const;
 
+// Only emergency and urgent are sent; timed and ordinal rows are history from
+// the removed legacy automation.
 const outgoingCommandLanes = [
   'emergency',
   'urgent',
@@ -104,6 +116,9 @@ export const outgoingCommands = sqliteTable(
     player_id: text('player_id'),
     execution_id: text('execution_id'),
     expires_at: text('expires_at'),
+    // Null means report.
+    delivery_mode: text('delivery_mode').$type<DeliveryMode>(),
+    first_attempt_at: text('first_attempt_at'),
   },
   (table) => [
     index('outgoing_commands_selection_idx').on(
@@ -113,47 +128,28 @@ export const outgoingCommands = sqliteTable(
       table.priority,
       table.queue_position,
     ),
+    // The bot's 250 ms poll for sent commands it has not processed yet.
+    index('outgoing_commands_unprocessed_idx').on(
+      table.bot_processed_at,
+      table.status,
+      table.sent_at,
+      table.id,
+    ),
     uniqueIndex('outgoing_commands_occurrence_unique')
       .on(table.origin_occurrence_id)
       .where(sql`${table.origin_occurrence_id} IS NOT NULL`),
     uniqueIndex('outgoing_commands_legacy_id_unique')
       .on(table.legacy_id)
       .where(sql`${table.legacy_id} IS NOT NULL`),
-  ],
-);
-
-export const scheduledActions = sqliteTable(
-  'scheduled_actions',
-  {
-    id: text('id').primaryKey(),
-    channel: text('channel').notNull(),
-    message: text('message').notNull(),
-    skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    schedule_type: text('schedule_type', {
-      enum: ['once', 'series'],
-    }).notNull(),
-    next_run_at: text('next_run_at').notNull(),
-    every_seconds: integer('every_seconds'),
-    end_at: text('end_at'),
-    target_lane: text('target_lane', { enum: ['timed'] })
-      .notNull()
-      .default('timed'),
-    missed_policy: text('missed_policy', { enum: ['enqueue', 'omit-stale'] })
-      .notNull()
-      .default('omit-stale'),
-    required_position: text('required_position', { enum: ['shore', 'water'] }),
-    status: text('status', { enum: ['active', 'cancelled', 'completed'] })
-      .notNull()
-      .default('active'),
-    created_at: text('created_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-  },
-  (table) => [
-    index('scheduled_actions_due_idx').on(table.status, table.next_run_at),
+    // Outbox retention prunes finished rows by age.
+    index('outgoing_commands_status_created_at_idx').on(
+      table.status,
+      table.created_at,
+    ),
+    // Reply matching finds our own echo by when a command was sent or tried.
+    index('outgoing_commands_sent_at_idx').on(table.sent_at),
+    index('outgoing_commands_last_attempt_at_idx').on(table.last_attempt_at),
+    index('outgoing_commands_first_attempt_at_idx').on(table.first_attempt_at),
   ],
 );
 
@@ -169,6 +165,8 @@ export const deliveryAttempts = sqliteTable(
         'sent',
         'failed',
         'delivery_unknown',
+        'redelivering',
+        'duplicate_confirmed',
         'released',
         'skipped',
       ],
@@ -186,8 +184,11 @@ export const deliveryAttempts = sqliteTable(
   ],
 );
 
+// `reason` is suffixed with `:@login` for a pause that holds one
+// player; `player_id` is null for a pause that holds everyone.
 export const schedulerPauses = sqliteTable('scheduler_pauses', {
   reason: text('reason').primaryKey(),
+  player_id: text('player_id'),
   until: text('until'),
   scope: text('scope', { enum: ['normal', 'all'] })
     .notNull()
@@ -200,90 +201,9 @@ export const schedulerPauses = sqliteTable('scheduler_pauses', {
     .default(sql`CURRENT_TIMESTAMP`),
 });
 
-export const outgoingMessages = sqliteTable(
-  'outgoing_messages',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    channel: text('channel').notNull(),
-    message: text('message').notNull(),
-    skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    backend: text('backend', { enum: ['urgent', 'ordinal'] })
-      .notNull()
-      .default('ordinal'),
-    priority: integer('priority').notNull().default(DEFAULT_OUTGOING_PRIORITY),
-    queue_position: integer('queue_position').notNull().default(0),
-    origin_occurrence_id: text('origin_occurrence_id'),
-    origin_series_id: text('origin_series_id'),
-    status: text('status', { enum: outgoingMessageStatuses })
-      .notNull()
-      .default('pending'),
-    attempt_count: integer('attempt_count').notNull().default(0),
-    last_error: text('last_error'),
-    rejection_reason: text('rejection_reason'),
-    next_attempt_at: text('next_attempt_at'),
-    last_attempt_at: text('last_attempt_at'),
-    created_at: text('created_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    sent_at: text('sent_at'),
-  },
-  (table) => [
-    index('outgoing_messages_status_id_idx').on(table.status, table.id),
-    index('outgoing_messages_scheduler_idx').on(
-      table.status,
-      table.backend,
-      table.priority,
-      table.queue_position,
-    ),
-  ],
-);
-
-export const emergencyOutgoingMessages = sqliteTable(
-  'emergency_outgoing_messages',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    channel: text('channel').notNull(),
-    message: text('message').notNull(),
-    skip_command_sending: integer('skip_command_sending').notNull().default(0),
-    status: text('status', { enum: outgoingMessageStatuses })
-      .notNull()
-      .default('pending'),
-    attempt_count: integer('attempt_count').notNull().default(0),
-    last_error: text('last_error'),
-    rejection_reason: text('rejection_reason'),
-    next_attempt_at: text('next_attempt_at'),
-    last_attempt_at: text('last_attempt_at'),
-    created_at: text('created_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    updated_at: text('updated_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-    sent_at: text('sent_at'),
-  },
-  (table) => [
-    index('emergency_outgoing_messages_status_id_idx').on(
-      table.status,
-      table.id,
-    ),
-  ],
-);
-
 export const messageSchedulerState = sqliteTable('message_scheduler_state', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
-  updated_at: text('updated_at')
-    .notNull()
-    .default(sql`CURRENT_TIMESTAMP`),
-});
-
-export const timedSeriesState = sqliteTable('timed_series_state', {
-  series_id: text('series_id').primaryKey(),
-  last_processed_at: text('last_processed_at'),
-  cancelled_at: text('cancelled_at'),
   updated_at: text('updated_at')
     .notNull()
     .default(sql`CURRENT_TIMESTAMP`),
@@ -341,30 +261,6 @@ export const inventory = sqliteTable(
     uniqueIndex('inventory_object_type_player_unique')
       .on(table.object_type, table.player)
       .where(sql`${table.player} IS NOT NULL`),
-  ],
-);
-
-export const occupationSnapshots = sqliteTable(
-  'occupation_snapshots',
-  {
-    player: text('player').notNull(),
-    type: text('type').$type<'primary' | 'secondary'>().notNull(),
-    occupation_name: text('occupation_name')
-      .$type<'sailing' | 'digging' | 'gathering'>()
-      .notNull(),
-    started_at: text('started_at'),
-    finishing_at: text('finishing_at'),
-  },
-  (table) => [
-    primaryKey({ columns: [table.player, table.type] }),
-    check(
-      'occupation_snapshots_type_check',
-      sql`${table.type} IN ('primary', 'secondary')`,
-    ),
-    check(
-      'occupation_snapshots_name_check',
-      sql`${table.occupation_name} IN ('sailing', 'digging', 'gathering')`,
-    ),
   ],
 );
 
@@ -433,9 +329,12 @@ export const goodsCatalogCandidates = sqliteTable(
   ],
 );
 
+// One player's current buffs; the empty player holds the shared ones. The
+// table is a projection that the processor rebuilds from stored states.
 export const currentBuffs = sqliteTable(
   'buffs_snapshot',
   {
+    player: text('player').notNull().default(SHARED_BUFFS_PLAYER),
     buff_source: text('buff_source').notNull(),
     buff_type: text('buff_type').notNull(),
     buff_operation: text('buff_operation')
@@ -445,7 +344,9 @@ export const currentBuffs = sqliteTable(
     buff_value: integer('buff_value').notNull().default(0),
   },
   (table) => [
-    primaryKey({ columns: [table.buff_source, table.buff_type] }),
+    primaryKey({
+      columns: [table.player, table.buff_source, table.buff_type],
+    }),
     check(
       'buffs_snapshot_operation_check',
       sql`${table.buff_operation} IN ('percent', 'multiply')`,
@@ -457,6 +358,8 @@ export const scoutedSpotsHistory = sqliteTable(
   'scouted_spots_history',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
+    // The player who scouted or arrived; added by migration repair.
+    player: text('player'),
     spot_name: text('spot_name').notNull(),
     buffs: text('buffs').notNull(),
     started_at: text('started_at').notNull(),
@@ -485,6 +388,8 @@ export const cookedConsumablesHistory = sqliteTable(
   'cooked_consumables_history',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
+    // The player who cooked it; added by migration repair.
+    player: text('player'),
     consumable_kind: text('consumable_kind')
       .$type<'meal' | 'potion'>()
       .notNull(),
@@ -512,78 +417,13 @@ export const cookedConsumablesHistory = sqliteTable(
 );
 
 export const buffsProjection = sqliteView('buffs_projection', {
+  player: text('player'),
   buff_source: text('buff_source').notNull(),
   buff_type: text('buff_type').$type<BuffEffectType>().notNull(),
   buff_operation: text('buff_operation').$type<BuffOperation>().notNull(),
   buff_value: integer('buff_value').notNull(),
   expires_at: text('expires_at'),
-}).as(sql`
-  WITH latest_location AS (
-    SELECT buffs, started_at, status
-    FROM scouted_spots_history
-    WHERE status IN ('active', 'expired', 'left')
-    ORDER BY started_at DESC, id DESC
-    LIMIT 1
-  ),
-  latest_weather AS (
-    SELECT interval, details
-    FROM weather_history
-    ORDER BY interval DESC
-    LIMIT 1
-  )
-  SELECT
-    buff_source,
-    buff_type,
-    buff_operation,
-    buff_value,
-    NULL AS expires_at
-  FROM buffs_snapshot
-  WHERE buff_source NOT IN ('location', 'weather')
-  UNION ALL
-  SELECT
-    'recipes:' || consumable_kind || ':' || recipe_id ||
-      ':application-' || id || ':stack-' || stack_index AS buff_source,
-    buff_type,
-    'percent' AS buff_operation,
-    buff_value,
-    expires_at
-  FROM cooked_consumables_history
-  UNION ALL
-  SELECT
-    'location' AS buff_source,
-    json_extract(location_buff.value, '$.type') AS buff_type,
-    'percent' AS buff_operation,
-    CAST(json_extract(location_buff.value, '$.value') AS INTEGER) AS buff_value,
-    strftime(
-      '%Y-%m-%dT%H:%M:%fZ',
-      latest_location.started_at,
-      '+2 hours'
-    ) AS expires_at
-  FROM latest_location, json_each(latest_location.buffs) AS location_buff
-  WHERE latest_location.status = 'active'
-    AND json_extract(location_buff.value, '$.type')
-      IN ('rareness', 'cooldown', 'money')
-    AND json_type(location_buff.value, '$.value') IN ('integer', 'real')
-  UNION ALL
-  SELECT
-    'weather' AS buff_source,
-    weather_buff.key AS buff_type,
-    'percent' AS buff_operation,
-    CAST(weather_buff.value AS INTEGER) AS buff_value,
-    strftime(
-      '%Y-%m-%dT%H:%M:%fZ',
-      latest_weather.interval,
-      '+1 hour'
-    ) AS expires_at
-  FROM latest_weather,
-    json_each(
-      CASE WHEN json_valid(latest_weather.details)
-        THEN latest_weather.details ELSE '{}' END,
-      '$.buffs'
-    ) AS weather_buff
-  WHERE weather_buff.key IN ('chance-to-catch', 'rareness', 'curse')
-    AND weather_buff.type IN ('integer', 'real')
-`);
+}).as(sql.raw(BUFFS_PROJECTION_VIEW_SQL));
 
 export const weatherHistory = sqliteTable(
   'weather_history',
@@ -661,19 +501,39 @@ const drillRunStatuses = [
 ] as const;
 const drillPhases = ['pre-loop', 'loop', 'stop'] as const;
 
+// One row per Twitch account we play. `id` is the lowercase `@login` and
+// `twitch_login` the same login without `@`; the main player's connection
+// reads chat. The columns after `twitch_login` are added by migration repair.
 export const players = sqliteTable(
   'players',
   {
     id: text('id').primaryKey(),
     twitch_login: text('twitch_login').notNull(),
+    twitch_user_id: text('twitch_user_id').notNull(),
+    is_main: integer('is_main').notNull().default(0),
+    enabled: integer('enabled').notNull().default(1),
     created_at: text('created_at')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
     uniqueIndex('players_twitch_login_unique').on(table.twitch_login),
+    uniqueIndex('players_twitch_user_id_unique').on(table.twitch_user_id),
+    uniqueIndex('players_main_unique')
+      .on(table.is_main)
+      .where(sql`${table.is_main} = 1`),
   ],
 );
+
+// The Twitch application's client credentials, shared by every player.
+export const authClients = sqliteTable('auth_clients', {
+  provider: text('provider').primaryKey(),
+  client_id: text('client_id').notNull(),
+  client_secret: text('client_secret').notNull(),
+  updated_at: text('updated_at')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
 
 // Accepted game messages and messages typed by our own players, keyed by the
 // Twitch message ID. The dispatcher matches replies and reads latest evidence here.
@@ -694,6 +554,14 @@ export const observations = sqliteTable(
       table.player_id,
       table.kind,
       table.occurred_at,
+    ),
+    // The world's latest-evidence reads: one player, a few types.
+    index('observations_player_kind_type_occurred_idx').on(
+      table.player_id,
+      table.kind,
+      table.type,
+      table.occurred_at,
+      table.recorded_at,
     ),
     index('observations_type_occurred_idx').on(table.type, table.occurred_at),
     index('observations_recorded_idx').on(table.recorded_at),
@@ -797,26 +665,13 @@ export type AuthCredentialsTable = typeof authCredentials.$inferSelect;
 export type AuthCredentialRow = AuthCredentialsTable;
 export type UpsertAuthCredentialRow = Omit<
   AuthCredentialsTable,
-  'id' | 'created_at' | 'updated_at'
+  'id' | 'status' | 'last_error' | 'validated_at' | 'created_at' | 'updated_at'
 >;
+export type CredentialStatus = (typeof credentialStatuses)[number];
 
-export type OutgoingMessageStatus = (typeof outgoingMessageStatuses)[number];
 export type OutgoingCommandStatus = (typeof outgoingCommandStatuses)[number];
 export type OutgoingCommandLane = (typeof outgoingCommandLanes)[number];
 export type OutgoingCommandRow = typeof outgoingCommands.$inferSelect;
-export type ScheduledActionRow = typeof scheduledActions.$inferSelect;
-
-export type OutgoingMessagesTable = typeof outgoingMessages.$inferSelect;
-export type EmergencyOutgoingMessagesTable =
-  typeof emergencyOutgoingMessages.$inferSelect;
-
-export type OutgoingMessageRow = OutgoingMessagesTable;
-export type NewOutgoingMessageRow = Pick<
-  OutgoingMessagesTable,
-  'channel' | 'message'
-> & {
-  skipCommandSending?: boolean;
-};
 
 export type FishingPoliceQuestionStatus =
   (typeof fishingPoliceQuestionStatuses)[number];
@@ -846,9 +701,6 @@ export type NewFishingPoliceQuestionRow = Pick<
 };
 
 export type StatesTable = typeof inventory.$inferSelect;
-export type OccupationSnapshotRow = typeof occupationSnapshots.$inferSelect;
-export type OccupationType = OccupationSnapshotRow['type'];
-export type OccupationName = OccupationSnapshotRow['occupation_name'];
 
 export type NewStateRow = {
   changedAt: string;
@@ -859,6 +711,7 @@ export type NewStateRow = {
 };
 
 export type PlayerRow = typeof players.$inferSelect;
+export type AuthClientRow = typeof authClients.$inferSelect;
 export type ObservationRow = typeof observations.$inferSelect;
 export type ObservationKind = (typeof observationKinds)[number];
 export type CommandExecutionRow = typeof commandExecutions.$inferSelect;

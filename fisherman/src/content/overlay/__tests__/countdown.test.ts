@@ -6,13 +6,15 @@ import { getCountdownDisplay } from '../countdown';
 const NOW = Date.parse('2026-08-01T12:00:00.000Z');
 const afterSeconds = (seconds: number): string => new Date(NOW + seconds * 1000).toISOString();
 
-describe('next-command countdown', () => {
+describe('countdown', () => {
   test.each([
-    [301, '5:00'],
-    [300, '5:00'],
-    [61, '1:01'],
-    [60, '1:00'],
     [9, '0:09'],
+    [60, '1:00'],
+    [61, '1:01'],
+    [301, '5:01'],
+    [3599, '59:59'],
+    [3600, '1:00:00'],
+    [7384, '2:03:04'],
   ] as [number, string][])('formats %i seconds as %s', (
     seconds: number,
     expected: string,

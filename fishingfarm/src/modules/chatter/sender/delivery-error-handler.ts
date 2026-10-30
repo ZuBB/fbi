@@ -16,6 +16,7 @@ import type {
   ChatterConnectionController,
   SendTarget,
 } from '../connection/chatter-connection-controller.js';
+import { isDuplicateDrop } from '../decisions/duplicate-drop.decision.js';
 import { shouldRecoverAfterSendFailure } from '../decisions/send-failure-recovery.decision.js';
 
 type Options = {
@@ -79,9 +80,9 @@ export const handleDeliveryError = (
   if (connectionFailure) handleConnectionFailure(error, target, options);
   const errorMessage = getErrorMessage(error);
   if (connectionFailure) {
-    options.scheduler.markDeliveryUnknown(message, errorMessage);
+    options.scheduler.markUnconfirmed(message, errorMessage);
   } else {
-    options.scheduler.markFailed(message, errorMessage);
+    options.scheduler.markFailed(message, errorMessage, isDuplicateDrop(error));
   }
   options.logger.error('Failed to send scheduled outgoing message', {
     messageId: message.id,

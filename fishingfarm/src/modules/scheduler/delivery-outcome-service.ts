@@ -1,5 +1,5 @@
 import type { AppDatabase } from '../../infra/db/client.js';
-import { BuffsRepository } from '../../infra/db/index.js';
+import { BuffsRepository, PlayersRepository } from '../../infra/db/index.js';
 import type { ServiceLifecycle } from '../../shared/index.js';
 import type { MessageScheduler } from './message-scheduler.js';
 
@@ -15,13 +15,15 @@ export const createDeliveryOutcomeService = (
   db: AppDatabase,
 ): ServiceLifecycle => {
   const buffs = new BuffsRepository(db);
+  const players = new PlayersRepository(db);
   let timer: ReturnType<typeof setInterval> | null = null;
+  // Returning ends the sender's location; rows without a player are the main one's.
   const unsubscribe = scheduler.onSent((message): void => {
-    if (isReturnCommand(message.message))
-      buffs.endLocation(new Date().toISOString());
+    if (!isReturnCommand(message.message)) return;
+    const playerId = message.playerId ?? players.findMain()?.id;
+    if (playerId) buffs.endLocation(playerId, new Date().toISOString());
   });
   const tick = (): void => {
-    scheduler.materializeDueActions();
     scheduler.processSentOutcomes();
   };
   return {

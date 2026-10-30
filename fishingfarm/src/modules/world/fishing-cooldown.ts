@@ -19,7 +19,7 @@ const applyBuffPercentage = (total: number, modifier: number): number =>
   total * modifier;
 
 export const calculateDynamicFishingCooldownMs = (
-  buffs: CurrentBuffRow[],
+  buffs: Pick<CurrentBuffRow, 'buff_source' | 'buff_type' | 'buff_value'>[],
   position: PlayerWaterPosition = UNKNOWN_POSITION,
 ): number => {
   const rawCooldownSeconds = buffs

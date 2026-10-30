@@ -6,7 +6,11 @@ import { RunStatus } from '../run.types.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
-const PLAYER = { id: '1392174604', login: 'gazdazubb' };
+const PLAYER = {
+  id: '@gazdazubb',
+  login: 'gazdazubb',
+  twitchUserId: '1392174604',
+};
 const BODY = new Set(['виплисти', 'повернутись', 'р', 'збирати', 'копати']);
 
 const startupCompleted = (simulation: Simulation): boolean =>
@@ -97,7 +101,7 @@ describe('dispatcher lifecycle in the simulated game', () => {
     );
   });
 
-  test('keeps a blocking drill chosen during startup instead of adopting', async () => {
+  test('keeps a blocking drill chosen during startup and adds nothing else', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
@@ -114,7 +118,7 @@ describe('dispatcher lifecycle in the simulated game', () => {
     expect(
       simulation.activeRun(PLAYER.id, 'aggressive-fishing'),
     ).toBeUndefined();
-    expect(simulation.activeRun(PLAYER.id, 'scouting')).toBeDefined();
+    expect(simulation.activeRun(PLAYER.id, 'scouting')).toBeUndefined();
   });
 
   test('rejects starting a drill again while it is still stopping', async () => {
@@ -158,9 +162,14 @@ describe('dispatcher lifecycle in the simulated game', () => {
     await simulation.runUntil(() => bodySince().length >= 5, 15 * 60);
 
     const body = bodySince();
-    // The world counts the boots' -26% cooldown, which the fake game ignores,
-    // so the first cast finds the rod still drying and is repeated.
-    expect(body.slice(0, 5)).toEqual(['повернутись', 'р', 'р', 'копати', 'р']);
+    // The stop sequence returns first; then the mining round starts.
+    expect(body.slice(0, 5)).toEqual([
+      'повернутись',
+      'р',
+      'копати',
+      'р',
+      'збирати',
+    ]);
     expect(
       simulation.activeRun(PLAYER.id, 'aggressive-fishing'),
     ).toBeUndefined();
@@ -195,6 +204,7 @@ describe('dispatcher lifecycle in the simulated game', () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
+    simulation.service.control.start('scout', 'scouting');
     await simulation.runFor(30);
     const sentBefore = simulation.sent.length;
 
@@ -215,9 +225,6 @@ describe('dispatcher lifecycle in the simulated game', () => {
     ]);
     await simulation.runUntil(() => startupCompleted(simulation), 60);
     await simulation.runFor(2);
-    expect(
-      simulation.service.control.stop('stop-scouting', 'scouting'),
-    ).toMatchObject({ ok: true });
 
     const first = simulation.service.control.start('again', 'scouting');
     const retried = simulation.service.control.start('again', 'scouting');
@@ -228,7 +235,7 @@ describe('dispatcher lifecycle in the simulated game', () => {
     expect(reused).toMatchObject({ ok: false });
     expect(
       simulation.runs(PLAYER.id).filter((run) => run.drillId === 'scouting'),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 
   test('completes empty drills at once and rejects unimplemented ones', async () => {

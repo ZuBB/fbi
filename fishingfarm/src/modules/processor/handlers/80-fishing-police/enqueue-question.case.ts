@@ -1,4 +1,3 @@
-import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import {
   MILLISECONDS_PER_SECOND,
   SECONDS_PER_MINUTE,
@@ -16,6 +15,7 @@ import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
+import type { PlayerLookup } from '../_own-players.js';
 
 const FISHING_POLICE_VALUE = 'fishing-police';
 
@@ -28,6 +28,7 @@ type OllamaQuestionQueue = {
 };
 
 type CreateEnqueueOllamaQuestionHandlerOptions = {
+  findOwnPlayer: PlayerLookup;
   logger?: Logger;
   ollamaQuestionQueue: OllamaQuestionQueue;
   scheduler: MessageScheduler;
@@ -57,6 +58,7 @@ export const normalizeFishingPoliceQuestion = (
 };
 
 export function createEnqueueOllamaQuestionHandler({
+  findOwnPlayer,
   logger,
   ollamaQuestionQueue,
   scheduler,
@@ -77,10 +79,14 @@ export function createEnqueueOllamaQuestionHandler({
       );
       const jobId = `ollama-question-${data.messageId}`;
 
-      const isOwnQuestion =
-        addressee === `@${runtimeConfig.chatter.senderUsername}`;
-      if (isOwnQuestion) {
-        await scheduler.pauseUntil(FISHING_POLICE_VALUE, new Date(deadlineAt));
+      // Only the questioned player waits for the answer.
+      const playerId = findOwnPlayer(addressee);
+      if (playerId) {
+        await scheduler.pauseUntil(
+          FISHING_POLICE_VALUE,
+          new Date(deadlineAt),
+          playerId,
+        );
       }
       try {
         await ollamaQuestionQueue.add(
@@ -96,7 +102,7 @@ export function createEnqueueOllamaQuestionHandler({
           { jobId },
         );
       } catch (error) {
-        if (isOwnQuestion) await scheduler.resume(FISHING_POLICE_VALUE);
+        if (playerId) await scheduler.resume(FISHING_POLICE_VALUE, playerId);
         throw error;
       }
 

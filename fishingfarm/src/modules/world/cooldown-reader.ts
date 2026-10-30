@@ -62,7 +62,7 @@ const readFishing = (
   }
 
   const cooldownMs = calculateDynamicFishingCooldownMs(
-    buffs.findAllCurrent(now),
+    buffs.findAllCurrent(playerId, now),
     position,
   );
 

@@ -1,76 +1,102 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useState, useSyncExternalStore, type FormEvent } from 'react';
 
+import { selectPlayer } from '@/src/content/overlay/drill-controls';
+import type { OverlayActions } from '@/src/content/overlay/overlay-actions';
+import { PlayerControls } from '@/src/content/overlay/PlayerControls';
 import type { SessionStore } from '@/src/content/state/session-store';
-import { getCountdownDisplay } from '@/src/content/overlay/countdown';
+import { runtimeConfig } from '@/src/shared/config/runtime';
+import type { PlayerDrillsView } from '@/src/shared/protocol/drills';
 
 type OverlayAppProps = {
   store: SessionStore;
-  sendCommand: (command: string) => void;
+  actions: OverlayActions;
 };
 
-export function OverlayApp({ store, sendCommand }: OverlayAppProps) {
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+type CommandRowProps = {
+  player: PlayerDrillsView | null;
+  actions: OverlayActions;
+};
+
+function CommandRow({ player, actions }: CommandRowProps) {
   const [command, setCommand] = useState('');
-  const [nowMs, setNowMs] = useState(Date.now());
-  useEffect(() => {
-    setNowMs(Date.now());
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [state.nextCommandSendAt]);
-  const countdown = getCountdownDisplay(state.nextCommandSendAt, nowMs);
   const submitCommand = (event: FormEvent) => {
     event.preventDefault();
     const nextCommand = command.trim();
     if (!nextCommand) return;
-    sendCommand(nextCommand);
+    actions.sendCommand(nextCommand, player?.playerId);
     setCommand('');
   };
 
   return (
+    <form className="fisherman-row" onSubmit={submitCommand}>
+      <label className="fisherman-label" htmlFor="fisherman-command-input">Command</label>
+      <input
+        id="fisherman-command-input"
+        type="text"
+        value={command}
+        onChange={(event) => setCommand(event.target.value)}
+        placeholder={player ? `Chat as ${player.login}` : 'Chat command'}
+        autoComplete="off"
+      />
+      <button type="submit" disabled={!command.trim()}>Send</button>
+    </form>
+  );
+}
+
+export function OverlayApp({ store, actions }: OverlayAppProps) {
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const { drills, preferences } = state;
+  const player = selectPlayer(drills, preferences.playerId);
+  const latest = state.logs[0];
+
+  return (
     <div className="fisherman-panel">
-      <div className="fisherman-body">
-        <div className="fisherman-heading">
-          <strong>Fisherman</strong>
-          <span data-state={state.controlConnection}>{state.controlConnection}</span>
-        </div>
-
-        <div className="fisherman-next-command">
-          <span>Next command</span>
-          <div>
-            <time>{countdown.text}</time>
-            {!countdown.expired && state.nextCommand && (
-              <strong>{state.nextCommand}</strong>
-            )}
-          </div>
-        </div>
-
-        <form className="fisherman-command" onSubmit={submitCommand}>
-          <label htmlFor="fisherman-command-input">Manual chat command</label>
-          <div>
-            <input
-              id="fisherman-command-input"
-              type="text"
-              value={command}
-              onChange={(event) => setCommand(event.target.value)}
-              placeholder="!fish"
-              autoComplete="off"
-            />
-            <button type="submit" disabled={!command.trim()}>Send</button>
-          </div>
-        </form>
-
-        <div className="fisherman-log">
-          <span className="fisherman-log-title">Recent events</span>
-          <ul>
-            {state.logs.slice(0, 3).map((entry) => (
-              <li key={entry.id} data-level={entry.level}>
-                <time>{new Date(entry.timestamp).toLocaleTimeString()}</time>
-                <span>{entry.message}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <div className="fisherman-header">
+        <span className="fisherman-dot" data-state={state.controlConnection} />
+        <strong title={runtimeConfig.dashboard.socket.url}>
+          {runtimeConfig.dashboard.serverHost}
+        </strong>
+        <span className="fisherman-connection" data-state={state.controlConnection}>
+          {state.controlConnection}
+        </span>
+        <button
+          type="button"
+          className="fisherman-collapse"
+          aria-label={preferences.collapsed ? 'Expand panel' : 'Collapse panel'}
+          aria-expanded={!preferences.collapsed}
+          onClick={() => actions.updatePreferences({ collapsed: !preferences.collapsed })}
+        >
+          {preferences.collapsed ? '+' : '−'}
+        </button>
       </div>
+
+      {!preferences.collapsed && (
+        <div className="fisherman-body">
+          {drills && player && (
+            <PlayerControls
+              snapshot={drills}
+              player={player}
+              drillId={preferences.drillIds[player.playerId] ?? null}
+              connected={state.controlConnection === 'open'}
+              actions={actions}
+              onSelectDrill={(drillId) =>
+                actions.updatePreferences({
+                  drillIds: { ...preferences.drillIds, [player.playerId]: drillId },
+                })
+              }
+            />
+          )}
+
+          <CommandRow player={player} actions={actions} />
+
+          {latest && (
+            <div className="fisherman-feedback" data-level={latest.level}>
+              <time>{new Date(latest.timestamp).toLocaleTimeString()}</time>
+              <span title={latest.message}>{latest.message}</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

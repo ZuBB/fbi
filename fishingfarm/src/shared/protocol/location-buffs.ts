@@ -1,7 +1,5 @@
 export const LOCATION_BUFF_SOURCE = 'location' as const;
 export const LOCATION_DURATION_HOURS = 2;
-export const LOCATION_SCOUT_CANDIDATE_STATE =
-  'location-scout-candidate' as const;
 export const SCOUT_CANDIDATE_TTL_MINUTES = 3;
 
 export type LocationBuffType = 'rareness' | 'cooldown' | 'money';

@@ -1,92 +1,66 @@
-import { asc, eq } from 'drizzle-orm';
-
-const ORDINAL_VALUE = 'ordinal';
-const EMERGENCY_VALUE = 'emergency';
-const TIMED_VALUE = 'timed';
-const NOT_DUE_VALUE = 'not-due';
-const URGENT_PRECEDENCE_VALUE = 'urgent-precedence';
-const TIMED_PRECEDENCE_VALUE = 'timed-precedence';
-const ALL_PAUSE_SCOPE = 'all';
-
-import { scheduledActions } from '../../infra/db/schema.js';
 import type { MessageScheduler } from './message-scheduler.js';
 import type {
   PauseState,
   SchedulerInspection,
   SchedulerInspectionEntry,
+  SchedulerLane,
 } from './scheduler.types.js';
+import { OUTGOING_ID_PREFIX } from './scheduler.utils.js';
+
+const EMERGENCY_VALUE = 'emergency';
+const URGENT_VALUE = 'urgent';
+const ALL_PAUSE_SCOPE = 'all';
+
+// Emergency work is held only by a hard pause; urgent work by any pause.
+const blockingPauses = (
+  lane: SchedulerLane,
+  paused: PauseState[],
+): PauseState[] =>
+  lane === EMERGENCY_VALUE
+    ? paused.filter((item): boolean => item.scope === ALL_PAUSE_SCOPE)
+    : paused;
 
 const inspectLane = (
   scheduler: MessageScheduler,
-  lane: 'emergency' | 'urgent' | 'timed' | 'ordinal',
+  lane: SchedulerLane,
   paused: PauseState[],
-): SchedulerInspectionEntry[] =>
-  scheduler.listLane(lane).map((row, index) => ({
-    id: row.legacy_id ?? `out:${row.id}`,
+  playerId: string | null,
+): SchedulerInspectionEntry[] => {
+  const blockedBy = blockingPauses(lane, paused).map(
+    (item): string => `pause:${item.reason}`,
+  );
+  return scheduler.listLane(lane, playerId).map((row, index) => ({
+    id: `${OUTGOING_ID_PREFIX}${row.id}`,
     backend: lane,
     message: row.message,
     position: index,
-    priority: lane === ORDINAL_VALUE ? row.priority : undefined,
-    scheduledAt: row.available_at ? new Date(row.available_at) : undefined,
-    eligibleAt: row.available_at ? new Date(row.available_at) : undefined,
     originOccurrenceId: row.origin_occurrence_id ?? undefined,
-    originSeriesId: row.origin_series_id ?? undefined,
-    blockedBy:
-      (lane === EMERGENCY_VALUE
-        ? paused.filter((item): boolean => item.scope === ALL_PAUSE_SCOPE)
-        : paused
-      ).length > 0
-        ? (lane === EMERGENCY_VALUE
-            ? paused.filter((item): boolean => item.scope === ALL_PAUSE_SCOPE)
-            : paused
-          ).map((item): string => `pause:${item.reason}`)
-        : [],
+    blockedBy: [...blockedBy],
   }));
+};
 
-// oxlint-disable-next-line max-lines-per-function
+const findNextCandidate = (
+  paused: PauseState[],
+  emergency: SchedulerInspectionEntry[],
+  urgent: SchedulerInspectionEntry[],
+): SchedulerInspectionEntry | null => {
+  if (paused.some((item): boolean => item.scope === ALL_PAUSE_SCOPE)) {
+    return null;
+  }
+  if (emergency[0]) return emergency[0];
+  return paused.length > 0 ? null : (urgent[0] ?? null);
+};
+
+// One player's view: its commands, the pauses that hold it, and its throttle.
 export const createSchedulerInspection = (
   scheduler: MessageScheduler,
+  playerId: string | null,
 ): SchedulerInspection => {
-  const paused = scheduler.getPauseState();
-  const emergency = inspectLane(scheduler, 'emergency', paused);
-  const urgent = inspectLane(scheduler, 'urgent', paused);
-  const timed = [
-    ...inspectLane(scheduler, 'timed', paused),
-    ...scheduler.db
-      .select()
-      .from(scheduledActions)
-      .where(eq(scheduledActions.status, 'active'))
-      .orderBy(asc(scheduledActions.next_run_at))
-      .all()
-      .map(
-        (row, index): SchedulerInspectionEntry => ({
-          id: row.id,
-          backend: TIMED_VALUE,
-          message: row.message,
-          position: index,
-          scheduledAt: new Date(row.next_run_at),
-          eligibleAt: new Date(row.next_run_at),
-          originSeriesId: row.id,
-          blockedBy: [
-            ...(paused.length > 0
-              ? paused.map((item): string => `pause:${item.reason}`)
-              : []),
-            ...(Date.parse(row.next_run_at) > scheduler.nowMs()
-              ? [NOT_DUE_VALUE]
-              : []),
-            ...(urgent.length > 0 ? [URGENT_PRECEDENCE_VALUE] : []),
-          ],
-        }),
-      ),
-  ];
-  const ordinal = inspectLane(scheduler, 'ordinal', paused);
-  if (urgent.length > 0 || timed.length > 0) {
-    for (const entry of ordinal) {
-      if (urgent.length > 0) entry.blockedBy.push(URGENT_PRECEDENCE_VALUE);
-      else entry.blockedBy.push(TIMED_PRECEDENCE_VALUE);
-    }
-  }
-  const remainingMs = scheduler.millisecondsUntilNextAttempt();
+  const paused = scheduler.getPauseState(playerId ?? undefined);
+  const emergency = inspectLane(scheduler, EMERGENCY_VALUE, paused, playerId);
+  const urgent = inspectLane(scheduler, URGENT_VALUE, paused, playerId);
+  const remainingMs =
+    playerId === null ? 0 : scheduler.millisecondsUntilNextAttempt(playerId);
   return {
     inspectedAt: new Date(scheduler.nowMs()),
     paused,
@@ -94,17 +68,8 @@ export const createSchedulerInspection = (
       remainingMs,
       nextAttemptAt: new Date(scheduler.nowMs() + remainingMs),
     },
-    nextCandidate: paused.some(
-      (item): boolean => item.scope === ALL_PAUSE_SCOPE,
-    )
-      ? null
-      : (emergency[0] ??
-        (paused.length > 0
-          ? null
-          : (urgent[0] ?? timed[0] ?? ordinal[0] ?? null))),
+    nextCandidate: findNextCandidate(paused, emergency, urgent),
     emergency,
     urgent,
-    timed,
-    ordinal,
   };
 };

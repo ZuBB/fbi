@@ -1,4 +1,5 @@
 import type { AppDatabase } from '../../infra/db/index.js';
+import { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import type { Logger } from '../../shared/services/logger.js';
 import type {
   CommandRequest,
@@ -19,11 +20,9 @@ import {
 } from '../drills/drill.js';
 import { findDrill, type AnyDrill } from '../drills/registry.js';
 import { WorldReader } from '../world/read-player-world.js';
-import type { PlayerWorld } from '../world/world.types.js';
-import { Adoption } from './adoption.js';
+import type { PlayerPlace, PlayerWorld } from '../world/world.types.js';
 import { arbitrationOrder } from './arbitration.js';
 import { BuiltInRequests } from './built-in-requests.js';
-import { Fallback } from './fallback.js';
 import { Lifecycle, StartupState } from './lifecycle.js';
 import {
   applyResult,
@@ -43,9 +42,15 @@ export type PlayerDispatcherOptions = {
   paused: () => boolean;
   playerId: string;
   slot: CommandSlot;
+  // Nothing happens for this player before this time.
+  startAt?: Date;
 };
 
 type IssuedRequest = CommandRequest & { phase?: DrillPhase };
+// The latest place read for the player and the step it was read in.
+type SeenPlace = { step: number; place: PlayerPlace };
+
+const IMMEDIATE_TRANSACTION = 'immediate';
 
 const earliest = (dates: Date[]): Date | null =>
   dates.reduce<Date | null>(
@@ -53,13 +58,24 @@ const earliest = (dates: Date[]): Date | null =>
     null,
   );
 
+// The step's delivery mode wins over the drill's; report is the default.
+const toIssuedRequest = (
+  request: CommandRequest,
+  drill: AnyDrill,
+  phase: DrillPhase,
+): IssuedRequest => ({
+  ...request,
+  delivery: request.delivery ?? drill.delivery ?? DeliveryMode.Report,
+  phase,
+});
+
 export class PlayerDispatcher {
   readonly lifecycle: Lifecycle;
   readonly runs: RunStore;
   private readonly world: WorldReader;
-  private readonly adoption: Adoption;
-  private readonly fallback: Fallback;
   private readonly builtIn: BuiltInRequests;
+  private steps = 0;
+  private seen: SeenPlace | null = null;
 
   constructor(private readonly options: PlayerDispatcherOptions) {
     this.runs = new RunStore(options.db);
@@ -70,13 +86,6 @@ export class PlayerDispatcher {
       options.bootId,
     );
     this.world = new WorldReader(options.db);
-    this.adoption = new Adoption(options.db, this.lifecycle, options.playerId);
-    this.fallback = new Fallback(
-      options.db,
-      this.lifecycle,
-      this.runs,
-      options.playerId,
-    );
     this.builtIn = new BuiltInRequests(options.slot, options.playerId);
   }
 
@@ -88,15 +97,40 @@ export class PlayerDispatcher {
     this.builtIn.queueManual(text);
   }
 
-  // One synchronous transaction, so steps for a player never overlap.
+  // One synchronous transaction, so steps for a player never overlap. It takes
+  // the write lock up front: a deferred one fails with SQLITE_BUSY_SNAPSHOT when
+  // the twitch process writes between its first read and first write.
   step(): Date | null {
     const now = this.options.now();
 
-    return this.options.db.transaction((): Date | null => this.stepAt(now));
+    this.steps += 1;
+
+    return this.options.db.transaction((): Date | null => this.stepAt(now), {
+      behavior: IMMEDIATE_TRANSACTION,
+    });
+  }
+
+  // For the drills panel, which asks every second: the place this step already
+  // read, or one read now and kept until the next step. A step reads the world
+  // only while the slot is free, and every processed message wakes a step.
+  latestPlace(): PlayerPlace {
+    if (this.seen?.step === this.steps) {
+      return this.seen.place;
+    }
+
+    const place = this.world.readPlace(
+      this.options.playerId,
+      this.options.now(),
+    );
+
+    this.seen = { step: this.steps, place };
+
+    return place;
   }
 
   private stepAt(now: Date): Date | null {
-    const { playerId, slot } = this.options;
+    const { playerId, slot, startAt } = this.options;
+    if (startAt && now < startAt) return startAt;
     const paused = this.options.paused();
 
     this.lifecycle.ensureStartup(now);
@@ -107,14 +141,8 @@ export class PlayerDispatcher {
       this.deliver(state.settled, now);
     }
 
-    // Before the lifecycle, so a fallback run enters its loop before it is
-    // asked; a command asked in pre-loop would have its result dropped.
-    this.fallback.apply(now);
+    // Nothing starts by itself: every drill besides Initial is started by hand.
     this.lifecycle.apply(now);
-
-    if (this.lifecycle.startupState() === StartupState.Completed) {
-      this.adoption.apply(now);
-    }
 
     if (state.busy) {
       return state.deadline;
@@ -124,7 +152,7 @@ export class PlayerDispatcher {
       return null;
     }
 
-    const world = this.world.read(playerId, now);
+    const world = this.readWorld(now);
 
     const probesAllowed =
       this.lifecycle.startupState() === StartupState.Completed;
@@ -139,6 +167,15 @@ export class PlayerDispatcher {
     }
 
     return this.askRuns(world, now);
+  }
+
+  // Kept for latestPlace(), so the panel needs no read of its own.
+  private readWorld(now: Date): PlayerWorld {
+    const world = this.world.read(this.options.playerId, now);
+
+    this.seen = { step: this.steps, place: world };
+
+    return world;
   }
 
   private askRuns(world: PlayerWorld, now: Date): Date | null {
@@ -157,7 +194,7 @@ export class PlayerDispatcher {
       this.record(run, step, now);
 
       if (step.kind === StepKind.Command) {
-        const request: IssuedRequest = { ...step.request, phase: run.phase };
+        const request = toIssuedRequest(step.request, drill, run.phase);
 
         this.options.slot.issue({
           playerId: this.options.playerId,
@@ -236,7 +273,7 @@ export class PlayerDispatcher {
       return;
     }
 
-    const world = this.world.read(this.options.playerId, now);
+    const world = this.readWorld(now);
 
     if (run.kind === DrillKind.Startup && run.status === RunStatus.Failed) {
       this.inheritLateStartupResult(run, drill, result, world, now);

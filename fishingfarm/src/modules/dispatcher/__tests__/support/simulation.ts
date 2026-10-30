@@ -4,6 +4,7 @@ import {
   PlayersRepository,
   type AppDatabase,
   type Player,
+  type PlayerRegistration,
 } from '../../../../infra/db/index.js';
 import {
   commandExecutions,
@@ -15,7 +16,10 @@ import {
 } from '../../../../infra/db/test-utils.js';
 import { createNoopLogger } from '../../../../shared/testing/noop-logger.js';
 import { createRawMessageProcessor } from '../../../processor/testing/raw-message-processor.js';
-import { MessageScheduler } from '../../../scheduler/index.js';
+import {
+  MessageScheduler,
+  type ClaimedSchedulerMessage,
+} from '../../../scheduler/index.js';
 import { DispatcherService } from '../../dispatcher-service.js';
 import type { StartupState } from '../../lifecycle.js';
 import type { PlayerDispatcher } from '../../player-dispatcher.js';
@@ -25,10 +29,17 @@ import { FakeGame, type GamePlayer } from './fake-game.js';
 export const START = Date.parse('2026-10-19T10:00:07.000Z');
 const TICK_MS = 1_000;
 const DROPPED_ERROR = 'Twitch never confirmed the message';
+const DUPLICATE_ERROR = 'Message dropped: msg_duplicate';
+// Twitch refuses a message identical to the account's previous one this soon.
+const TWITCH_DUPLICATE_WINDOW_MS = 30_000;
 
-export type SimulatedPlayer = Player & { game?: Partial<GamePlayer> };
+export type SimulatedPlayer = PlayerRegistration & {
+  id: string;
+  game?: Partial<GamePlayer>;
+};
 
 type Sent = { at: number; playerId: string | null; text: string };
+type Accepted = { at: number; text: string };
 
 // Drives the real processor, outbox, slot, and dispatcher against a fake game
 // on a fake clock: game replies, then one dispatcher step, then one send.
@@ -37,7 +48,12 @@ export class Simulation {
   readonly sent: Sent[] = [];
   // Messages Twitch swallowed: claimed, never confirmed, never delivered.
   readonly dropped: Sent[] = [];
-  private readonly dropping = new Set<string>();
+  // Resends Twitch refused because the earlier copy had already landed.
+  readonly duplicates: Sent[] = [];
+  private readonly dropping = new Map<string, number>();
+  private readonly losingAck = new Set<string>();
+  // The last message each account got into the chat.
+  private readonly accepted = new Map<string, Accepted>();
   service!: DispatcherService;
   private readonly processRaw;
   private readonly loginById = new Map<string, string>();
@@ -117,9 +133,15 @@ export class Simulation {
     this.game.receive(login, text, atMs);
   }
 
-  // The next message with this exact text is lost on its way to the game.
-  dropNext(text: string): void {
-    this.dropping.add(text);
+  // The next sends with this exact text are lost on their way to the game.
+  dropNext(text: string, times = 1): void {
+    this.dropping.set(text, (this.dropping.get(text) ?? 0) + times);
+  }
+
+  // The next send with this text reaches the game, but Twitch's confirmation
+  // never comes back.
+  loseAckNext(text: string): void {
+    this.losingAck.add(text);
   }
 
   async tick(): Promise<void> {
@@ -133,32 +155,15 @@ export class Simulation {
 
     this.service.stepAll();
 
-    const claimed = await this.scheduler.claimNext();
+    for (const player of this.players) {
+      const claimed = await this.scheduler.claimNext(player.id);
 
-    if (claimed && this.dropping.delete(claimed.message)) {
-      this.scheduler.markDeliveryUnknown(claimed, DROPPED_ERROR);
-      this.dropped.push({
-        at: this.clockMs,
-        playerId: claimed.playerId ?? null,
-        text: claimed.message,
-      });
-    } else if (claimed) {
-      this.scheduler.markSent(claimed);
-      this.sent.push({
-        at: this.clockMs,
-        playerId: claimed.playerId ?? null,
-        text: claimed.message,
-      });
-      const login = claimed.playerId
-        ? this.loginById.get(claimed.playerId)
-        : null;
-
-      if (login && !claimed.skipCommandSending) {
-        this.game.receive(login, claimed.message, this.clockMs);
+      if (claimed) {
+        this.send(player.id, claimed);
       }
-    }
 
-    this.clockMs += TICK_MS;
+      this.clockMs += TICK_MS;
+    }
   }
 
   async runFor(seconds: number): Promise<void> {
@@ -216,6 +221,48 @@ export class Simulation {
 
   close(): void {
     closeInMemoryDatabase(this.db);
+  }
+
+  private send(playerId: string, claimed: ClaimedSchedulerMessage): void {
+    const entry = {
+      at: this.clockMs,
+      playerId: claimed.playerId ?? null,
+      text: claimed.message,
+    };
+    const drops = this.dropping.get(claimed.message) ?? 0;
+    const previous = this.accepted.get(playerId);
+
+    if (drops > 0) {
+      this.dropping.set(claimed.message, drops - 1);
+      this.scheduler.markUnconfirmed(claimed, DROPPED_ERROR);
+      this.dropped.push(entry);
+      return;
+    }
+
+    if (
+      previous?.text === claimed.message &&
+      this.clockMs - previous.at < TWITCH_DUPLICATE_WINDOW_MS
+    ) {
+      this.scheduler.markFailed(claimed, DUPLICATE_ERROR, true);
+      this.duplicates.push(entry);
+      return;
+    }
+
+    if (this.losingAck.delete(claimed.message)) {
+      this.scheduler.markUnconfirmed(claimed, DROPPED_ERROR);
+    } else {
+      this.scheduler.markSent(claimed);
+    }
+
+    this.sent.push(entry);
+    this.accepted.set(playerId, { at: this.clockMs, text: claimed.message });
+    const login = claimed.playerId
+      ? this.loginById.get(claimed.playerId)
+      : null;
+
+    if (login && !claimed.skipCommandSending) {
+      this.game.receive(login, claimed.message, this.clockMs);
+    }
   }
 
   dispatcher(playerId: string): PlayerDispatcher {

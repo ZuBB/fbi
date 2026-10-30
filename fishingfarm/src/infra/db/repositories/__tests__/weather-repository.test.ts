@@ -9,6 +9,8 @@ import {
 import { BuffsRepository } from '../buffs-repository.js';
 import { WeatherRepository } from '../weather-repository.js';
 
+const PLAYER = '@gazdazubb';
+
 const state = (
   condition: WeatherMeaningState['condition'],
   effects: WeatherMeaningState['effects'],
@@ -137,7 +139,9 @@ describe('WeatherRepository', () => {
       }),
     );
 
-    expect(buffs.findAllCurrent(new Date('2026-01-01T10:59:59.999Z'))).toEqual([
+    expect(
+      buffs.findAllCurrent(PLAYER, new Date('2026-01-01T10:59:59.999Z')),
+    ).toEqual([
       {
         buff_source: 'weather',
         buff_type: 'chance-to-catch',
@@ -151,9 +155,9 @@ describe('WeatherRepository', () => {
         buff_value: 19,
       },
     ]);
-    expect(buffs.findAllCurrent(new Date('2026-01-01T11:00:00.000Z'))).toEqual(
-      [],
-    );
+    expect(
+      buffs.findAllCurrent(PLAYER, new Date('2026-01-01T11:00:00.000Z')),
+    ).toEqual([]);
   });
 
   test('newest blank or malformed interval suppresses older weather buffs', () => {
@@ -163,18 +167,18 @@ describe('WeatherRepository', () => {
     weather.record('2026-01-01T10:00:20.000Z', state('rain', { rareness: 19 }));
     weather.record('2026-01-01T11:00:20.000Z', state('clear', {}));
 
-    expect(buffs.findAllCurrent(new Date('2026-01-01T11:30:00.000Z'))).toEqual(
-      [],
-    );
+    expect(
+      buffs.findAllCurrent(PLAYER, new Date('2026-01-01T11:30:00.000Z')),
+    ).toEqual([]);
 
     db.$client.run(`INSERT INTO weather_history (interval, details, is_blank)
       VALUES ('2026-01-01T12:00:00.000Z', 'not-json', 0)`);
     expect(() =>
-      buffs.findAllCurrent(new Date('2026-01-01T12:30:00.000Z')),
+      buffs.findAllCurrent(PLAYER, new Date('2026-01-01T12:30:00.000Z')),
     ).not.toThrow();
-    expect(buffs.findAllCurrent(new Date('2026-01-01T12:30:00.000Z'))).toEqual(
-      [],
-    );
+    expect(
+      buffs.findAllCurrent(PLAYER, new Date('2026-01-01T12:30:00.000Z')),
+    ).toEqual([]);
   });
 
   test('filters invalid weather entries without affecting other sources', () => {
@@ -188,7 +192,9 @@ describe('WeatherRepository', () => {
         '{"condition":"rain","buffs":{"rareness":20,"curse":0,"chance-to-catch":"30","unknown":50}}',
         0)`);
 
-    expect(buffs.findAllCurrent(new Date('2026-01-01T10:30:00.000Z'))).toEqual([
+    expect(
+      buffs.findAllCurrent(PLAYER, new Date('2026-01-01T10:30:00.000Z')),
+    ).toEqual([
       {
         buff_source: 'equipment:rod',
         buff_type: 'rareness',
@@ -224,7 +230,7 @@ describe('WeatherRepository', () => {
 
     expect(
       buffs
-        .findAllCurrent(new Date('2099-01-01T10:30:00.000Z'))
+        .findAllCurrent(PLAYER, new Date('2099-01-01T10:30:00.000Z'))
         .map((row) => row.buff_source),
     ).toEqual([
       'equipment:rod',
@@ -247,7 +253,7 @@ describe('WeatherRepository', () => {
         (SELECT sum(occurred) FROM weather_condition_stats) AS stats`)
       .get();
 
-    buffs.findAllCurrent(new Date('2026-01-01T10:30:00.000Z'));
+    buffs.findAllCurrent(PLAYER, new Date('2026-01-01T10:30:00.000Z'));
     buffs.findCurrent('weather', new Date('2026-01-01T10:30:00.000Z'));
 
     const after = db.$client

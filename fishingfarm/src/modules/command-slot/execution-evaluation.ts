@@ -12,6 +12,10 @@ import { CommandOutcome } from '../../shared/protocol/commands/command-outcome.j
 import { commands } from '../../shared/protocol/commands/commands.js';
 import type { Commands } from '../../shared/protocol/commands/commands.js';
 import {
+  RESEND_CUTOFF_MS,
+  RESEND_WINDOW_CLOSED_REASON,
+} from '../scheduler/scheduler.utils.js';
+import {
   ResultReason,
   type CommandRequest,
   type CommandResult,
@@ -36,6 +40,7 @@ const PENDING: OutgoingCommandStatus = 'pending';
 const SENDING: OutgoingCommandStatus = 'sending';
 const SENT: OutgoingCommandStatus = 'sent';
 const DELIVERY_UNKNOWN: OutgoingCommandStatus = 'delivery_unknown';
+const REDELIVERING: OutgoingCommandStatus = 'redelivering';
 const EXPIRED: OutgoingCommandStatus = 'expired';
 
 const failure = (
@@ -142,10 +147,11 @@ const fromReply = (input: EvaluationInput, attemptAt: string): Evaluation => {
     return sentWithoutReply(input, delivered);
   }
 
+  // A resent command may be answered for its first attempt, before the resend.
   const match = input.matcher.findReply(
     input.execution.player_id,
     definition,
-    attemptAt,
+    input.outbox.first_attempt_at ?? attemptAt,
   );
 
   if (match) {
@@ -165,6 +171,49 @@ const fromReply = (input: EvaluationInput, attemptAt: string): Evaluation => {
   return input.now >= deadline
     ? failure(input, ResultReason.Timeout)
     : { result: null, deadline };
+};
+
+// The twitch process resends the command; once no resend can start any more,
+// the row is left unknown even if that process stopped claiming.
+const awaitRedelivery = (
+  input: EvaluationInput,
+  attemptAt: string,
+): Evaluation => {
+  const cutoff = new Date(
+    Date.parse(input.outbox.first_attempt_at ?? attemptAt) + RESEND_CUTOFF_MS,
+  );
+
+  if (input.now < cutoff) {
+    return { result: null, deadline: cutoff };
+  }
+
+  // The sender may claim the row at the same moment; only one update wins.
+  const abandoned = input.db
+    .update(outgoingCommands)
+    .set({ status: DELIVERY_UNKNOWN, last_error: RESEND_WINDOW_CLOSED_REASON })
+    .where(
+      and(
+        eq(outgoingCommands.id, input.outbox.id),
+        eq(outgoingCommands.status, REDELIVERING),
+      ),
+    )
+    .run().changes;
+
+  if (abandoned === 0) {
+    return { result: null, deadline: input.now };
+  }
+
+  return fromReply(
+    {
+      ...input,
+      outbox: {
+        ...input.outbox,
+        status: DELIVERY_UNKNOWN,
+        last_error: RESEND_WINDOW_CLOSED_REASON,
+      },
+    },
+    attemptAt,
+  );
 };
 
 export const evaluateExecution = (input: EvaluationInput): Evaluation => {
@@ -189,6 +238,10 @@ export const evaluateExecution = (input: EvaluationInput): Evaluation => {
 
   if (status === SENT || status === DELIVERY_UNKNOWN) {
     return fromReply(input, attemptAt);
+  }
+
+  if (status === REDELIVERING) {
+    return awaitRedelivery(input, attemptAt);
   }
 
   return failure(input, ResultReason.NotSent, status);

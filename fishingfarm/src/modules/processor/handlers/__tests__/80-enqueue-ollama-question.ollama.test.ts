@@ -3,9 +3,12 @@ import { expect, test } from 'bun:test';
 import { FISHING_BOT_NAME } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
-import { FishingPoliceAnswerService } from '../../../decider/police-question/fishing-police-answer-service.js';
+import { FishingPoliceAnswerService } from '../../../fishing-police/fishing-police-answer-service.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import { createEnqueueOllamaQuestionHandler } from '../80-fishing-police/enqueue-question.case.js';
+
+const ourPlayer = (addressee: string | null): string | null =>
+  addressee === '@gazdazubb' ? addressee : null;
 
 const createEnvelope = (message: string): MessageEventEnvelope => ({
   messageId: crypto.randomUUID(),
@@ -29,6 +32,7 @@ const createEnvelope = (message: string): MessageEventEnvelope => ({
 test('80 fishing police answers queued questions with real local Ollama', async () => {
   const jobs: Array<{ question: string }> = [];
   const handler = createEnqueueOllamaQuestionHandler({
+    findOwnPlayer: ourPlayer,
     scheduler: {
       pause() {},
       async resume() {},

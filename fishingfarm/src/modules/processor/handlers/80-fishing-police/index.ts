@@ -3,6 +3,7 @@ import type { FishingPoliceQuestionJobData } from '../../../../shared/protocol/f
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler } from '../_handler.interface.js';
+import type { PlayerLookup } from '../_own-players.js';
 import { createCloseFishingPoliceQuestionHandler } from './close-question.case.js';
 import { createEnqueueOllamaQuestionHandler } from './enqueue-question.case.js';
 import { createRetryFishingPoliceQuestionHandler } from './retry-question.case.js';
@@ -17,6 +18,7 @@ export type OllamaQuestionQueue = {
 
 export function createFishingPoliceCases(options: {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
+  findOwnPlayer: PlayerLookup;
   logger?: Logger;
   ollamaQuestionQueue: OllamaQuestionQueue;
   scheduler: MessageScheduler;

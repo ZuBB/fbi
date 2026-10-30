@@ -45,8 +45,6 @@ const createScheduler = (): MessageScheduler =>
   ({
     onChange: (): (() => boolean) => (): boolean => true,
     millisecondsUntilNextAttempt: (): number => 0,
-    nextTimedDelayMs: (): null => null,
-    getPauseState: (): [] => [],
     claimNext: async (): Promise<null> => null,
   }) as unknown as MessageScheduler;
 
@@ -56,12 +54,20 @@ describe('ChatterRuntime lifecycle', (): void => {
     let queueCloseCount = 0;
     let intervalClearCount = 0;
     const runtime = new ChatterRuntime({
+      login: 'gazdazubb',
+      playerId: '@gazdazubb',
+      readsChat: true,
       createClient: (): TmiClient => {
         const client = new FakeClient();
         clients.push(client);
         return client;
       },
-      ensureCredential: async (): Promise<object> => ({}),
+      credentials: {
+        ensure: async (): Promise<object> => ({}),
+        refresh: async (): Promise<object> => ({}),
+        markNeedsReauth: async (): Promise<void> => {},
+        isReauthRequired: (): boolean => false,
+      },
       queue: {
         add: async (): Promise<void> => {},
         close: async (): Promise<void> => {

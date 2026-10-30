@@ -976,7 +976,7 @@ As of 2026-10-19 on `feat/drills-dispatcher`:
 | --- | --- |
 | M0 foundations | Done. Command reply tables, `body` flags, gather and dig commands, `players`, the `observations` log, the world reader, and detector fixes. |
 | M1 core | Done behind `AUTOMATION_MODE=dispatcher`, with a dry-run default in development. |
-| M2 cutover and deletion | Not started; needs dispatcher mode in production first. |
+| M2 cutover and deletion | Done: legacy automation and maintenance plans were removed (2026-10-22). |
 | M3 drills | Guild XP mining, Gardening, Banking, and the Expeditioning stub are done. The overlay panel is not; the protocol types exist on both sides. |
 | M4, M5 | Not started. |
 
@@ -987,8 +987,10 @@ Where the code differs from the text above:
   one store, older evidence never wins, and the message ID travels with the value.
   Boat load, cooldowns, scout candidates, and staleness are read the same way.
 - **Overdue activities.** An expected end time never ends an activity. When it is
-  more than two minutes overdue, the dispatcher sends one sail probe at most every
-  ten minutes; from the mine or meadow it only refreshes the evidence.
+  more than two minutes overdue, the dispatcher sends one return probe at most every
+  ten minutes. Ashore, in the mine, or in the meadow it is refused, and the refusal
+  says where the player is. It used to be a sail probe, which left the marina when
+  the return had been missed while the host slept.
 - **Retries.** A command that came back unanswered (not sent, timeout, uncertain,
   ambiguous) holds its run for 15 s, so a dry run or a lost reply cannot spin.
 - **Duplicates.** Twitch's 30-second duplicate rule is checked per account, and a

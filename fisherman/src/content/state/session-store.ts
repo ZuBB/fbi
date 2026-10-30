@@ -1,3 +1,8 @@
+import {
+  DEFAULT_PREFERENCES,
+  type OverlayPreferences,
+} from '@/src/content/state/overlay-preferences';
+import type { DrillsSnapshot } from '@/src/shared/protocol/drills';
 import type { ConnectionState } from '@/src/shared/protocol/ws';
 
 export type SessionLogEntry = {
@@ -10,8 +15,8 @@ export type SessionLogEntry = {
 export type SessionState = {
   controlConnection: ConnectionState;
   botState: string;
-  nextCommand: string | null;
-  nextCommandSendAt: string | null;
+  drills: DrillsSnapshot | null;
+  preferences: OverlayPreferences;
   logs: SessionLogEntry[];
 };
 
@@ -25,8 +30,8 @@ export function createSessionStore(initial?: Partial<SessionState>) {
   let state: SessionState = {
     controlConnection: 'idle',
     botState: 'unknown',
-    nextCommand: null,
-    nextCommandSendAt: null,
+    drills: null,
+    preferences: DEFAULT_PREFERENCES,
     logs: [],
     ...initial,
   };

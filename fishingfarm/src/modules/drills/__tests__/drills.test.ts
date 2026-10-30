@@ -34,7 +34,10 @@ import {
   type GuildXpMiningMemory,
 } from '../guild-xp-mining.drill.js';
 import { initialDrill } from '../initial.drill.js';
-import { intelligenceDrill } from '../intelligence.drill.js';
+import {
+  intelligenceDrill,
+  type IntelligenceMemory,
+} from '../intelligence.drill.js';
 import { DRILLS, findDrill } from '../registry.js';
 import { scoutingDrill } from '../scouting/scouting.drill.js';
 import {
@@ -56,6 +59,15 @@ const refused = (
   executionId: 'execution',
   command,
   request: { command },
+  reason,
+  outcome: null,
+});
+
+const missedEvent = (reason = ResultReason.Timeout): CommandResult => ({
+  ok: false,
+  executionId: 'execution',
+  command: OthersCommands.TWO_DAY_EVENT,
+  request: { command: OthersCommands.TWO_DAY_EVENT },
   reason,
   outcome: null,
 });
@@ -773,6 +785,77 @@ describe('Intelligence', () => {
         ),
       ).toBe(OthersCommands.TWO_DAY_EVENT);
     }
+  });
+
+  describe('after event asks that bring no report back', () => {
+    // An unrecognized reply leaves the ended event in the world.
+    const ended = world({
+      shared: withEvent(
+        observed({ name: 'Повний місяць', endsAt: later(-600) }, later(-600)),
+      ),
+    });
+    const afterMiss = (
+      state: IntelligenceMemory,
+      result = missedEvent(),
+    ): IntelligenceMemory =>
+      intelligenceDrill.onResult!(state, result, ended) as IntelligenceMemory;
+
+    test('waits twice as long after every miss, up to half an hour', () => {
+      let state = intelligenceDrill.initialMemory;
+      const waits: Array<Date | undefined> = [];
+
+      expect(commandOf(ask(intelligenceDrill, { world: ended }))).toBe(
+        OthersCommands.TWO_DAY_EVENT,
+      );
+      for (let miss = 0; miss < 7; miss += 1) {
+        state = afterMiss(state);
+        const step = ask(intelligenceDrill, { world: ended, memory: state });
+        waits.push(step.kind === StepKind.Wait ? step.until : undefined);
+      }
+
+      expect(waits).toEqual(
+        [60, 120, 240, 480, 960, 1800, 1800].map((seconds) => later(seconds)),
+      );
+    });
+
+    test('also waits when no event was reported at all', () => {
+      expect(
+        ask(intelligenceDrill, {
+          world: world({ shared: withEvent(null) }),
+          memory: afterMiss(intelligenceDrill.initialMemory),
+        }),
+      ).toEqual({
+        kind: StepKind.Wait,
+        reason: 'Next two-day event',
+        until: later(60),
+      });
+    });
+
+    test('forgets the misses once an ask is answered', () => {
+      const state = afterMiss(afterMiss(intelligenceDrill.initialMemory));
+
+      expect(
+        afterMiss(
+          state,
+          ok(OthersCommands.TWO_DAY_EVENT, CommandOutcome.Answered),
+        ),
+      ).toEqual(intelligenceDrill.initialMemory);
+      expect(
+        afterMiss(state, ok(OthersCommands.WEATHER, CommandOutcome.Answered)),
+      ).toBe(state);
+    });
+
+    test('reads the empty memory of runs saved before the backoff', () => {
+      const saved = {} as IntelligenceMemory;
+
+      expect(
+        commandOf(ask(intelligenceDrill, { world: ended, memory: saved })),
+      ).toBe(OthersCommands.TWO_DAY_EVENT);
+      expect(afterMiss(saved, missedEvent(ResultReason.Uncertain))).toEqual({
+        eventMisses: 1,
+        eventRetryAt: later(60).toISOString(),
+      });
+    });
   });
 });
 

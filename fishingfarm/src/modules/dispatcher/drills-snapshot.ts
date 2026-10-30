@@ -6,7 +6,6 @@ import type {
 } from '../../shared/protocol/drills.js';
 import type { CommandSlot } from '../command-slot/command-slot.js';
 import { DRILLS } from '../drills/registry.js';
-import { WorldReader } from '../world/read-player-world.js';
 import type { PlayerDispatcher } from './player-dispatcher.js';
 import type { Run } from './run.types.js';
 
@@ -29,12 +28,10 @@ const toRunView = (run: Run): DrillRunView => ({
 export const buildDrillsSnapshot = (options: {
   db: AppDatabase;
   dispatchers: PlayerDispatcher[];
-  now: Date;
-  paused: boolean;
+  paused: (playerId: string) => boolean;
   slot: CommandSlot;
 }): DrillsSnapshot => {
   const players = new PlayersRepository(options.db);
-  const world = new WorldReader(options.db);
 
   return {
     drills: DRILLS.map((drill) => ({
@@ -45,31 +42,30 @@ export const buildDrillsSnapshot = (options: {
     })),
     players: options.dispatchers.map((dispatcher): PlayerDrillsView => {
       const { playerId } = dispatcher;
-      const view = world.read(playerId, options.now);
+      // An open panel asks every second, so this reuses the dispatcher's read.
+      const place = dispatcher.latestPlace();
       const startup = dispatcher.lifecycle.startupRun();
       const pending = options.slot.pending(playerId);
 
       return {
         playerId,
-        login:
-          players.list().find((player) => player.id === playerId)?.login ??
-          playerId,
+        login: players.findById(playerId)?.login ?? playerId,
         startup: {
           status: dispatcher.lifecycle.startupState(),
           reason: startup?.reason ?? null,
         },
-        location: view.location?.value ?? null,
-        occupation: view.occupation
+        location: place.location?.value ?? null,
+        occupation: place.occupation
           ? {
-              kind: view.occupation.kind,
-              endsAt: view.occupation.endsAt.toISOString(),
-              overdue: view.occupation.overdue,
+              kind: place.occupation.kind,
+              endsAt: place.occupation.endsAt.toISOString(),
+              overdue: place.occupation.overdue,
             }
           : null,
         pendingCommand: pending
           ? { command: pending.command_id, since: pending.created_at }
           : null,
-        paused: options.paused,
+        paused: options.paused(playerId),
         runs: dispatcher.runs.recent(playerId, RECENT_RUNS).map(toRunView),
       };
     }),

@@ -1,59 +1,66 @@
 # Running the drill dispatcher
 
-The bot has two automation modes. `AUTOMATION_MODE=legacy` (the default) keeps the
-decider, permanent schedules, and processor reactions. `AUTOMATION_MODE=dispatcher`
-replaces them with drills under one player dispatcher per player, as described in the
-[architecture proposal](drill-reconsideration/architecture-proposal.md). Only one mode
-runs at a time; there is no adapter between them.
+Drills under one player dispatcher per player drive the game, as described in the
+[architecture proposal](drill-reconsideration/architecture-proposal.md). The legacy
+automation (decider, permanent schedules, processor reactions, and one-time
+maintenance plans) has been removed.
 
-## Turning it on
+## Settings
 
 Set these in the bot's env file and restart the bot process:
 
 | Variable | Meaning |
 | --- | --- |
-| `AUTOMATION_MODE` | `legacy` or `dispatcher`. Read once at bot startup. |
 | `DISPATCHER_DRY_RUN` | `true` records every dispatcher command as skipped instead of sending it. Defaults to `true` in development and `false` in production. |
 | `DISPATCHER_REPLY_TIMEOUT_MS` | How long a command waits for its typed game reply. Default 30 000. The startup drill always waits three minutes. |
 
 `SKIP_COMMAND_SENDING_COMMANDS` still applies on top of the dry run.
 
-Run `bun run db:migrate` first. The twitch process needs a restart too, because the
-outbox gained expiry and duplicate handling.
+Run `bun run db:migrate` first. The migration that removed legacy automation cancels
+its unsent commands and drops its tables.
 
 ## What happens on start
 
-1. Legacy automation is retired: the hourly weather, continuous scout and fishing,
-   water recovery, and pending scout relocations are marked completed, and their
-   pending outbox rows are cancelled. They are completed, not cancelled, so legacy
-   mode can recreate them later. Manual, emergency, and maintenance rows are kept.
-2. Unsent dispatcher commands from a previous process are cancelled.
-3. The dispatcher waits up to 30 s for the incoming chat backlog to drain, so replies
+1. Unsent dispatcher commands from a previous process are cancelled; one still waiting
+   for a resend is left `delivery_unknown`, since it may have landed.
+2. The dispatcher waits up to 30 s for the incoming chat backlog to drain, so replies
    to commands sent before the restart settle first.
-4. **Initial** runs: it always sails to probe the location, returns only if that probe
-   left the shore, then asks for weather, buffs, boat, profile, and inventory. Any
-   unanswered or refused reply fails startup, which blocks all other drills until the
-   bot restarts.
-5. On the first successful startup for a player, the dispatcher adopts the
-   background part of what legacy did: **Scouting** and **Intelligence**. Later
-   stops are remembered.
-6. Two minutes after Initial succeeds, a player without a blocking drill gets the
-   fallback, **Guild XP mining** (`player_settings.fallback_drill_id`). Any blocking
-   drill seen during that boot, chosen during startup or resumed from before the
-   restart, disables the fallback until the next boot, even if it is stopped later.
-   **Aggressive fishing** runs only when started by hand.
+3. **Initial** runs: it always sails to probe the location, returns only if that probe
+   left the shore, then asks for profile and inventory. Its commands are sent in
+   `ensure` mode, so one Twitch never confirms is resent up to three times first. Any
+   reply still missing after that, or refused, fails startup, which blocks all other
+   drills until the bot restarts.
+4. Nothing else starts by itself. Drills that were active before the restart resume
+   once Initial succeeds; every other drill runs only when started from the overlay
+   or the control websocket.
+
+## Delivery modes
+
+Each command is sent in one of three modes, taken from the step's request, then the
+drill's `delivery`, then `report`:
+
+| Mode | When Twitch never confirms the command |
+| --- | --- |
+| `ensure` | The scheduler resends it, holding the player's other commands; see [message scheduler](message-scheduler.md). Only a command still unconfirmed after that reaches the drill. |
+| `best-effort` | The drill is not told; the run just waits the usual 15 s before it is asked again. |
+| `report` | The drill's `onResult` gets the `not-sent` or `uncertain` result and decides. |
+
+Only Initial uses `ensure` so far.
 
 ## Controlling drills
 
-Until the overlay has a drill panel, send JSON over the control websocket
-(`ws://<host>:<CONTROL_WS_PORT>/control`):
+The overlay panel picks a player, starts and stops its drills, and sends chat
+commands as that player. It speaks JSON over the control websocket
+(`ws://<host>:<CONTROL_WS_PORT>/control`), which can also be used by hand:
 
 ```json
 { "type": "drills.snapshot" }
-{ "type": "drills.start", "requestId": "r-001", "drillId": "guild-xp-mining" }
+{ "type": "drills.start", "requestId": "r-001", "drillId": "guild-xp-mining", "playerId": "@gazdazubb" }
 { "type": "drills.stop", "requestId": "r-002", "drillId": "scouting" }
-{ "type": "chat.command", "command": "інв" }
+{ "type": "chat.command", "command": "інв", "playerId": "@gazdazubb" }
 ```
+
+Without `playerId`, a message goes to the main player.
 
 Every reply is a `drills.result` event, and a `drills.snapshot` event is broadcast
 whenever the state changes. Reusing a `requestId` returns the first result instead of
@@ -70,18 +77,8 @@ Messages typed on the bot's own account are recorded. If one looks like a game
 command and lands between a dispatcher command and its reply, that command's result
 is `ambiguous`. Initial then fails; other drills look at the world again and carry on.
 
-## Going back
-
-Set `AUTOMATION_MODE=legacy` and restart the bot. Legacy recreates its schedules on
-start. Drill runs stay in the database and resume when dispatcher mode returns.
-
 ## Not done yet
 
-- The overlay drill panel (milestone M3 UI).
-- One-time schedules, stop targets, choosing the fallback drill from the overlay,
-  and importing a maintenance plan as a drill (M4). Maintenance plans imported with
-  `maintenance:schedule` still run on the timed lane and will interleave with drills.
-- Per-account Twitch connections for team players (M5). A second player can already
-  be registered and dispatched, but only the configured sender account can send.
-- Deleting the legacy code (M2), which should wait until dispatcher mode has run in
-  production.
+- One-time schedules and stop targets (M4).
+- Per-account Twitch connections for team players (M5); see the
+  [multi-player plan](multi-player.plan.md).

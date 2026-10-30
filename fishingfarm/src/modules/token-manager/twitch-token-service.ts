@@ -1,191 +1,315 @@
+// oxlint-disable max-lines -- refresh, validation, and backoff share one owner per account
 import type { Logger } from '@logtape/logtape';
 
-import { AuthCredentialsRepository } from '../../infra/db/index.js';
 import type { AuthCredentialRow } from '../../infra/db/schema.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
 import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import { getAppLogger } from '../../shared/services/logger.js';
+import {
+  HTTP_UNAUTHORIZED,
+  NEEDS_REAUTH_STATUS,
+  POST_METHOD,
+  REFRESH_ACTION,
+  REFRESH_TOKEN_GRANT_TYPE,
+  REQUEST_TIMEOUT_MS,
+  TOKEN_MANAGER_LOGGER_SCOPE,
+  TWITCH_TOKEN_URL,
+  TWITCH_VALIDATE_URL,
+  VALIDATION_ACTION,
+} from './token-manager.constants.js';
+import type {
+  FetchLike,
+  RefreshedTokens,
+  TokenValidationResponse,
+  TwitchAccount,
+  TwitchTokenServiceOptions,
+} from './token-manager.types.js';
+import {
+  parseRefreshResponse,
+  parseScopes,
+  retryDelayMs,
+  toNetworkError,
+  toRequestError,
+} from './token-manager.utils.js';
+import {
+  TwitchReauthRequiredError,
+  TwitchTokenRequestError,
+} from './twitch-token-errors.js';
 
-const MISSING_TWITCH_CREDENTIAL_AND_TWITCH_INITIAL_REFRES_F250CFC6_VALUE =
-  'Missing Twitch credential and TWITCH_INITIAL_REFRESH_TOKEN is not set';
-const TOKEN_MANAGER_VALUE = 'token-manager';
-
-const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
-
-type TwitchRefreshResponse = {
-  access_token: string;
-  refresh_token?: string;
-  expires_in: number;
-  scope?: string[];
-  token_type: string;
-};
-
-type TwitchTokenServiceOptions = {
-  repository: AuthCredentialsRepository;
-  logger?: Logger;
-};
-
-type RefreshTokenOptions = {
-  refreshToken: string;
-  existingCredential?: AuthCredentialRow;
-};
-
-export class MissingTwitchCredentialError extends Error {
-  constructor() {
-    super(MISSING_TWITCH_CREDENTIAL_AND_TWITCH_INITIAL_REFRES_F250CFC6_VALUE);
-  }
-}
-
-const addMs = (date: Date, ms: number): Date => new Date(date.getTime() + ms);
-
-const parseScopes = (credential: AuthCredentialRow | undefined): any[] => {
-  if (!credential) {
-    return [];
-  }
-
-  try {
-    const parsed = JSON.parse(credential.scopes);
-
-    return Array.isArray(parsed)
-      ? parsed.filter((scope): boolean => typeof scope === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-};
-
+// The only code that refreshes one account's Twitch token. Concurrent callers
+// share one request, and failed requests back off instead of retrying hot.
 export class TwitchTokenService {
   private readonly logger: Logger;
+  private readonly fetch: FetchLike;
+  private readonly now: () => number;
+  private inFlight: Promise<AuthCredentialRow> | null = null;
+  private failures = 0;
+  private retryAt = 0;
+  private lastFailure: TwitchTokenRequestError | null = null;
 
   constructor(private readonly options: TwitchTokenServiceOptions) {
-    this.logger = options.logger ?? getAppLogger(TOKEN_MANAGER_VALUE);
+    this.logger = options.logger ?? getAppLogger(TOKEN_MANAGER_LOGGER_SCOPE);
+    this.fetch = options.fetch ?? globalThis.fetch;
+    this.now = options.now ?? Date.now;
   }
 
-  async getCredential(): Promise<AuthCredentialRow | null> {
+  get account(): TwitchAccount {
+    return this.options.account;
+  }
+
+  getCredential(): Promise<AuthCredentialRow | null> {
     return this.options.repository.findCredential({
       provider: runtimeConfig.tokenManager.provider,
       purpose: runtimeConfig.tokenManager.purpose,
-      userId: runtimeConfig.chatter.senderUserId,
+      userId: this.options.account.userId,
     });
   }
 
-  async ensureFreshCredential(): Promise<AuthCredentialRow> {
-    const credential = await this.getCredential();
-
-    if (!credential) {
-      if (!runtimeConfig.tokenManager.initialRefreshToken) {
-        throw new MissingTwitchCredentialError();
-      }
-
-      this.logger.info(
-        'Importing initial Twitch refresh token into credential store',
-      );
-
-      return this.refreshAndStore({
-        refreshToken: runtimeConfig.tokenManager.initialRefreshToken,
-      });
-    }
-
-    const expiresAt = new Date(credential.expires_at);
-    const refreshAt = addMs(
-      new Date(),
-      runtimeConfig.tokenManager.refreshSkewMs,
+  // `force` refreshes even when the stored expiry looks fine, for example after
+  // Twitch refused the access token.
+  ensureFreshCredential(
+    options: { force?: boolean } = {},
+  ): Promise<AuthCredentialRow> {
+    if (this.inFlight) return this.inFlight;
+    this.inFlight = this.resolveCredential(options.force === true).finally(
+      (): void => {
+        this.inFlight = null;
+      },
     );
-
-    if (Number.isNaN(expiresAt.getTime()) || expiresAt <= refreshAt) {
-      this.logger.info('Refreshing Twitch access token');
-
-      return this.refreshAndStore({
-        refreshToken: credential.refresh_token,
-        existingCredential: credential,
-      });
-    }
-
-    return credential;
+    return this.inFlight;
   }
 
-  private async refreshAndStore({
-    refreshToken,
-    existingCredential,
-  }: RefreshTokenOptions): Promise<{
-    id: number;
-    provider: string;
-    purpose: string;
-    username: string;
-    user_id: string;
-    access_token: string;
-    refresh_token: string;
-    expires_at: string;
-    scopes: string;
-    created_at: string;
-    updated_at: string;
-  }> {
-    if (
-      !runtimeConfig.tokenManager.clientId ||
-      !runtimeConfig.tokenManager.clientSecret
-    ) {
-      throw new Error('TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET are required');
+  // Twitch asks apps to validate tokens at startup and hourly; this is how a
+  // revoked grant is noticed before the next refresh.
+  async validate(): Promise<void> {
+    const credential = await this.ensureFreshCredential();
+    const response = await this.request(
+      TWITCH_VALIDATE_URL,
+      VALIDATION_ACTION,
+      {
+        headers: { Authorization: `OAuth ${credential.access_token}` },
+      },
+    );
+    if (response.status === HTTP_UNAUTHORIZED) {
+      this.logger.warn(
+        `Twitch rejected the access token for @${this.account.login}; refreshing it`,
+      );
+      await this.ensureFreshCredential({ force: true });
+      return;
     }
-
-    const body = new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-      client_id: runtimeConfig.tokenManager.clientId,
-      client_secret: runtimeConfig.tokenManager.clientSecret,
-    });
-    const response = await fetch(TWITCH_TOKEN_URL, { method: 'POST', body });
-
-    if (!response.ok) {
-      throw new Error(
-        `Twitch token refresh failed with HTTP ${response.status}`,
+    if (!response.ok) throw await toRequestError(VALIDATION_ACTION, response);
+    const body = (await response.json()) as Partial<TokenValidationResponse>;
+    if (body.user_id !== this.account.userId) {
+      this.logger.warn(
+        `Twitch token for @${this.account.login} belongs to user ${String(body.user_id)}`,
       );
     }
+    this.options.repository.markValidated(
+      credential.id,
+      new Date(this.now()).toISOString(),
+    );
+  }
 
-    const payload = (await response.json()) as TwitchRefreshResponse;
-    const expiresAt = new Date(
-      Date.now() + payload.expires_in * MILLISECONDS_PER_SECOND,
-    ).toISOString();
-    const scopes = payload.scope ?? parseScopes(existingCredential);
-
-    await this.options.repository.upsertCredential({
-      provider: runtimeConfig.tokenManager.provider,
-      purpose: runtimeConfig.tokenManager.purpose,
-      username: runtimeConfig.chatter.senderUsername,
-      user_id: runtimeConfig.chatter.senderUserId,
-      access_token: payload.access_token,
-      refresh_token: payload.refresh_token ?? refreshToken,
-      expires_at: expiresAt,
-      scopes: JSON.stringify(scopes),
-    });
-
+  // For failures Twitch reports elsewhere, such as IRC login, that a fresh
+  // token did not fix.
+  async markNeedsReauth(reason: string): Promise<void> {
     const credential = await this.getCredential();
+    if (!credential) return;
+    this.options.repository.markNeedsReauth(
+      credential.id,
+      credential.refresh_token,
+      reason,
+    );
+    this.logReauthRequired(reason);
+  }
 
+  private async resolveCredential(force: boolean): Promise<AuthCredentialRow> {
+    const credential = await this.getCredential();
+    if (!credential) {
+      throw new TwitchReauthRequiredError(
+        this.account.login,
+        `no stored credential; run bun run players:add @${this.account.login}`,
+      );
+    }
+    if (credential.status === NEEDS_REAUTH_STATUS) {
+      throw new TwitchReauthRequiredError(
+        this.account.login,
+        credential.last_error,
+      );
+    }
+    if (!force && !this.isExpiring(credential)) return credential;
+    // A forced refresh must not quietly hand back the token that just failed.
+    const fallback = force ? null : credential;
+    if (this.now() < this.retryAt) return this.whileBackingOff(fallback);
+    try {
+      return await this.refresh(credential);
+    } catch (error) {
+      if (error instanceof TwitchTokenRequestError) {
+        return this.whileBackingOff(fallback);
+      }
+      throw error;
+    }
+  }
+
+  private async refresh(
+    credential: AuthCredentialRow,
+  ): Promise<AuthCredentialRow> {
+    const tokens = await this.requestTokens(
+      credential.refresh_token,
+      credential,
+    );
+    const stored = this.options.repository.replaceTokens({
+      id: credential.id,
+      previousRefreshToken: credential.refresh_token,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken ?? credential.refresh_token,
+      expiresAt: this.expiresAt(tokens),
+      scopes: JSON.stringify(tokens.scopes ?? parseScopes(credential)),
+    });
+    if (!stored) {
+      this.logger.info(
+        `Twitch credential for @${this.account.login} changed during refresh; keeping the stored one`,
+      );
+    }
+    return this.requireCredential();
+  }
+
+  // Calls the token endpoint and turns every failure into backoff or a
+  // re-auth state.
+  private async requestTokens(
+    refreshToken: string,
+    credential: AuthCredentialRow | null,
+  ): Promise<RefreshedTokens> {
+    try {
+      const tokens = await this.postRefresh(refreshToken);
+      this.clearBackoff();
+      this.logRefreshed(tokens, refreshToken);
+      return tokens;
+    } catch (error) {
+      throw this.recordFailure(toNetworkError(REFRESH_ACTION, error), {
+        credential,
+        refreshToken,
+      });
+    }
+  }
+
+  private async postRefresh(refreshToken: string): Promise<RefreshedTokens> {
+    const client = this.options.loadClient();
+    if (!client) {
+      throw new TwitchTokenRequestError(
+        'Twitch app credentials are missing; run bun run twitch:app',
+        { transient: false },
+      );
+    }
+    const response = await this.request(TWITCH_TOKEN_URL, REFRESH_ACTION, {
+      method: POST_METHOD,
+      body: new URLSearchParams({
+        grant_type: REFRESH_TOKEN_GRANT_TYPE,
+        refresh_token: refreshToken,
+        client_id: client.clientId,
+        client_secret: client.clientSecret,
+      }),
+    });
+    if (!response.ok) throw await toRequestError(REFRESH_ACTION, response);
+    return parseRefreshResponse(await response.json());
+  }
+
+  private async request(
+    url: string,
+    action: string,
+    init: RequestInit,
+  ): Promise<Response> {
+    try {
+      return await this.fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw toNetworkError(action, error);
+    }
+  }
+
+  private recordFailure(
+    error: TwitchTokenRequestError,
+    context: { credential: AuthCredentialRow | null; refreshToken: string },
+  ): Error {
+    if (error.revokedRefreshToken) {
+      if (context.credential) {
+        this.options.repository.markNeedsReauth(
+          context.credential.id,
+          context.refreshToken,
+          error.message,
+        );
+      }
+      this.logReauthRequired(error.message);
+      return new TwitchReauthRequiredError(this.account.login, error.message);
+    }
+    this.failures += 1;
+    this.lastFailure = error;
+    const delayMs = retryDelayMs(this.failures, error.transient);
+    this.retryAt = this.now() + delayMs;
+    this.logger.warn(
+      `${error.message}; next attempt for @${this.account.login} in ${Math.round(delayMs / MILLISECONDS_PER_SECOND)}s`,
+    );
+    return error;
+  }
+
+  // A token that has not expired yet is still usable while refreshes back off.
+  private whileBackingOff(
+    credential: AuthCredentialRow | null,
+  ): AuthCredentialRow {
+    if (credential && Date.parse(credential.expires_at) > this.now()) {
+      return credential;
+    }
+    throw (
+      this.lastFailure ??
+      new TwitchTokenRequestError('Twitch token refresh is backing off', {
+        transient: true,
+      })
+    );
+  }
+
+  private clearBackoff(): void {
+    this.failures = 0;
+    this.retryAt = 0;
+    this.lastFailure = null;
+  }
+
+  private isExpiring(credential: AuthCredentialRow): boolean {
+    const expiresAt = Date.parse(credential.expires_at);
+    return (
+      Number.isNaN(expiresAt) ||
+      expiresAt <= this.now() + runtimeConfig.tokenManager.refreshSkewMs
+    );
+  }
+
+  private expiresAt(tokens: RefreshedTokens): string {
+    return new Date(
+      this.now() + tokens.expiresInSeconds * MILLISECONDS_PER_SECOND,
+    ).toISOString();
+  }
+
+  private async requireCredential(): Promise<AuthCredentialRow> {
+    const credential = await this.getCredential();
     if (!credential) {
       throw new Error('Twitch credential was not available after refresh');
     }
-
     return credential;
   }
 
-  async safeEnsureFreshCredential(): Promise<{
-    id: number;
-    provider: string;
-    purpose: string;
-    username: string;
-    user_id: string;
-    access_token: string;
-    refresh_token: string;
-    expires_at: string;
-    scopes: string;
-    created_at: string;
-    updated_at: string;
-  }> {
-    try {
-      return await this.ensureFreshCredential();
-    } catch (error) {
-      this.logger.error(`Twitch credential refresh failed: ${String(error)}`);
+  private logRefreshed(tokens: RefreshedTokens, refreshToken: string): void {
+    const rotated =
+      tokens.refreshToken !== null && tokens.refreshToken !== refreshToken;
+    this.logger.info(`Refreshed the Twitch token for @${this.account.login}`, {
+      expiresInSeconds: tokens.expiresInSeconds,
+      scopes: tokens.scopes,
+      refreshTokenRotated: rotated,
+    });
+  }
 
-      throw error;
-    }
+  private logReauthRequired(reason: string): void {
+    this.logger.error(
+      `Twitch credential for @${this.account.login} needs re-authorization: ${reason}`,
+    );
   }
 }

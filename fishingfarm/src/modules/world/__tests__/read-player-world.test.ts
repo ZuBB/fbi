@@ -11,7 +11,11 @@ import { MessageScheduler } from '../../scheduler/index.js';
 import { readPlayerWorld } from '../read-player-world.js';
 import { CurrentLocation, FactName, Occupation } from '../world.types.js';
 
-const PLAYER = { id: '1392174604', login: 'gazdazubb' };
+const PLAYER = {
+  id: '@gazdazubb',
+  login: 'gazdazubb',
+  twitchUserId: '1392174604',
+};
 const T0 = Date.parse('2026-10-19T10:00:00.000Z');
 const at = (seconds: number): Date => new Date(T0 + seconds * 1_000);
 

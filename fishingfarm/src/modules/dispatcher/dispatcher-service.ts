@@ -8,7 +8,6 @@ import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
 import { CommandSlot } from '../command-slot/command-slot.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { buildDrillsSnapshot } from './drills-snapshot.js';
-import { retireLegacyAutomation } from './legacy-retirement.js';
 import { PlayerControl } from './player-control.js';
 import { PlayerDispatcher } from './player-dispatcher.js';
 
@@ -16,6 +15,7 @@ import { PlayerDispatcher } from './player-dispatcher.js';
 const SAFETY_TICK_MS = 2_000;
 // Keeps a deadline that has just passed from becoming a busy loop.
 const MIN_RESCHEDULE_MS = 50;
+const STARTUP_STAGGER_MS = 5_000;
 
 export type DispatcherServiceOptions = {
   bootId?: string;
@@ -61,8 +61,7 @@ export class DispatcherService implements ServiceLifecycle {
         buildDrillsSnapshot({
           db: options.db,
           dispatchers: this.dispatchers,
-          now: this.now(),
-          paused: this.paused(),
+          paused: (playerId: string): boolean => this.paused(playerId),
           slot: this.slot,
         }),
       wake: (): void => this.wake(),
@@ -78,18 +77,16 @@ export class DispatcherService implements ServiceLifecycle {
   // Everything before the first decision; tests then drive stepAll() directly.
   async prepare(): Promise<void> {
     const { db, logger } = this.options;
-    const retired = retireLegacyAutomation(db);
     const withdrawn = this.slot.withdrawUnsent();
 
-    logger.info('Dispatcher retired legacy automation', {
-      ...retired,
-      withdrawn,
-    });
+    logger.info(`Dispatcher withdrew unsent commands: ${withdrawn}`);
     await this.options.waitForBacklog?.();
 
     const bootId = this.options.bootId ?? randomUUID();
 
-    for (const player of this.options.players) {
+    const bootedAt = this.now().getTime();
+
+    for (const [index, player] of this.options.players.entries()) {
       this.dispatchers.push(
         new PlayerDispatcher({
           bootId,
@@ -97,9 +94,11 @@ export class DispatcherService implements ServiceLifecycle {
           defaultReplyTimeoutMs: this.options.defaultReplyTimeoutMs,
           logger,
           now: this.now,
-          paused: (): boolean => this.paused(),
+          paused: (): boolean => this.paused(player.id),
           playerId: player.id,
           slot: this.slot,
+          // Players start a few seconds apart instead of all at once.
+          startAt: new Date(bootedAt + index * STARTUP_STAGGER_MS),
         }),
       );
     }
@@ -153,8 +152,9 @@ export class DispatcherService implements ServiceLifecycle {
     return next;
   }
 
-  private paused(): boolean {
-    return this.options.scheduler.getPauseState().length > 0;
+  // Pauses that hold everyone, or only this player.
+  private paused(playerId: string): boolean {
+    return this.options.scheduler.getPauseState(playerId).length > 0;
   }
 
   private schedule(delayMs: number): void {

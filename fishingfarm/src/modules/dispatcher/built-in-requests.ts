@@ -59,8 +59,10 @@ export class BuiltInRequests {
       return true;
     }
 
-    // Return evidence was missed. A sail is harmless from the mine or meadow,
-    // and its reply says where the player really is.
+    // Return evidence was missed, for example while the host slept, so the
+    // player is most likely ashore already. Returning is refused there and in
+    // the mine or meadow, and the refusal says where the player is; a sail
+    // would leave the marina.
     if (
       options.probesAllowed &&
       world.occupation?.overdue &&
@@ -70,7 +72,7 @@ export class BuiltInRequests {
       this.slot.issue({
         playerId: this.playerId,
         runId: null,
-        request: { command: FishingCommands.SAIL },
+        request: { command: FishingCommands.RETURN },
         timeoutMs,
         now,
       });

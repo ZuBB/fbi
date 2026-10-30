@@ -52,7 +52,7 @@ export const handleDrillsCommand = (
     const requestId =
       message.requestId ?? `${MANUAL_REQUEST_PREFIX}${Date.now()}`;
     const command = message.command ?? '';
-    const result = drills.manualCommand(command);
+    const result = drills.manualCommand(command, message.playerId);
 
     socket.send({ type: RESULT_EVENT, requestId, ...result });
     socket.send({

@@ -33,6 +33,7 @@ import {
   type BoatState,
   type Fact,
   type InventoryItem,
+  type PlayerPlace,
   type PlayerWorld,
   type ProfileFact,
   type ScoutCandidate,
@@ -69,7 +70,7 @@ export class WorldReader {
   }
 
   read(playerId: string, now: Date): PlayerWorld {
-    const location = readLocation(this.observations, playerId);
+    const { location, occupation } = this.readPlace(playerId, now);
     const latestRecorded = this.readLatestRecorded(playerId);
     const weather = this.observations.latest(undefined, [
       BotsMessageType.WEATHER,
@@ -79,7 +80,7 @@ export class WorldReader {
       player: playerId,
       now,
       location,
-      occupation: readOccupation(this.observations, playerId, location, now),
+      occupation,
       boat: this.readBoat(playerId),
       cooldowns: readCooldowns({
         buffs: this.buffs,
@@ -89,7 +90,7 @@ export class WorldReader {
         position: toWaterPosition(location),
       }),
       scoutCandidate: this.readScoutCandidate(playerId),
-      activeSpot: this.buffs.getLocationState(now),
+      activeSpot: this.buffs.getLocationState(playerId, now),
       profile: this.readProfile(playerId),
       inventory: this.readItems(playerId, [BotsMessageType.INVENTORY]),
       haul: this.readItems(playerId, HAUL_TYPES),
@@ -107,6 +108,16 @@ export class WorldReader {
       }),
       observedSince: (fact: FactName, since: Date): boolean =>
         (latestRecorded.get(fact) ?? 0) >= since.getTime(),
+    });
+  }
+
+  // A few queries instead of the whole world, for views that show only this.
+  readPlace(playerId: string, now: Date): PlayerPlace {
+    const location = readLocation(this.observations, playerId);
+
+    return Object.freeze({
+      location,
+      occupation: readOccupation(this.observations, playerId, location, now),
     });
   }
 

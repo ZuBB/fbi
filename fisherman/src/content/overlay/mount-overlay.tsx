@@ -2,6 +2,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { createShadowRootUi, type ContentScriptContext } from '#imports';
 
+import type { OverlayActions } from '@/src/content/overlay/overlay-actions';
 import OverlayApp from '@/src/content/overlay/OverlayApp';
 import type { SessionStore } from '@/src/content/state/session-store';
 import { runtimeConfig } from '@/src/shared/config/runtime';
@@ -9,13 +10,13 @@ import { runtimeConfig } from '@/src/shared/config/runtime';
 type MountOverlayOptions = {
   ctx: ContentScriptContext;
   store: SessionStore;
-  sendCommand: (command: string) => void;
+  actions: OverlayActions;
 };
 
 export async function mountOverlay({
   ctx,
   store,
-  sendCommand,
+  actions,
 }: MountOverlayOptions) {
   const ui = await createShadowRootUi(ctx, {
     name: runtimeConfig.dashboard.overlayName,
@@ -27,7 +28,7 @@ export async function mountOverlay({
       container.append(rootElement);
 
       const root = createRoot(rootElement);
-      root.render(<OverlayApp store={store} sendCommand={sendCommand} />);
+      root.render(<OverlayApp store={store} actions={actions} />);
 
       return root;
     },

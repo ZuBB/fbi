@@ -11,6 +11,7 @@ type ConsumableKind = 'meal' | 'potion';
 
 const insertApplication = (
   db: DbTransaction,
+  playerId: string,
   state: SourceBuffsState,
   kind: ConsumableKind,
   recipeId: RecipeId,
@@ -22,6 +23,7 @@ const insertApplication = (
     for (let stackIndex = 1; stackIndex <= stackCount; stackIndex += 1)
       db.insert(cookedConsumablesHistory)
         .values({
+          player: playerId,
           consumable_kind: kind,
           recipe_id: recipeId,
           buff_type: effect.type,
@@ -37,6 +39,7 @@ const insertApplication = (
 
 export const recordConsumableApplication = (
   db: AppDatabase,
+  playerId: string,
   state: SourceBuffsState,
 ): void => {
   const expiresAt = state.validTill;
@@ -47,6 +50,6 @@ export const recordConsumableApplication = (
   const [, kind, rawRecipeId] = match as [string, ConsumableKind, string];
   if (!isRecipeId(rawRecipeId)) return;
   db.transaction((tx): void =>
-    insertApplication(tx, state, kind, rawRecipeId, expiresAt),
+    insertApplication(tx, playerId, state, kind, rawRecipeId, expiresAt),
   );
 };

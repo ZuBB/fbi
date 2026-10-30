@@ -6,11 +6,13 @@ import {
   type OllamaQuestionQueue,
 } from './80-fishing-police/index.js';
 import type { MessageHandler } from './_handler.interface.js';
+import type { PlayerLookup } from './_own-players.js';
 
 const FISHING_POLICE_VALUE = 'fishing-police';
 
 export function createFishingPoliceHandler(options: {
   fishingPoliceQuestionsRepository: FishingPoliceQuestionsRepository;
+  findOwnPlayer: PlayerLookup;
   logger?: Logger;
   ollamaQuestionQueue: OllamaQuestionQueue;
   scheduler: MessageScheduler;

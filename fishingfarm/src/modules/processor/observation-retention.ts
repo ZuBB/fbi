@@ -1,3 +1,5 @@
+import { sql } from 'drizzle-orm';
+
 import {
   ObservationsRepository,
   type AppDatabase,
@@ -24,6 +26,10 @@ export const createObservationRetentionService = (options: {
     if (removed > 0) {
       options.logger.info(`Pruned old observations: ${removed}`);
     }
+
+    // Keeps planner statistics current as the logs grow and shrink, so the
+    // latest-evidence reads stay on their per-type index.
+    options.db.run(sql`PRAGMA optimize`);
   };
 
   return {

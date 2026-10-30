@@ -1,11 +1,20 @@
 import { afterEach, expect, test } from 'bun:test';
 
+import { DrillKind } from '../../drills/drill.js';
 import { StartupState } from '../lifecycle.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
-const FIRST = { id: '1392174604', login: 'gazdazubb' };
-const SECOND = { id: '9000000001', login: 'teammate_one' };
+const FIRST = {
+  id: '@gazdazubb',
+  login: 'gazdazubb',
+  twitchUserId: '1392174604',
+};
+const SECOND = {
+  id: '@teammate_one',
+  login: 'teammate_one',
+  twitchUserId: '9000000001',
+};
 
 let simulation: Simulation;
 
@@ -54,4 +63,27 @@ test('keeps two players in the same channel apart', async () => {
         entry.playerId === null,
     ),
   ).toBe(true);
+});
+
+test('no player starts a drill by itself after startup', async () => {
+  simulation = await Simulation.create([
+    { ...FIRST, game: { location: GameLocation.Shore } },
+    { ...SECOND, game: { location: GameLocation.Shore } },
+  ]);
+
+  await simulation.runUntil(
+    () =>
+      simulation.startupState(FIRST.id) === StartupState.Completed &&
+      simulation.startupState(SECOND.id) === StartupState.Completed,
+    300,
+  );
+  await simulation.runFor(5 * 60);
+
+  for (const player of [FIRST, SECOND]) {
+    expect(
+      simulation
+        .runs(player.id)
+        .filter((run) => run.kind !== DrillKind.Startup),
+    ).toEqual([]);
+  }
 });

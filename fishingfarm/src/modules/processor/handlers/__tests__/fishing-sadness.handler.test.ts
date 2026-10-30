@@ -4,13 +4,15 @@ import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
 } from '../../../../infra/db/test-utils.js';
-import { runtimeConfig } from '../../../../shared/config/runtime.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { createNoopLogger } from '../../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../../../scheduler/index.js';
 import { extractFishingSadnessMeaning } from '../08-meaning-extractors/fishing-sadness-meaning.extractor.js';
 import { createPauseForFishingSadnessHandler } from '../91-enqueueing/pause-for-fishing-sadness.case.js';
+
+const ourPlayer = (addressee: string | null): string | null =>
+  addressee === '@gazdazubb' ? addressee : null;
 
 const databases = new Set<ReturnType<typeof createInMemoryDatabase>>();
 
@@ -49,14 +51,17 @@ describe('fishing sadness handling', () => {
     databases.add(db);
     let nowMs = Date.parse('2026-07-30T10:00:00.000Z');
     const scheduler = new MessageScheduler(db, createNoopLogger(), () => nowMs);
-    const handler = createPauseForFishingSadnessHandler({ scheduler });
+    const handler = createPauseForFishingSadnessHandler({
+      findOwnPlayer: ourPlayer,
+      scheduler,
+    });
     const event = {
       messageId: 'mute-1',
       occuredAt: '2026-07-19T22:25:21.471Z',
       originalEvent: {} as MessageEventEnvelope['originalEvent'],
       transformedEvent: {
         author: 'homkasfishingbot',
-        addressee: `@${runtimeConfig.chatter.senderUsername}`,
+        addressee: '@gazdazubb',
         messageTypeString: '🎣💀',
         messageType: BotsMessageType.FISHING_SADNESS,
         message: 'зачепив токсичну водорість! Мут 1 хв!',
@@ -70,6 +75,7 @@ describe('fishing sadness handling', () => {
     expect(scheduler.getPauseState()).toEqual([
       {
         reason: BotsMessageType.FISHING_SADNESS,
+        playerId: '@gazdazubb',
         scope: 'all',
         until: new Date(nowMs + 60_000),
       },

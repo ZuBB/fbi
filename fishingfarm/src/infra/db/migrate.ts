@@ -4,6 +4,11 @@ import path from 'node:path';
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 
+import { TWO_DAY_EVENT_BUFF_SOURCE } from '../../shared/protocol/current-buffs.js';
+import {
+  BUFFS_PROJECTION_VIEW_SQL,
+  SHARED_BUFFS_PLAYER,
+} from './buffs-projection-view.js';
 import type { AppDatabase } from './client.js';
 
 const migrationsFolder = path.resolve(process.cwd(), 'drizzle');
@@ -29,18 +34,6 @@ const currentSchema = {
     'created_at',
     'updated_at',
   ],
-  outgoing_messages: [
-    'id',
-    'channel',
-    'message',
-    'skip_command_sending',
-    'status',
-    'attempt_count',
-    'last_error',
-    'created_at',
-    'updated_at',
-    'sent_at',
-  ],
   fishing_police_questions: [
     'id',
     'message_id',
@@ -58,7 +51,6 @@ const currentSchema = {
 
 const currentIndexes = [
   'auth_credentials_provider_user_purpose_unique',
-  'outgoing_messages_status_id_idx',
   'fishing_police_questions_message_id_unique',
   'fishing_police_questions_status_addressee_deadline_idx',
   'inventory_object_type_player_changed_at_idx',
@@ -557,13 +549,192 @@ const repairGoodsCatalogTables = (sqlite: Database): void => {
   }
 };
 
+// Credential health columns, added idempotently like the outbox columns below.
+const repairAuthCredentialColumns = (sqlite: Database): void => {
+  if (!hasTable(sqlite, 'auth_credentials')) return;
+  const columns = new Set(getTableColumns(sqlite, 'auth_credentials'));
+  const additions = [
+    ['status', "text DEFAULT 'active' NOT NULL"],
+    ['last_error', 'text'],
+    ['validated_at', 'text'],
+  ] as const;
+  for (const [name, definition] of additions) {
+    if (!columns.has(name)) {
+      sqlite.run(`ALTER TABLE auth_credentials ADD ${name} ${definition}`);
+    }
+  }
+};
+
+// The rows were the main player's; the two-day event applies to everyone.
+const rebuildBuffsSnapshotWithPlayer = (
+  sqlite: Database,
+  mainPlayerId: string | null,
+): void => {
+  sqlite.run(`CREATE TABLE buffs_snapshot_by_player (
+    player text DEFAULT '${SHARED_BUFFS_PLAYER}' NOT NULL,
+    buff_source text NOT NULL,
+    buff_type text NOT NULL,
+    buff_operation text DEFAULT 'percent' NOT NULL,
+    buff_value integer DEFAULT 0 NOT NULL,
+    PRIMARY KEY (player, buff_source, buff_type),
+    CONSTRAINT buffs_snapshot_operation_check
+      CHECK (buff_operation IN ('percent', 'multiply'))
+  )`);
+  sqlite
+    .query(
+      `INSERT INTO buffs_snapshot_by_player
+        (player, buff_source, buff_type, buff_operation, buff_value)
+      SELECT
+        CASE WHEN buff_source = ?1 THEN ?2 ELSE ?3 END,
+        buff_source, buff_type, buff_operation, buff_value
+      FROM buffs_snapshot`,
+    )
+    .run(
+      TWO_DAY_EVENT_BUFF_SOURCE,
+      SHARED_BUFFS_PLAYER,
+      mainPlayerId ?? SHARED_BUFFS_PLAYER,
+    );
+  sqlite.run('DROP TABLE buffs_snapshot');
+  sqlite.run('ALTER TABLE buffs_snapshot_by_player RENAME TO buffs_snapshot');
+};
+
+const addPlayerColumn = (
+  sqlite: Database,
+  table: string,
+  mainPlayerId: string | null,
+): void => {
+  if (getTableColumns(sqlite, table).includes('player')) return;
+  sqlite.run(`ALTER TABLE ${table} ADD player text`);
+  // Before players were tracked separately, this history was the main one's.
+  if (mainPlayerId) {
+    sqlite.query(`UPDATE ${table} SET player = ?1`).run(mainPlayerId);
+  }
+};
+
+const findMainPlayerId = (sqlite: Database): string | null => {
+  if (
+    !hasTable(sqlite, 'players') ||
+    !getTableColumns(sqlite, 'players').includes('is_main')
+  )
+    return null;
+  return (
+    sqlite
+      .query<{ id: string }, []>('SELECT id FROM players WHERE is_main = 1')
+      .get()?.id ?? null
+  );
+};
+
+const PER_PLAYER_BUFF_TABLES = [
+  'buffs_snapshot',
+  'scouted_spots_history',
+  'cooked_consumables_history',
+  'weather_history',
+] as const;
+
+// Buffs, cooked consumables, and the location history belong to a player.
+// The view is recreated every time because the ledger-replay restore above
+// recreates its older, single-player form.
+const repairPerPlayerBuffs = (sqlite: Database): void => {
+  if (
+    !PER_PLAYER_BUFF_TABLES.every((table): boolean => hasTable(sqlite, table))
+  )
+    return;
+  sqlite.transaction((): void => {
+    sqlite.run('DROP VIEW IF EXISTS buffs_projection');
+    const mainPlayerId = findMainPlayerId(sqlite);
+    if (!getTableColumns(sqlite, 'buffs_snapshot').includes('player')) {
+      rebuildBuffsSnapshotWithPlayer(sqlite, mainPlayerId);
+    }
+    addPlayerColumn(sqlite, 'scouted_spots_history', mainPlayerId);
+    addPlayerColumn(sqlite, 'cooked_consumables_history', mainPlayerId);
+    sqlite.run(`
+      CREATE INDEX IF NOT EXISTS scouted_spots_history_player_status_idx
+      ON scouted_spots_history (player, status, started_at)
+    `);
+    sqlite.run(`CREATE VIEW buffs_projection AS ${BUFFS_PROJECTION_VIEW_SQL}`);
+  })();
+};
+
+const PLAYER_REFERENCE_TABLES = [
+  'observations',
+  'command_executions',
+  'drill_runs',
+  'player_settings',
+  'outgoing_commands',
+] as const;
+
+const addPlayerIdentityColumns = (sqlite: Database): void => {
+  const columns = new Set(getTableColumns(sqlite, 'players'));
+  const additions = [
+    ['twitch_user_id', 'text'],
+    ['is_main', 'integer DEFAULT 0 NOT NULL'],
+    ['enabled', 'integer DEFAULT 1 NOT NULL'],
+  ] as const;
+  for (const [name, definition] of additions) {
+    if (!columns.has(name)) {
+      sqlite.run(`ALTER TABLE players ADD ${name} ${definition}`);
+    }
+  }
+};
+
+// Players used to be keyed by their numeric Twitch user ID. They are keyed by
+// `@login` now, with the user ID kept in `twitch_user_id`. This is repair code
+// rather than a migration because it must check the current schema, and
+// `outgoing_commands.player_id` itself is added by repair code. The oldest
+// player becomes the main one.
+const repairPlayerIdentity = (sqlite: Database): void => {
+  if (!hasTable(sqlite, 'players')) return;
+  const migrated = getTableColumns(sqlite, 'players').includes(
+    'twitch_user_id',
+  );
+  sqlite.transaction((): void => {
+    addPlayerIdentityColumns(sqlite);
+    if (!migrated) {
+      for (const table of PLAYER_REFERENCE_TABLES) {
+        if (!getTableColumns(sqlite, table).includes('player_id')) continue;
+        sqlite.run(`
+          UPDATE ${table}
+          SET player_id = (
+            SELECT '@' || twitch_login FROM players
+            WHERE players.id = ${table}.player_id
+          )
+          WHERE player_id IN (SELECT id FROM players)
+        `);
+      }
+      sqlite.run(`
+        UPDATE players
+        SET twitch_user_id = id, id = '@' || twitch_login
+      `);
+      sqlite.run(`
+        UPDATE players SET is_main = 1
+        WHERE rowid = (SELECT min(rowid) FROM players)
+          AND NOT EXISTS (SELECT 1 FROM players WHERE is_main = 1)
+      `);
+    }
+    sqlite.run(`
+      CREATE UNIQUE INDEX IF NOT EXISTS players_twitch_user_id_unique
+      ON players (twitch_user_id)
+    `);
+    sqlite.run(`
+      CREATE UNIQUE INDEX IF NOT EXISTS players_main_unique
+      ON players (is_main) WHERE is_main = 1
+    `);
+  })();
+};
+
 // Ownership columns for dispatcher commands, added idempotently so a rebuilt
 // migration ledger can replay the dispatcher migration safely.
 const repairDispatcherOutboxColumns = (
   sqlite: Database,
   existing: Set<string>,
 ): void => {
-  for (const column of ['player_id', 'execution_id', 'expires_at']) {
+  for (const column of [
+    'player_id',
+    'execution_id',
+    'expires_at',
+    'delivery_mode',
+    'first_attempt_at',
+  ]) {
     if (!existing.has(column)) {
       sqlite.run(`ALTER TABLE outgoing_commands ADD ${column} text`);
     }
@@ -571,6 +742,12 @@ const repairDispatcherOutboxColumns = (
   sqlite.run(`
     CREATE INDEX IF NOT EXISTS outgoing_commands_execution_idx
     ON outgoing_commands (execution_id)
+  `);
+  // Reply matching's echo lookup; the sent and last-attempt moments are
+  // indexed by a migration.
+  sqlite.run(`
+    CREATE INDEX IF NOT EXISTS outgoing_commands_first_attempt_at_idx
+    ON outgoing_commands (first_attempt_at)
   `);
 };
 
@@ -582,8 +759,12 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
         "ALTER TABLE scheduler_pauses ADD scope text DEFAULT 'normal' NOT NULL",
       );
     }
+    if (!pauseColumns.has('player_id')) {
+      sqlite.run('ALTER TABLE scheduler_pauses ADD player_id text');
+    }
   }
 
+  // Legacy tables are repaired only until the migration that drops them runs.
   if (hasTable(sqlite, 'outgoing_messages')) {
     const columns = new Set(getTableColumns(sqlite, 'outgoing_messages'));
     const additions = [
@@ -621,6 +802,10 @@ const repairMessageSchedulerSchema = (sqlite: Database): void => {
   if (!outgoingCommandColumns.has('bot_processed_at')) {
     sqlite.run('ALTER TABLE outgoing_commands ADD bot_processed_at text');
   }
+  sqlite.run(`
+    CREATE INDEX IF NOT EXISTS outgoing_commands_unprocessed_idx
+    ON outgoing_commands (bot_processed_at, status, sent_at, id)
+  `);
   if (!outgoingCommandColumns.has('required_position')) {
     sqlite.run('ALTER TABLE outgoing_commands ADD required_position text');
   }
@@ -693,6 +878,7 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairGoodsIdentityColumn(db.$client);
   repairGoodsCatalogTables(db.$client);
   repairMessageSchedulerSchema(db.$client);
+  repairAuthCredentialColumns(db.$client);
   assertCurrentSchemaForDrizzleBaseline(db.$client);
   try {
     migrate(db, { migrationsFolder });
@@ -704,6 +890,9 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairGoodsIdentityColumn(db.$client);
   repairGoodsCatalogTables(db.$client);
   repairMessageSchedulerSchema(db.$client);
+  repairAuthCredentialColumns(db.$client);
+  repairPlayerIdentity(db.$client);
+  repairPerPlayerBuffs(db.$client);
 }
 
 export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {

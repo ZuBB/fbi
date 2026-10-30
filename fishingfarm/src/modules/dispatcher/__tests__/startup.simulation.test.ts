@@ -1,12 +1,17 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { commandExecutions } from '../../../infra/db/schema.js';
 import { DrillKind } from '../../drills/drill.js';
 import { StartupState } from '../lifecycle.js';
-import { RunStatus } from '../run.types.js';
+import { RunStatus, type Run } from '../run.types.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
-const PLAYER = { id: '1392174604', login: 'gazdazubb' };
+const PLAYER = {
+  id: '@gazdazubb',
+  login: 'gazdazubb',
+  twitchUserId: '1392174604',
+};
 
 describe('startup in the simulated game', () => {
   let simulation: Simulation;
@@ -34,7 +39,7 @@ describe('startup in the simulated game', () => {
     );
   });
 
-  test('adopts background drills, then falls back to guild XP mining two minutes after startup', async () => {
+  test('starts no other drill after startup', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
@@ -42,40 +47,17 @@ describe('startup in the simulated game', () => {
       () => simulation.startupState(PLAYER.id) === StartupState.Completed,
       120,
     );
-    const succeededAt = simulation.clockMs;
 
-    await simulation.runFor(110);
+    await simulation.runFor(5 * 60);
 
-    expect(simulation.activeRun(PLAYER.id, 'scouting')?.status).toBe(
-      RunStatus.Running,
-    );
-    expect(simulation.activeRun(PLAYER.id, 'intelligence')?.status).toBe(
-      RunStatus.Running,
-    );
-    expect(
-      simulation.activeRun(PLAYER.id, 'aggressive-fishing'),
-    ).toBeUndefined();
-    expect(simulation.activeRun(PLAYER.id, 'guild-xp-mining')).toBeUndefined();
-
-    const before = simulation.sent.length;
-    await simulation.runUntil(
-      () => simulation.activeRun(PLAYER.id, 'guild-xp-mining') !== undefined,
-      30,
-    );
-    await simulation.runFor(10);
-
-    expect(simulation.clockMs - succeededAt).toBeGreaterThanOrEqual(120_000);
-    expect(simulation.texts()).toContain('розвідка');
-    // Its first command counts: the round goes on instead of asking again.
     expect(
       simulation
-        .texts()
-        .slice(before)
-        .filter((text) => ['р', 'копати', 'інв'].includes(text)),
-    ).toEqual(['р', 'копати']);
+        .runs(PLAYER.id)
+        .filter((run) => run.kind !== DrillKind.Startup),
+    ).toEqual([]);
   });
 
-  test('a blocking drill chosen this boot disables the fallback, even once stopped', async () => {
+  test('a stopped blocking drill is not replaced by another', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
@@ -97,12 +79,15 @@ describe('startup in the simulated game', () => {
     ).toEqual([['aggressive-fishing', RunStatus.Stopped]]);
   });
 
-  test('a fallback drill resumes after a restart instead of starting again', async () => {
+  test('a drill started by hand resumes after a restart instead of starting again', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
+    simulation.service.control.start('mine', 'guild-xp-mining');
     await simulation.runUntil(
-      () => simulation.activeRun(PLAYER.id, 'guild-xp-mining') !== undefined,
+      () =>
+        simulation.activeRun(PLAYER.id, 'guild-xp-mining')?.status ===
+        RunStatus.Running,
       5 * 60,
     );
 
@@ -146,5 +131,82 @@ describe('startup in the simulated game', () => {
       (entry) => entry.at < Date.parse('2026-10-19T10:03:00.000Z'),
     );
     expect(sentBeforeReturn.map((entry) => entry.text)).not.toContain('р');
+  });
+});
+
+describe('startup when Twitch loses a command', () => {
+  let simulation: Simulation;
+
+  const startupRun = (): Run | undefined =>
+    simulation.runs(PLAYER.id).find((run) => run.drillId === 'initial');
+
+  const completeStartup = (): Promise<void> =>
+    simulation.runUntil(
+      () => simulation.startupState(PLAYER.id) !== StartupState.Running,
+      120,
+    );
+
+  afterEach(() => simulation.close());
+
+  test('resends a dropped probe and completes', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.dropNext('виплисти');
+
+    await completeStartup();
+
+    expect(simulation.startupState(PLAYER.id)).toBe(StartupState.Completed);
+    expect(simulation.dropped.map((entry) => entry.text)).toEqual(['виплисти']);
+    expect(simulation.texts().slice(0, 2)).toEqual(['виплисти', 'повернутись']);
+  });
+
+  test('sails once when only the confirmation was lost', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.loseAckNext('виплисти');
+
+    await completeStartup();
+
+    expect(simulation.startupState(PLAYER.id)).toBe(StartupState.Completed);
+    expect(simulation.duplicates.map((entry) => entry.text)).toEqual([
+      'виплисти',
+    ]);
+    expect(simulation.texts().filter((text) => text === 'виплисти')).toEqual([
+      'виплисти',
+    ]);
+    expect(simulation.game.player(PLAYER.login).location).toBe(
+      GameLocation.Shore,
+    );
+  });
+
+  test('fails once the probe and all three resends are lost', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.dropNext('виплисти', 4);
+
+    await completeStartup();
+
+    expect(simulation.startupState(PLAYER.id)).toBe(StartupState.Failed);
+    expect(simulation.dropped).toHaveLength(4);
+    expect(startupRun()?.reason).toBe('sail: uncertain');
+  });
+
+  test('issues every startup command in ensure mode', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+
+    await completeStartup();
+
+    expect(
+      simulation.db
+        .select({ request: commandExecutions.request })
+        .from(commandExecutions)
+        .all()
+        .map((row) => JSON.parse(row.request).delivery),
+    ).toEqual(['ensure', 'ensure', 'ensure', 'ensure']);
   });
 });

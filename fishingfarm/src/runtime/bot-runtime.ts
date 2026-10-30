@@ -3,33 +3,37 @@ import type { Logger } from '@logtape/logtape';
 import { PlayersRepository, type AppDatabase } from '../infra/db/index.js';
 import { waitForChatterIncomingDrain } from '../infra/queue/chat-queues.js';
 import { createControlService } from '../modules/control/control-service.js';
-import { createCommandResponseScheduleMemory } from '../modules/decider/command-response-schedules.js';
-import { createDeciderService } from '../modules/decider/decider-service.js';
 import { DispatcherService } from '../modules/dispatcher/dispatcher-service.js';
+import { createFishingPoliceService } from '../modules/fishing-police/fishing-police-service.js';
+import { createBuffProjectionService } from '../modules/processor/buff-projection-rebuild.js';
 import { createObservationRetentionService } from '../modules/processor/observation-retention.js';
 import { createProcessorService } from '../modules/processor/processor-service.js';
 import {
   createDeliveryOutcomeService,
   MessageScheduler,
 } from '../modules/scheduler/index.js';
-import { AutomationMode, runtimeConfig } from '../shared/config/runtime.js';
+import { createOutboxRetentionService } from '../modules/scheduler/outbox-retention.js';
+import { runtimeConfig } from '../shared/config/runtime.js';
 import { getAppLogger, getSystemLogger } from '../shared/services/logger.js';
+import type { ServiceLifecycle } from '../shared/types/service-lifecycle.js';
 import {
   prepareRuntimeDatabase,
   registerRuntimeShutdown,
   startRuntimeService,
   type RuntimeService,
 } from './lifecycle.js';
-import { runCriticalStartupRoutines } from './startup-routines.js';
+
+type ServiceDefinition = { name: string; create: () => ServiceLifecycle };
 
 const PROCESSOR_VALUE = 'processor';
-const DECIDER_VALUE = 'decider';
+const FISHING_POLICE_VALUE = 'fishing-police';
+const BUFF_PROJECTION_VALUE = 'buff projection';
 const DISPATCHER_VALUE = 'dispatcher';
+const SCHEDULER_VALUE = 'scheduler';
 const OBSERVATION_RETENTION_VALUE = 'observation retention';
-const SCHEDULE_PLANNER_AND_DELIVERY_OUTCOMES_VALUE =
-  'schedule planner and delivery outcomes';
+const OUTBOX_RETENTION_VALUE = 'outbox retention';
+const DELIVERY_OUTCOMES_VALUE = 'delivery outcomes';
 const CONTROL_WEBSOCKET_VALUE = 'control websocket';
-const STARTUP_VALUE = 'startup';
 const BOT_VALUE = 'bot';
 // How long the dispatcher waits for queued chat before its first decision.
 const BACKLOG_DRAIN_TIMEOUT_MS = 30_000;
@@ -49,7 +53,10 @@ const createDispatcher = (
     defaultReplyTimeoutMs: runtimeConfig.automation.replyTimeoutMs,
     dryRun: runtimeConfig.automation.dispatcherDryRun,
     logger: dispatcherLogger,
-    players: new PlayersRepository(db).list(),
+    // Main first: control requests without a player go to the first one.
+    players: new PlayersRepository(db)
+      .listEnabled()
+      .sort((a, b): number => Number(b.isMain) - Number(a.isMain)),
     scheduler,
     skipCommandIds: runtimeConfig.commands.skipCommandSendingCommandIds,
     waitForBacklog: async (): Promise<void> => {
@@ -64,91 +71,87 @@ const createDispatcher = (
   });
 };
 
-export async function bootstrapBotRuntime(): Promise<void> {
-  const db = await prepareRuntimeDatabase();
-  const scheduler = new MessageScheduler(db, scopedLogger('scheduler'));
-  const dispatcherMode =
-    runtimeConfig.automation.mode === AutomationMode.Dispatcher;
-  const commandResponseScheduleMemory = createCommandResponseScheduleMemory();
-
-  // Players must exist before the processor resolves addressees to them.
-  new PlayersRepository(db).ensure({
-    id: runtimeConfig.chatter.senderUserId,
-    login: runtimeConfig.chatter.senderUsername,
-  });
-
-  if (!dispatcherMode) {
-    await runCriticalStartupRoutines({
-      commandResponseScheduleMemory,
-      db,
-      logger: scopedLogger(STARTUP_VALUE),
-      scheduler,
-    });
-  }
-
-  const dispatcher = dispatcherMode ? createDispatcher(db, scheduler) : null;
-  const services: RuntimeService[] = [];
-  services.push(
-    await startRuntimeService({
-      name: PROCESSOR_VALUE,
-      service: createProcessorService({
+// Created and started in order, as each may depend on the ones before it.
+const createServiceDefinitions = (
+  db: AppDatabase,
+  scheduler: MessageScheduler,
+  dispatcher: DispatcherService,
+): ServiceDefinition[] => [
+  {
+    name: PROCESSOR_VALUE,
+    create: (): ServiceLifecycle =>
+      createProcessorService({
         db,
-        legacyReactions: !dispatcherMode,
         logger: scopedLogger(PROCESSOR_VALUE),
-        onProcessed: dispatcher?.wake,
+        onProcessed: dispatcher.wake,
         scheduler,
       }),
-    }),
-  );
-  services.push(
-    await startRuntimeService({
-      name: DECIDER_VALUE,
-      service: createDeciderService({
-        automation: !dispatcherMode,
-        commandResponseScheduleMemory,
+  },
+  {
+    name: FISHING_POLICE_VALUE,
+    create: (): ServiceLifecycle =>
+      createFishingPoliceService({
         db,
-        logger: scopedLogger(DECIDER_VALUE),
+        logger: scopedLogger(FISHING_POLICE_VALUE),
         scheduler,
       }),
-    }),
-  );
-  services.push(
-    await startRuntimeService({
-      name: SCHEDULE_PLANNER_AND_DELIVERY_OUTCOMES_VALUE,
-      service: createDeliveryOutcomeService(scheduler, db),
-    }),
-  );
-  services.push(
-    await startRuntimeService({
-      name: OBSERVATION_RETENTION_VALUE,
-      service: createObservationRetentionService({
+  },
+  {
+    name: BUFF_PROJECTION_VALUE,
+    create: (): ServiceLifecycle =>
+      createBuffProjectionService({
         db,
         logger: scopedLogger(PROCESSOR_VALUE),
       }),
-    }),
-  );
-
-  if (dispatcher) {
-    services.push(
-      await startRuntimeService({
-        name: DISPATCHER_VALUE,
-        service: dispatcher,
+  },
+  {
+    name: DELIVERY_OUTCOMES_VALUE,
+    create: (): ServiceLifecycle => createDeliveryOutcomeService(scheduler, db),
+  },
+  {
+    name: OBSERVATION_RETENTION_VALUE,
+    create: (): ServiceLifecycle =>
+      createObservationRetentionService({
+        db,
+        logger: scopedLogger(PROCESSOR_VALUE),
       }),
-    );
-  }
-
-  services.push(
-    await startRuntimeService({
-      name: CONTROL_WEBSOCKET_VALUE,
-      service: createControlService({
-        drills: dispatcher?.control,
+  },
+  {
+    name: OUTBOX_RETENTION_VALUE,
+    create: (): ServiceLifecycle =>
+      createOutboxRetentionService({
+        db,
+        logger: scopedLogger(SCHEDULER_VALUE),
+      }),
+  },
+  { name: DISPATCHER_VALUE, create: (): ServiceLifecycle => dispatcher },
+  {
+    name: CONTROL_WEBSOCKET_VALUE,
+    create: (): ServiceLifecycle =>
+      createControlService({
+        drills: dispatcher.control,
         logger,
         scheduler,
       }),
-    }),
-  );
+  },
+];
+
+export async function bootstrapBotRuntime(): Promise<void> {
+  const db = await prepareRuntimeDatabase();
+  const scheduler = new MessageScheduler(db, scopedLogger(SCHEDULER_VALUE));
+
+  if (new PlayersRepository(db).listEnabled().length === 0) {
+    logger.error(
+      'No enabled players; add one with bun run players:add @login --main',
+    );
+  }
+
+  const dispatcher = createDispatcher(db, scheduler);
+  const services: RuntimeService[] = [];
+  const definitions = createServiceDefinitions(db, scheduler, dispatcher);
+  for (const { name, create } of definitions) {
+    services.push(await startRuntimeService({ name, service: create() }));
+  }
   registerRuntimeShutdown(BOT_VALUE, { db, services });
-  logger.info('Bot runtime started', {
-    automation: runtimeConfig.automation.mode,
-  });
+  logger.info('Bot runtime started');
 }

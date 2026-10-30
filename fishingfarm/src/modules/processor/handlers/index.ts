@@ -18,12 +18,10 @@ import { createFishingPoliceHandler } from './80-handle-fishing-police.handler.j
 import { createPersistMessageHandler } from './90-persist-message.handler.js';
 import { createEnqueueingHandler } from './91-enqueue-message-effects.handler.js';
 import type { MessageHandler } from './_handler.interface.js';
+import { createOwnPlayerLookup } from './_own-players.js';
 import { HandlersDispatcher } from './handlers-dispatcher.js';
 
 type CreateHandlersDispatcherOptions = {
-  // Legacy automatic reactions (full-boat return, flipped-boat sail, state
-  // refresh). The dispatcher replaces them, so dispatcher mode turns them off.
-  legacyReactions?: boolean;
   logger?: Logger;
   now?: () => Date;
   ollamaQuestionQueue: {
@@ -44,16 +42,10 @@ type CreateHandlersDispatcherOptions = {
 export function createHandlersDispatcher(
   options: CreateHandlersDispatcherOptions,
 ): HandlersDispatcher {
-  const {
-    db,
-    legacyReactions = true,
-    logger,
-    now,
-    ollamaQuestionQueue,
-    scheduler,
-    repositories,
-  } = options;
+  const { db, logger, now, ollamaQuestionQueue, scheduler, repositories } =
+    options;
   const { fishingPoliceQuestionsRepository, goodsRepository } = repositories;
+  const findOwnPlayer = createOwnPlayerLookup(db);
   const handlers: MessageHandler[] = [
     createRecordOwnMessageHandler({ db, now }),
     filterOutMessageHandler,
@@ -65,12 +57,13 @@ export function createHandlersDispatcher(
     createExtractMessageMeaningHandler({ goodsRepository, logger }),
     createFishingPoliceHandler({
       fishingPoliceQuestionsRepository,
+      findOwnPlayer,
       logger,
       ollamaQuestionQueue,
       scheduler,
     }),
     createPersistMessageHandler({ db, logger, now }),
-    createEnqueueingHandler({ legacyReactions, logger, scheduler }),
+    createEnqueueingHandler({ findOwnPlayer, logger, scheduler }),
   ];
 
   return new HandlersDispatcher({ handlers });

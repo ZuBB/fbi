@@ -86,6 +86,11 @@ export function createSaveInventoryGoodsHandler({
       if (!snapshot) return data;
       const { items, malformedSegments, ownedBy } = snapshot;
 
+      if (items.length === 0 && malformedSegments.length === 0) {
+        goodsRepository.clearGoods(ownedBy);
+        return data;
+      }
+
       if (malformedSegments.length > 0) {
         logger?.warn('Skipped malformed inventory goods segments', {
           addressee,

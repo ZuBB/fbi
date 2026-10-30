@@ -42,4 +42,23 @@ describe('ChatterConnectionController', (): void => {
     expect(connection.getSnapshot().state).toBe('ready');
     expect(connection.getSnapshot().consecutiveAcknowledgementFailures).toBe(0);
   });
+
+  test('keeps sending on a degraded joined connection', (): void => {
+    const connection = createChatterConnectionController({
+      now: (): number => 100,
+      logger,
+    });
+    const current = fakeClient(1);
+    connection.setClient(current);
+    connection.markJoined(current);
+    connection.transition('degraded');
+
+    const target = connection.getSendTarget();
+
+    expect(target).not.toBeNull();
+    expect(connection.isCurrentSendTarget(target!)).toBe(true);
+
+    connection.transition('recovering');
+    expect(connection.getSendTarget()).toBeNull();
+  });
 });

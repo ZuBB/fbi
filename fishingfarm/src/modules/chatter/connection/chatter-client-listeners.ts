@@ -7,6 +7,12 @@ import type { ChatterConnectionController } from './chatter-connection-controlle
 import { getSocketErrorMetadata } from './connection-diagnostics.js';
 
 type Disposer = () => void;
+// The parts of a raw IRC line a refusal check reads.
+type RawIrcLine = {
+  command: string;
+  tags: object;
+  params: readonly unknown[];
+};
 type Handlers = {
   connection: ChatterConnectionController;
   expectedChannelLogin: string;
@@ -14,7 +20,11 @@ type Handlers = {
   connectionLogger: Logger;
   handleMessage(client: TmiClient, event: MessageEvent): Promise<void>;
   recover(reason: string, replaceImmediately?: boolean): Promise<void>;
+  // Returns true when credential handling takes over from recovery.
+  handleAuthenticationError(error: AuthenticationError): boolean;
   armWatchdog(reason: string): void;
+  // Twitch refused to let this account send; the reason is the NOTICE msg-id.
+  handleRefusal(reason: string, message: string): void;
   markRecoveryReady(): void;
   wakeSender(): void;
 };
@@ -33,6 +43,21 @@ const SOCKET_ERROR_VALUE = 'socketError';
 const READY_VALUE = 'ready';
 const ERROR_VALUE = 'error';
 const PONG_VALUE = 'pong';
+const IRC_MESSAGE_VALUE = 'ircMessage';
+const NOTICE_COMMAND = 'NOTICE';
+
+// NOTICE msg-ids that mean this account cannot send until something changes,
+// such as phone verification. Duplicates and slow mode are not refusals.
+const ACCOUNT_REFUSALS = new Set([
+  'msg_banned',
+  'msg_banned_phone_number_alias',
+  'msg_channel_suspended',
+  'msg_requires_verified_phone_number',
+  'msg_suspended',
+  'msg_timedout',
+  'msg_verified_email',
+  'msg_warned',
+]);
 
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -168,7 +193,9 @@ const registerReconnecting = (
     handlers.connection.transition(RECOVERING_VALUE);
     handlers.connectionLogger.warn('Twitch IRC reconnecting', { ...event });
     handlers.armWatchdog(event.reason);
-    void handlers.recover(event.reason);
+    // Replace even a client that is still starting: letting the library
+    // finish this reconnect can open a second socket (see retire-client.ts).
+    void handlers.recover(event.reason, true);
   };
   client.on(RECONNECTING_VALUE, listener);
   return (): void => {
@@ -208,18 +235,40 @@ const registerError = (client: TmiClient, handlers: Handlers): Disposer => {
       error,
     });
 
-    const case1 = error instanceof AuthenticationError;
-    const case2 = handlers.connection.getSnapshot().state === READY_VALUE;
+    if (error instanceof AuthenticationError) {
+      const authenticationError: AuthenticationError = error;
+      if (handlers.handleAuthenticationError(authenticationError)) return;
+      void handlers.recover(
+        getErrorMessage(error),
+        !authenticationError.transient,
+      );
+      return;
+    }
+    if (handlers.connection.getSnapshot().state === READY_VALUE) return;
 
-    if (!case1 && case2) return;
-
-    const replace = case1 && !(error as AuthenticationError).transient;
-    void handlers.recover(getErrorMessage(error), replace);
+    void handlers.recover(getErrorMessage(error), false);
   };
 
   client.on(ERROR_VALUE, listener);
   return (): void => {
     client.off(ERROR_VALUE, listener);
+  };
+};
+
+const registerRefusals = (client: TmiClient, handlers: Handlers): Disposer => {
+  const listener = (ircMessage: RawIrcLine): void => {
+    if (!handlers.connection.isActive(client)) return;
+    if (ircMessage.command !== NOTICE_COMMAND) return;
+    const tags = ircMessage.tags as { msgId?: unknown };
+    const msgId = typeof tags.msgId === 'string' ? tags.msgId : null;
+    if (!msgId || !ACCOUNT_REFUSALS.has(msgId)) return;
+    const [text] = ircMessage.params;
+    handlers.handleRefusal(msgId, typeof text === 'string' ? text : '');
+  };
+
+  client.on(IRC_MESSAGE_VALUE, listener);
+  return (): void => {
+    client.off(IRC_MESSAGE_VALUE, listener);
   };
 };
 
@@ -257,6 +306,7 @@ export const attachChatterClientListeners = (
     registerSocketError(client, handlers),
     registerError(client, handlers),
     registerPong(client, handlers),
+    registerRefusals(client, handlers),
   ];
 
   return (): void => {

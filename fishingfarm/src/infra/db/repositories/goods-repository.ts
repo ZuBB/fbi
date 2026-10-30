@@ -77,6 +77,11 @@ export class GoodsRepository {
     });
   }
 
+  // An empty inventory has no items to snapshot, so its goods are removed.
+  clearGoods(ownedBy: string): void {
+    this.db.delete(goods).where(eq(goods.owned_by, ownedBy)).run();
+  }
+
   async saveMarketSnapshot(snapshot: SaveGoodsSnapshotOptions): Promise<void> {
     await this.saveGoodsSnapshot(snapshot);
   }

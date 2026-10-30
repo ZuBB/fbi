@@ -12,7 +12,7 @@ export default defineConfig({
       // TODO: we might need get this configurable
       'http://192.168.0.94/*',
     ],
-    permissions: ['tabs', 'scripting'],
+    permissions: ['tabs', 'scripting', 'storage'],
   },
   dev: {
     server: {

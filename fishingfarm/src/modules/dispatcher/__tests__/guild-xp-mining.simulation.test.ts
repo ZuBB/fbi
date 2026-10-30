@@ -5,7 +5,11 @@ import { RunStatus } from '../run.types.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
-const PLAYER = { id: '1392174604', login: 'gazdazubb' };
+const PLAYER = {
+  id: '@gazdazubb',
+  login: 'gazdazubb',
+  twitchUserId: '1392174604',
+};
 const DRILL = 'guild-xp-mining';
 const ROUTINE = /^(повернутись|р|копати|збирати|інв|продати .+)$/u;
 
@@ -164,6 +168,32 @@ describe('guild XP mining in the simulated game', () => {
     expect(routine(simulation, since)).toEqual(['р', 'копати', 'р']);
     expect(simulation.game.player(PLAYER.login).location).toBe(
       GameLocation.Sea,
+    );
+  });
+
+  test('finds the player ashore when its return from the mine was missed', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.service.control.start('guild', DRILL);
+    await simulation.runUntil(() => startupCompleted(simulation), 120);
+    await simulation.runUntil(
+      () => simulation.game.player(PLAYER.login).location === GameLocation.Mine,
+      10 * 60,
+    );
+    await simulation.runFor(10);
+    const returnedAt = simulation.game.player(PLAYER.login).activityEndsAt!;
+
+    // The host slept through the return: the game announced it, nobody heard.
+    simulation.game.takeDue(returnedAt);
+    simulation.clockMs = returnedAt + 3 * 60_000;
+    await simulation.runFor(60);
+
+    expect(simulation.game.player(PLAYER.login).location).not.toBe(
+      GameLocation.Sea,
+    );
+    expect(simulation.activeRun(PLAYER.id, DRILL)?.status).toBe(
+      RunStatus.Running,
     );
   });
 });

@@ -17,8 +17,8 @@ const createControl = (calls: string[]): PlayerControl =>
       calls.push(`stop ${requestId} ${drillId}`);
       return { ok: false, error: 'No active run' };
     },
-    manualCommand: (text: string) => {
-      calls.push(`manual ${text}`);
+    manualCommand: (text: string, playerId?: string) => {
+      calls.push(`manual ${text} ${playerId}`);
       return { ok: true };
     },
   }) as unknown as PlayerControl;
@@ -51,7 +51,12 @@ test('routes drill controls and manual commands through the player control', () 
     handleDrillsCommand(
       control,
       socket,
-      { type: 'chat.command', command: 'інв', requestId: 'r3' },
+      {
+        type: 'chat.command',
+        command: 'інв',
+        requestId: 'r3',
+        playerId: 'player-2',
+      },
       broadcast,
     ),
   ).toBe(true);
@@ -62,7 +67,7 @@ test('routes drill controls and manual commands through the player control', () 
   expect(calls).toEqual([
     'start r1 scouting',
     'stop r2 scouting',
-    'manual інв',
+    'manual інв player-2',
   ]);
   expect(sent).toEqual([
     { type: 'drills.result', requestId: 'r1', ok: true, runId: 'run-1' },

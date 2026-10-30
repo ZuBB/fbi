@@ -15,12 +15,10 @@ const STALLED_VALUE = 'stalled';
 
 export function createProcessorService({
   db,
-  legacyReactions = true,
   logger,
   onProcessed,
   scheduler,
 }: ServiceDependencies & {
-  legacyReactions?: boolean;
   // Called after a message's pipeline has committed, so readers see its facts.
   onProcessed?: () => void;
   scheduler: MessageScheduler;
@@ -34,7 +32,6 @@ export function createProcessorService({
   const goodsRepository = new GoodsRepository(db);
   const ollamaQuestionQueue = createOllamaQuestionQueue();
   const dispatcher = createHandlersDispatcher({
-    legacyReactions,
     logger,
     db,
     ollamaQuestionQueue,
