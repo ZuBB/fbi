@@ -20,7 +20,7 @@ import {
 } from '../drills/drill.js';
 import { findDrill, type AnyDrill } from '../drills/registry.js';
 import { WorldReader } from '../world/read-player-world.js';
-import type { PlayerWorld } from '../world/world.types.js';
+import type { PlayerPlace, PlayerWorld } from '../world/world.types.js';
 import { arbitrationOrder } from './arbitration.js';
 import { BuiltInRequests } from './built-in-requests.js';
 import { Lifecycle, StartupState } from './lifecycle.js';
@@ -47,6 +47,8 @@ export type PlayerDispatcherOptions = {
 };
 
 type IssuedRequest = CommandRequest & { phase?: DrillPhase };
+// The latest place read for the player and the step it was read in.
+type SeenPlace = { step: number; place: PlayerPlace };
 
 const IMMEDIATE_TRANSACTION = 'immediate';
 
@@ -72,6 +74,8 @@ export class PlayerDispatcher {
   readonly runs: RunStore;
   private readonly world: WorldReader;
   private readonly builtIn: BuiltInRequests;
+  private steps = 0;
+  private seen: SeenPlace | null = null;
 
   constructor(private readonly options: PlayerDispatcherOptions) {
     this.runs = new RunStore(options.db);
@@ -99,9 +103,29 @@ export class PlayerDispatcher {
   step(): Date | null {
     const now = this.options.now();
 
+    this.steps += 1;
+
     return this.options.db.transaction((): Date | null => this.stepAt(now), {
       behavior: IMMEDIATE_TRANSACTION,
     });
+  }
+
+  // For the drills panel, which asks every second: the place this step already
+  // read, or one read now and kept until the next step. A step reads the world
+  // only while the slot is free, and every processed message wakes a step.
+  latestPlace(): PlayerPlace {
+    if (this.seen?.step === this.steps) {
+      return this.seen.place;
+    }
+
+    const place = this.world.readPlace(
+      this.options.playerId,
+      this.options.now(),
+    );
+
+    this.seen = { step: this.steps, place };
+
+    return place;
   }
 
   private stepAt(now: Date): Date | null {
@@ -128,7 +152,7 @@ export class PlayerDispatcher {
       return null;
     }
 
-    const world = this.world.read(playerId, now);
+    const world = this.readWorld(now);
 
     const probesAllowed =
       this.lifecycle.startupState() === StartupState.Completed;
@@ -143,6 +167,15 @@ export class PlayerDispatcher {
     }
 
     return this.askRuns(world, now);
+  }
+
+  // Kept for latestPlace(), so the panel needs no read of its own.
+  private readWorld(now: Date): PlayerWorld {
+    const world = this.world.read(this.options.playerId, now);
+
+    this.seen = { step: this.steps, place: world };
+
+    return world;
   }
 
   private askRuns(world: PlayerWorld, now: Date): Date | null {
@@ -240,7 +273,7 @@ export class PlayerDispatcher {
       return;
     }
 
-    const world = this.world.read(this.options.playerId, now);
+    const world = this.readWorld(now);
 
     if (run.kind === DrillKind.Startup && run.status === RunStatus.Failed) {
       this.inheritLateStartupResult(run, drill, result, world, now);

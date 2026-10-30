@@ -103,3 +103,6 @@ export type PlayerWorld = Readonly<{
   shared: SharedWorld;
   observedSince(fact: FactName, since: Date): boolean;
 }>;
+
+// Where the player is and what keeps them there, without the rest of the world.
+export type PlayerPlace = Pick<PlayerWorld, 'location' | 'occupation'>;

@@ -61,7 +61,6 @@ export class DispatcherService implements ServiceLifecycle {
         buildDrillsSnapshot({
           db: options.db,
           dispatchers: this.dispatchers,
-          now: this.now(),
           paused: (playerId: string): boolean => this.paused(playerId),
           slot: this.slot,
         }),
