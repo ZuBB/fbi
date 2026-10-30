@@ -37,7 +37,7 @@ If `say()` may have written a command but acknowledgement is lost, the scheduler
 
 The exception is an `ensure`-mode command: it is resent with the same text while Twitch's 30 s duplicate window still covers the first attempt, and nothing else from that account goes out in between. A landed original makes the resend come back as `msg_duplicate`, which counts as delivered, so the game never gets the command twice. See the [message scheduler](message-scheduler.md).
 
-An operator may review the row's message, timestamps, attempt count, and `last_error`, then call `MessageScheduler.retryDeliveryUnknown('out:<id>')` to return it to `pending`. This action is explicit; restart and connection recovery do not requeue it.
+An operator may review the row's message, timestamps, attempt count, and `last_error`, then call `MessageScheduler.retryDeliveryUnknown('out:<id>')` to return it to `pending`. This action is explicit; restart and connection recovery do not requeue it. Outbox retention removes such rows a week after they were queued.
 
 ## Logs
 

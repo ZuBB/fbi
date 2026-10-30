@@ -12,6 +12,7 @@ import {
   createDeliveryOutcomeService,
   MessageScheduler,
 } from '../modules/scheduler/index.js';
+import { createOutboxRetentionService } from '../modules/scheduler/outbox-retention.js';
 import { runtimeConfig } from '../shared/config/runtime.js';
 import { getAppLogger, getSystemLogger } from '../shared/services/logger.js';
 import type { ServiceLifecycle } from '../shared/types/service-lifecycle.js';
@@ -28,7 +29,9 @@ const PROCESSOR_VALUE = 'processor';
 const FISHING_POLICE_VALUE = 'fishing-police';
 const BUFF_PROJECTION_VALUE = 'buff projection';
 const DISPATCHER_VALUE = 'dispatcher';
+const SCHEDULER_VALUE = 'scheduler';
 const OBSERVATION_RETENTION_VALUE = 'observation retention';
+const OUTBOX_RETENTION_VALUE = 'outbox retention';
 const DELIVERY_OUTCOMES_VALUE = 'delivery outcomes';
 const CONTROL_WEBSOCKET_VALUE = 'control websocket';
 const BOT_VALUE = 'bot';
@@ -113,6 +116,14 @@ const createServiceDefinitions = (
         logger: scopedLogger(PROCESSOR_VALUE),
       }),
   },
+  {
+    name: OUTBOX_RETENTION_VALUE,
+    create: (): ServiceLifecycle =>
+      createOutboxRetentionService({
+        db,
+        logger: scopedLogger(SCHEDULER_VALUE),
+      }),
+  },
   { name: DISPATCHER_VALUE, create: (): ServiceLifecycle => dispatcher },
   {
     name: CONTROL_WEBSOCKET_VALUE,
@@ -127,7 +138,7 @@ const createServiceDefinitions = (
 
 export async function bootstrapBotRuntime(): Promise<void> {
   const db = await prepareRuntimeDatabase();
-  const scheduler = new MessageScheduler(db, scopedLogger('scheduler'));
+  const scheduler = new MessageScheduler(db, scopedLogger(SCHEDULER_VALUE));
 
   if (new PlayersRepository(db).listEnabled().length === 0) {
     logger.error(

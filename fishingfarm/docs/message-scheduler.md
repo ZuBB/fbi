@@ -60,6 +60,13 @@ that hold it, its throttle timing, the next candidate, and `blockedBy` explanati
 Commands, pauses, and delivery attempts are persisted in SQLite. Bot queues commands;
 Twitch only claims and delivers them.
 
+The Bot runtime prunes this history every hour. A week after it was queued, a row with a
+finished status (`sent`, `failed`, `delivery_unknown`, `skipped`, `rejected`, `cancelled`,
+`expired`) goes, with its delivery attempts, unless the bot has not processed its send yet
+or a pending command execution still reads it. Settled command executions older than a week
+go too. Rows in flight (`pending`, `sending`, `redelivering`) are never pruned. Deletes run
+in chunks of 2,000 rows so the Twitch runtime never waits long for the database.
+
 ## Pausing
 
 - `APP_RESTARTING` pauses urgent work for everyone as `maintenance`; `APP_RESTARTED`

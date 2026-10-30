@@ -743,6 +743,12 @@ const repairDispatcherOutboxColumns = (
     CREATE INDEX IF NOT EXISTS outgoing_commands_execution_idx
     ON outgoing_commands (execution_id)
   `);
+  // Reply matching's echo lookup; the sent and last-attempt moments are
+  // indexed by a migration.
+  sqlite.run(`
+    CREATE INDEX IF NOT EXISTS outgoing_commands_first_attempt_at_idx
+    ON outgoing_commands (first_attempt_at)
+  `);
 };
 
 const repairMessageSchedulerSchema = (sqlite: Database): void => {

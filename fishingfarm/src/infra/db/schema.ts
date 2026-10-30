@@ -141,6 +141,15 @@ export const outgoingCommands = sqliteTable(
     uniqueIndex('outgoing_commands_legacy_id_unique')
       .on(table.legacy_id)
       .where(sql`${table.legacy_id} IS NOT NULL`),
+    // Outbox retention prunes finished rows by age.
+    index('outgoing_commands_status_created_at_idx').on(
+      table.status,
+      table.created_at,
+    ),
+    // Reply matching finds our own echo by when a command was sent or tried.
+    index('outgoing_commands_sent_at_idx').on(table.sent_at),
+    index('outgoing_commands_last_attempt_at_idx').on(table.last_attempt_at),
+    index('outgoing_commands_first_attempt_at_idx').on(table.first_attempt_at),
   ],
 );
 
