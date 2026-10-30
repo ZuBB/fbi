@@ -33,7 +33,7 @@
     "@logtape/logtape": "2.2.4",
     "@tmi.js/chat": "github:ZuBB/chat#39d37ea",
     "bullmq": "5.77.6",
-    "drizzle-orm": "1.0.0-rc.4",
+    "drizzle-orm": "1.0.0-rc.5",
     "elysia": "1.4.28",
     "ollama": "0.6.3"
   },
@@ -41,7 +41,7 @@
     "@logtape/testing": "2.2.4",
     "@types/bun": "1.4.4",
     "bun-types": "1.4.4",
-    "drizzle-kit": "1.0.0-rc.4",
+    "drizzle-kit": "1.0.0-rc.5",
     "oxfmt": "0.61.0",
     "oxlint": "1.73.0",
     "oxlint-tsgolint": "0.24.0",
