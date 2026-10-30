@@ -75,6 +75,8 @@ export const TWO_DAY_EVENT_NAMES = [
   'Рибальський турнір',
   'Штиль',
   'День травника',
+  // No event is active; the game still reports it like one.
+  'Спокійний день',
 ] as const;
 
 export type TwoDayEventName = (typeof TWO_DAY_EVENT_NAMES)[number];
