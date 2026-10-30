@@ -546,6 +546,14 @@ export const observations = sqliteTable(
       table.kind,
       table.occurred_at,
     ),
+    // The world's latest-evidence reads: one player, a few types.
+    index('observations_player_kind_type_occurred_idx').on(
+      table.player_id,
+      table.kind,
+      table.type,
+      table.occurred_at,
+      table.recorded_at,
+    ),
     index('observations_type_occurred_idx').on(table.type, table.occurred_at),
     index('observations_recorded_idx').on(table.recorded_at),
   ],

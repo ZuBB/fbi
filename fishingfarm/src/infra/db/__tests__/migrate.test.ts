@@ -766,6 +766,27 @@ describe('runDatabaseMigrations', (): void => {
     ).toEqual([{ object_type: 'player-buffs' }]);
   });
 
+  test('reads a player observation type through its own index', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+
+    const plan = db.$client
+      .query<{ detail: string }, [string, string, string]>(`
+        EXPLAIN QUERY PLAN
+        SELECT * FROM observations
+        WHERE kind = ?1 AND player_id = ?2 AND type IN (?3)
+        ORDER BY occurred_at DESC, recorded_at DESC
+        LIMIT 1
+      `)
+      .all('game', '@player', 'profile')
+      .map((row): string => row.detail);
+
+    expect(plan).toEqual([
+      'SEARCH observations USING INDEX observations_player_kind_type_occurred_idx (player_id=? AND kind=? AND type=?)',
+    ]);
+    expect(hasTable(db.$client, 'sqlite_stat1')).toBe(true);
+  });
+
   test('moves players keyed by Twitch user ID to @login IDs', (): void => {
     db = createDrizzleDatabase(new Database(':memory:'));
     runDatabaseMigrations(db);
