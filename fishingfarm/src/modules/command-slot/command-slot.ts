@@ -50,6 +50,9 @@ const OUTBOX_TTL_MS = 30_000;
 const PENDING_STATUS = 'pending';
 const SETTLED_STATUS = 'settled';
 const CANCELLED_STATUS = 'cancelled';
+const REDELIVERING_STATUS = 'redelivering';
+const DELIVERY_UNKNOWN_STATUS = 'delivery_unknown';
+const WITHDRAWN_REASON = 'withdrawn while waiting for a resend';
 const EXECUTION_OCCURRENCE_PREFIX = 'execution:';
 
 const IDLE: SlotState = { busy: false, deadline: null, settled: null };
@@ -104,6 +107,7 @@ export class CommandSlot {
         playerId,
         executionId,
         expiresAt: new Date(now.getTime() + OUTBOX_TTL_MS),
+        deliveryMode: request.delivery,
       });
       const outgoingId = parseOutgoingId(queued);
 
@@ -184,13 +188,24 @@ export class CommandSlot {
         ),
       )
       .run().changes;
+    const abandoned = this.options.db
+      .update(outgoingCommands)
+      .set({ status: DELIVERY_UNKNOWN_STATUS, last_error: WITHDRAWN_REASON })
+      .where(
+        and(
+          eq(outgoingCommands.id, execution.outgoing_id),
+          eq(outgoingCommands.status, REDELIVERING_STATUS),
+        ),
+      )
+      .run().changes;
 
-    return cancelled > 0 && !this.settle(playerId, now, false).busy;
+    return cancelled + abandoned > 0 && !this.settle(playerId, now, false).busy;
   }
 
-  // Unsent commands from a previous process never go out.
+  // Unsent commands from a previous process never go out. One waiting for a
+  // resend may have landed, so it is left unknown instead of cancelled.
   withdrawUnsent(): number {
-    return this.options.db
+    const cancelled = this.options.db
       .update(outgoingCommands)
       .set({ status: CANCELLED_STATUS })
       .where(
@@ -200,6 +215,18 @@ export class CommandSlot {
         ),
       )
       .run().changes;
+    const abandoned = this.options.db
+      .update(outgoingCommands)
+      .set({ status: DELIVERY_UNKNOWN_STATUS, last_error: WITHDRAWN_REASON })
+      .where(
+        and(
+          eq(outgoingCommands.status, REDELIVERING_STATUS),
+          isNotNull(outgoingCommands.execution_id),
+        ),
+      )
+      .run().changes;
+
+    return cancelled + abandoned;
   }
 
   markDelivered(executionId: string): void {

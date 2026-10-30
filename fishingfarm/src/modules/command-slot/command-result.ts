@@ -1,5 +1,6 @@
 import type { CommandOutcome } from '../../shared/protocol/commands/command-outcome.js';
 import type { Commands } from '../../shared/protocol/commands/commands.js';
+import type { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 
 export type CommandRequest = {
   command: Commands;
@@ -9,6 +10,8 @@ export type CommandRequest = {
   text?: string;
   // Words after a registered command's text, such as a sale's item and quantity.
   args?: string[];
+  // Overrides the drill's delivery mode for this command.
+  delivery?: DeliveryMode;
 };
 
 export enum ResultReason {

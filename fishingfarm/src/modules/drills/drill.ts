@@ -1,4 +1,5 @@
 import type { Commands } from '../../shared/protocol/commands/commands.js';
+import type { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import type {
   CommandRequest,
   CommandResult,
@@ -58,6 +59,8 @@ export type Drill<Memory> = {
   // Blocking drills only; run in order by the dispatcher when stopping.
   stop?: Commands[];
   replyTimeoutMs?: number;
+  // How every command of this drill is delivered unless a step overrides it.
+  delivery?: DeliveryMode;
   // What a run recreated on startup keeps from the previous run of this drill.
   inherit?: (previous: Memory) => Memory;
   // Level-triggered: asked again after every change, so it must not assume

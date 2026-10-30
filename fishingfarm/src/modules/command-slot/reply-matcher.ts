@@ -92,8 +92,12 @@ export class ReplyMatcher {
     );
   }
 
+  // A resent command's echo can belong to its first attempt rather than the
+  // last one, when the original landed and the resend was a duplicate.
   private isOwnEcho(message: ObservationRow): boolean {
     const typedMs = Date.parse(message.occurred_at);
+    const from = toIso(typedMs - ECHO_WINDOW_MS);
+    const to = toIso(typedMs + ECHO_WINDOW_MS);
 
     return (
       this.db
@@ -104,18 +108,16 @@ export class ReplyMatcher {
             eq(outgoingCommands.message, message.text),
             or(
               and(
-                gte(outgoingCommands.sent_at, toIso(typedMs - ECHO_WINDOW_MS)),
-                lte(outgoingCommands.sent_at, toIso(typedMs + ECHO_WINDOW_MS)),
+                gte(outgoingCommands.sent_at, from),
+                lte(outgoingCommands.sent_at, to),
               ),
               and(
-                gte(
-                  outgoingCommands.last_attempt_at,
-                  toIso(typedMs - ECHO_WINDOW_MS),
-                ),
-                lte(
-                  outgoingCommands.last_attempt_at,
-                  toIso(typedMs + ECHO_WINDOW_MS),
-                ),
+                gte(outgoingCommands.last_attempt_at, from),
+                lte(outgoingCommands.last_attempt_at, to),
+              ),
+              and(
+                gte(outgoingCommands.first_attempt_at, from),
+                lte(outgoingCommands.first_attempt_at, to),
               ),
             ),
           ),

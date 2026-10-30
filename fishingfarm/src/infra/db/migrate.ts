@@ -728,7 +728,13 @@ const repairDispatcherOutboxColumns = (
   sqlite: Database,
   existing: Set<string>,
 ): void => {
-  for (const column of ['player_id', 'execution_id', 'expires_at']) {
+  for (const column of [
+    'player_id',
+    'execution_id',
+    'expires_at',
+    'delivery_mode',
+    'first_attempt_at',
+  ]) {
     if (!existing.has(column)) {
       sqlite.run(`ALTER TABLE outgoing_commands ADD ${column} text`);
     }

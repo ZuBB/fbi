@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { commandExecutions } from '../../../infra/db/schema.js';
 import { DrillKind } from '../../drills/drill.js';
 import { StartupState } from '../lifecycle.js';
-import { RunStatus } from '../run.types.js';
+import { RunStatus, type Run } from '../run.types.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
@@ -130,5 +131,82 @@ describe('startup in the simulated game', () => {
       (entry) => entry.at < Date.parse('2026-10-19T10:03:00.000Z'),
     );
     expect(sentBeforeReturn.map((entry) => entry.text)).not.toContain('р');
+  });
+});
+
+describe('startup when Twitch loses a command', () => {
+  let simulation: Simulation;
+
+  const startupRun = (): Run | undefined =>
+    simulation.runs(PLAYER.id).find((run) => run.drillId === 'initial');
+
+  const completeStartup = (): Promise<void> =>
+    simulation.runUntil(
+      () => simulation.startupState(PLAYER.id) !== StartupState.Running,
+      120,
+    );
+
+  afterEach(() => simulation.close());
+
+  test('resends a dropped probe and completes', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.dropNext('виплисти');
+
+    await completeStartup();
+
+    expect(simulation.startupState(PLAYER.id)).toBe(StartupState.Completed);
+    expect(simulation.dropped.map((entry) => entry.text)).toEqual(['виплисти']);
+    expect(simulation.texts().slice(0, 2)).toEqual(['виплисти', 'повернутись']);
+  });
+
+  test('sails once when only the confirmation was lost', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.loseAckNext('виплисти');
+
+    await completeStartup();
+
+    expect(simulation.startupState(PLAYER.id)).toBe(StartupState.Completed);
+    expect(simulation.duplicates.map((entry) => entry.text)).toEqual([
+      'виплисти',
+    ]);
+    expect(simulation.texts().filter((text) => text === 'виплисти')).toEqual([
+      'виплисти',
+    ]);
+    expect(simulation.game.player(PLAYER.login).location).toBe(
+      GameLocation.Shore,
+    );
+  });
+
+  test('fails once the probe and all three resends are lost', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.dropNext('виплисти', 4);
+
+    await completeStartup();
+
+    expect(simulation.startupState(PLAYER.id)).toBe(StartupState.Failed);
+    expect(simulation.dropped).toHaveLength(4);
+    expect(startupRun()?.reason).toBe('sail: uncertain');
+  });
+
+  test('issues every startup command in ensure mode', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+
+    await completeStartup();
+
+    expect(
+      simulation.db
+        .select({ request: commandExecutions.request })
+        .from(commandExecutions)
+        .all()
+        .map((row) => JSON.parse(row.request).delivery),
+    ).toEqual(['ensure', 'ensure', 'ensure', 'ensure']);
   });
 });

@@ -1,3 +1,5 @@
+import type { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
+
 export type SchedulerId = string;
 export type SchedulerLane = 'emergency' | 'urgent';
 
@@ -11,6 +13,7 @@ export type SchedulerMessageInput =
       playerId?: string;
       executionId?: string;
       expiresAt?: Date;
+      deliveryMode?: DeliveryMode;
     };
 
 export type ResolvedMessage = {
@@ -21,6 +24,7 @@ export type ResolvedMessage = {
   playerId?: string;
   executionId?: string;
   expiresAt?: Date;
+  deliveryMode?: DeliveryMode;
 };
 
 export type ClaimedSchedulerMessage = {
@@ -33,6 +37,8 @@ export type ClaimedSchedulerMessage = {
   originOccurrenceId?: string;
   executionId?: string;
   playerId?: string;
+  // Set only on a resend of an unconfirmed ensure-mode command.
+  resend?: true;
 };
 
 export type PauseScope = 'normal' | 'all';

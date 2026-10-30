@@ -68,7 +68,7 @@ const acknowledge = (
   options: Options,
 ): SenderResult => {
   if (!options.connection.isCurrentSendTarget(target)) {
-    options.scheduler.markDeliveryUnknown(
+    options.scheduler.markUnconfirmed(
       message,
       CONNECTION_CHANGED_BEFORE_ACKNOWLEDGEMENT_VALUE,
     );

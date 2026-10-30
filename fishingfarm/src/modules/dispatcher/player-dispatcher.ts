@@ -1,4 +1,5 @@
 import type { AppDatabase } from '../../infra/db/index.js';
+import { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import type { Logger } from '../../shared/services/logger.js';
 import type {
   CommandRequest,
@@ -54,6 +55,17 @@ const earliest = (dates: Date[]): Date | null =>
     (best, date): Date => (best && best <= date ? best : date),
     null,
   );
+
+// The step's delivery mode wins over the drill's; report is the default.
+const toIssuedRequest = (
+  request: CommandRequest,
+  drill: AnyDrill,
+  phase: DrillPhase,
+): IssuedRequest => ({
+  ...request,
+  delivery: request.delivery ?? drill.delivery ?? DeliveryMode.Report,
+  phase,
+});
 
 export class PlayerDispatcher {
   readonly lifecycle: Lifecycle;
@@ -149,7 +161,7 @@ export class PlayerDispatcher {
       this.record(run, step, now);
 
       if (step.kind === StepKind.Command) {
-        const request: IssuedRequest = { ...step.request, phase: run.phase };
+        const request = toIssuedRequest(step.request, drill, run.phase);
 
         this.options.slot.issue({
           playerId: this.options.playerId,

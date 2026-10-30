@@ -1,4 +1,5 @@
 import { CommandOutcome } from '../../shared/protocol/commands/command-outcome.js';
+import { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { ProfileCommands } from '../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
@@ -31,6 +32,9 @@ export const initialDrill: Drill<InitialMemory> = {
   implemented: true,
   initialMemory: { probed: false, mustReturn: false },
   replyTimeoutMs: INITIAL_REPLY_TIMEOUT_MS,
+  // A lost probe would block the player until the next boot, so every
+  // startup command is resent until Twitch confirms it.
+  delivery: DeliveryMode.Ensure,
 
   // Only a departure that a probe caused obliges a return, even across restarts.
   inherit: (previousMemory: InitialMemory): InitialMemory => {

@@ -8,16 +8,41 @@ two lanes:
 
 Every row belongs to a player (`player_id`); older rows without one belong to the main
 player. Each player's chat connection claims only that player's rows, emergency work first,
-then urgent work, and starts at most one attempt per rolling second for that account. With
-several players, several messages can go out in the same second. Twitch drops a message
-identical to the account's previous one within 30 seconds, so such a duplicate is rejected,
-or a filler command goes out first when the duplicate is a dispatcher command.
+then urgent work. An account waits a second after both its last attempt and its last
+confirmed message: Twitch silently drops a regular account's message that arrives less than
+a second after its previous one. With several players, several messages can go out in the
+same second. Twitch drops a message identical to the account's previous one within 30
+seconds, so such a duplicate is rejected, or a filler command goes out first when the
+duplicate is a dispatcher command.
+
+## Delivery modes
+
+A row's `delivery_mode` says what happens when Twitch never confirms it (no USERSTATE
+within 5 s):
+
+- `report` (or empty): the row becomes `delivery_unknown` and its owner decides.
+- `best-effort`: the same, but the dispatcher does not show the loss to the drill.
+- `ensure`: the row becomes `redelivering` and the same text is resent a second later, up to
+  three times. Nothing else of that player goes out meanwhile, and the resend skips the
+  duplicate guard and filler. That keeps Twitch's 30 s duplicate check meaningful: when a
+  resend comes back as `msg_duplicate`, the original had landed and the row is `sent`.
+  After the third unconfirmed resend the row becomes `delivery_unknown`. It is given up
+  early, also as `delivery_unknown`, when no resend can start within 25 s of the first
+  attempt, when a pause holds its lane, or when emergency work is waiting.
+
+`delivery_attempts` records each step (`redelivering`, `duplicate_confirmed`).
 
 ## API
 
 ```ts
 scheduler.emergency.appendMessage(message);
-scheduler.urgent.appendMessage({ message, playerId, executionId, expiresAt });
+scheduler.urgent.appendMessage({
+  message,
+  playerId,
+  executionId,
+  expiresAt,
+  deliveryMode,
+});
 
 // Without a player, a pause holds everyone.
 scheduler.pause(reason, playerId?);

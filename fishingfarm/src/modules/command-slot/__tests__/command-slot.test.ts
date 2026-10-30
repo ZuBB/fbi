@@ -9,6 +9,7 @@ import {
   createInMemoryDatabase,
 } from '../../../infra/db/test-utils.js';
 import { CommandOutcome } from '../../../shared/protocol/commands/command-outcome.js';
+import { DeliveryMode } from '../../../shared/protocol/commands/delivery-mode.js';
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { OthersCommands } from '../../../shared/protocol/commands/others.js';
 import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
@@ -228,6 +229,98 @@ describe('CommandSlot', () => {
     await sendNext();
     expect(slot.withdraw(P1.id, 'run', now())).toBe(false);
     expect(slot.pending(P1.id)).not.toBeNull();
+  });
+
+  describe('in ensure mode', () => {
+    const SAILED =
+      '🛳️ @gazdazubb виплив! Галеон (110 риб) | !рибалка ловити, !повернутись здати 🎣';
+
+    const issueEnsure = (): string =>
+      slot.issue({
+        playerId: P1.id,
+        runId: 'run',
+        request: {
+          command: FishingCommands.SAIL,
+          delivery: DeliveryMode.Ensure,
+        },
+        timeoutMs: 30_000,
+        now: now(),
+      });
+
+    const outboxStatus = (): string | undefined =>
+      db
+        .select({ status: outgoingCommands.status })
+        .from(outgoingCommands)
+        .get()?.status;
+
+    test('stores the delivery mode with the outbox row', () => {
+      issueEnsure();
+
+      expect(
+        db
+          .select({ mode: outgoingCommands.delivery_mode })
+          .from(outgoingCommands)
+          .get()?.mode,
+      ).toBe(DeliveryMode.Ensure);
+    });
+
+    test('stays busy while a resend may come, then is uncertain', async () => {
+      issueEnsure();
+      scheduler.markUnconfirmed((await claimAny())!, 'no USERSTATE');
+
+      expect(slot.settle(P1.id, now(), false)).toMatchObject({
+        busy: true,
+        deadline: new Date(T0 + 25_000),
+      });
+
+      advance(25_000);
+
+      expect(slot.settle(P1.id, now(), false).settled?.result).toMatchObject({
+        reason: ResultReason.Uncertain,
+      });
+      expect(outboxStatus()).toBe('delivery_unknown');
+    });
+
+    test("matches the original's reply after its resend was a duplicate", async () => {
+      issueEnsure();
+      scheduler.markUnconfirmed((await claimAny())!, 'no USERSTATE');
+      await processRaw({
+        author: P1.login,
+        text: 'виплисти',
+        at: new Date(clock + 100),
+        recordedAt: new Date(clock + 100),
+      });
+      const messageId = await reply(SAILED);
+      advance(3_000);
+
+      scheduler.markFailed(
+        (await claimAny())!,
+        'Message dropped: msg_duplicate',
+        true,
+      );
+
+      expect(slot.settle(P1.id, now(), false).settled?.result).toMatchObject({
+        ok: true,
+        outcome: CommandOutcome.Departed,
+        messageId,
+      });
+    });
+
+    test('withdraws a command waiting for a resend as uncertain', async () => {
+      issueEnsure();
+      scheduler.markUnconfirmed((await claimAny())!, 'no USERSTATE');
+
+      expect(slot.withdraw(P1.id, 'run', now())).toBe(true);
+      expect(outboxStatus()).toBe('delivery_unknown');
+    });
+
+    test('leaves one waiting for a resend unknown on a new boot', async () => {
+      issueEnsure();
+      scheduler.markUnconfirmed((await claimAny())!, 'no USERSTATE');
+
+      expect(slot.withdrawUnsent()).toBe(1);
+      expect(outboxStatus()).toBe('delivery_unknown');
+    });
   });
 
   test('records dry-run commands as skipped', () => {

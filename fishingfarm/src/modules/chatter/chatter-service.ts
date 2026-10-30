@@ -92,6 +92,7 @@ export function createChatterService(
       dependencies.createClient({
         token: (): Promise<string> => readAccessToken(tokens),
         channels: chatterConfig.channels,
+        commandTimeoutMinMs: chatterConfig.confirmationTimeoutMs,
       }),
     credentials: toCredentials(tokens),
     queue: player.isMain ? dependencies.createIncomingQueue() : unusedQueue,

@@ -24,6 +24,7 @@ import {
 } from '../../infra/db/schema.js';
 import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import type { Logger } from '../../shared/index.js';
+import { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import { selectFillerCommand } from '../../shared/protocol/commands/filler.js';
 import { DurableEmergencyQueue, DurableUrgentQueue } from './durable-queues.js';
 import { createSchedulerInspection } from './scheduler-inspection.js';
@@ -39,9 +40,13 @@ import type {
 } from './scheduler.types.js';
 import {
   DUPLICATE_INTERVAL_MS,
+  MAX_RESENDS,
   MIN_SEND_INTERVAL_MS,
   OUTGOING_ID_PREFIX,
   parseOutgoingId,
+  RESEND_CUTOFF_MS,
+  RESEND_DELAY_MS,
+  RESEND_WINDOW_CLOSED_REASON,
   resolveMessage,
   toIso,
   validateDate,
@@ -49,6 +54,7 @@ import {
 
 type ChangeListener = () => void;
 type SentListener = (message: ClaimedSchedulerMessage) => void;
+type AttemptOutcome = typeof deliveryAttempts.$inferInsert.outcome;
 
 const DEFAULT_PROCESSING_BATCH_SIZE = 100;
 const MAXIMUM_DELIVERY_ATTEMPTS = 3;
@@ -62,11 +68,16 @@ const SENDING_VALUE = 'sending';
 const REJECTED_VALUE = 'rejected';
 const CONSECUTIVE_DUPLICATE_VALUE = 'consecutive_duplicate';
 const LAST_ATTEMPT_AT_VALUE = 'last_attempt_at';
+const LAST_SENT_AT_VALUE = 'last_sent_at';
 const CLAIMED_VALUE = 'claimed';
 const SENT_VALUE = 'sent';
 const FAILED_VALUE = 'failed';
 const DELIVERY_UNKNOWN_VALUE = 'delivery_unknown';
+const REDELIVERING_VALUE = 'redelivering';
+const DUPLICATE_CONFIRMED_VALUE = 'duplicate_confirmed';
 const RELEASED_VALUE = 'released';
+const RESEND_PAUSED_VALUE = 'resend held by a pause';
+const RESEND_YIELDED_VALUE = 'resend yielded to an earlier lane';
 const EMERGENCY_VALUE = 'emergency';
 const URGENT_VALUE = 'urgent';
 const NORMAL_PAUSE_SCOPE = 'normal';
@@ -77,6 +88,13 @@ const FILLER_OCCURRENCE_PREFIX = 'filler:execution:';
 const commandId = (id: number): string => `${OUTGOING_ID_PREFIX}${id}`;
 const lastAttemptKey = (playerId: string): string =>
   `${LAST_ATTEMPT_AT_VALUE}:${playerId}`;
+const lastSentKey = (playerId: string): string =>
+  `${LAST_SENT_AT_VALUE}:${playerId}`;
+
+// A row without a readable first attempt is treated as out of its window.
+const withinResendWindow = (row: OutgoingCommandRow, nowMs: number): boolean =>
+  nowMs - Date.parse(row.first_attempt_at ?? row.last_attempt_at ?? '') <=
+  RESEND_CUTOFF_MS;
 
 // Rows from the removed timed and ordinal lanes may still be in history.
 const toLane = (lane: OutgoingCommandRow['lane']): SchedulerLane =>
@@ -96,6 +114,7 @@ const toNewCommand = (
   player_id: message.playerId ?? null,
   execution_id: message.executionId ?? null,
   expires_at: message.expiresAt?.toISOString() ?? null,
+  delivery_mode: message.deliveryMode ?? null,
   status: message.skipCommandSending ? SKIPPED_VALUE : PENDING_VALUE,
 });
 
@@ -247,41 +266,51 @@ export class MessageScheduler {
   // player's sender claims only that player's commands.
   async claimNext(playerId: string): Promise<ClaimedSchedulerMessage | null> {
     this.expireOverdueCommands();
-    for (const lane of this.pauses.claimableLanes(playerId)) {
+    const lanes = this.pauses.claimableLanes(playerId);
+    const redelivery = this.findRedelivery(playerId);
+    // Nothing else of this account may go out between an unconfirmed command
+    // and its resend, or Twitch's duplicate check no longer proves delivery.
+    if (redelivery && this.keepsRedelivering(redelivery, lanes, playerId)) {
+      return this.claimResend(redelivery, playerId);
+    }
+    for (const lane of lanes) {
       const claimed = this.claimFromLane(lane, playerId);
       if (claimed) return claimed;
     }
     return null;
   }
 
+  // Twitch drops a regular account's message that comes less than a second
+  // after its previous one reached the chat, so the gap counts from both the
+  // last attempt and the last confirmation.
   millisecondsUntilNextAttempt(playerId: string): number {
-    const value = this.getState(lastAttemptKey(playerId));
-    if (!value) return 0;
-    const parsed = Date.parse(value);
-    return Number.isFinite(parsed)
-      ? Math.max(0, parsed + MIN_SEND_INTERVAL_MS - this.nowMs())
-      : 0;
+    const latest = Math.max(
+      this.getStateMs(lastAttemptKey(playerId)),
+      this.getStateMs(lastSentKey(playerId)),
+    );
+    if (latest === 0) return 0;
+    return Math.max(0, latest + MIN_SEND_INTERVAL_MS - this.nowMs());
   }
 
   markSent(message: ClaimedSchedulerMessage): void {
-    const id = parseOutgoingId(message.id);
-    if (!id) return;
-    const now = toIso(this.nowMs());
-    this.db
-      .update(outgoingCommands)
-      .set({
-        status: SENT_VALUE,
-        sent_at: now,
-        last_error: null,
-        updated_at: sql`CURRENT_TIMESTAMP`,
-      })
-      .where(eq(outgoingCommands.id, id))
-      .run();
-    this.recordAttempt(id, message.attemptCount, SENT_VALUE);
-    this.notifyChange();
+    this.confirmSent(message, SENT_VALUE);
   }
 
-  markFailed(message: ClaimedSchedulerMessage, error: string): void {
+  // Twitch refused the message. On a resend, a duplicate means the original
+  // landed; any other refusal leaves the resend's fate to markUnconfirmed.
+  markFailed(
+    message: ClaimedSchedulerMessage,
+    error: string,
+    duplicate = false,
+  ): void {
+    if (message.resend && duplicate) {
+      this.confirmSent(message, DUPLICATE_CONFIRMED_VALUE, error);
+      return;
+    }
+    if (message.resend) {
+      this.markUnconfirmed(message, error);
+      return;
+    }
     const id = parseOutgoingId(message.id);
     if (!id) return;
     const terminal = message.attemptCount >= MAXIMUM_DELIVERY_ATTEMPTS;
@@ -324,13 +353,47 @@ export class MessageScheduler {
     this.notifyChange();
   }
 
+  // Twitch never confirmed the message. An ensure-mode command waits for a
+  // resend while it may still have one; everything else is left to its owner.
+  markUnconfirmed(message: ClaimedSchedulerMessage, error: string): void {
+    const id = parseOutgoingId(message.id);
+    if (!id) return;
+    const row = this.db
+      .select()
+      .from(outgoingCommands)
+      .where(eq(outgoingCommands.id, id))
+      .get();
+    if (!row || !this.mayResend(row, message.attemptCount)) {
+      this.markDeliveryUnknown(message, error);
+      return;
+    }
+    this.db
+      .update(outgoingCommands)
+      .set({
+        status: REDELIVERING_VALUE,
+        last_error: error,
+        next_attempt_at: toIso(this.nowMs() + RESEND_DELAY_MS),
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(
+          eq(outgoingCommands.id, id),
+          eq(outgoingCommands.status, SENDING_VALUE),
+        ),
+      )
+      .run();
+    this.recordAttempt(id, message.attemptCount, REDELIVERING_VALUE, error);
+    this.notifyChange();
+  }
+
   releaseClaim(message: ClaimedSchedulerMessage, reason: string): void {
     const id = parseOutgoingId(message.id);
     if (!id) return;
     this.db
       .update(outgoingCommands)
       .set({
-        status: PENDING_VALUE,
+        // A resend never falls back to pending, where other rows could pass it.
+        status: message.resend ? REDELIVERING_VALUE : PENDING_VALUE,
         attempt_count: sql`max(0, ${outgoingCommands.attempt_count} - 1)`,
         last_error: reason,
         next_attempt_at: null,
@@ -476,6 +539,7 @@ export class MessageScheduler {
         status: SENDING_VALUE,
         attempt_count: attempt,
         last_attempt_at: attemptAt,
+        first_attempt_at: sql`coalesce(${outgoingCommands.first_attempt_at}, ${attemptAt})`,
         updated_at: sql`CURRENT_TIMESTAMP`,
       })
       .where(
@@ -489,6 +553,136 @@ export class MessageScheduler {
     this.setState(lastAttemptKey(playerId), attemptAt);
     this.recordAttempt(candidate.id, attempt, CLAIMED_VALUE);
     return this.toClaimed(candidate, attempt);
+  }
+
+  private findRedelivery(playerId: string): OutgoingCommandRow | null {
+    return (
+      this.db
+        .select()
+        .from(outgoingCommands)
+        .where(
+          and(
+            eq(outgoingCommands.status, REDELIVERING_VALUE),
+            this.ownedBy(playerId),
+          ),
+        )
+        .orderBy(asc(outgoingCommands.id))
+        .limit(1)
+        .get() ?? null
+    );
+  }
+
+  // False once the row is given up: its window closed, a pause holds its
+  // lane, or an earlier lane (such as a police answer) has work waiting.
+  private keepsRedelivering(
+    row: OutgoingCommandRow,
+    lanes: SchedulerLane[],
+    playerId: string,
+  ): boolean {
+    const lane = toLane(row.lane);
+    if (!withinResendWindow(row, this.nowMs())) {
+      return this.abandonRedelivery(row, RESEND_WINDOW_CLOSED_REASON);
+    }
+    if (!lanes.includes(lane)) {
+      return this.abandonRedelivery(row, RESEND_PAUSED_VALUE);
+    }
+    const earlier = lanes.slice(0, lanes.indexOf(lane));
+    if (earlier.some((other) => this.findCandidate(other, playerId))) {
+      return this.abandonRedelivery(row, RESEND_YIELDED_VALUE);
+    }
+    return true;
+  }
+
+  private abandonRedelivery(row: OutgoingCommandRow, reason: string): false {
+    const result = this.db
+      .update(outgoingCommands)
+      .set({
+        status: DELIVERY_UNKNOWN_VALUE,
+        last_error: reason,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(
+          eq(outgoingCommands.id, row.id),
+          eq(outgoingCommands.status, REDELIVERING_VALUE),
+        ),
+      )
+      .run();
+    if (result.changes > 0) {
+      this.recordAttempt(
+        row.id,
+        row.attempt_count,
+        DELIVERY_UNKNOWN_VALUE,
+        reason,
+      );
+      this.notifyChange();
+    }
+    return false;
+  }
+
+  // The resend keeps its row and text and skips the duplicate guard: a filler
+  // in between would hide whether the original landed.
+  private claimResend(
+    row: OutgoingCommandRow,
+    playerId: string,
+  ): ClaimedSchedulerMessage | null {
+    const now = this.nowMs();
+    if (row.next_attempt_at && Date.parse(row.next_attempt_at) > now) {
+      return null;
+    }
+    const attempt = row.attempt_count + 1;
+    const attemptAt = toIso(now);
+    const result = this.db
+      .update(outgoingCommands)
+      .set({
+        status: SENDING_VALUE,
+        attempt_count: attempt,
+        last_attempt_at: attemptAt,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(
+          eq(outgoingCommands.id, row.id),
+          eq(outgoingCommands.status, REDELIVERING_VALUE),
+        ),
+      )
+      .run();
+    if (result.changes === 0) return null;
+    this.setState(lastAttemptKey(playerId), attemptAt);
+    this.recordAttempt(row.id, attempt, CLAIMED_VALUE);
+    return { ...this.toClaimed(row, attempt), resend: true };
+  }
+
+  private mayResend(row: OutgoingCommandRow, attemptCount: number): boolean {
+    return (
+      row.delivery_mode === DeliveryMode.Ensure &&
+      attemptCount <= MAX_RESENDS &&
+      withinResendWindow(row, this.nowMs())
+    );
+  }
+
+  private confirmSent(
+    message: ClaimedSchedulerMessage,
+    outcome: AttemptOutcome,
+    detail?: string,
+  ): void {
+    const id = parseOutgoingId(message.id);
+    if (!id) return;
+    const now = toIso(this.nowMs());
+    this.db
+      .update(outgoingCommands)
+      .set({
+        status: SENT_VALUE,
+        sent_at: now,
+        last_error: null,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(outgoingCommands.id, id))
+      .run();
+    const owner = message.playerId ?? this.players.findMain()?.id;
+    if (owner) this.setState(lastSentKey(owner), now);
+    this.recordAttempt(id, message.attemptCount, outcome, detail);
+    this.notifyChange();
   }
 
   private rejectDuplicate(candidate: OutgoingCommandRow): void {
@@ -620,13 +814,7 @@ export class MessageScheduler {
   private recordAttempt(
     id: number,
     attempt: number,
-    outcome:
-      | 'claimed'
-      | 'sent'
-      | 'failed'
-      | 'delivery_unknown'
-      | 'released'
-      | 'skipped',
+    outcome: AttemptOutcome,
     error?: string,
   ): void {
     this.db
@@ -649,6 +837,12 @@ export class MessageScheduler {
       .limit(1)
       .get();
     return row?.value ?? null;
+  }
+
+  // Zero when the key is missing or unreadable.
+  private getStateMs(key: string): number {
+    const parsed = Date.parse(this.getState(key) ?? '');
+    return Number.isFinite(parsed) ? parsed : 0;
   }
 
   private setState(key: string, value: string): void {

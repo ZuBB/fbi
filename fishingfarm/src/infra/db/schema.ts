@@ -10,6 +10,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+import type { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import type {
   BuffEffectType,
   BuffOperation,
@@ -62,6 +63,8 @@ const outgoingCommandStatuses = [
   'sent',
   'failed',
   'delivery_unknown',
+  // An ensure-mode command that Twitch never confirmed, waiting for a resend.
+  'redelivering',
   'skipped',
   'rejected',
   'cancelled',
@@ -113,6 +116,9 @@ export const outgoingCommands = sqliteTable(
     player_id: text('player_id'),
     execution_id: text('execution_id'),
     expires_at: text('expires_at'),
+    // Null means report.
+    delivery_mode: text('delivery_mode').$type<DeliveryMode>(),
+    first_attempt_at: text('first_attempt_at'),
   },
   (table) => [
     index('outgoing_commands_selection_idx').on(
@@ -143,6 +149,8 @@ export const deliveryAttempts = sqliteTable(
         'sent',
         'failed',
         'delivery_unknown',
+        'redelivering',
+        'duplicate_confirmed',
         'released',
         'skipped',
       ],

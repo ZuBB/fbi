@@ -71,6 +71,15 @@ export class ChatterConnectionController {
   isReady(): boolean {
     return this.state === READY_VALUE && this.joined;
   }
+  // A missed confirmation is usually Twitch dropping one message, not a dead
+  // link, so a degraded connection keeps sending; repeated timeouts or a
+  // stale keepalive still restart it.
+  canSend(): boolean {
+    return (
+      (this.state === READY_VALUE || this.state === DEGRADED_VALUE) &&
+      this.joined
+    );
+  }
   getClient(): TmiClient | null {
     return this.client;
   }
@@ -105,7 +114,7 @@ export class ChatterConnectionController {
   }
 
   getSendTarget(): SendTarget | null {
-    return this.client && this.isReady()
+    return this.client && this.canSend()
       ? {
           client: this.client,
           generation: this.client.connectionStatus.generation,
@@ -117,7 +126,7 @@ export class ChatterConnectionController {
     return (
       target.client === this.client &&
       target.client.connectionStatus.generation === target.generation &&
-      this.isReady()
+      this.canSend()
     );
   }
 

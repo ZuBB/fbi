@@ -10,7 +10,9 @@ startup, so restart the twitch runtime after adding or enabling one.
 
 ## State and recovery
 
-The application sends only in `ready`, which requires the active transport generation to be ready and joined to the configured channel. Transport setup maps through `connecting`, `authenticating`, and `joining`. A questionable acknowledgement enters `degraded`; socket loss or stale health enters `recovering`.
+The application sends in `ready` and `degraded`, both of which require the active transport generation to be joined to the configured channel. Transport setup maps through `connecting`, `authenticating`, and `joining`. A questionable acknowledgement enters `degraded`, which keeps sending because a missed confirmation is usually Twitch dropping one message; two in a row, socket loss, or stale health enter `recovering`.
+
+`say()` waits at least 5 s for Twitch's USERSTATE confirmation (`commandTimeoutMinMs`), longer when the measured round trip is slow.
 
 All recovery triggers share one operation. The current transport reconnects first. Terminal authentication failure, failed transport recovery, or the non-extending 60-second recovery deadline replaces the client. Transport phase deadlines and jittered backoff remain owned by `@tmi.js/chat`.
 
@@ -32,6 +34,8 @@ grant and clears the state.
 ## Uncertain delivery
 
 If `say()` may have written a command but acknowledgement is lost, the scheduler records `delivery_unknown`. These rows are never claimed automatically because retrying could duplicate a game command.
+
+The exception is an `ensure`-mode command: it is resent with the same text while Twitch's 30 s duplicate window still covers the first attempt, and nothing else from that account goes out in between. A landed original makes the resend come back as `msg_duplicate`, which counts as delivered, so the game never gets the command twice. See the [message scheduler](message-scheduler.md).
 
 An operator may review the row's message, timestamps, attempt count, and `last_error`, then call `MessageScheduler.retryDeliveryUnknown('out:<id>')` to return it to `pending`. This action is explicit; restart and connection recovery do not requeue it.
 

@@ -9,6 +9,14 @@ export const OUTGOING_ID_PREFIX = 'out:';
 export const DEFAULT_PRIORITY = 5;
 export const MIN_SEND_INTERVAL_MS = 1_000;
 export const DUPLICATE_INTERVAL_MS = 30_000;
+// An ensure-mode command Twitch never confirmed is resent this long after.
+export const RESEND_DELAY_MS = 1_000;
+export const MAX_RESENDS = 3;
+// No resend starts later than this after the first attempt, so every resend
+// stays inside Twitch's 30 s duplicate window: a landed original then turns
+// the resend into msg_duplicate instead of a second command.
+export const RESEND_CUTOFF_MS = 25_000;
+export const RESEND_WINDOW_CLOSED_REASON = 'resend window closed';
 
 export const toIso = (timeMs: number): string => new Date(timeMs).toISOString();
 
@@ -36,6 +44,7 @@ export const resolveMessage = (
     playerId: input.playerId,
     executionId: input.executionId,
     expiresAt: input.expiresAt,
+    deliveryMode: input.deliveryMode,
   };
 };
 

@@ -1,3 +1,4 @@
+import { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import type { CommandResult } from '../command-slot/command-result.js';
 import { ResultReason } from '../command-slot/command-result.js';
 import {
@@ -22,6 +23,15 @@ const UNANSWERED = new Set([
   ResultReason.Uncertain,
   ResultReason.Ambiguous,
 ]);
+
+// Results that say the command may never have reached the game.
+const UNDELIVERED = new Set([ResultReason.NotSent, ResultReason.Uncertain]);
+
+// A best-effort command that was lost is not the drill's concern.
+const isIgnoredLoss = (result: CommandResult): boolean =>
+  !result.ok &&
+  UNDELIVERED.has(result.reason) &&
+  result.request.delivery === DeliveryMode.BestEffort;
 
 export const snapshotOf = (step: Step): StepSnapshot => {
   switch (step.kind) {
@@ -119,6 +129,10 @@ export const applyResult = (
   if (run.phase === DrillPhase.PreLoop) {
     const cursor = result.ok ? run.cursor + 1 : run.cursor;
     return { kind: DeliveryKind.Progress, run: { ...run, cursor, retryAt } };
+  }
+
+  if (isIgnoredLoss(result)) {
+    return { kind: DeliveryKind.Progress, run: { ...run, retryAt } };
   }
 
   const memory = drill.onResult

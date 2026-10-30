@@ -6,6 +6,8 @@ const RESTART_DELAY_MS = 1_000;
 const DRIFT_INTERVAL_MS = 15_000;
 const DRIFT_WARNING_MS = 5_000;
 const CREDENTIAL_RETRY_MS = 60_000;
+// The shortest wait for Twitch to confirm a sent message (USERSTATE).
+const CONFIRMATION_TIMEOUT_MS = 5_000;
 
 export const chatterConfig = {
   channels: [runtimeConfig.chatter.channelUsername],
@@ -16,4 +18,5 @@ export const chatterConfig = {
   driftIntervalMs: DRIFT_INTERVAL_MS,
   driftWarningMs: DRIFT_WARNING_MS,
   credentialRetryMs: CREDENTIAL_RETRY_MS,
+  confirmationTimeoutMs: CONFIRMATION_TIMEOUT_MS,
 } as const;
