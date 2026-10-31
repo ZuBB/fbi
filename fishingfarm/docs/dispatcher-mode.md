@@ -65,8 +65,15 @@ Without `playerId`, a message goes to the main player.
 Every reply is a `drills.result` event, and a `drills.snapshot` event is broadcast
 whenever the state changes. Reusing a `requestId` returns the first result instead of
 acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining` (blocking);
-`scouting`, `intelligence`, `gardening`, `banking`, `expeditioning` (background).
-Expeditioning is listed but rejected.
+`scouting`, `intelligence`, `dailies`, `gardening`, `banking`, `expeditioning`
+(background). Expeditioning is listed but rejected.
+
+**Dailies** claims `бонус`, makes a `!бажання`, and takes the `дейлі` quest that
+pays least, once per game day. The game day starts at midnight in Kyiv (23:00 in
+Warsaw). Each task is due at 10:00 Warsaw time, or as soon as the drill runs later
+that day; the rule lives per task in `drills/dailies/daily-schedule.ts`. Anything
+already done that day, by the bot or by hand, is skipped. A task whose ask gets no
+answer is asked again after 1, 2, 4… minutes, at most hourly.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.

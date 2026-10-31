@@ -78,6 +78,29 @@ export type TwoDayEvent = {
   endsAt: Date;
 };
 
+export enum DailyTask {
+  Bonus = 'bonus',
+  Wish = 'wish',
+  Quest = 'quest',
+}
+
+export type DailyQuestOffer = {
+  // Taking the offer sends this number.
+  number: number;
+  title: string;
+  // Fur paid when the quest is completed.
+  reward: number;
+};
+
+export type Dailies = Readonly<{
+  // When each task last proved done: its reward, or the game refusing a
+  // repeat. The world does not know game days; drills compare these times.
+  doneAt: Readonly<Record<DailyTask, Date | null>>;
+  // The latest quest offers. The game posts them without an addressee, so
+  // they can be another player's.
+  questOffers: Fact<DailyQuestOffer[]> | null;
+}>;
+
 export type SharedWorld = Readonly<{
   weather: Fact<unknown> | null;
   // The latest event report; its value is null when the end time is unreadable.
@@ -100,6 +123,7 @@ export type PlayerWorld = Readonly<{
   haul: Fact<InventoryItem[]> | null;
   // A newer game event changed something the last answer described.
   stale: Readonly<{ buffs: boolean; boat: boolean }>;
+  dailies: Dailies;
   shared: SharedWorld;
   observedSince(fact: FactName, since: Date): boolean;
 }>;

@@ -1,0 +1,89 @@
+import { afterEach, expect, test } from 'bun:test';
+
+import { StartupState } from '../lifecycle.js';
+import { GameLocation } from './support/fake-game.js';
+import { Simulation } from './support/simulation.js';
+
+const FIRST = {
+  id: '@gazdazubb',
+  login: 'gazdazubb',
+  twitchUserId: '1392174604',
+};
+const SECOND = {
+  id: '@teammate_one',
+  login: 'teammate_one',
+  twitchUserId: '9000000001',
+};
+const DAILY_TEXTS = /^(?:бонус|!бажання|дейлі)/u;
+const ONE_DAY = ['бонус', '!бажання', 'дейлі', 'дейлі 2'];
+// 10:00 in Warsaw on the next day, which is summer time.
+const NEXT_MORNING = Date.parse('2026-10-20T08:00:00.000Z');
+
+let simulation: Simulation;
+
+afterEach(() => simulation.close());
+
+const dailyTexts = (playerId: string): string[] =>
+  simulation.texts(playerId).filter((text) => DAILY_TEXTS.test(text));
+
+const started = (...playerIds: string[]): boolean =>
+  playerIds.every(
+    (playerId) => simulation.startupState(playerId) === StartupState.Completed,
+  );
+
+test('collects each daily once a day and takes the cheapest quest', async () => {
+  simulation = await Simulation.create([
+    { ...FIRST, game: { location: GameLocation.Shore } },
+  ]);
+  simulation.service.control.start('dailies', 'dailies');
+
+  await simulation.runUntil(() => started(FIRST.id), 180);
+  await simulation.runFor(60);
+
+  expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
+  expect(simulation.game.player(FIRST.login).quest).toBe('Спіймай 5 Бичків');
+
+  await simulation.runFor(10 * 60);
+
+  expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
+
+  simulation.game.newDay();
+  simulation.clockMs = NEXT_MORNING - 60_000;
+  await simulation.runFor(30);
+
+  expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
+
+  await simulation.runFor(90);
+
+  expect(dailyTexts(FIRST.id)).toEqual([...ONE_DAY, ...ONE_DAY]);
+});
+
+test('counts dailies done by hand and asks only for the rest', async () => {
+  simulation = await Simulation.create([
+    { ...FIRST, game: { location: GameLocation.Shore } },
+  ]);
+
+  await simulation.runUntil(() => started(FIRST.id), 180);
+  await simulation.say(FIRST.login, 'бонус');
+  await simulation.runFor(5);
+  simulation.service.control.start('dailies', 'dailies');
+  await simulation.runFor(60);
+
+  expect(dailyTexts(FIRST.id)).toEqual(['!бажання', 'дейлі', 'дейлі 2']);
+});
+
+test('gives each player its own dailies', async () => {
+  simulation = await Simulation.create([
+    { ...FIRST, game: { location: GameLocation.Shore } },
+    { ...SECOND, game: { location: GameLocation.Shore } },
+  ]);
+  simulation.service.control.start('d-1', 'dailies', FIRST.id);
+  simulation.service.control.start('d-2', 'dailies', SECOND.id);
+
+  await simulation.runUntil(() => started(FIRST.id, SECOND.id), 300);
+  await simulation.runFor(2 * 60);
+
+  expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
+  expect(dailyTexts(SECOND.id)).toEqual(ONE_DAY);
+  expect(simulation.game.player(SECOND.login).quest).toBe('Спіймай 5 Бичків');
+});

@@ -16,9 +16,11 @@ import { detectCaughtFishRegularDetector } from './detect-caught-fish-regular.de
 import { detectCaughtTrashDetector } from './detect-caught-fish-trash.detector.js';
 import { detectCookMealDetector } from './detect-cook-meal.detector.js';
 import { detectCookPotionDetector } from './detect-cook-potion.detector.js';
+import { detectDailyBonusAlreadyClaimedDetector } from './detect-daily-bonus-already-claimed.detector.js';
 import { detectDailyCupAutoStatusDetector } from './detect-daily-cup-auto-status.detector.js';
 import { detectDailyCupManualStatusDetector } from './detect-daily-cup-manual-status.detector.js';
 import { detectDailyCupResultsDetector } from './detect-daily-cup-results.detector.js';
+import { detectDailyQuestAlreadyCompletedDetector } from './detect-daily-quest-already-completed.detector.js';
 import { detectDailyQuestConfirmedDetector } from './detect-daily-quest-confirmed.detector.js';
 import { detectDailyQuestOptionsDetector } from './detect-daily-quest-options.detector.js';
 import { detectDailyQuestStatusDetector } from './detect-daily-quest-status.detector.js';
@@ -79,6 +81,10 @@ import { detectTopXpEarnersDetector } from './detect-top-xp-earners.detector.js'
 import { detectUnknownOriginalTypeDetector } from './detect-unknown-original-type.detector.js';
 import { detectWeeklyCupStatusDetector } from './detect-weekly-cup-status.detector.js';
 import { detectWelcomeDetector } from './detect-welcome.detector.js';
+import {
+  detectWishAlreadyMadeDetector,
+  detectWishMadeDetector,
+} from './detect-wish.detector.js';
 
 // NOTE & ATTENTION: new detectors should not be added at start of the list
 // unless you 1000% sure about it.
@@ -101,6 +107,10 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectDailyQuestConfirmedDetector,
   detectDailyQuestStatusDetector,
   // detectDailyQuestCompletedDetector,
+  detectDailyQuestAlreadyCompletedDetector,
+  detectDailyBonusAlreadyClaimedDetector,
+  detectWishMadeDetector,
+  detectWishAlreadyMadeDetector,
   detectAdhocQuestStatusDetector,
   detectSeedPlantedDetector,
   detectIntelligenceNotReadyDetector,

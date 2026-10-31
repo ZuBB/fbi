@@ -869,6 +869,7 @@ describe('catalog', () => {
       ['guild-xp-mining', 'blocking', true],
       ['scouting', 'nonblocking', true],
       ['intelligence', 'nonblocking', true],
+      ['dailies', 'nonblocking', true],
       ['gardening', 'nonblocking', true],
       ['banking', 'nonblocking', true],
       ['expeditioning', 'nonblocking', false],

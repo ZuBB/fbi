@@ -24,6 +24,10 @@ export type GamePlayer = {
   silent: boolean;
   // Inventory counts by the item's game name.
   goods: Map<string, number>;
+  // What the player did today; newDay() clears it.
+  bonusClaimed: boolean;
+  wished: boolean;
+  quest: string | null;
 };
 
 export type GameEvent = { at: number; text: string };
@@ -32,6 +36,17 @@ const REPLY_DELAY_MS = 300;
 const COOLDOWN_MS = 300_000;
 const ACTIVITY_MS = 300_000;
 const SELL_PREFIX = 'продати ';
+const QUEST_PREFIX = 'дейлі ';
+// Every player is offered the same quests; the second pays least.
+const QUEST_OFFERS: [string, number][] = [
+  ['Видобути 10 каменю', 480],
+  ['Спіймай 5 Бичків', 210],
+  ['Зібрати 10 трав', 510],
+];
+// Posted without an addressee, like the game does.
+const QUEST_OFFERS_TEXT = `📋 Дейлі квести: ${QUEST_OFFERS.map(
+  ([title, reward], index) => `${index + 1}. ${title} (${reward}💰)`,
+).join(' | ')} — !дейлі <номер>`;
 const SELL_ALL = 'все';
 const PRICE = 65;
 // What the market trades, with the icons the inventory shows.
@@ -84,6 +99,9 @@ export class FakeGame {
         ['Морква', 9],
         ['Морська сіль', 18],
       ]),
+      bonusClaimed: false,
+      wished: false,
+      quest: null,
       ...state,
     };
 
@@ -99,6 +117,14 @@ export class FakeGame {
     }
 
     return player;
+  }
+
+  newDay(): void {
+    for (const player of this.players.values()) {
+      player.bonusClaimed = false;
+      player.wished = false;
+      player.quest = null;
+    }
   }
 
   broadcast(text: string, at: number): void {
@@ -165,6 +191,10 @@ export class FakeGame {
 
     if (text.startsWith(SELL_PREFIX)) {
       return [this.sell(player, text.slice(SELL_PREFIX.length))];
+    }
+
+    if (text.startsWith(QUEST_PREFIX)) {
+      return [this.takeQuest(player, text.slice(QUEST_PREFIX.length))];
     }
 
     switch (text) {
@@ -246,6 +276,28 @@ export class FakeGame {
         return [
           `${name}: ★★Lv.7 Ветеран (8245/10000xp) | 👑Герцог | 🎣 Вудка Посейдона`,
         ];
+      case 'бонус':
+        if (player.bonusClaimed) {
+          return [`${name}, ти вже отримав бонус сьогодні! Приходь завтра 🌅`];
+        }
+        player.bonusClaimed = true;
+        return [
+          `🎁 ${name} отримав щоденний бонус: +124 хутро! Серія: 🔥🔥 2/30 (x1.1)`,
+        ];
+      case 'бажання':
+        if (player.wished) {
+          return [
+            `🌙 ${name}, ти вже загадував бажання сьогодні. Повертайся завтра! ✨`,
+          ];
+        }
+        player.wished = true;
+        return [`🌙 ${name} загадав бажання місяцю… +68💰!`];
+      case 'дейлі':
+        return [
+          player.quest
+            ? `📋 ${name}: ${player.quest} — 0/5 (відмінити: !дейлі відмінити)`
+            : QUEST_OFFERS_TEXT,
+        ];
       case 'інв': {
         const items = [...player.goods]
           .filter(([, quantity]) => quantity > 0)
@@ -287,6 +339,24 @@ export class FakeGame {
     player.goods.set(item, owned - quantity);
 
     return `💰 @${player.login} продав на базар ${label(item, quantity)} за ${quantity * PRICE}💰 (${PRICE}💰/шт)`;
+  }
+
+  // A number the game does not offer brings the offers back.
+  private takeQuest(player: GamePlayer, number: string): string {
+    const name = `@${player.login}`;
+    const offer = QUEST_OFFERS[Number(number) - 1];
+
+    if (player.quest) {
+      return `📋 ${name}: ${player.quest} — 0/5 (відмінити: !дейлі відмінити)`;
+    }
+
+    if (!offer) {
+      return QUEST_OFFERS_TEXT;
+    }
+
+    player.quest = offer[0];
+
+    return `📋 ${name} взяв дейлі квест: ${offer[0]}! Нагорода: ${offer[1]}💰`;
   }
 
   private busyReply(player: GamePlayer): string | null {

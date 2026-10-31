@@ -1,4 +1,6 @@
 import { CommandDefinition } from './command-definition.js';
+import { DailiesCommands } from './dailies.js';
+import { commands as dailiesCommands } from './dailies.js';
 import { FarmingCommands } from './farming.js';
 import { commands as farmingCommands } from './farming.js';
 import { FillerCommands } from './filler.js';
@@ -21,7 +23,8 @@ export type Commands =
   | SocialCommands
   | ProfileCommands
   | FarmingCommands
-  | FillerCommands;
+  | FillerCommands
+  | DailiesCommands;
 
 export const commands = {
   ...othersCommands,
@@ -31,4 +34,5 @@ export const commands = {
   ...profileCommands,
   ...farmingCommands,
   ...fillerCommands,
+  ...dailiesCommands,
 } satisfies Record<Commands, CommandDefinition>;

@@ -18,6 +18,7 @@ import {
   BOAT_EMPTIED_TYPES,
   BUFFS_CHANGED_TYPES,
   CATCH_WITH_LOAD_TYPES,
+  DAILY_DONE_TYPES,
   FACT_TYPES,
   HAUL_TYPES,
   SHARED_FACTS,
@@ -29,8 +30,11 @@ import {
 } from './location-reader.js';
 import { isRecord, parseMeaning, toFact } from './observed-fact.js';
 import {
+  DailyTask,
   FactName,
   type BoatState,
+  type Dailies,
+  type DailyQuestOffer,
   type Fact,
   type InventoryItem,
   type PlayerPlace,
@@ -49,6 +53,7 @@ const PRESTIGE_LEVEL_KEY = 'prestigeLevel';
 const ITEMS_KEY = 'items';
 const INTERNAL_NAME_KEY = 'internalName';
 const QUANTITY_KEY = 'quantity';
+const OFFERS_KEY = 'offers';
 // '🛳️ @gazdazubb виплив! Галеон (110 риб) | ...'
 const MARINA_CAPACITY_PATTERN = /\((\d+) риб\)/u;
 
@@ -56,6 +61,16 @@ const numberField = (value: unknown, key: string): number | null => {
   const field = isRecord(value) ? value[key] : undefined;
 
   return typeof field === 'number' && Number.isFinite(field) ? field : null;
+};
+
+const toQuestOffer = (value: unknown): DailyQuestOffer[] => {
+  const number = numberField(value, 'number');
+  const reward = numberField(value, 'reward');
+  const title = isRecord(value) ? value.title : undefined;
+
+  return number !== null && reward !== null && typeof title === 'string'
+    ? [{ number, title, reward }]
+    : [];
 };
 
 export class WorldReader {
@@ -102,6 +117,7 @@ export class WorldReader {
           BotsMessageType.BOAT_DETAILS,
         ]),
       }),
+      dailies: this.readDailies(playerId),
       shared: Object.freeze({
         weather: weather ? toFact(weather, parseMeaning(weather)) : null,
         twoDayEvent: this.readTwoDayEvent(),
@@ -200,6 +216,33 @@ export class WorldReader {
     return toFact(row, {
       level,
       prestigeLevel: numberField(meaning, PRESTIGE_LEVEL_KEY) ?? 0,
+    });
+  }
+
+  private readDailies(playerId: string): Dailies {
+    const doneAt = (task: DailyTask): Date | null => {
+      const row = this.observations.latest(playerId, DAILY_DONE_TYPES[task]);
+
+      return row ? new Date(row.occurred_at) : null;
+    };
+    const offers = this.observations.latest(null, [
+      BotsMessageType.DAILY_QUEST_OPTIONS,
+    ]);
+    const meaning = parseMeaning(offers);
+    const reported = isRecord(meaning) ? meaning[OFFERS_KEY] : undefined;
+
+    return Object.freeze({
+      doneAt: Object.freeze({
+        [DailyTask.Bonus]: doneAt(DailyTask.Bonus),
+        [DailyTask.Wish]: doneAt(DailyTask.Wish),
+        [DailyTask.Quest]: doneAt(DailyTask.Quest),
+      }),
+      questOffers: offers
+        ? toFact(
+            offers,
+            Array.isArray(reported) ? reported.flatMap(toQuestOffer) : [],
+          )
+        : null,
     });
   }
 

@@ -9,7 +9,12 @@ import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { createRawMessageProcessor } from '../../processor/testing/raw-message-processor.js';
 import { MessageScheduler } from '../../scheduler/index.js';
 import { readPlayerWorld } from '../read-player-world.js';
-import { CurrentLocation, FactName, Occupation } from '../world.types.js';
+import {
+  CurrentLocation,
+  DailyTask,
+  FactName,
+  Occupation,
+} from '../world.types.js';
 
 const PLAYER = {
   id: '@gazdazubb',
@@ -231,6 +236,60 @@ describe('readPlayerWorld', () => {
     expect(world.observedSince(FactName.Weather, at(3))).toBe(false);
     expect(world.observedSince(FactName.Profile, at(0))).toBe(false);
     expect(world.shared.weather?.observedAt).toEqual(at(0));
+  });
+
+  test('reads when each daily was last done and the latest quest offers', async () => {
+    await processRaw({
+      text: '🎁 @gazdazubb отримав щоденний бонус: +124 хутро! Серія: 🔥🔥 2/30 (x1.1)',
+      at: at(0),
+    });
+    await processRaw({
+      text: '🎁 @ortusss отримав щоденний бонус: +209 хутро! Серія: 🔥 1/30 (x1.0)',
+      at: at(1),
+    });
+    await processRaw({
+      text: '🌙 @gazdazubb, ти вже загадував бажання сьогодні. Повертайся завтра! ✨',
+      at: at(5),
+    });
+    const offered = await processRaw({
+      text: '📋 Дейлі квести: 1. Спіймай 5 риб (300💰) | 2. Завершити сесію на галявині (240💰) | 3. Наповни човен повністю (900💰) — !дейлі <номер>',
+      at: at(10),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(20)).dailies).toEqual({
+      doneAt: {
+        [DailyTask.Bonus]: at(0),
+        [DailyTask.Wish]: at(5),
+        [DailyTask.Quest]: null,
+      },
+      questOffers: {
+        value: [
+          { number: 1, title: 'Спіймай 5 риб', reward: 300 },
+          { number: 2, title: 'Завершити сесію на галявині', reward: 240 },
+          { number: 3, title: 'Наповни човен повністю', reward: 900 },
+        ],
+        observedAt: at(10),
+        messageId: offered,
+      },
+    });
+
+    await processRaw({
+      text: '@gazdazubb, ти вже виконав дейлі квест сьогодні! Завтра буде новий 📋✅',
+      at: at(30),
+    });
+
+    expect(
+      readPlayerWorld(db, PLAYER.id, at(31)).dailies.doneAt[DailyTask.Quest],
+    ).toEqual(at(30));
+  });
+
+  test('marks buffs stale after a wish', async () => {
+    await processRaw({
+      text: '🌙 @gazdazubb загадав бажання місяцю… ✨ +12% улов на 30 хв!',
+      at: at(0),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(1)).stale.buffs).toBe(true);
   });
 
   test('marks buffs stale after a relocation until they are refreshed', async () => {

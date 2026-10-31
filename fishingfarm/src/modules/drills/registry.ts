@@ -1,4 +1,5 @@
 import { aggressiveFishingDrill } from './aggressive-fishing.drill.js';
+import { dailiesDrill } from './dailies/dailies.drill.js';
 import type { Drill } from './drill.js';
 import {
   bankingDrill,
@@ -18,6 +19,7 @@ export const DRILLS: readonly AnyDrill[] = [
   guildXpMiningDrill,
   scoutingDrill,
   intelligenceDrill,
+  dailiesDrill,
   gardeningDrill,
   bankingDrill,
   expeditioningDrill,

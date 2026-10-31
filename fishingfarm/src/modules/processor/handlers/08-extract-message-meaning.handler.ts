@@ -10,6 +10,7 @@ import { extractBoatMeaning } from './08-meaning-extractors/boat-meaning.extract
 import { extractBuffsSummaryMeaning } from './08-meaning-extractors/buffs-summary-meaning.extractor.js';
 import { extractCaughtFishMeaning } from './08-meaning-extractors/caught-fish-meaning.extractor.js';
 import { extractCookedBuffMeaning } from './08-meaning-extractors/cooked-buff-meaning.extractor.js';
+import { extractDailyQuestOffersMeaning } from './08-meaning-extractors/daily-quest-offers-meaning.extractor.js';
 import { extractEquipmentBoughtMeaning } from './08-meaning-extractors/equipment-bought-meaning.extractor.js';
 import { extractFishingSadnessMeaning } from './08-meaning-extractors/fishing-sadness-meaning.extractor.js';
 import {
@@ -154,6 +155,8 @@ const extractSimpleMeaning = (
       return extractIntelligenceNotReadyMeaning(message, occuredAt);
     case BotsMessageType.WEATHER:
       return extractWeatherMeaning(message);
+    case BotsMessageType.DAILY_QUEST_OPTIONS:
+      return extractDailyQuestOffersMeaning(message);
     default:
       return null;
   }

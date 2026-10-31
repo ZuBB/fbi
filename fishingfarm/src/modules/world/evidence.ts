@@ -1,6 +1,6 @@
 import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
 import { CurrentLocation } from '../../shared/protocol/current-location.js';
-import { FactName, Occupation } from './world.types.js';
+import { DailyTask, FactName, Occupation } from './world.types.js';
 
 // The only messages that prove where a player is.
 export const LOCATION_EVIDENCE = new Map<BotsMessageType, CurrentLocation>([
@@ -76,6 +76,8 @@ export const FISHING_COOLDOWN_TYPES = [
 export const BUFFS_CHANGED_TYPES = [
   BotsMessageType.REPOSITION,
   BotsMessageType.PRESTIGE_BUMP,
+  // A wish can grant a short boost.
+  BotsMessageType.WISH_MADE,
 ];
 
 export const BOAT_CHANGED_TYPES = [
@@ -94,3 +96,22 @@ export const FACT_TYPES: Record<FactName, readonly BotsMessageType[]> = {
 
 // Weather is a channel broadcast, so any player's observation counts.
 export const SHARED_FACTS = new Set<FactName>([FactName.Weather]);
+
+// Proof that a daily task is done: its reward, or the game refusing a repeat.
+export const DAILY_DONE_TYPES: Record<DailyTask, readonly BotsMessageType[]> = {
+  [DailyTask.Bonus]: [
+    BotsMessageType.DAILY_BONUS,
+    BotsMessageType.DAILY_BONUS_ALREADY_CLAIMED,
+  ],
+  [DailyTask.Wish]: [
+    BotsMessageType.WISH_MADE,
+    BotsMessageType.WISH_ALREADY_MADE,
+  ],
+  // A quest taken, in progress, or finished leaves nothing to take.
+  [DailyTask.Quest]: [
+    BotsMessageType.DAILY_QUEST_CONFIRMED,
+    BotsMessageType.DAILY_QUEST_STATUS,
+    BotsMessageType.DAILY_QUEST_COMPLETED,
+    BotsMessageType.DAILY_QUEST_ALREADY_COMPLETED,
+  ],
+};

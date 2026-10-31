@@ -26,6 +26,10 @@ export enum CommandOutcome {
   UnknownGoods = 'unknown-goods',
   NotOwned = 'not-owned',
   NotEnough = 'not-enough',
+  Claimed = 'claimed',
+  AlreadyDone = 'already-done',
+  Offered = 'offered',
+  Taken = 'taken',
 }
 
 export type CommandReply = {

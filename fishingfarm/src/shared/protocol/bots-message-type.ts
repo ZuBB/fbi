@@ -90,10 +90,14 @@ export enum BotsMessageType {
 
   // QUESTS
   DAILY_BONUS = 'daily-bonus',
+  DAILY_BONUS_ALREADY_CLAIMED = 'daily-bonus-already-claimed',
+  WISH_MADE = 'wish-made',
+  WISH_ALREADY_MADE = 'wish-already-made',
   DAILY_QUEST_OPTIONS = 'daily-quest-options',
   DAILY_QUEST_CONFIRMED = 'daily-quest-confirmed',
   DAILY_QUEST_STATUS = 'daily-quest-status',
   DAILY_QUEST_COMPLETED = 'daily-quest-completed',
+  DAILY_QUEST_ALREADY_COMPLETED = 'daily-quest-already-completed',
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
   BOTTLE_QUEST = 'bottle-quest',
   BOTTLE_QUEST_STATUS = 'bottle-quest-status',

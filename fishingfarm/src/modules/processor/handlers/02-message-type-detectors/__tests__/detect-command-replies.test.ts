@@ -147,6 +147,67 @@ test.each([
   ['@papagelu, у вас немає цього товару!', BotsMessageType.GOODS_NOT_OWNED],
   ['@papagelu, у вас тільки 1 шт!', BotsMessageType.GOODS_NOT_ENOUGH],
   ['@papagelu, у вас тільки 12 шт!', BotsMessageType.GOODS_NOT_ENOUGH],
+  [
+    '🎁 @gazdazubb отримав щоденний бонус: +124 хутро! Серія: 🔥🔥 2/30 (x1.1)',
+    BotsMessageType.DAILY_BONUS,
+  ],
+  [
+    '🎁 @gazdazubb отримав щоденний бонус: +10504 хутро! Серія: 🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥 30/30 (x4.0) | 🏆 БОНУС +10000💰! 🎆🎆🎆 СУПЕР-БОНУС! Новий цикл завтра!',
+    BotsMessageType.DAILY_BONUS,
+  ],
+  [
+    '@gazdazubb, ти вже отримав бонус сьогодні! Приходь завтра 🌅',
+    BotsMessageType.DAILY_BONUS_ALREADY_CLAIMED,
+  ],
+  ['🌙 @gazdazubb загадав бажання місяцю… +68💰!', BotsMessageType.WISH_MADE],
+  [
+    '🌙 @gazdazubb загадав бажання місяцю… 🎉 ДЖЕКПОТ! +1487💰!',
+    BotsMessageType.WISH_MADE,
+  ],
+  [
+    '🌙 @kaktusoidka загадав бажання місяцю… ✨ +15% хутро на 30 хв!',
+    BotsMessageType.WISH_MADE,
+  ],
+  [
+    '🌙 @gazdazubb загадав бажання місяцю… 🐾 дрібноскачка став щасливішим! (+31 щастя)',
+    BotsMessageType.WISH_MADE,
+  ],
+  [
+    '🌙 @ortusss загадав бажання місяцю… Хвилі занесли твоє бажання далеко в море 🌊',
+    BotsMessageType.WISH_MADE,
+  ],
+  [
+    '🌙 @gazdazubb, ти вже загадував бажання сьогодні. Повертайся завтра! ✨',
+    BotsMessageType.WISH_ALREADY_MADE,
+  ],
+  [
+    "📋 Дейлі квести: 1. Спіймай епічну рибу (360💰) | 2. Видобути 10 каменю (480💰) | 3. Накопати 3 черв'яки (210💰) — !дейлі <номер>",
+    BotsMessageType.DAILY_QUEST_OPTIONS,
+  ],
+  [
+    '📋 @gazdazubb взяв дейлі квест: Спіймай 5 риб! Нагорода: 300💰',
+    BotsMessageType.DAILY_QUEST_CONFIRMED,
+  ],
+  [
+    '📋 @gazdazubb: Спіймай 8 риб — 1/8 (відмінити: !дейлі відмінити)',
+    BotsMessageType.DAILY_QUEST_STATUS,
+  ],
+  [
+    '📋✅ @papagelu виконав дейлі квест: Видобути 10 каменю! +480💰 +40xp 🎉',
+    BotsMessageType.DAILY_QUEST_COMPLETED,
+  ],
+  [
+    '@gazdazubb, ти вже виконав дейлі квест сьогодні! Завтра буде новий 📋✅',
+    BotsMessageType.DAILY_QUEST_ALREADY_COMPLETED,
+  ],
 ] as const)('detects %s', async (raw, expected) => {
   expect(await detect(raw)).toBe(expected);
+});
+
+test('does not take the wish reminder for a wish', async () => {
+  expect(
+    await detect(
+      '🌙 Раз на день загадай бажання місяцю — !бажання. Може випасти хутро, короткий баф чи навіть джекпот!',
+    ),
+  ).not.toBe(BotsMessageType.WISH_MADE);
 });

@@ -92,10 +92,12 @@ describe('00 filterOutMessageHandler', () => {
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
-  test('daily bonus already claimed', () => {
+  test('keeps daily bonus already claimed for command outcomes', () => {
     const message =
       '@gazdazubb, ти вже отримав бонус сьогодні! Приходь завтра 🌅';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
   test('deposit withdrawal cooldown', () => {
@@ -165,9 +167,11 @@ describe('00 filterOutMessageHandler', () => {
     ).not.toBeNull();
   });
 
-  test('daily quest already completed with tomorrow hint', () => {
+  test('keeps daily quest already completed for command outcomes', () => {
     const message =
       '@gazdazubb, ти вже виконав дейлі квест сьогодні! Завтра буде новий 📋✅';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 });

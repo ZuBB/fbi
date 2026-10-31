@@ -6,6 +6,7 @@ import { SocialCommands } from '../../../shared/protocol/commands/social.js';
 import type { CommandResult } from '../../command-slot/command-result.js';
 import {
   CurrentLocation,
+  DailyTask,
   type Cooldowns,
   type Fact,
   type PlayerWorld,
@@ -57,6 +58,14 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
   inventory: null,
   haul: null,
   stale: { buffs: false, boat: false },
+  dailies: {
+    doneAt: {
+      [DailyTask.Bonus]: null,
+      [DailyTask.Wish]: null,
+      [DailyTask.Quest]: null,
+    },
+    questOffers: null,
+  },
   shared: {
     weather: { value: null, observedAt: NOW, messageId: 'weather' },
     twoDayEvent: {
