@@ -313,4 +313,94 @@ describe('readPlayerWorld', () => {
 
     expect(readPlayerWorld(db, PLAYER.id, at(21)).stale.buffs).toBe(false);
   });
+
+  test('knows the first registered player is the main one', () => {
+    expect(readPlayerWorld(db, PLAYER.id, at(0)).main).toBe(true);
+  });
+
+  describe('guild raid', () => {
+    const SUMMONED =
+      '⚔️ Гільдія ⚔️ РибоАгроРейх починає рейд на 🗿 Морський Голем (тір 1)! Бій через 2 хвилин. Учасники: gazdazubb, papagelu, kaktusoidka';
+    const STARTED =
+      '⚔️ РЕЙД ПОЧАВСЯ! 🗿 Морський Голем (тір 1) | HP: 15000 | Гільдія: ⚔️ РибоАгроРейх | Атакуйте: !атака';
+    const WON =
+      '🏆 ⚔️ РибоАгроРейх перемогли боса! Кожен отримав 3000 хутра + лут! Гільдія +500 XP.';
+
+    test('reads a summoned raid as ahead, starting when the summons says', async () => {
+      const id = await processRaw({ text: SUMMONED, at: at(0) });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(10)).shared.guildRaid).toEqual({
+        value: {
+          boss: '🗿 Морський Голем (тір 1)',
+          hp: null,
+          startsAt: at(120),
+          started: false,
+          won: false,
+          endedAt: null,
+        },
+        observedAt: at(0),
+        messageId: id,
+      });
+    });
+
+    test('follows the raid through its start to the win', async () => {
+      await processRaw({ text: SUMMONED, at: at(0) });
+      await processRaw({ text: STARTED, at: at(120) });
+
+      const fight = readPlayerWorld(db, PLAYER.id, at(130)).shared.guildRaid;
+
+      expect(fight?.value).toMatchObject({
+        hp: 15000,
+        startsAt: at(120),
+        started: true,
+        endedAt: null,
+      });
+
+      await processRaw({ text: WON, at: at(870) });
+
+      expect(
+        readPlayerWorld(db, PLAYER.id, at(871)).shared.guildRaid?.value,
+      ).toMatchObject({ won: true, endedAt: at(870) });
+    });
+
+    test('assumes the boss leaves 15 minutes after the fight starts', async () => {
+      await processRaw({ text: SUMMONED, at: at(0) });
+
+      expect(
+        readPlayerWorld(db, PLAYER.id, at(120 + 15 * 60)).shared.guildRaid
+          ?.value,
+      ).toMatchObject({ won: false, endedAt: at(120 + 15 * 60) });
+    });
+
+    test("an earlier raid's win does not end a new summons", async () => {
+      await processRaw({ text: SUMMONED, at: at(0) });
+      await processRaw({ text: STARTED, at: at(120) });
+      await processRaw({ text: WON, at: at(600) });
+      await processRaw({ text: SUMMONED, at: at(3_600) });
+
+      expect(
+        readPlayerWorld(db, PLAYER.id, at(3_610)).shared.guildRaid?.value,
+      ).toMatchObject({ started: false, won: false, endedAt: null });
+    });
+
+    test('rests the attack 20 s after a hit, or as long as the game says', async () => {
+      await processRaw({
+        text: '@gazdazubb завдає 84 шкоди! 🗿 HP: 14916/15000',
+        at: at(0),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(1)).cooldowns.attack).toEqual(
+        at(20),
+      );
+
+      await processRaw({
+        text: '@gazdazubb, кулдаун! Зачекай 6с.',
+        at: at(10),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(11)).cooldowns.attack).toEqual(
+        at(16),
+      );
+    });
+  });
 });

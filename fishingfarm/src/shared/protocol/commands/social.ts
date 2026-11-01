@@ -4,10 +4,14 @@ import { CommandDefinition } from './command-definition.js';
 import { accepted, CommandOutcome, refused } from './command-outcome.js';
 
 const DEFAULT_COMMAND_COOLDOWN_MINUTES = 5;
+// Logs show the next hit lands 20 s after the previous one.
+const ATTACK_COOLDOWN_SECONDS = 20;
 
 export enum SocialCommands {
   SCOUT = 'scout',
   RELOCATE = 'relocate',
+  RAID = 'raid',
+  ATTACK = 'attack',
 }
 
 export const commands: Record<SocialCommands, CommandDefinition> = {
@@ -33,6 +37,34 @@ export const commands: Record<SocialCommands, CommandDefinition> = {
       ),
       [BotsMessageType.ACTION_REQUIRES_SAILING]: refused(
         CommandOutcome.NotAtSea,
+      ),
+    },
+  },
+  // Summons the guild raid boss; the fight starts two minutes later. The game
+  // announces it to the channel without an addressee. Two raids a day.
+  [SocialCommands.RAID]: {
+    id: SocialCommands.RAID,
+    text: 'рейд',
+    cooldownSeconds: 0,
+    broadcastReply: true,
+    replies: {
+      [BotsMessageType.GUILD_RAID_SUMMONED]: accepted(
+        CommandOutcome.RaidSummoned,
+      ),
+      [BotsMessageType.NOT_ENOUGH_MEMBERS_FOR_RAID]: refused(
+        CommandOutcome.NotEnoughMembers,
+      ),
+    },
+  },
+  // Hits the raid boss once the fight has started.
+  [SocialCommands.ATTACK]: {
+    id: SocialCommands.ATTACK,
+    text: 'атака',
+    cooldownSeconds: ATTACK_COOLDOWN_SECONDS,
+    replies: {
+      [BotsMessageType.GUILD_RAID_BOSS_TOOK_HIT]: accepted(CommandOutcome.Hit),
+      [BotsMessageType.GUILD_RAID_ATTACK_COOLDOWN]: refused(
+        CommandOutcome.AttackNotReady,
       ),
     },
   },

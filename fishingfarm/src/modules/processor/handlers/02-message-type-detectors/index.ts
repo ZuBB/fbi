@@ -41,6 +41,13 @@ import { detectGoodsNotEnoughDetector } from './detect-goods-not-enough.detector
 import { detectGoodsNotOwnedDetector } from './detect-goods-not-owned.detector.js';
 import { detectGoodsSoldDetector } from './detect-goods-sold.detector.js';
 import { detectGoodsUnknownDetector } from './detect-goods-unknown.detector.js';
+import {
+  detectGuildRaidAttackCooldownDetector,
+  detectGuildRaidBossTookHitDetector,
+  detectGuildRaidStartedDetector,
+  detectGuildRaidSummonedDetector,
+  detectGuildRaidWonDetector,
+} from './detect-guild-raid.detector.js';
 import { detectGuildDetector } from './detect-guild.detector.js';
 import { detectGuildsBankDepositedDetector } from './detect-guilds-bank-deposited.detector.js';
 import { detectGullStealFishDetector } from './detect-gull-steal-fish.detector.js';
@@ -167,6 +174,11 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectGuildsBankDepositedDetector,
   detectGuildDetector,
   detectNotEnoughMembersForRaidDetector,
+  detectGuildRaidSummonedDetector,
+  detectGuildRaidStartedDetector,
+  detectGuildRaidBossTookHitDetector,
+  detectGuildRaidAttackCooldownDetector,
+  detectGuildRaidWonDetector,
   detectSeaMonsterAppearanceDetector,
   detectOnRestartDetector,
   detectAfterRestartDetector,

@@ -83,6 +83,7 @@ const withEvent = (
 ): SharedWorld => ({
   weather: observed(null),
   twoDayEvent,
+  guildRaid: null,
 });
 
 describe('Initial', () => {
@@ -887,6 +888,7 @@ describe('catalog', () => {
       ['initial', 'startup', true],
       ['aggressive-fishing', 'blocking', true],
       ['guild-xp-mining', 'blocking', true],
+      ['sea-golem', 'blocking', true],
       ['scouting', 'nonblocking', true],
       ['intelligence', 'nonblocking', true],
       ['dailies', 'nonblocking', true],
