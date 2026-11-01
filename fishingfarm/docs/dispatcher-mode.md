@@ -52,9 +52,12 @@ Only Initial uses `ensure` so far.
 
 ## Controlling drills
 
-The overlay panel picks a player, starts and stops its drills, and sends chat
-commands as that player. It speaks JSON over the control websocket
-(`ws://<host>:<CONTROL_WS_PORT>/control`), which can also be used by hand:
+The overlay panel picks a player, starts and stops its blocking drills, and sends
+chat commands as that player. Background drills start by themselves, so it does not
+list them; the Stage row still names one when no blocking drill is active. The
+overlay speaks JSON over the control websocket
+(`ws://<host>:<CONTROL_WS_PORT>/control`), which can also be used by hand, for
+example to stop or restart a background drill:
 
 ```json
 { "type": "drills.snapshot" }

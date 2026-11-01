@@ -22,6 +22,7 @@ export const DRILL_ACTION_LABELS: Record<DrillAction, string> = {
 };
 
 export const STARTUP_KIND = 'startup';
+export const BLOCKING_KIND = 'blocking';
 
 const STOPPING_STATUS = 'stopping';
 const ACTIVE_STATUSES = ['queued', 'starting', 'running', STOPPING_STATUS];
@@ -41,8 +42,9 @@ export function getDrillControlRows(
   snapshot: DrillsSnapshot,
   player: PlayerDrillsView,
 ): DrillControlRow[] {
+  // Initial and background drills start by themselves; only blocking ones are picked by hand.
   return snapshot.drills
-    .filter((drill) => drill.implemented && drill.kind !== STARTUP_KIND)
+    .filter((drill) => drill.implemented && drill.kind === BLOCKING_KIND)
     .map((drill) => {
       const runs = player.runs.filter((run) => run.drillId === drill.id);
       // Runs arrive newest first; an active run outranks a newer finished one.
