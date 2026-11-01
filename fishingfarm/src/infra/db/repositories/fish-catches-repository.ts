@@ -1,13 +1,4 @@
-import {
-  and,
-  asc,
-  eq,
-  isNotNull,
-  isNull,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, asc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 import type {
@@ -26,8 +17,6 @@ export type FishCatch = FishKind & {
   xp: number | null;
   occurredAt: string;
 };
-
-export type FishSeedRow = AquariumFish & { count: number };
 
 // SQLite's two-argument max() is NULL when either side is, so NULL means
 // "nothing seen yet" here.
@@ -119,16 +108,6 @@ export class FishCatchesRepository {
     });
   }
 
-  counts(playerId: string): Map<string, number> {
-    const rows = this.db
-      .select({ name: fishCatches.fish_name, count: fishCatches.count })
-      .from(fishCatches)
-      .where(eq(fishCatches.player_id, playerId))
-      .all();
-
-    return new Map(rows.map((row): [string, number] => [row.name, row.count]));
-  }
-
   list(playerId: string): FishCatchRow[] {
     return this.db
       .select()
@@ -136,54 +115,5 @@ export class FishCatchesRepository {
       .where(eq(fishCatches.player_id, playerId))
       .orderBy(asc(fishCatches.fish_name))
       .all();
-  }
-
-  // TEMPORARY (fish seeding): only the one-time seed writes notes.
-  isSeeded(playerId: string): boolean {
-    const row = this.db
-      .select({ name: fishCatches.fish_name })
-      .from(fishCatches)
-      .where(
-        and(eq(fishCatches.player_id, playerId), isNotNull(fishCatches.notes)),
-      )
-      .limit(1)
-      .get();
-
-    return row !== undefined;
-  }
-
-  // TEMPORARY (fish seeding): replaces the counts with the estimate.
-  seed(
-    playerId: string,
-    rows: readonly FishSeedRow[],
-    notes: string,
-    at: string,
-  ): void {
-    this.db.transaction((tx): void => {
-      for (const row of rows) {
-        tx.insert(fishCatches)
-          .values({
-            player_id: playerId,
-            fish_name: row.name,
-            emoji: row.emoji,
-            aquarium_group: row.group,
-            count: row.count,
-            notes,
-            created_at: at,
-            updated_at: at,
-          })
-          .onConflictDoUpdate({
-            target: [fishCatches.player_id, fishCatches.fish_name],
-            set: {
-              count: sql`excluded.count`,
-              emoji: sql`coalesce(${fishCatches.emoji}, excluded.emoji)`,
-              aquarium_group: sql`excluded.aquarium_group`,
-              notes: sql`excluded.notes`,
-              updated_at: sql`excluded.updated_at`,
-            },
-          })
-          .run();
-      }
-    });
   }
 }

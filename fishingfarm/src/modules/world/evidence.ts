@@ -92,8 +92,6 @@ export const FACT_TYPES: Record<FactName, readonly BotsMessageType[]> = {
   [FactName.Boat]: [BotsMessageType.BOAT_DETAILS],
   [FactName.Profile]: [BotsMessageType.PROFILE],
   [FactName.Inventory]: [BotsMessageType.INVENTORY],
-  [FactName.Achievements]: [BotsMessageType.ACHIEVEMENTS_LIST],
-  [FactName.Aquarium]: [BotsMessageType.AQUARIUM],
 };
 
 // Weather is a channel broadcast, so any player's observation counts.

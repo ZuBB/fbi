@@ -65,18 +65,8 @@ Without `playerId`, a message goes to the main player.
 Every reply is a `drills.result` event, and a `drills.snapshot` event is broadcast
 whenever the state changes. Reusing a `requestId` returns the first result instead of
 acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining` (blocking);
-`scouting`, `intelligence`, `dailies`, `fish-seeding`, `gardening`, `banking`,
-`expeditioning` (background). Expeditioning is listed but rejected.
-
-**Fish seeding** is temporary. Once per player it asks `досягнення`, then
-`акваріум`, and the processor turns the replies into estimated catch counts in
-`fish_catches`. The first aquarium kind gets the fishing tier minus one per other
-kind; every other kind gets 1, and the rows carry the cutoff time in `notes`.
-A short collection is listed in the aquarium summary itself; a longer one follows
-in numbered parts that name no player, so players ask for the aquarium five
-seconds apart, in dispatcher order, counted from each run's start. A seeded
-player's run ends at once. Live catches are counted whether or not this drill
-ever runs.
+`scouting`, `intelligence`, `dailies`, `gardening`, `banking`, `expeditioning`
+(background). Expeditioning is listed but rejected.
 
 **Dailies** claims `бонус`, makes a `!бажання`, and takes the `дейлі` quest that
 pays least, once per game day. The game day starts at midnight in Kyiv (23:00 in

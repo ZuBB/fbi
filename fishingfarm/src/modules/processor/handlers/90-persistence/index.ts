@@ -54,7 +54,6 @@ export function createPersistenceCases({
       fishCatches,
       findOwnPlayer,
       observations,
-      logger,
       now,
     }),
     createRecordObservationCase({

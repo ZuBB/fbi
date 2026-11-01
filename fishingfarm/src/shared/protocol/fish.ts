@@ -30,13 +30,6 @@ export type NewSpeciesMeaningState = Record<string, unknown> & {
   totalKinds: number | null;
 };
 
-export type AchievementsListMeaningState = Record<string, unknown> & {
-  // The fishing tier as printed, e.g. `🎣Титан(15k🐟)`.
-  fishTier: string | null;
-  // The tier's threshold: the player caught at least this many fish.
-  fishTotal: number | null;
-};
-
 export type AquariumPartMeaningState = Record<string, unknown> & {
   part: number;
   parts: number;

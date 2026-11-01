@@ -1,6 +1,5 @@
 import {
   BuffsRepository,
-  FishCatchesRepository,
   GoodsRepository,
   ObservationsRepository,
   type AppDatabase,
@@ -78,13 +77,11 @@ export class WorldReader {
   private readonly observations: ObservationsRepository;
   private readonly buffs: BuffsRepository;
   private readonly goods: GoodsRepository;
-  private readonly fishCatches: FishCatchesRepository;
 
   constructor(db: AppDatabase) {
     this.observations = new ObservationsRepository(db);
     this.buffs = new BuffsRepository(db);
     this.goods = new GoodsRepository(db);
-    this.fishCatches = new FishCatchesRepository(db);
   }
 
   read(playerId: string, now: Date): PlayerWorld {
@@ -121,7 +118,6 @@ export class WorldReader {
         ]),
       }),
       dailies: this.readDailies(playerId),
-      fishCatchesSeeded: this.fishCatches.isSeeded(playerId),
       shared: Object.freeze({
         weather: weather ? toFact(weather, parseMeaning(weather)) : null,
         twoDayEvent: this.readTwoDayEvent(),

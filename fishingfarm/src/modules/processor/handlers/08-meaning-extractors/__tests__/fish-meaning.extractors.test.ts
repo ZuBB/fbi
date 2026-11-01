@@ -7,7 +7,6 @@ import {
   SMALL_AQUARIUM_KINDS,
   smallAquariumSummary,
 } from '../../../testing/fish-chat-lines.js';
-import { extractAchievementsListMeaning } from '../achievements-list-meaning.extractor.js';
 import { extractAquariumMeaning } from '../aquarium-meaning.extractor.js';
 import {
   extractAquariumPartMeaning,
@@ -78,24 +77,6 @@ describe('extractNewSpeciesMeaning', () => {
       caughtKinds: 40,
       totalKinds: 69,
     });
-  });
-});
-
-describe('extractAchievementsListMeaning', () => {
-  test.each([
-    [
-      '🎣Титан(15k🐟) 💎Корона(5k💎) 💰Мідас(50M💰)',
-      { fishTier: '🎣Титан(15k🐟)', fishTotal: 15_000 },
-    ],
-    [
-      '🎣Вправний(100🐟) 💎Збирач(50💎) 💰Магнат(500k💰)',
-      { fishTier: '🎣Вправний(100🐟)', fishTotal: 100 },
-    ],
-    ['🎣Майстер(1.5k🐟)', { fishTier: '🎣Майстер(1.5k🐟)', fishTotal: 1_500 }],
-    ['🎣Легенда(2M🐟)', { fishTier: '🎣Легенда(2M🐟)', fishTotal: 2_000_000 }],
-    ['💎Збирач(50💎) 💰Магнат(500k💰)', { fishTier: null, fishTotal: null }],
-  ])('reads the fishing tier from %s', (message, state) => {
-    expect(extractAchievementsListMeaning(message).state).toEqual(state);
   });
 });
 

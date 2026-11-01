@@ -85,12 +85,12 @@ describe('FishCatchesRepository', () => {
         AT,
       ),
     ).toBe(true);
-    expect(repository.counts(PLAYER)).toEqual(
-      new Map([
-        ['Сазан', 1],
-        ['Мангровий Бичок', 1],
-      ]),
-    );
+    expect(
+      repository.list(PLAYER).map((row) => [row.fish_name, row.count]),
+    ).toEqual([
+      ['Мангровий Бичок', 1],
+      ['Сазан', 1],
+    ]);
   });
 
   test('fills only missing groups and emoji', () => {
@@ -118,33 +118,6 @@ describe('FishCatchesRepository', () => {
     ).toEqual([
       ['Зоряний окунь', '✨', 'lanterns'],
       ['Сом', '🐟', 'standard'],
-    ]);
-  });
-
-  test('replaces counts with the seed and marks the player seeded', () => {
-    repository.recordCatch(sazan());
-
-    expect(repository.isSeeded(PLAYER)).toBe(false);
-
-    repository.seed(
-      PLAYER,
-      [
-        { emoji: '🐟', name: 'Бичок', group: 'standard', count: 97 },
-        { emoji: '🐟', name: 'Сазан', group: 'standard', count: 3 },
-      ],
-      'estimate',
-      LATER,
-    );
-
-    expect(repository.isSeeded(PLAYER)).toBe(true);
-    expect(repository.isSeeded('@thirdfile')).toBe(false);
-    expect(
-      repository
-        .list(PLAYER)
-        .map((row) => [row.fish_name, row.count, row.notes, row.rarity]),
-    ).toEqual([
-      ['Бичок', 97, 'estimate', null],
-      ['Сазан', 3, 'estimate', 'regular'],
     ]);
   });
 });

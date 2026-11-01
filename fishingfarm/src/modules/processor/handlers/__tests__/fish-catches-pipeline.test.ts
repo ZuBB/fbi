@@ -12,12 +12,8 @@ import {
 import { createNoopLogger } from '../../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../../../scheduler/index.js';
 import {
-  achievementsReply,
-  AQUARIUM_KINDS,
   AQUARIUM_PARTS,
   aquariumSummary,
-  SMALL_AQUARIUM_KINDS,
-  smallAchievementsReply,
   smallAquariumSummary,
 } from '../../testing/fish-chat-lines.js';
 import { createRawMessageProcessor } from '../../testing/raw-message-processor.js';
@@ -75,79 +71,45 @@ describe('fish catch counting', () => {
 
   afterEach(() => closeInMemoryDatabase(db));
 
-  test('seeds the tier over the aquarium kinds', async () => {
-    await processRaw({ text: achievementsReply(PLAYER.login), at: at(0) });
-    await askAquarium(1);
+  test('counts a catch message once', async () => {
+    await processRaw({ text: SOM_CATCH, at: at(10), id: 'catch-som' });
+    await processRaw({ text: SOM_CATCH, at: at(10), id: 'catch-som' });
 
-    const rows = fishCatches.list(PLAYER.id);
-
-    expect(rows).toHaveLength(AQUARIUM_KINDS);
-    expect(rows.reduce((sum, entry) => sum + entry.count, 0)).toBe(15_000);
-    expect(row('Бичок')).toEqual(
+    expect(row('Сом')).toEqual(
       expect.objectContaining({
-        count: 14_931,
-        emoji: '🐟',
-        aquarium_group: 'standard',
-        notes: `estimate, cutoff ${at(60).toISOString()} (досягнення 🎣Титан(15k🐟))`,
+        count: 1,
+        rarity: 'regular',
+        max_fur: 225,
+        max_xp: 34,
+        notes: null,
       }),
     );
-    expect(row('Тропічний Окунь')?.aquarium_group).toBe('ep1');
-    expect(row("Сяйво-в'юн")?.aquarium_group).toBe('lanterns');
-    expect(fishCatches.isSeeded(PLAYER.id)).toBe(true);
   });
 
-  test('seeds a short collection from its summary alone', async () => {
-    new PlayersRepository(db).ensure(BOT);
-    await processRaw({ text: smallAchievementsReply(BOT.login), at: at(0) });
-    await processRaw({ text: smallAquariumSummary(BOT.login), at: at(1) });
-
-    const rows = fishCatches.list(BOT.id);
-
-    expect(rows).toHaveLength(SMALL_AQUARIUM_KINDS);
-    expect(rows.reduce((sum, entry) => sum + entry.count, 0)).toBe(500);
-    expect(rows.find((entry) => entry.fish_name === 'Бичок')).toEqual(
-      expect.objectContaining({
-        count: 472,
-        aquarium_group: 'standard',
-        notes: `estimate, cutoff ${at(60).toISOString()} (досягнення 🎣Майстер(500🐟))`,
-      }),
-    );
-    expect(fishCatches.isSeeded(BOT.id)).toBe(true);
-    expect(fishCatches.list(PLAYER.id)).toEqual([]);
-  });
-
-  test('joins parts that arrive out of order', async () => {
-    await processRaw({ text: achievementsReply(PLAYER.login), at: at(0) });
+  test('fills sections from parts that arrive out of order', async () => {
+    await processRaw({ text: SOM_CATCH, at: at(0) });
     await askAquarium(1, [
       AQUARIUM_PARTS[2] ?? '',
       AQUARIUM_PARTS[0] ?? '',
       AQUARIUM_PARTS[1] ?? '',
     ]);
 
-    expect(fishCatches.list(PLAYER.id)).toHaveLength(AQUARIUM_KINDS);
+    expect(row('Сом')?.aquarium_group).toBe('standard');
+    expect(fishCatches.list(PLAYER.id)).toHaveLength(1);
   });
 
-  test('does not seed without an achievements reply', async () => {
-    await askAquarium(1);
+  test('fills sections from a short collection’s summary', async () => {
+    new PlayersRepository(db).ensure(BOT);
+    await processRaw({
+      text: SOM_CATCH.replace(PLAYER.login, BOT.login),
+      at: at(0),
+    });
+    await processRaw({ text: smallAquariumSummary(BOT.login), at: at(1) });
 
-    expect(fishCatches.isSeeded(PLAYER.id)).toBe(false);
+    expect(fishCatches.list(BOT.id)).toEqual([
+      expect.objectContaining({ fish_name: 'Сом', aquarium_group: 'standard' }),
+    ]);
     expect(fishCatches.list(PLAYER.id)).toEqual([]);
-  });
-
-  test('adds live catches on top of the seed, each message once', async () => {
-    await processRaw({ text: achievementsReply(PLAYER.login), at: at(0) });
-    await askAquarium(1);
-    await processRaw({ text: SOM_CATCH, at: at(10), id: 'catch-som' });
-    await processRaw({ text: SOM_CATCH, at: at(10), id: 'catch-som' });
-
-    expect(row('Сом')).toEqual(
-      expect.objectContaining({
-        count: 2,
-        rarity: 'regular',
-        max_fur: 225,
-        max_xp: 34,
-      }),
-    );
   });
 
   test('counts a new kind once and fills its section on the next aquarium', async () => {

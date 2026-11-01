@@ -71,8 +71,6 @@ export enum FactName {
   Boat = 'boat',
   Profile = 'profile',
   Inventory = 'inventory',
-  Achievements = 'achievements',
-  Aquarium = 'aquarium',
 }
 
 export type TwoDayEvent = {
@@ -126,8 +124,6 @@ export type PlayerWorld = Readonly<{
   // A newer game event changed something the last answer described.
   stale: Readonly<{ buffs: boolean; boat: boolean }>;
   dailies: Dailies;
-  // TEMPORARY (fish seeding): the one-time catch estimate is stored.
-  fishCatchesSeeded: boolean;
   shared: SharedWorld;
   observedSince(fact: FactName, since: Date): boolean;
 }>;

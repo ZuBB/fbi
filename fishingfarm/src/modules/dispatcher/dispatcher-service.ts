@@ -96,7 +96,6 @@ export class DispatcherService implements ServiceLifecycle {
           now: this.now,
           paused: (): boolean => this.paused(player.id),
           playerId: player.id,
-          playerIndex: index,
           slot: this.slot,
           // Players start a few seconds apart instead of all at once.
           startAt: new Date(bootedAt + index * STARTUP_STAGGER_MS),

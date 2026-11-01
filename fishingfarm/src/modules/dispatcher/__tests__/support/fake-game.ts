@@ -1,12 +1,6 @@
 // A small model of the game for dispatcher simulations. Replies use texts
 // recorded from production chat so they run through the real detectors.
 
-import {
-  achievementsReply,
-  AQUARIUM_PARTS,
-  aquariumSummary,
-} from '../../../processor/testing/fish-chat-lines.js';
-
 export enum GameLocation {
   Sea = 'sea',
   Shore = 'shore',
@@ -278,10 +272,6 @@ export class FakeGame {
         return [
           `🛳️ ${name} — Галеон (рів.5) | Ємність: ${player.capacity} | +34% хутро, -30% кулдаун, +4% рідкісність | MAX 🏴‍☠️`,
         ];
-      case 'досягнення':
-        return [achievementsReply(player.login)];
-      case 'акваріум':
-        return [aquariumSummary(player.login), ...AQUARIUM_PARTS];
       case 'профіль':
         return [
           `${name}: ★★Lv.7 Ветеран (8245/10000xp) | 👑Герцог | 🎣 Вудка Посейдона`,
