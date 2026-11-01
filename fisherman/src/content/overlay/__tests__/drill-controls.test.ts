@@ -46,44 +46,46 @@ const snapshot = (players: PlayerDrillsView[]): DrillsSnapshot => ({
     { id: 'initial', name: 'Initial', kind: 'startup', implemented: true },
     { id: 'aggressive-fishing', name: 'Aggressive fishing', kind: 'blocking', implemented: true },
     { id: 'scouting', name: 'Scouting', kind: 'nonblocking', implemented: true },
+    { id: 'guild-xp-mining', name: 'Guild XP mining', kind: 'blocking', implemented: true },
     { id: 'expeditioning', name: 'Expeditioning', kind: 'nonblocking', implemented: false },
+    { id: 'sea-boss', name: 'Sea boss', kind: 'blocking', implemented: false },
   ],
   players,
 });
 
 describe('drill control rows', () => {
-  test('hides the startup drill and unimplemented drills', () => {
-    const current = player([]);
+  test('lists only implemented blocking drills, even while a background one runs', () => {
+    const current = player([run('scouting', 'running')]);
     const rows = getDrillControlRows(snapshot([current]), current);
-    expect(rows.map((row) => row.drillId)).toEqual(['aggressive-fishing', 'scouting']);
+    expect(rows.map((row) => row.drillId)).toEqual(['aggressive-fishing', 'guild-xp-mining']);
   });
 
   test('offers start for drills that never ran or have finished', () => {
-    const current = player([run('scouting', 'failed', 'No route')]);
+    const current = player([run('guild-xp-mining', 'failed', 'No bait')]);
     const rows = getDrillControlRows(snapshot([current]), current);
     expect(rows).toEqual([
       { drillId: 'aggressive-fishing', name: 'Aggressive fishing', status: 'off', reason: null, active: false, action: 'start' },
-      { drillId: 'scouting', name: 'Scouting', status: 'failed', reason: 'No route', active: false, action: 'start' },
+      { drillId: 'guild-xp-mining', name: 'Guild XP mining', status: 'failed', reason: 'No bait', active: false, action: 'start' },
     ]);
   });
 
   test('prefers an active run over a newer finished one', () => {
-    const current = player([run('scouting', 'stopped'), run('scouting', 'running')]);
-    const [, scouting] = getDrillControlRows(snapshot([current]), current);
-    expect(scouting).toMatchObject({ status: 'running', active: true, action: 'stop' });
+    const current = player([run('guild-xp-mining', 'stopped'), run('guild-xp-mining', 'running')]);
+    const [, mining] = getDrillControlRows(snapshot([current]), current);
+    expect(mining).toMatchObject({ status: 'running', active: true, action: 'stop' });
   });
 
   test('offers stop for queued runs and nothing while stopping', () => {
-    const current = player([run('aggressive-fishing', 'stopping'), run('scouting', 'queued')]);
-    const [fishing, scouting] = getDrillControlRows(snapshot([current]), current);
+    const current = player([run('aggressive-fishing', 'stopping'), run('guild-xp-mining', 'queued')]);
+    const [fishing, mining] = getDrillControlRows(snapshot([current]), current);
     expect(fishing).toMatchObject({ status: 'stopping', active: true, action: null });
-    expect(scouting).toMatchObject({ status: 'queued', active: true, action: 'stop' });
+    expect(mining).toMatchObject({ status: 'queued', active: true, action: 'stop' });
   });
 });
 
 describe('selection', () => {
   const first = player([]);
-  const second = player([run('scouting', 'running')], { playerId: 'player-2', login: 'fisher' });
+  const second = player([run('guild-xp-mining', 'running')], { playerId: 'player-2', login: 'fisher' });
   const current = snapshot([first, second]);
 
   test('keeps the remembered player and falls back to the first one', () => {
@@ -96,7 +98,7 @@ describe('selection', () => {
   test('keeps the remembered drill, else the first active one, else the first one', () => {
     const rows = getDrillControlRows(current, second);
     expect(selectDrillRow(rows, 'aggressive-fishing')?.drillId).toBe('aggressive-fishing');
-    expect(selectDrillRow(rows, 'gone')?.drillId).toBe('scouting');
+    expect(selectDrillRow(rows, 'gone')?.drillId).toBe('guild-xp-mining');
     expect(selectDrillRow(getDrillControlRows(current, first), null)?.drillId).toBe('aggressive-fishing');
     expect(selectDrillRow([], null)).toBeNull();
   });

@@ -1,4 +1,4 @@
-import { isActiveRun, STARTUP_KIND } from '@/src/content/overlay/drill-controls';
+import { BLOCKING_KIND, isActiveRun, STARTUP_KIND } from '@/src/content/overlay/drill-controls';
 import type {
   DrillRunView,
   DrillsSnapshot,
@@ -16,7 +16,7 @@ const IDLE_STAGE: StageDisplay = { label: 'Idle', until: null, overdue: false };
 const RUNNING_STATUS = 'running';
 const WAIT_STEP = 'wait';
 // Startup holds every other drill back, and a blocking drill owns the player.
-const KIND_PRIORITY = [STARTUP_KIND, 'blocking', 'nonblocking'];
+const KIND_PRIORITY = [STARTUP_KIND, BLOCKING_KIND, 'nonblocking'];
 
 function capitalize(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
