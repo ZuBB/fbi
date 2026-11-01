@@ -14,6 +14,8 @@ export const aggressiveFishingDrill: Drill<NoMemory> = {
   kind: DrillKind.Blocking,
   implemented: true,
   initialMemory: {},
+  // Back ashore; the game only refuses it when the player is not at sea.
+  stop: [FishingCommands.RETURN],
 
   loop: ({ world, now }) => {
     if (world.occupation) {

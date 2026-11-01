@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { ResultReason } from '../../command-slot/command-result.js';
 import { StartupState } from '../lifecycle.js';
-import { RunStatus } from '../run.types.js';
+import { RunStatus, type Run } from '../run.types.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
@@ -11,10 +11,26 @@ const PLAYER = {
   login: 'gazdazubb',
   twitchUserId: '1392174604',
 };
-const BODY = new Set(['виплисти', 'повернутись', 'р', 'збирати', 'копати']);
+const BODY = new Set([
+  'виплисти',
+  'повернутись',
+  'р',
+  'збирати',
+  'копати',
+  'стоп',
+]);
 
 const startupCompleted = (simulation: Simulation): boolean =>
   simulation.startupState(PLAYER.id) === StartupState.Completed;
+
+const bodySince = (simulation: Simulation, since: number): string[] =>
+  simulation.sent
+    .slice(since)
+    .map((entry) => entry.text)
+    .filter((text) => BODY.has(text));
+
+const runOf = (simulation: Simulation, drillId: string): Run | undefined =>
+  simulation.runs(PLAYER.id).find((run) => run.drillId === drillId);
 
 describe('dispatcher lifecycle in the simulated game', () => {
   let simulation: Simulation;
@@ -165,14 +181,12 @@ describe('dispatcher lifecycle in the simulated game', () => {
     expect(
       simulation.service.control.start('switch-1', 'guild-xp-mining'),
     ).toMatchObject({ ok: true });
-    const bodySince = (): string[] =>
-      simulation.sent
-        .slice(sentBefore)
-        .map((entry) => entry.text)
-        .filter((text) => BODY.has(text));
-    await simulation.runUntil(() => bodySince().length >= 5, 15 * 60);
+    await simulation.runUntil(
+      () => bodySince(simulation, sentBefore).length >= 5,
+      15 * 60,
+    );
 
-    const body = bodySince();
+    const body = bodySince(simulation, sentBefore);
     // The stop sequence returns first; then the mining round starts.
     expect(body.slice(0, 5)).toEqual([
       'повернутись',
@@ -185,6 +199,87 @@ describe('dispatcher lifecycle in the simulated game', () => {
       simulation.activeRun(PLAYER.id, 'aggressive-fishing'),
     ).toBeUndefined();
     expect(simulation.activeRun(PLAYER.id, 'guild-xp-mining')?.status).toBe(
+      RunStatus.Running,
+    );
+  });
+
+  test.each([
+    ['guild-xp-mining', GameLocation.Mine, 'стоп'],
+    ['aggressive-fishing', GameLocation.Sea, 'повернутись'],
+  ])(
+    'stops %s in the %s by bringing the player ashore',
+    async (drillId, location, stopText) => {
+      simulation = await Simulation.create([
+        { ...PLAYER, game: { location: GameLocation.Shore } },
+      ]);
+      simulation.service.control.start('go', drillId);
+      await simulation.runUntil(() => startupCompleted(simulation), 60);
+      await simulation.runUntil(
+        () => simulation.game.player(PLAYER.login).location === location,
+        10 * 60,
+      );
+      await simulation.runFor(2);
+      const since = simulation.sent.length;
+
+      simulation.service.control.stop('stop', drillId);
+      await simulation.runFor(10);
+
+      expect(bodySince(simulation, since)).toEqual([stopText]);
+      expect(simulation.game.player(PLAYER.login).location).toBe(
+        GameLocation.Shore,
+      );
+      expect(runOf(simulation, drillId)?.status).toBe(RunStatus.Stopped);
+    },
+  );
+
+  test.each([
+    ['guild-xp-mining', 'стоп', 35],
+    ['aggressive-fishing', 'повернутись', 5],
+  ])(
+    'stops %s ashore after sending %s anyway',
+    async (drillId, stopText, seconds) => {
+      simulation = await Simulation.create([
+        { ...PLAYER, game: { location: GameLocation.Shore } },
+      ]);
+      await simulation.runUntil(() => startupCompleted(simulation), 60);
+      await simulation.runFor(2);
+      const since = simulation.sent.length;
+
+      simulation.service.control.start('go', drillId);
+      simulation.service.control.stop('stop', drillId);
+      // The game refuses a return ashore, but leaves 'стоп' unanswered until
+      // the reply timeout.
+      await simulation.runFor(seconds);
+
+      expect(bodySince(simulation, since)).toEqual([stopText]);
+      expect(simulation.game.player(PLAYER.login).location).toBe(
+        GameLocation.Shore,
+      );
+      expect(runOf(simulation, drillId)?.status).toBe(RunStatus.Stopped);
+    },
+  );
+
+  test('cuts a mine trip short when switching to aggressive fishing', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.service.control.start('guild', 'guild-xp-mining');
+    await simulation.runUntil(() => startupCompleted(simulation), 60);
+    await simulation.runUntil(
+      () => simulation.game.player(PLAYER.login).location === GameLocation.Mine,
+      10 * 60,
+    );
+    await simulation.runFor(2);
+    const since = simulation.sent.length;
+
+    simulation.service.control.start('fish', 'aggressive-fishing');
+    await simulation.runUntil(
+      () => bodySince(simulation, since).length >= 2,
+      60,
+    );
+
+    expect(bodySince(simulation, since)).toEqual(['стоп', 'виплисти']);
+    expect(simulation.activeRun(PLAYER.id, 'aggressive-fishing')?.status).toBe(
       RunStatus.Running,
     );
   });

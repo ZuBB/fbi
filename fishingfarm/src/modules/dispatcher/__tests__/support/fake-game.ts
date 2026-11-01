@@ -151,28 +151,9 @@ export class FakeGame {
   takeDue(now: number): GameEvent[] {
     for (const player of this.players.values()) {
       if (player.activityEndsAt !== null && player.activityEndsAt <= now) {
-        const mine = player.location === GameLocation.Mine;
-        const loot = mine ? MINE_LOOT : MEADOW_LOOT;
-        const found = loot.map(([name, quantity]) => label(name, quantity));
+        const at = player.activityEndsAt;
 
-        for (const [name, quantity] of loot) {
-          player.goods.set(name, (player.goods.get(name) ?? 0) + quantity);
-        }
-
-        if (mine) {
-          player.shovelReadyAt = player.activityEndsAt + COOLDOWN_MS;
-        } else {
-          player.sickleReadyAt = player.activityEndsAt + COOLDOWN_MS;
-        }
-
-        this.pending.push({
-          at: player.activityEndsAt,
-          text: mine
-            ? `⛏️ @${player.login} повернувся з шахти! +1850💰 | 🪨камінь x9 | ${found.join(' | ')} 🪏`
-            : `🌿 @${player.login} повернувся з галявини! +885💰 | 🪵дерево x17 | ${found.join(' | ')} 🌲`,
-        });
-        player.location = GameLocation.Shore;
-        player.activityEndsAt = null;
+        this.pending.push({ at, text: this.endActivity(player, at, false) });
       }
     }
 
@@ -239,6 +220,11 @@ export class FakeGame {
       case 'збирати':
       case 'копати':
         return [this.startActivity(player, text === 'копати', at)];
+      case 'стоп':
+        // Production chat never recorded an answer with nothing to stop.
+        return player.activityEndsAt === null
+          ? []
+          : [this.endActivity(player, at, true)];
       case 'розвідка':
         if (player.scoutReadyAt > at) {
           return [
@@ -397,5 +383,41 @@ export class FakeGame {
     return mining
       ? `⛏️ ${name} пішов у шахту на 5 хв 🪨`
       : `🌿 ${name} пішов на галявину на 5 хв 🌲`;
+  }
+
+  // Back ashore with the loot; a trip cut short brings half of it.
+  private endActivity(player: GamePlayer, at: number, early: boolean): string {
+    const name = `@${player.login}`;
+    const mine = player.location === GameLocation.Mine;
+    const loot = (mine ? MINE_LOOT : MEADOW_LOOT).map(
+      ([item, quantity]): [string, number] => [
+        item,
+        early ? Math.ceil(quantity / 2) : quantity,
+      ],
+    );
+    const found = loot.map(([item, quantity]) => label(item, quantity));
+
+    for (const [item, quantity] of loot) {
+      player.goods.set(item, (player.goods.get(item) ?? 0) + quantity);
+    }
+
+    if (mine) {
+      player.shovelReadyAt = at + COOLDOWN_MS;
+    } else {
+      player.sickleReadyAt = at + COOLDOWN_MS;
+    }
+
+    player.location = GameLocation.Shore;
+    player.activityEndsAt = null;
+
+    if (early) {
+      return mine
+        ? `⛏️ ${name} повернувся з шахти достроково! Отримав половину: +25💰 | ${found.join(' | ')} 🪏`
+        : `🌿 ${name} повернувся з галявини достроково! Отримав половину: +33💰 | ${found.join(' | ')} 🌲`;
+    }
+
+    return mine
+      ? `⛏️ ${name} повернувся з шахти! +1850💰 | 🪨камінь x9 | ${found.join(' | ')} 🪏`
+      : `🌿 ${name} повернувся з галявини! +885💰 | 🪵дерево x17 | ${found.join(' | ')} 🌲`;
   }
 }

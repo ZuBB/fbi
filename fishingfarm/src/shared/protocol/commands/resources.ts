@@ -14,6 +14,7 @@ export enum ResourcesCommands {
   Market = 'market',
   Inventory = 'inventory',
   Sell = 'sell',
+  Stop = 'stop',
 }
 
 // The sickle and the shovel rest this long after the player returns, however
@@ -81,6 +82,18 @@ export const commands: Record<ResourcesCommands, CommandDefinition> = {
       [BotsMessageType.GOODS_UNKNOWN]: refused(CommandOutcome.UnknownGoods),
       [BotsMessageType.GOODS_NOT_OWNED]: refused(CommandOutcome.NotOwned),
       [BotsMessageType.GOODS_NOT_ENOUGH]: refused(CommandOutcome.NotEnough),
+    },
+  },
+  // Brings the player back from the mine or the meadow early, with half of
+  // what the trip has found so far.
+  [ResourcesCommands.Stop]: {
+    id: ResourcesCommands.Stop,
+    text: 'стоп',
+    cooldownSeconds: 0,
+    body: true,
+    replies: {
+      [BotsMessageType.MINING_RETURNED]: accepted(CommandOutcome.Arrived),
+      [BotsMessageType.GATHERING_RETURNED]: accepted(CommandOutcome.Arrived),
     },
   },
 };

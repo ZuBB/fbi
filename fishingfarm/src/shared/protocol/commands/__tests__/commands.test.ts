@@ -46,6 +46,7 @@ test('only movement and activity commands occupy the avatar', () => {
       ResourcesCommands.Dig,
       FishingCommands.FISHING,
       ResourcesCommands.Gather,
+      ResourcesCommands.Stop,
       FishingCommands.RETURN,
       FishingCommands.SAIL,
     ].toSorted(),

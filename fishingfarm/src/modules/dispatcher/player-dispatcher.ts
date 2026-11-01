@@ -242,8 +242,10 @@ export class PlayerDispatcher {
   }
 
   // A disallowed command is a wait; the drill is asked again on the next step.
+  // Stop commands go out wherever the player is: one that does not fit is
+  // only refused, and it still brings back a player the world has lost track of.
   private allowed(run: Run, step: Step, world: PlayerWorld): Step {
-    if (step.kind !== StepKind.Command) {
+    if (step.kind !== StepKind.Command || run.phase === DrillPhase.Stop) {
       return step;
     }
 
