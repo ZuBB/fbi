@@ -88,7 +88,6 @@ test('every player starts only the background drills by itself', async () => {
         .map((run) => [run.drillId, run.kind]),
     ).toEqual([
       ['dailies', DrillKind.Nonblocking],
-      ['fish-seeding', DrillKind.Nonblocking],
       ['intelligence', DrillKind.Nonblocking],
       ['scouting', DrillKind.Nonblocking],
     ]);

@@ -870,7 +870,6 @@ describe('catalog', () => {
       ['scouting', 'nonblocking', true],
       ['intelligence', 'nonblocking', true],
       ['dailies', 'nonblocking', true],
-      ['fish-seeding', 'nonblocking', true],
       ['gardening', 'nonblocking', false],
       ['banking', 'nonblocking', false],
       ['expeditioning', 'nonblocking', false],
@@ -883,7 +882,6 @@ describe('catalog', () => {
       'scouting',
       'intelligence',
       'dailies',
-      'fish-seeding',
     ]);
   });
 

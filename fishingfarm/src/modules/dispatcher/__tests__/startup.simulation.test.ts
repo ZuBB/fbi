@@ -63,8 +63,6 @@ describe('startup in the simulated game', () => {
         .map((run) => [run.drillId, run.kind, run.status]),
     ).toEqual([
       ['dailies', DrillKind.Nonblocking, RunStatus.Running],
-      // Asks once, then ends.
-      ['fish-seeding', DrillKind.Nonblocking, RunStatus.Completed],
       ['intelligence', DrillKind.Nonblocking, RunStatus.Running],
       ['scouting', DrillKind.Nonblocking, RunStatus.Running],
     ]);

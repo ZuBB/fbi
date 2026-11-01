@@ -74,7 +74,6 @@ const step = (
     memory: input.memory ?? memoryOf(),
     run: { id: 'run', startedAt: DAY_START, phase: DrillPhase.Loop },
     now: input.now ?? MORNING,
-    playerIndex: 0,
   });
 
 const requestOf = (value: Step): CommandRequest | null =>

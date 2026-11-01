@@ -66,7 +66,6 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
     },
     questOffers: [],
   },
-  fishCatchesSeeded: false,
   shared: {
     weather: { value: null, observedAt: NOW, messageId: 'weather' },
     twoDayEvent: {
@@ -81,13 +80,7 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
 
 export const ask = <Memory>(
   drill: Drill<Memory>,
-  input: {
-    world?: PlayerWorld;
-    memory?: Memory;
-    startedAt?: Date;
-    now?: Date;
-    playerIndex?: number;
-  } = {},
+  input: { world?: PlayerWorld; memory?: Memory; startedAt?: Date } = {},
 ): Step =>
   drill.loop({
     world: input.world ?? world(),
@@ -97,8 +90,7 @@ export const ask = <Memory>(
       startedAt: input.startedAt ?? NOW,
       phase: DrillPhase.Loop,
     },
-    now: input.now ?? NOW,
-    playerIndex: input.playerIndex ?? 0,
+    now: NOW,
   });
 
 export const commandOf = (step: Step): string | null =>

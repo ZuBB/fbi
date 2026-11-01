@@ -7,30 +7,25 @@ import { isFishingBotName } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type {
-  AchievementsListMeaningState,
   AquariumFish,
   AquariumMeaningState,
   AquariumPartMeaningState,
 } from '../../../../shared/protocol/fish.js';
-import type { Logger } from '../../../../shared/services/logger.js';
 import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
 import type { PlayerLookup } from '../_own-players.js';
-import { fishSeedNotes, planFishSeed } from './fish-seed.js';
 
 type ApplyAquariumOptions = {
   fishCatches: FishCatchesRepository;
   findOwnPlayer: PlayerLookup;
   observations: ObservationsRepository;
-  logger?: Logger;
   now: () => Date;
 };
 
 const HANDLER_NAME = 'apply-aquarium';
-// The parts follow their summary within a second. Players ask seconds apart,
-// so another player's summary lands before this one or after its last part.
+// The parts follow their summary within a second.
 const SUMMARY_WINDOW_MS = 10_000;
 
 const parseState = (row: ObservationRow): unknown => {
@@ -74,50 +69,6 @@ const collectFish = (
   return ordered.flatMap((part): AquariumFish[] => part?.fish ?? []);
 };
 
-// TEMPORARY (fish seeding): the one-time estimate from the achievements tier.
-const seedFromAquarium = (
-  options: ApplyAquariumOptions,
-  playerId: string,
-  fish: readonly AquariumFish[],
-  at: string,
-): void => {
-  const { fishCatches, observations, logger } = options;
-
-  if (fishCatches.isSeeded(playerId)) {
-    return;
-  }
-
-  const achievements = observations.latest(playerId, [
-    BotsMessageType.ACHIEVEMENTS_LIST,
-  ]);
-
-  if (!achievements) {
-    logger?.warn(
-      `Skipped fish seeding without an achievements reply: ${playerId}`,
-    );
-    return;
-  }
-
-  const tier = parseState(achievements) as AchievementsListMeaningState | null;
-  const rows = planFishSeed({
-    fish,
-    fishTotal: tier?.fishTotal ?? null,
-    existing: fishCatches.counts(playerId),
-  });
-
-  fishCatches.seed(
-    playerId,
-    rows,
-    fishSeedNotes(at, tier?.fishTier ?? null),
-    at,
-  );
-  logger?.info('Seeded fish catches', {
-    playerId,
-    kinds: rows.length,
-    fishTotal: tier?.fishTotal ?? null,
-  });
-};
-
 const applyFish = (
   options: ApplyAquariumOptions,
   playerId: string,
@@ -126,7 +77,6 @@ const applyFish = (
   const at = options.now().toISOString();
 
   options.fishCatches.fillGroups(playerId, fish, at);
-  seedFromAquarium(options, playerId, fish, at);
 };
 
 // A short collection is listed in the summary, which names the player.
@@ -177,8 +127,7 @@ const applyPart = (
   }
 };
 
-// Fills in the sections of the player's kinds from the aquarium, and seeds
-// the player's counts the first time.
+// Fills in the sections of the player's kinds from the aquarium.
 export const createApplyAquariumCase = (
   options: ApplyAquariumOptions,
 ): MessageHandler => ({
