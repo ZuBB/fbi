@@ -470,4 +470,92 @@ describe('readPlayerWorld', () => {
       );
     });
   });
+
+  describe('sea boss', () => {
+    const APPEARED =
+      '🐙 Гігантський Восьминіг АТАКУЄ! HP: 3000 | У вас 5 хвилин! Пишіть !атака ⚔️';
+
+    test('reads the announced boss as up until something ends it', async () => {
+      const id = await processRaw({ text: APPEARED, at: at(0) });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(60)).shared.seaBoss).toEqual({
+        value: {
+          name: 'Гігантський Восьминіг',
+          hp: 3000,
+          fleesAt: at(15 * 60),
+          endedAt: null,
+        },
+        observedAt: at(0),
+        messageId: id,
+      });
+    });
+
+    test('ends the boss when it is beaten, even by players we do not know', async () => {
+      await processRaw({ text: APPEARED, at: at(0) });
+      await processRaw({
+        text: '🐙 Гігантський Восьминіг ПЕРЕМОЖЕНИЙ! 🎉 Учасники (2) отримали по 800💰! Топ: @neohomka: 2477шк | @thirdfile: 523шк',
+        at: at(200),
+      });
+
+      expect(
+        readPlayerWorld(db, PLAYER.id, at(201)).shared.seaBoss?.value.endedAt,
+      ).toEqual(at(200));
+    });
+
+    test('ends the boss when it flees or its time is up', async () => {
+      await processRaw({ text: APPEARED, at: at(0) });
+
+      expect(
+        readPlayerWorld(db, PLAYER.id, at(15 * 60)).shared.seaBoss?.value
+          .endedAt,
+      ).toEqual(at(15 * 60));
+
+      await processRaw({
+        text: '🐙 Гігантський Восьминіг ВТІК! 66% шкоди 💀',
+        at: at(15 * 60 + 2),
+      });
+
+      expect(
+        readPlayerWorld(db, PLAYER.id, at(15 * 60 + 3)).shared.seaBoss?.value
+          .endedAt,
+      ).toEqual(at(15 * 60 + 2));
+    });
+
+    test('an older end does not end a newer boss', async () => {
+      await processRaw({
+        text: '🦈 Акула-Мегалодон ВТІК! 0% шкоди 💀',
+        at: at(0),
+      });
+      await processRaw({
+        text: '🦑 Кракен АТАКУЄ! HP: 25000 | У вас 5 хвилин! Пишіть !атака ⚔️',
+        at: at(10),
+      });
+
+      const boss = readPlayerWorld(db, PLAYER.id, at(20)).shared.seaBoss;
+
+      expect(boss?.value.name).toBe('Кракен');
+      expect(boss?.value.hp).toBe(25000);
+      expect(boss?.value.endedAt).toBeNull();
+    });
+
+    test('rests the attack 20 s after a hit, or as long as the game says', async () => {
+      await processRaw({
+        text: '⚔️ @gazdazubb атакує 🐙 на 311 шкоди! HP: 2689/3000 (90%)',
+        at: at(0),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(1)).cooldowns.attack).toEqual(
+        at(20),
+      );
+
+      await processRaw({
+        text: '@gazdazubb, кулдаун атаки! 4с ⏳',
+        at: at(10),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(11)).cooldowns.attack).toEqual(
+        at(14),
+      );
+    });
+  });
 });

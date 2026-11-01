@@ -115,12 +115,24 @@ export type GuildRaid = {
   endedAt: Date | null;
 };
 
+export type SeaBoss = {
+  // '🐙 Гігантський Восьминіг АТАКУЄ! HP: 3000 | ...'
+  name: string;
+  hp: number | null;
+  // When it flees if nobody beats it first.
+  fleesAt: Date;
+  // Beaten, fled, or out of time; null while attacks still land.
+  endedAt: Date | null;
+};
+
 export type SharedWorld = Readonly<{
   weather: Fact<unknown> | null;
   // The latest event report; its value is null when the end time is unreadable.
   twoDayEvent: Fact<TwoDayEvent | null> | null;
   // The latest guild raid, from its summons; the message ID tells raids apart.
   guildRaid: Fact<GuildRaid> | null;
+  // The latest boss announcement; its message ID tells one boss from the next.
+  seaBoss: Fact<SeaBoss> | null;
 }>;
 
 export type PlayerWorld = Readonly<{

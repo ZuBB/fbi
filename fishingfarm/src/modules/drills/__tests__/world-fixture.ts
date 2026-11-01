@@ -78,6 +78,7 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
       messageId: 'event',
     },
     guildRaid: null,
+    seaBoss: null,
   },
   observedSince: (): boolean => true,
   ...overrides,

@@ -56,16 +56,27 @@ export const commands: Record<SocialCommands, CommandDefinition> = {
       ),
     },
   },
-  // Hits the raid boss once the fight has started.
+  // Hits the raid boss once its fight has started, otherwise whichever sea
+  // boss is up. A sea boss's killing blow gets no hit reply, only the
+  // channel's "beaten" broadcast, so shared replies count too.
   [SocialCommands.ATTACK]: {
     id: SocialCommands.ATTACK,
     text: 'атака',
     cooldownSeconds: ATTACK_COOLDOWN_SECONDS,
+    broadcastReply: true,
     replies: {
       [BotsMessageType.GUILD_RAID_BOSS_TOOK_HIT]: accepted(CommandOutcome.Hit),
       [BotsMessageType.GUILD_RAID_ATTACK_COOLDOWN]: refused(
         CommandOutcome.AttackNotReady,
       ),
+      [BotsMessageType.SEA_MONSTER_TOOK_HIT]: accepted(CommandOutcome.Hit),
+      [BotsMessageType.SEA_MONSTER_DEFEATED]: accepted(
+        CommandOutcome.BossDefeated,
+      ),
+      [BotsMessageType.SEA_MONSTER_ATTACK_COOLDOWN]: refused(
+        CommandOutcome.AttackNotReady,
+      ),
+      [BotsMessageType.SEA_MONSTER_ABSENT]: refused(CommandOutcome.NoBoss),
     },
   },
 };

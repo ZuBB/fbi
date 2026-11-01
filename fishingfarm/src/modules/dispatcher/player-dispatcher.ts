@@ -21,11 +21,12 @@ import {
 import { findDrill, type AnyDrill } from '../drills/registry.js';
 import { WorldReader } from '../world/read-player-world.js';
 import type { PlayerPlace, PlayerWorld } from '../world/world.types.js';
-import { arbitrationOrder } from './arbitration.js';
+import { arbitrationOrder, pausedByClaimant } from './arbitration.js';
 import { BuiltInRequests } from './built-in-requests.js';
 import { Lifecycle, StartupState } from './lifecycle.js';
 import {
   applyResult,
+  claimsAvatar,
   DeliveryKind,
   nextStep,
   snapshotOf,
@@ -181,8 +182,9 @@ export class PlayerDispatcher {
 
   private askRuns(world: PlayerWorld, now: Date): Date | null {
     const wakeTimes: Date[] = [];
+    const { order, claimant } = this.orderRuns(world, now);
 
-    for (const run of arbitrationOrder(this.askable())) {
+    for (const run of order) {
       const drill = findDrill(run.drillId);
 
       if (!drill) {
@@ -190,7 +192,12 @@ export class PlayerDispatcher {
         continue;
       }
 
-      const step = this.allowed(run, nextStep(run, drill, world, now), world);
+      const step = this.allowed(
+        run,
+        nextStep(run, drill, world, now),
+        world,
+        run === claimant,
+      );
 
       this.record(run, step, now);
 
@@ -241,15 +248,46 @@ export class PlayerDispatcher {
     return active.filter((run): boolean => run.status !== RunStatus.Queued);
   }
 
+  // HACK(sea-boss): the first running background run that claims the avatar
+  // goes first and keeps blocking runs waiting; see Drill.claimsAvatar.
+  private orderRuns(
+    world: PlayerWorld,
+    now: Date,
+  ): { order: Run[]; claimant: Run | null } {
+    const askable = this.askable();
+    const claimant =
+      askable.find((run): boolean => {
+        const drill = findDrill(run.drillId);
+
+        return (
+          run.kind === DrillKind.Nonblocking &&
+          run.status === RunStatus.Running &&
+          drill !== null &&
+          claimsAvatar(run, drill, world, now)
+        );
+      }) ?? null;
+
+    for (const run of pausedByClaimant(askable, claimant)) {
+      this.record(run, wait(`Paused while ${claimant?.drillId} runs`), now);
+    }
+
+    return { order: arbitrationOrder(askable, claimant), claimant };
+  }
+
   // A disallowed command is a wait; the drill is asked again on the next step.
   // Stop commands go out wherever the player is: one that does not fit is
   // only refused, and it still brings back a player the world has lost track of.
-  private allowed(run: Run, step: Step, world: PlayerWorld): Step {
+  private allowed(
+    run: Run,
+    step: Step,
+    world: PlayerWorld,
+    claiming: boolean,
+  ): Step {
     if (step.kind !== StepKind.Command || run.phase === DrillPhase.Stop) {
       return step;
     }
 
-    return commandAllowed(run.kind, step.request.command, world)
+    return commandAllowed(run.kind, step.request.command, world, claiming)
       ? step
       : wait(`${step.reason}: not possible here yet`);
   }

@@ -95,6 +95,23 @@ export const FACT_TYPES: Record<FactName, readonly BotsMessageType[]> = {
 // Weather is a channel broadcast, so any player's observation counts.
 export const SHARED_FACTS = new Set<FactName>([FactName.Weather]);
 
+// Broadcasts that end the boss of the latest announcement.
+export const SEA_MONSTER_ENDED_TYPES = [
+  BotsMessageType.SEA_MONSTER_DEFEATED,
+  BotsMessageType.SEA_MONSTER_FLED,
+];
+
+// A hit starts the attack cooldown; the game's refusal says what is left.
+export const ATTACK_HIT_TYPES = new Set<string>([
+  BotsMessageType.GUILD_RAID_BOSS_TOOK_HIT,
+  BotsMessageType.SEA_MONSTER_TOOK_HIT,
+]);
+export const ATTACK_COOLDOWN_TYPES = [
+  ...ATTACK_HIT_TYPES,
+  BotsMessageType.GUILD_RAID_ATTACK_COOLDOWN,
+  BotsMessageType.SEA_MONSTER_ATTACK_COOLDOWN,
+];
+
 // Proof that a daily task is done: its reward, or the game refusing a repeat.
 export const DAILY_DONE_TYPES: Record<DailyTask, readonly BotsMessageType[]> = {
   [DailyTask.Bonus]: [

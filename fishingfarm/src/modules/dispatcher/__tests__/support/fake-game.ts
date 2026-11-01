@@ -45,7 +45,18 @@ export type GameRaid = {
   leavesAt: number;
 };
 
+export type GameBoss = {
+  marker: string;
+  name: string;
+  hp: number;
+  maxHp: number;
+  fleesAt: number;
+  damage: Map<string, number>;
+};
+
 const REPLY_DELAY_MS = 300;
+const BOSS_LIFETIME_MS = 15 * 60_000;
+const BOSS_HP = 3_000;
 const RAID_BOSS = '🗿 Морський Голем (тір 1)';
 const RAID_DELAY_MS = 120_000;
 const RAID_FIGHT_MS = 15 * 60_000;
@@ -118,8 +129,42 @@ export class FakeGame {
   raidMembers = 7;
   raidHp = 3_000;
 
+  private seaBoss: GameBoss | null = null;
+
   get raid(): GameRaid | null {
     return this.guildRaid;
+  }
+
+  get boss(): GameBoss | null {
+    return this.seaBoss;
+  }
+
+  spawnBoss(at: number, marker = '🐙', name = 'Гігантський Восьминіг'): void {
+    this.seaBoss = {
+      marker,
+      name,
+      hp: BOSS_HP,
+      maxHp: BOSS_HP,
+      fleesAt: at + BOSS_LIFETIME_MS,
+      damage: new Map(),
+    };
+    this.pending.push({
+      at,
+      text: `${marker} ${name} АТАКУЄ! HP: ${BOSS_HP} | У вас 5 хвилин! Пишіть !атака ⚔️`,
+    });
+  }
+
+  // Someone outside the team lands the killing blow.
+  defeatBoss(at: number, top: string): void {
+    const boss = this.seaBoss;
+
+    if (boss) {
+      this.pending.push({
+        at,
+        text: `${boss.marker} ${boss.name} ПЕРЕМОЖЕНИЙ! 🎉 Учасники (${boss.damage.size + 1}) отримали по 800💰! Топ: ${top}`,
+      });
+      this.seaBoss = null;
+    }
   }
 
   addPlayer(login: string, state: Partial<GamePlayer> = {}): GamePlayer {
@@ -192,6 +237,7 @@ export class FakeGame {
 
   takeDue(now: number): GameEvent[] {
     this.advanceRaid(now);
+    this.advanceBoss(now);
 
     for (const player of this.players.values()) {
       if (player.activityEndsAt !== null && player.activityEndsAt <= now) {
@@ -238,6 +284,11 @@ export class FakeGame {
         if (player.location !== GameLocation.Sea) {
           return [`${name}, ти не на воді! Напиши !виплисти 🚣`];
         }
+        if (this.seaBoss) {
+          return [
+            `${name}, бос атакує! Не можна повернутись поки бос активний! !атака ⚔️`,
+          ];
+        }
         player.location = GameLocation.Shore;
         if (player.load === 0) {
           return [
@@ -266,8 +317,11 @@ export class FakeGame {
         return [this.startActivity(player, text === 'копати', at)];
       case 'рейд':
         return this.summonRaid(player, at);
+      // While both are up, the raid boss takes every attack.
       case 'атака':
-        return this.attackRaid(player, at);
+        return this.guildRaid?.started
+          ? this.attackRaid(player, at)
+          : this.attackBoss(player, at);
       case 'стоп':
         // Production chat never recorded an answer with nothing to stop.
         return player.activityEndsAt === null
@@ -479,6 +533,63 @@ export class FakeGame {
     return [
       hit,
       '🏆 ⚔️ РибоАгроРейх перемогли боса! Кожен отримав 3000 хутра + лут! Гільдія +500 XP.',
+    ];
+  }
+
+  private advanceBoss(now: number): void {
+    const boss = this.seaBoss;
+
+    if (boss && boss.fleesAt <= now) {
+      const dealt = Math.floor(((boss.maxHp - boss.hp) / boss.maxHp) * 100);
+
+      this.pending.push({
+        at: boss.fleesAt,
+        text: `${boss.marker} ${boss.name} ВТІК! ${dealt}% шкоди 💀`,
+      });
+      this.seaBoss = null;
+    }
+  }
+
+  // The killing blow gets no hit reply, only the channel's "beaten" broadcast.
+  // No reply to an attack from ashore has been seen, so none is made up.
+  private attackBoss(player: GamePlayer, at: number): string[] {
+    const name = `@${player.login}`;
+    const boss = this.seaBoss;
+    const readyAt = this.attackReadyAt.get(player.login) ?? 0;
+
+    if (!boss) {
+      return [`${name}, зараз немає боса!`];
+    }
+
+    if (player.location !== GameLocation.Sea) {
+      return [];
+    }
+
+    if (readyAt > at) {
+      return [
+        `${name}, кулдаун атаки! ${Math.ceil((readyAt - at) / 1_000)}с ⏳`,
+      ];
+    }
+
+    this.attackReadyAt.set(player.login, at + ATTACK_COOLDOWN_MS);
+    boss.hp = Math.max(boss.hp - ATTACK_DAMAGE, 0);
+    boss.damage.set(name, (boss.damage.get(name) ?? 0) + ATTACK_DAMAGE);
+
+    if (boss.hp > 0) {
+      const left = Math.round((boss.hp / boss.maxHp) * 100);
+
+      return [
+        `⚔️ ${name} атакує ${boss.marker} на ${ATTACK_DAMAGE} шкоди! HP: ${boss.hp}/${boss.maxHp} (${left}%)`,
+      ];
+    }
+
+    const top = [...boss.damage]
+      .map(([login, dealt]) => `${login}: ${dealt}шк`)
+      .join(' | ');
+    this.seaBoss = null;
+
+    return [
+      `${boss.marker} ${boss.name} ПЕРЕМОЖЕНИЙ! 🎉 Учасники (${boss.damage.size}) отримали по 800💰! Топ: ${top}`,
     ];
   }
 

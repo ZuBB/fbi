@@ -79,6 +79,9 @@ export const commands: Record<FishingCommands, CommandDefinition> = {
       [BotsMessageType.ACTION_REQUIRES_SAILING]: refused(
         CommandOutcome.NotAtSea,
       ),
+      [BotsMessageType.SEA_MONSTER_BLOCKS_RETURN]: refused(
+        CommandOutcome.BossActive,
+      ),
       ...BUSY_ELSEWHERE_REPLIES,
     },
   },

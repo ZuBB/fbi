@@ -21,19 +21,28 @@ export const PRECONDITIONS: Partial<Record<Commands, Precondition>> = {
   [FishingCommands.FISHING]: isAt(CurrentLocation.Sea, CurrentLocation.Shore),
   [ResourcesCommands.Gather]: isAt(CurrentLocation.Shore),
   [ResourcesCommands.Dig]: isAt(CurrentLocation.Shore),
+  [ResourcesCommands.Stop]: isAt(CurrentLocation.Mine, CurrentLocation.Meadow),
   [SocialCommands.RELOCATE]: isAt(CurrentLocation.Sea),
-  // Raid bosses are fought from the boat; no reply from ashore has been seen.
+  // Raid and sea bosses are fought from the boat; no reply from ashore has
+  // been seen.
   [SocialCommands.ATTACK]: isAt(CurrentLocation.Sea),
 };
 
 // Only the startup and blocking runs move the avatar. Background runs may
 // query and relocate, which keeps the player at sea.
+// HACK(sea-boss): ...unless the run currently claims the avatar; see
+// `Drill.claimsAvatar`.
 export const commandAllowed = (
   kind: DrillKind,
   command: Commands,
   world: PlayerWorld,
+  claimsAvatar = false,
 ): boolean => {
-  if (kind === DrillKind.Nonblocking && commands[command].body) {
+  if (
+    kind === DrillKind.Nonblocking &&
+    commands[command].body &&
+    !claimsAvatar
+  ) {
     return false;
   }
 

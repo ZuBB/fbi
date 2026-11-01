@@ -16,8 +16,15 @@ import {
   SocialCommands,
 } from '../../shared/protocol/commands/social.js';
 import type { PlayerWaterPosition } from '../../shared/protocol/player-water-position.js';
-import { parseWaitMs } from '../../shared/utils/game-durations.js';
-import { FISHING_COOLDOWN_TYPES } from './evidence.js';
+import {
+  parseAttackCooldownMs,
+  parseWaitMs,
+} from '../../shared/utils/game-durations.js';
+import {
+  ATTACK_COOLDOWN_TYPES,
+  ATTACK_HIT_TYPES,
+  FISHING_COOLDOWN_TYPES,
+} from './evidence.js';
 import { calculateDynamicFishingCooldownMs } from './fishing-cooldown.js';
 import { isRecord, parseMeaning } from './observed-fact.js';
 import type { Cooldowns } from './world.types.js';
@@ -121,6 +128,27 @@ const readTool = (
     : new Date(Date.parse(row.occurred_at) + tool.cooldownMs);
 };
 
+// A hit on the raid boss or a sea boss rests the harpoon for 20 s. The game's
+// refusal says what is left: 'кулдаун! Зачекай 10с.' in a raid,
+// 'кулдаун атаки! 10с ⏳' at a sea boss.
+const readAttack = (
+  observations: ObservationsRepository,
+  playerId: string,
+): Date => {
+  const row = observations.latest(playerId, ATTACK_COOLDOWN_TYPES);
+
+  if (!row) {
+    return READY;
+  }
+
+  const restMs =
+    row.type !== null && ATTACK_HIT_TYPES.has(row.type)
+      ? ATTACK_COOLDOWN_MS
+      : (parseAttackCooldownMs(row.text) ?? parseWaitMs(row.text) ?? 0);
+
+  return new Date(Date.parse(row.occurred_at) + restMs);
+};
+
 export const readCooldowns = (options: {
   buffs: BuffsRepository;
   now: Date;
@@ -142,12 +170,7 @@ export const readCooldowns = (options: {
       notReady: BotsMessageType.MINING_NOT_READY,
       cooldownMs: DIG_COOLDOWN_MS,
     }),
-    // A hit rests the harpoon like a trip rests a tool: 'кулдаун! Зачекай 10с.'
-    attack: readTool(observations, playerId, {
-      returned: BotsMessageType.GUILD_RAID_BOSS_TOOK_HIT,
-      notReady: BotsMessageType.GUILD_RAID_ATTACK_COOLDOWN,
-      cooldownMs: ATTACK_COOLDOWN_MS,
-    }),
+    attack: readAttack(observations, playerId),
   };
   const byCommand = new Map<Commands, Date>([
     [FishingCommands.FISHING, values.fishing],

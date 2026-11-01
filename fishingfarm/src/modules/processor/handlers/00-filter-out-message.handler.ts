@@ -8,7 +8,6 @@ const HANDLER_NAME = 'filter-out';
 const FILTERED_OUT_MESSAGE_PARTS = new Set<string>([
   // 'розвіка',
   'невідомий рецепт!',
-  'зараз немає боса!',
   'у вас немає депозиту!',
   'банк працює тільки на березі!',
   'невідома культура!',

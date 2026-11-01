@@ -10,6 +10,7 @@ import { guildXpMiningDrill } from './guild-xp-mining.drill.js';
 import { initialDrill } from './initial.drill.js';
 import { intelligenceDrill } from './intelligence.drill.js';
 import { scoutingDrill } from './scouting/scouting.drill.js';
+import { seaBossDrill } from './sea-boss.drill.js';
 import { seaGolemDrill } from './sea-golem.drill.js';
 
 export type AnyDrill = Drill<unknown>;
@@ -22,6 +23,7 @@ export const DRILLS: readonly AnyDrill[] = [
   scoutingDrill,
   intelligenceDrill,
   dailiesDrill,
+  seaBossDrill,
   gardeningDrill,
   bankingDrill,
   expeditioningDrill,

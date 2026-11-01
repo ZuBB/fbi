@@ -126,6 +126,11 @@ export enum BotsMessageType {
   GUILD_RAID_WON = 'guild-raid-won',
   SEA_MONSTER = 'sea monster',
   SEA_MONSTER_TOOK_HIT = 'sea monster-took-hit',
+  SEA_MONSTER_DEFEATED = 'sea monster-defeated',
+  SEA_MONSTER_FLED = 'sea monster-fled',
+  SEA_MONSTER_ATTACK_COOLDOWN = 'sea monster-attack-cooldown',
+  SEA_MONSTER_ABSENT = 'sea monster-absent',
+  SEA_MONSTER_BLOCKS_RETURN = 'sea monster-blocks-return',
 
   // OTHERS
   WELCOME = 'welcome',

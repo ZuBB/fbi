@@ -78,6 +78,13 @@ import { detectRobberyBustedDetector } from './detect-robbery-busted.detector.js
 import { detectRobberyNotReadyDetector } from './detect-robbery-not-ready.detector.js';
 import { detectRodNotReadyDetector } from './detect-rod-not-ready.detector.js';
 import { detectSeaMonsterAppearanceDetector } from './detect-sea-monster-appearance.detector.js';
+import { detectSeaMonsterDefeatedDetector } from './detect-sea-monster-defeated.detector.js';
+import { detectSeaMonsterFledDetector } from './detect-sea-monster-fled.detector.js';
+import {
+  detectSeaMonsterAbsentDetector,
+  detectSeaMonsterAttackCooldownDetector,
+  detectSeaMonsterBlocksReturnDetector,
+} from './detect-sea-monster-replies.detector.js';
 import { detectSeaMonsterTookHitDetector } from './detect-sea-monster-took-hit.detector.js';
 import { detectSeedPlantedDetector } from './detect-seed-planted.detector.js';
 import { detectShovelImprovedDetector } from './detect-shovel-improved.detector.js';
@@ -183,6 +190,11 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectGuildRaidAttackCooldownDetector,
   detectGuildRaidWonDetector,
   detectSeaMonsterAppearanceDetector,
+  detectSeaMonsterDefeatedDetector,
+  detectSeaMonsterFledDetector,
+  detectSeaMonsterAttackCooldownDetector,
+  detectSeaMonsterAbsentDetector,
+  detectSeaMonsterBlocksReturnDetector,
   detectOnRestartDetector,
   detectAfterRestartDetector,
   detectMiningStartedDetector,
