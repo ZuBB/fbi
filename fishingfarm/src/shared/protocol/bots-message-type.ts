@@ -132,8 +132,12 @@ export enum BotsMessageType {
   INTELLIGENCE_RESULT = 'intelligence-result',
   INTELLIGENCE_NOT_READY = 'intelligence-not-ready',
   ACHIEVEMENTS = 'achievements',
+  // The reply to `досягнення`: the player's achievement tiers.
+  ACHIEVEMENTS_LIST = 'achievements-list',
   NEW_SPECIES_CAUGHT = 'new-species-caught',
+  // The reply to `акваріум`: the summary, then numbered parts without an addressee.
   AQUARIUM = 'aquarium',
+  AQUARIUM_PART = 'aquarium-part',
   GUIDE = 'guide',
   HINT_FROM_STRANGER = 'hint-from-stranger',
   LEARNING = 'learning',

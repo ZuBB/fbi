@@ -37,7 +37,7 @@ export const MESSAGE_TYPE_BY_MARKER = {
   // TODO: This trophy marker is too broad; add specific trophy-message detectors before generic marker detectors.
   // '🏆':  BotsMessageType.ACHIEVEMENT,
   '🐠': BotsMessageType.NEW_SPECIES_CAUGHT,
-  '🏛️': BotsMessageType.AQUARIUM,
+  // '🏛️' has dedicated detectors: the aquarium summary and its numbered parts.
   // Each level of improving a house has its own icon/message type.
   '🏚️': BotsMessageType.HOME,
   '🏘️': BotsMessageType.HOME,

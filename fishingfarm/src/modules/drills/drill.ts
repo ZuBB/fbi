@@ -42,6 +42,8 @@ export type DrillContext<Memory> = {
   memory: Memory;
   run: RunInfo;
   now: Date;
+  // The player's place in the dispatcher's player list, main player first.
+  playerIndex: number;
 };
 
 export type Failure = { failed: true; reason: string };

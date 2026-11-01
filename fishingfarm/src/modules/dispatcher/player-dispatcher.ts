@@ -41,6 +41,8 @@ export type PlayerDispatcherOptions = {
   now: () => Date;
   paused: () => boolean;
   playerId: string;
+  // The player's place in the dispatcher's player list, main player first.
+  playerIndex?: number;
   slot: CommandSlot;
   // Nothing happens for this player before this time.
   startAt?: Date;
@@ -189,7 +191,11 @@ export class PlayerDispatcher {
         continue;
       }
 
-      const step = this.allowed(run, nextStep(run, drill, world, now), world);
+      const step = this.allowed(
+        run,
+        nextStep(run, drill, world, now, this.options.playerIndex),
+        world,
+      );
 
       this.record(run, step, now);
 

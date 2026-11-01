@@ -15,6 +15,7 @@ import type {
   BuffEffectType,
   BuffOperation,
 } from '../../shared/protocol/current-buffs.js';
+import { FISH_RARITIES } from '../../shared/protocol/fish.js';
 import {
   BUFFS_PROJECTION_VIEW_SQL,
   SHARED_BUFFS_PLAYER,
@@ -655,6 +656,31 @@ export const controlRequests = sqliteTable('control_requests', {
   created_at: text('created_at').notNull(),
 });
 
+// Fish caught per player and kind. Rows with `notes` hold estimates seeded
+// from the achievements tier; the others were counted catch by catch.
+export const fishCatches = sqliteTable(
+  'fish_catches',
+  {
+    player_id: text('player_id').notNull(),
+    fish_name: text('fish_name').notNull(),
+    emoji: text('emoji'),
+    aquarium_group: text('aquarium_group'),
+    rarity: text('rarity', { enum: FISH_RARITIES }),
+    count: integer('count').notNull().default(0),
+    max_fur: integer('max_fur'),
+    max_xp: integer('max_xp'),
+    notes: text('notes'),
+    // The catch counted last, so a retried message is not counted twice.
+    last_message_id: text('last_message_id'),
+    created_at: text('created_at').notNull(),
+    updated_at: text('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.player_id, table.fish_name] }),
+    check('fish_catches_count_check', sql`${table.count} >= 0`),
+  ],
+);
+
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
 export type ScoutedSpotHistoryRow = typeof scoutedSpotsHistory.$inferSelect;
 export type CookedConsumableHistoryRow =
@@ -720,6 +746,7 @@ export type DrillKindValue = (typeof drillKinds)[number];
 export type DrillRunStatusValue = (typeof drillRunStatuses)[number];
 export type DrillPhaseValue = (typeof drillPhases)[number];
 export type PlayerSettingsRow = typeof playerSettings.$inferSelect;
+export type FishCatchRow = typeof fishCatches.$inferSelect;
 
 export type GoodsTable = typeof goods.$inferSelect;
 

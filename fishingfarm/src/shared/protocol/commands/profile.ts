@@ -5,6 +5,8 @@ import { accepted, CommandOutcome } from './command-outcome.js';
 export enum ProfileCommands {
   PROFILE = 'profile',
   BUFFS_ALL = 'buffs-all',
+  ACHIEVEMENTS = 'achievements',
+  AQUARIUM = 'aquarium',
 }
 
 export const commands: Record<ProfileCommands, CommandDefinition> = {
@@ -22,6 +24,24 @@ export const commands: Record<ProfileCommands, CommandDefinition> = {
     cooldownSeconds: 0,
     replies: {
       [BotsMessageType.BUFFS_SUMMARY]: accepted(CommandOutcome.Answered),
+    },
+  },
+  [ProfileCommands.ACHIEVEMENTS]: {
+    id: ProfileCommands.ACHIEVEMENTS,
+    text: 'досягнення',
+    cooldownSeconds: 0,
+    replies: {
+      [BotsMessageType.ACHIEVEMENTS_LIST]: accepted(CommandOutcome.Answered),
+    },
+  },
+  // The reply settles on the summary; its numbered parts follow without an
+  // addressee and are joined to it by the processor.
+  [ProfileCommands.AQUARIUM]: {
+    id: ProfileCommands.AQUARIUM,
+    text: 'акваріум',
+    cooldownSeconds: 0,
+    replies: {
+      [BotsMessageType.AQUARIUM]: accepted(CommandOutcome.Answered),
     },
   },
 };
