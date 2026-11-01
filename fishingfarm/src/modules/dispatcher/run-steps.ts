@@ -60,6 +60,7 @@ export const nextStep = (
   drill: AnyDrill,
   world: PlayerWorld,
   now: Date,
+  playerIndex = 0,
 ): Step => {
   if (run.retryAt && run.retryAt > now) {
     return wait('Retrying after an unanswered command', run.retryAt);
@@ -86,6 +87,7 @@ export const nextStep = (
         phase: run.phase,
       },
       now,
+      playerIndex,
     });
   } catch (error) {
     return fail(`Drill error: ${String(error)}`);

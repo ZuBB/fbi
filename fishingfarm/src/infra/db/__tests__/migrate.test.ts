@@ -95,6 +95,20 @@ describe('runDatabaseMigrations', (): void => {
     expect(hasTable(db.$client, 'weather_history')).toBe(true);
     expect(hasTable(db.$client, 'weather_condition_stats')).toBe(true);
     expect(hasTable(db.$client, 'weather_buff_stats')).toBe(true);
+    expect(getColumnNames(db.$client, 'fish_catches')).toEqual([
+      'player_id',
+      'fish_name',
+      'emoji',
+      'aquarium_group',
+      'rarity',
+      'count',
+      'max_fur',
+      'max_xp',
+      'notes',
+      'last_message_id',
+      'created_at',
+      'updated_at',
+    ]);
     expect(hasTable(db.$client, 'buff_history')).toBe(false);
     expect(hasTable(db.$client, 'scouted_spots_history')).toBe(true);
     expect(hasTable(db.$client, 'cooked_consumables_history')).toBe(true);

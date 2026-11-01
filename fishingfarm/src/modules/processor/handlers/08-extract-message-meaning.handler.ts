@@ -6,6 +6,8 @@ import type {
   StateMeaning,
 } from '../../../shared/protocol/chat.js';
 import type { Logger } from '../../../shared/services/logger.js';
+import { extractAchievementsListMeaning } from './08-meaning-extractors/achievements-list-meaning.extractor.js';
+import { extractAquariumPartMeaning } from './08-meaning-extractors/aquarium-part-meaning.extractor.js';
 import { extractBoatMeaning } from './08-meaning-extractors/boat-meaning.extractor.js';
 import { extractBuffsSummaryMeaning } from './08-meaning-extractors/buffs-summary-meaning.extractor.js';
 import { extractCaughtFishMeaning } from './08-meaning-extractors/caught-fish-meaning.extractor.js';
@@ -26,6 +28,7 @@ import {
 } from './08-meaning-extractors/inventory-meaning.extractor.js';
 import { extractLocationBuffMeaning } from './08-meaning-extractors/location-buff-meaning.extractor.js';
 import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
+import { extractNewSpeciesMeaning } from './08-meaning-extractors/new-species-meaning.extractor.js';
 import { extractProfileMeaning } from './08-meaning-extractors/profile-meaning.extractor.js';
 import { extractTwoDayEventMeaning } from './08-meaning-extractors/two-day-event-meaning.extractor.js';
 import { extractWeatherMeaning } from './08-meaning-extractors/weather-meaning.extractor.js';
@@ -135,6 +138,12 @@ const extractSimpleMeaning = (
     case BotsMessageType.CAUGHT_FISH_EPIC:
     case BotsMessageType.CAUGHT_FISH_LEGENDARY:
       return extractCaughtFishMeaning(message);
+    case BotsMessageType.NEW_SPECIES_CAUGHT:
+      return extractNewSpeciesMeaning(message);
+    case BotsMessageType.ACHIEVEMENTS_LIST:
+      return extractAchievementsListMeaning(message);
+    case BotsMessageType.AQUARIUM_PART:
+      return extractAquariumPartMeaning(message);
     case BotsMessageType.BUFFS_SUMMARY:
       return extractBuffsSummaryMeaning(message, occuredAt);
     case BotsMessageType.TWO_DAY_EVENT:

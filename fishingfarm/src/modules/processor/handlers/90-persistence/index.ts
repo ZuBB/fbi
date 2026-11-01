@@ -1,5 +1,6 @@
 import {
   BuffsRepository,
+  FishCatchesRepository,
   GoodsRepository,
   ObservationsRepository,
   PlayersRepository,
@@ -10,6 +11,8 @@ import {
 import type { Logger } from '../../../../shared/services/logger.js';
 import type { MessageHandler } from '../_handler.interface.js';
 import { createOwnPlayerLookup } from '../_own-players.js';
+import { createApplyAquariumCase } from './apply-aquarium.case.js';
+import { createCountCaughtFishCase } from './count-caught-fish.case.js';
 import { createHandleLocationBuffsPersistenceCase } from './handle-location-buffs.case.js';
 import { createHandleWeatherHandler } from './handle-weather.case.js';
 import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.js';
@@ -31,6 +34,8 @@ export function createPersistenceCases({
   const goodsRepository = new GoodsRepository(db);
   const statesRepository = new StatesRepository(db);
   const weatherRepository = new WeatherRepository(db);
+  const fishCatches = new FishCatchesRepository(db);
+  const observations = new ObservationsRepository(db);
   const findOwnPlayer = createOwnPlayerLookup(db);
 
   return [
@@ -44,9 +49,11 @@ export function createPersistenceCases({
     createHandleWeatherHandler(weatherRepository),
     createProjectCurrentBuffsHandler(buffsRepository, findOwnPlayer),
     createSaveStateHandler({ statesRepository }),
+    createCountCaughtFishCase({ fishCatches, findOwnPlayer }),
+    createApplyAquariumCase({ fishCatches, observations, logger, now }),
     createRecordObservationCase({
       now,
-      observations: new ObservationsRepository(db),
+      observations,
       players: new PlayersRepository(db),
     }),
   ];

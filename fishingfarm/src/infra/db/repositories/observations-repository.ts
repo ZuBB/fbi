@@ -127,6 +127,26 @@ export class ObservationsRepository {
       .all();
   }
 
+  // Game evidence of the given types for any player and shared, oldest first.
+  since(types: readonly string[], occurredAfter: string): ObservationRow[] {
+    if (types.length === 0) {
+      return [];
+    }
+
+    return this.db
+      .select()
+      .from(observations)
+      .where(
+        and(
+          eq(observations.kind, GAME_KIND),
+          inArray(observations.type, [...types]),
+          gte(observations.occurred_at, occurredAfter),
+        ),
+      )
+      .orderBy(asc(observations.occurred_at), asc(observations.recorded_at))
+      .all();
+  }
+
   playerMessagesBetween(
     playerId: string,
     from: string,

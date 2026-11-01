@@ -1,0 +1,71 @@
+import type { FishCatchesRepository } from '../../../../infra/db/index.js';
+import { isFishingBotName } from '../../../../shared/constants/chat.js';
+import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type {
+  CaughtFishMeaningState,
+  FishRarity,
+} from '../../../../shared/protocol/fish.js';
+import type {
+  MessageHandler,
+  MessageHandlerResult,
+} from '../_handler.interface.js';
+import type { PlayerLookup } from '../_own-players.js';
+
+const HANDLER_NAME = 'count-caught-fish';
+const RARITY_BY_TYPE: Partial<Record<BotsMessageType, FishRarity>> = {
+  [BotsMessageType.CAUGHT_FISH_REGULAR]: 'regular',
+  [BotsMessageType.CAUGHT_FISH_RARE]: 'rare',
+  [BotsMessageType.CAUGHT_FISH_EPIC]: 'epic',
+  [BotsMessageType.CAUGHT_FISH_LEGENDARY]: 'legendary',
+};
+
+// Counts our players' catches per kind. `НОВИЙ ВИД` follows the catch message
+// and only makes sure the kind has a row; trash and gull steals change nothing.
+export const createCountCaughtFishCase = ({
+  fishCatches,
+  findOwnPlayer,
+}: {
+  fishCatches: FishCatchesRepository;
+  findOwnPlayer: PlayerLookup;
+}): MessageHandler => ({
+  name: HANDLER_NAME,
+  handle(data): MessageHandlerResult {
+    const { addressee, author, meaning, messageType } = data.transformedEvent;
+
+    if (!isFishingBotName(author) || !messageType || !meaning) {
+      return data;
+    }
+
+    const rarity = RARITY_BY_TYPE[messageType];
+    const isNewKind = messageType === BotsMessageType.NEW_SPECIES_CAUGHT;
+    const state = meaning.state as Partial<CaughtFishMeaningState>;
+
+    if ((!rarity && !isNewKind) || typeof state.fishName !== 'string') {
+      return data;
+    }
+
+    const playerId = findOwnPlayer(addressee);
+
+    if (!playerId) {
+      return data;
+    }
+
+    const kind = { emoji: state.fishEmoji ?? null, name: state.fishName };
+
+    if (rarity) {
+      fishCatches.recordCatch({
+        ...kind,
+        messageId: data.messageId,
+        playerId,
+        rarity,
+        fur: state.fur ?? null,
+        xp: state.xp ?? null,
+        occurredAt: data.occuredAt,
+      });
+    } else {
+      fishCatches.recordNewKind(playerId, kind, data.occuredAt);
+    }
+
+    return data;
+  },
+});

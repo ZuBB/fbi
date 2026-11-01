@@ -1,9 +1,12 @@
+import { detectAchievementsListDetector } from './detect-achievements-list.detector.js';
 import { detectAchievementsDetector } from './detect-achievements.detector.js';
 import { detectActionRequiresSailingDetector } from './detect-action-requires-sailing.detector.js';
 import { detectActionRequiresShoreDetector } from './detect-action-requires-shore.detector.js';
 import { detectAdhocQuestStatusDetector } from './detect-adhoc-quest-status.detector.js';
 import { detectAfterRestartDetector } from './detect-after-restart.detector.js';
 import { detectAlreadyOnWaterDetector } from './detect-already-on-water.detector.js';
+import { detectAquariumPartDetector } from './detect-aquarium-part.detector.js';
+import { detectAquariumDetector } from './detect-aquarium.detector.js';
 import { detectBoatDetailsDetector } from './detect-boat-details.detector.js';
 import { detectBoatImprovedDetector } from './detect-boat-improved.detector.js';
 import { detectBoatLeftMarinaDetector } from './detect-boat-left-marina.detector.js';
@@ -95,6 +98,9 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectByMessagePrefixDetector,
   detectProfileResponseDetector,
   // MARKER: new detectors should only added after this comment
+  // The aquarium parts share the summary's marker, so they go first.
+  detectAquariumPartDetector,
+  detectAquariumDetector,
   detectCaughtFishLegendaryDetector,
   detectCaughtFishEpicDetector,
   detectCaughtFishRareDetector,
@@ -157,6 +163,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectPrestigeBumpDetector,
   detectMiningNotReadyDetector,
   detectAchievementsDetector,
+  detectAchievementsListDetector,
   detectGuildsBankDepositedDetector,
   detectGuildDetector,
   detectNotEnoughMembersForRaidDetector,

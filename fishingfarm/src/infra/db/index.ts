@@ -10,3 +10,4 @@ export * from './repositories/buffs-repository.js';
 export * from './repositories/weather-repository.js';
 export * from './repositories/players-repository.js';
 export * from './repositories/observations-repository.js';
+export * from './repositories/fish-catches-repository.js';
