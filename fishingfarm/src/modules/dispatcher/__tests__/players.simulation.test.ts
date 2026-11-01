@@ -65,7 +65,7 @@ test('keeps two players in the same channel apart', async () => {
   ).toBe(true);
 });
 
-test('no player starts a drill by itself after startup', async () => {
+test('every player starts only the background drills by itself', async () => {
   simulation = await Simulation.create([
     { ...FIRST, game: { location: GameLocation.Shore } },
     { ...SECOND, game: { location: GameLocation.Shore } },
@@ -83,7 +83,14 @@ test('no player starts a drill by itself after startup', async () => {
     expect(
       simulation
         .runs(player.id)
-        .filter((run) => run.kind !== DrillKind.Startup),
-    ).toEqual([]);
+        .filter((run) => run.kind !== DrillKind.Startup)
+        .toSorted((left, right) => left.drillId.localeCompare(right.drillId))
+        .map((run) => [run.drillId, run.kind]),
+    ).toEqual([
+      ['dailies', DrillKind.Nonblocking],
+      ['fish-seeding', DrillKind.Nonblocking],
+      ['intelligence', DrillKind.Nonblocking],
+      ['scouting', DrillKind.Nonblocking],
+    ]);
   }
 });

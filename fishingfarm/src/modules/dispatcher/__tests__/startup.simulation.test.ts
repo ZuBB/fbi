@@ -39,22 +39,66 @@ describe('startup in the simulated game', () => {
     );
   });
 
-  test('starts no other drill after startup', async () => {
+  test('starts every implemented background drill once startup completes', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
+    await simulation.runFor(1);
+
+    expect(simulation.runs(PLAYER.id).map((run) => run.kind)).toEqual([
+      DrillKind.Startup,
+    ]);
+
     await simulation.runUntil(
       () => simulation.startupState(PLAYER.id) === StartupState.Completed,
       120,
     );
-
     await simulation.runFor(5 * 60);
 
     expect(
       simulation
         .runs(PLAYER.id)
-        .filter((run) => run.kind !== DrillKind.Startup),
-    ).toEqual([]);
+        .filter((run) => run.kind !== DrillKind.Startup)
+        .toSorted((left, right) => left.drillId.localeCompare(right.drillId))
+        .map((run) => [run.drillId, run.kind, run.status]),
+    ).toEqual([
+      ['dailies', DrillKind.Nonblocking, RunStatus.Running],
+      // Asks once, then ends.
+      ['fish-seeding', DrillKind.Nonblocking, RunStatus.Completed],
+      ['intelligence', DrillKind.Nonblocking, RunStatus.Running],
+      ['scouting', DrillKind.Nonblocking, RunStatus.Running],
+    ]);
+  });
+
+  test('a background drill stopped by hand stays stopped until the next boot', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    const statuses = (drillId: string): RunStatus[] =>
+      simulation
+        .runs(PLAYER.id)
+        .filter((run) => run.drillId === drillId)
+        .map((run) => run.status)
+        .toReversed();
+    await simulation.runUntil(
+      () => simulation.activeRun(PLAYER.id, 'scouting') !== undefined,
+      120,
+    );
+    simulation.service.control.stop('quiet', 'scouting');
+
+    await simulation.runFor(5 * 60);
+
+    expect(statuses('scouting')).toEqual([RunStatus.Stopped]);
+
+    await simulation.boot();
+    await simulation.runFor(5 * 60);
+
+    expect(statuses('scouting')).toEqual([
+      RunStatus.Stopped,
+      RunStatus.Running,
+    ]);
+    // One still active is resumed, not started again.
+    expect(statuses('intelligence')).toEqual([RunStatus.Running]);
   });
 
   test('a stopped blocking drill is not replaced by another', async () => {

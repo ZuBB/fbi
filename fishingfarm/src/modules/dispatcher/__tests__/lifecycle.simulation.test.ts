@@ -43,6 +43,10 @@ describe('dispatcher lifecycle in the simulated game', () => {
       simulation.service.control.start('r-1', 'aggressive-fishing'),
     ).toMatchObject({ ok: false });
     expect(simulation.texts()).toEqual(['виплисти']);
+    // A failed startup starts no background drill either.
+    expect(simulation.runs(PLAYER.id).map((run) => run.drillId)).toEqual([
+      'initial',
+    ]);
   });
 
   test('honors an inherited return before probing again after a restart', async () => {
@@ -101,7 +105,7 @@ describe('dispatcher lifecycle in the simulated game', () => {
     );
   });
 
-  test('keeps a blocking drill chosen during startup and adds nothing else', async () => {
+  test('keeps a blocking drill chosen during startup and adds no other blocking one', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
@@ -118,7 +122,6 @@ describe('dispatcher lifecycle in the simulated game', () => {
     expect(
       simulation.activeRun(PLAYER.id, 'aggressive-fishing'),
     ).toBeUndefined();
-    expect(simulation.activeRun(PLAYER.id, 'scouting')).toBeUndefined();
   });
 
   test('rejects starting a drill again while it is still stopping', async () => {
@@ -145,6 +148,14 @@ describe('dispatcher lifecycle in the simulated game', () => {
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
     simulation.service.control.start('fish', 'aggressive-fishing');
+    await simulation.runUntil(
+      () => simulation.activeRun(PLAYER.id, 'scouting') !== undefined,
+      60,
+    );
+    // Relocating and reading buffs shorten the rod cooldown the world expects,
+    // while the fake game keeps its rods on a fixed one.
+    simulation.service.control.stop('no-scouting', 'scouting');
+    simulation.service.control.stop('no-intelligence', 'intelligence');
     await simulation.runFor(30);
     expect(simulation.game.player(PLAYER.login).location).toBe(
       GameLocation.Sea,
@@ -226,38 +237,42 @@ describe('dispatcher lifecycle in the simulated game', () => {
     await simulation.runUntil(() => startupCompleted(simulation), 60);
     await simulation.runFor(2);
 
-    const first = simulation.service.control.start('again', 'scouting');
-    const retried = simulation.service.control.start('again', 'scouting');
-    const reused = simulation.service.control.stop('again', 'scouting');
+    const first = simulation.service.control.start('again', 'guild-xp-mining');
+    const retried = simulation.service.control.start(
+      'again',
+      'guild-xp-mining',
+    );
+    const reused = simulation.service.control.stop('again', 'guild-xp-mining');
 
     expect(first).toMatchObject({ ok: true });
     expect(retried).toEqual(first);
     expect(reused).toMatchObject({ ok: false });
     expect(
-      simulation.runs(PLAYER.id).filter((run) => run.drillId === 'scouting'),
+      simulation
+        .runs(PLAYER.id)
+        .filter((run) => run.drillId === 'guild-xp-mining'),
     ).toHaveLength(1);
   });
 
-  test('completes empty drills at once and rejects unimplemented ones', async () => {
+  test('neither starts nor auto-starts the placeholder drills', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },
     ]);
     await simulation.runUntil(() => startupCompleted(simulation), 60);
-
-    expect(simulation.service.control.start('g', 'gardening')).toMatchObject({
-      ok: true,
-    });
-    expect(
-      simulation.service.control.start('e', 'expeditioning'),
-    ).toMatchObject({
-      ok: false,
-    });
     await simulation.runFor(2);
 
+    for (const drillId of ['gardening', 'banking', 'expeditioning']) {
+      expect(simulation.service.control.start(drillId, drillId)).toMatchObject({
+        ok: false,
+      });
+    }
     expect(
-      simulation.runs(PLAYER.id).find((run) => run.drillId === 'gardening')
-        ?.status,
-    ).toBe(RunStatus.Completed);
+      simulation
+        .runs(PLAYER.id)
+        .filter((run) =>
+          ['gardening', 'banking', 'expeditioning'].includes(run.drillId),
+        ),
+    ).toEqual([]);
   });
 
   test('marks a reply ambiguous when the same account typed a command by hand', async () => {

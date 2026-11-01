@@ -143,8 +143,9 @@ export class PlayerDispatcher {
       this.deliver(state.settled, now);
     }
 
-    // Nothing starts by itself: every drill besides Initial is started by hand.
     this.lifecycle.apply(now);
+    // Blocking drills are still started only by hand.
+    this.lifecycle.startAutomatic(now);
 
     if (state.busy) {
       return state.deadline;

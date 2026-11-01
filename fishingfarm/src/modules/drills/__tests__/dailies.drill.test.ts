@@ -11,6 +11,7 @@ import {
 import {
   DailyTask,
   type DailyQuestOffer,
+  type Fact,
   type PlayerWorld,
 } from '../../world/world.types.js';
 import { dailiesDrill, type DailiesMemory } from '../dailies/dailies.drill.js';
@@ -33,7 +34,7 @@ const memoryOf = (overrides: Partial<DailiesMemory> = {}): DailiesMemory => ({
 
 const worldWith = (
   done: Partial<Record<DailyTask, Date>> = {},
-  questOffers: PlayerWorld['dailies']['questOffers'] = null,
+  questOffers: PlayerWorld['dailies']['questOffers'] = [],
   now = MORNING,
 ): PlayerWorld =>
   world({
@@ -52,7 +53,7 @@ const offers = (
   value: DailyQuestOffer[],
   messageId = 'offers',
   observedAt = MORNING,
-): PlayerWorld['dailies']['questOffers'] => ({ value, observedAt, messageId });
+): Fact<DailyQuestOffer[]> => ({ value, observedAt, messageId });
 
 const OFFERS: DailyQuestOffer[] = [
   { number: 1, title: 'Спіймай епічну рибу', reward: 360 },
@@ -107,7 +108,7 @@ const afterResult = (
   memory = memoryOf(),
   now = MORNING,
 ): DailiesMemory => {
-  const next = dailiesDrill.onResult!(memory, result, worldWith({}, null, now));
+  const next = dailiesDrill.onResult!(memory, result, worldWith({}, [], now));
 
   expect((next as Failure).failed).toBeUndefined();
 
@@ -189,7 +190,7 @@ describe('Dailies', () => {
 
   test('takes the offer that pays least', () => {
     const value = step({
-      world: worldWith(ALL_BUT_QUEST, offers(OFFERS)),
+      world: worldWith(ALL_BUT_QUEST, [offers(OFFERS)]),
       memory: memoryOf({ offersMessageId: 'offers' }),
     });
 
@@ -212,7 +213,7 @@ describe('Dailies', () => {
     expect(
       requestOf(
         step({
-          world: worldWith(ALL_BUT_QUEST, offers(tied)),
+          world: worldWith(ALL_BUT_QUEST, [offers(tied)]),
           memory: memoryOf({ offersMessageId: 'offers' }),
         }),
       ),
@@ -223,21 +224,37 @@ describe('Dailies', () => {
     expect(
       requestOf(
         step({
-          world: worldWith(ALL_BUT_QUEST, offers([])),
+          world: worldWith(ALL_BUT_QUEST, [offers([])]),
           memory: memoryOf({ offersMessageId: 'offers' }),
         }),
       ),
     ).toEqual({ command: DailiesCommands.QUEST, args: ['1'] });
   });
 
+  test('takes its own offers when another player got newer ones', () => {
+    const others = [{ number: 1, title: 'Спіймай 5 риб', reward: 100 }];
+
+    expect(
+      requestOf(
+        step({
+          world: worldWith(ALL_BUT_QUEST, [
+            offers(others, 'other', minutes(1)),
+            offers(OFFERS),
+          ]),
+          memory: memoryOf({ offersMessageId: 'offers' }),
+        }),
+      ),
+    ).toEqual({ command: DailiesCommands.QUEST, args: ['3'] });
+  });
+
   test.each([
-    ['someone else asked for', offers(OFFERS, 'other'), 'offers'],
+    ['someone else asked for', [offers(OFFERS, 'other')], 'offers'],
     [
       'came before the reset',
-      offers(OFFERS, 'offers', minutes(-60, DAY_START)),
+      [offers(OFFERS, 'offers', minutes(-60, DAY_START))],
       'offers',
     ],
-    ['were never asked for', offers(OFFERS), null],
+    ['were never asked for', [offers(OFFERS)], null],
   ])('asks again for offers that %s', (_case, questOffers, offersMessageId) => {
     expect(
       requestOf(
@@ -277,7 +294,7 @@ describe('Dailies', () => {
       offersMessageId: null,
     });
     expect(
-      step({ world: worldWith(ALL_BUT_QUEST, offers(OFFERS)), memory: next }),
+      step({ world: worldWith(ALL_BUT_QUEST, [offers(OFFERS)]), memory: next }),
     ).toEqual({
       kind: StepKind.Wait,
       reason: 'Daily quest retry',
