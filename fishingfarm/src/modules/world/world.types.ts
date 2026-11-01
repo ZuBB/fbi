@@ -38,6 +38,7 @@ export type Cooldowns = {
   scout: Date;
   gather: Date;
   dig: Date;
+  attack: Date;
   of(command: Commands): Date;
 };
 
@@ -102,14 +103,30 @@ export type Dailies = Readonly<{
   questOffers: readonly Fact<DailyQuestOffer[]>[];
 }>;
 
+export type GuildRaid = {
+  // '🗿 Морський Голем (тір 1)'
+  boss: string;
+  hp: number | null;
+  // Announced with the summons; the start broadcast confirms it.
+  startsAt: Date;
+  started: boolean;
+  won: boolean;
+  // Won or out of time; null while the fight is ahead or under way.
+  endedAt: Date | null;
+};
+
 export type SharedWorld = Readonly<{
   weather: Fact<unknown> | null;
   // The latest event report; its value is null when the end time is unreadable.
   twoDayEvent: Fact<TwoDayEvent | null> | null;
+  // The latest guild raid, from its summons; the message ID tells raids apart.
+  guildRaid: Fact<GuildRaid> | null;
 }>;
 
 export type PlayerWorld = Readonly<{
   player: PlayerId;
+  // The team's main player, which alone summons guild raids.
+  main: boolean;
   now: Date;
   location: Fact<CurrentLocation> | null;
   occupation: OccupationState | null;

@@ -22,6 +22,8 @@ export const PRECONDITIONS: Partial<Record<Commands, Precondition>> = {
   [ResourcesCommands.Gather]: isAt(CurrentLocation.Shore),
   [ResourcesCommands.Dig]: isAt(CurrentLocation.Shore),
   [SocialCommands.RELOCATE]: isAt(CurrentLocation.Sea),
+  // Raid bosses are fought from the boat; no reply from ashore has been seen.
+  [SocialCommands.ATTACK]: isAt(CurrentLocation.Sea),
 };
 
 // Only the startup and blocking runs move the avatar. Background runs may

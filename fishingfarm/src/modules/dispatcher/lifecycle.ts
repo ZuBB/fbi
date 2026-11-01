@@ -21,6 +21,10 @@ export enum StartupState {
 
 const SUPERSEDED_REASON = 'Superseded by a new startup';
 const REPLACED_REASON = 'Replaced before it started';
+// Marks a run that another blocking drill took over, so it can be resumed.
+const SWITCHED_REASON = 'Switched to another blocking drill';
+// How far back to look for the run a completed drill replaced.
+const RESUME_LOOKBACK_RUNS = 20;
 const STARTUP_FAILED = 'Startup failed; restart the bot to try again';
 const STARTUP_UNSTOPPABLE = 'The startup drill cannot be stopped';
 
@@ -173,6 +177,10 @@ export class Lifecycle {
   // A loop that says it is done completes the run.
   complete(run: Run, now: Date): void {
     this.store.save({ ...run, status: RunStatus.Completed }, now);
+
+    if (findDrill(run.drillId)?.resumesReplaced) {
+      this.resumeReplaced(run, now);
+    }
   }
 
   fail(run: Run, reason: string, now: Date): void {
@@ -252,13 +260,33 @@ export class Lifecycle {
     }
 
     if (current.status !== RunStatus.Stopping) {
-      this.beginStop(current, now);
+      this.beginStop(current, now, SWITCHED_REASON);
     }
 
     return { ok: true, runId: this.createRun(drill, RunStatus.Queued, now).id };
   }
 
-  private beginStop(run: Run, now: Date): void {
+  // The blocking run this one took over, unless it was already being stopped
+  // by hand when the switch came.
+  private resumeReplaced(run: Run, now: Date): void {
+    const replaced = this.store
+      .recent(this.playerId, RESUME_LOOKBACK_RUNS)
+      .find(
+        (candidate): boolean =>
+          candidate.id !== run.id &&
+          isBlocking(candidate) &&
+          candidate.status === RunStatus.Stopped &&
+          candidate.reason === SWITCHED_REASON &&
+          candidate.endedAt !== null &&
+          candidate.endedAt >= run.createdAt,
+      );
+
+    if (replaced) {
+      this.start(replaced.drillId, now);
+    }
+  }
+
+  private beginStop(run: Run, now: Date, reason: string | null = null): void {
     this.slot.withdraw(this.playerId, run.id, now);
 
     if (run.status === RunStatus.Queued || run.kind === DrillKind.Nonblocking) {
@@ -274,6 +302,7 @@ export class Lifecycle {
           phase: DrillPhase.Stop,
           cursor: 0,
           retryAt: null,
+          reason: reason ?? run.reason,
         },
         now,
       );

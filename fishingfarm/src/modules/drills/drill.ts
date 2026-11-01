@@ -59,6 +59,9 @@ export type Drill<Memory> = {
   // Blocking drills only; run in order by the dispatcher when stopping,
   // wherever the player is.
   stop?: Commands[];
+  // Blocking drills only: once a run completes, the blocking drill it
+  // replaced starts again. One stopped by hand before stays stopped.
+  resumesReplaced?: boolean;
   replyTimeoutMs?: number;
   // How every command of this drill is delivered unless a step overrides it.
   delivery?: DeliveryMode;

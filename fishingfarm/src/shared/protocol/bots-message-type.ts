@@ -115,6 +115,11 @@ export enum BotsMessageType {
   GUILD_UNKNOWN_COMMAND = 'guild-unknown-command',
   GUILDS_BANK_DEPOSITED = 'guilds-bank-deposited',
   NOT_ENOUGH_MEMBERS_FOR_RAID = 'not-enough-members-for-raid',
+  GUILD_RAID_SUMMONED = 'guild-raid-summoned',
+  GUILD_RAID_STARTED = 'guild-raid-started',
+  GUILD_RAID_BOSS_TOOK_HIT = 'guild-raid-boss-took-hit',
+  GUILD_RAID_ATTACK_COOLDOWN = 'guild-raid-attack-cooldown',
+  GUILD_RAID_WON = 'guild-raid-won',
   SEA_MONSTER = 'sea monster',
   SEA_MONSTER_TOOK_HIT = 'sea monster-took-hit',
 

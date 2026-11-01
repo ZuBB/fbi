@@ -2,6 +2,7 @@ import {
   BuffsRepository,
   GoodsRepository,
   ObservationsRepository,
+  PlayersRepository,
   type AppDatabase,
 } from '../../infra/db/index.js';
 import type { ObservationRow } from '../../infra/db/schema.js';
@@ -24,6 +25,7 @@ import {
   SHARED_FACTS,
 } from './evidence.js';
 import { calculateLocationCooldownCap } from './fishing-cooldown.js';
+import { readGuildRaid } from './guild-raid-reader.js';
 import {
   readLocation,
   readOccupation,
@@ -81,11 +83,13 @@ export class WorldReader {
   private readonly observations: ObservationsRepository;
   private readonly buffs: BuffsRepository;
   private readonly goods: GoodsRepository;
+  private readonly players: PlayersRepository;
 
   constructor(db: AppDatabase) {
     this.observations = new ObservationsRepository(db);
     this.buffs = new BuffsRepository(db);
     this.goods = new GoodsRepository(db);
+    this.players = new PlayersRepository(db);
   }
 
   read(playerId: string, now: Date): PlayerWorld {
@@ -97,6 +101,7 @@ export class WorldReader {
 
     return Object.freeze({
       player: playerId,
+      main: this.players.findById(playerId)?.isMain ?? false,
       now,
       location,
       occupation,
@@ -129,6 +134,7 @@ export class WorldReader {
       shared: Object.freeze({
         weather: weather ? toFact(weather, parseMeaning(weather)) : null,
         twoDayEvent: this.readTwoDayEvent(),
+        guildRaid: readGuildRaid(this.observations, now),
       }),
       observedSince: (fact: FactName, since: Date): boolean =>
         (latestRecorded.get(fact) ?? 0) >= since.getTime(),

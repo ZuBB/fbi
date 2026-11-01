@@ -30,6 +30,10 @@ export enum CommandOutcome {
   AlreadyDone = 'already-done',
   Offered = 'offered',
   Taken = 'taken',
+  RaidSummoned = 'raid-summoned',
+  NotEnoughMembers = 'not-enough-members',
+  Hit = 'hit',
+  AttackNotReady = 'attack-not-ready',
 }
 
 export type CommandReply = {

@@ -32,7 +32,22 @@ export type GamePlayer = {
 
 export type GameEvent = { at: number; text: string };
 
+export type GameRaid = {
+  hp: number;
+  maxHp: number;
+  startsAt: number;
+  started: boolean;
+  // Nobody has seen a raid boss outlast its fight; here it just leaves.
+  leavesAt: number;
+};
+
 const REPLY_DELAY_MS = 300;
+const RAID_BOSS = '🗿 Морський Голем (тір 1)';
+const RAID_DELAY_MS = 120_000;
+const RAID_FIGHT_MS = 15 * 60_000;
+const RAID_MIN_MEMBERS = 3;
+const ATTACK_COOLDOWN_MS = 20_000;
+const ATTACK_DAMAGE = 300;
 const COOLDOWN_MS = 300_000;
 const ACTIVITY_MS = 300_000;
 const SELL_PREFIX = 'продати ';
@@ -81,6 +96,15 @@ const waitText = (ms: number): string => {
 export class FakeGame {
   private readonly players = new Map<string, GamePlayer>();
   private pending: GameEvent[] = [];
+  private guildRaid: GameRaid | null = null;
+  private readonly attackReadyAt = new Map<string, number>();
+  // Guild members the game counts for a raid, and the boss's health.
+  raidMembers = 7;
+  raidHp = 3_000;
+
+  get raid(): GameRaid | null {
+    return this.guildRaid;
+  }
 
   addPlayer(login: string, state: Partial<GamePlayer> = {}): GamePlayer {
     const player: GamePlayer = {
@@ -149,6 +173,8 @@ export class FakeGame {
   }
 
   takeDue(now: number): GameEvent[] {
+    this.advanceRaid(now);
+
     for (const player of this.players.values()) {
       if (player.activityEndsAt !== null && player.activityEndsAt <= now) {
         const at = player.activityEndsAt;
@@ -220,6 +246,10 @@ export class FakeGame {
       case 'збирати':
       case 'копати':
         return [this.startActivity(player, text === 'копати', at)];
+      case 'рейд':
+        return this.summonRaid(player, at);
+      case 'атака':
+        return this.attackRaid(player, at);
       case 'стоп':
         // Production chat never recorded an answer with nothing to stop.
         return player.activityEndsAt === null
@@ -343,6 +373,82 @@ export class FakeGame {
     player.quest = offer[0];
 
     return `📋 ${name} взяв дейлі квест: ${offer[0]}! Нагорода: ${offer[1]}💰`;
+  }
+
+  // The summons and the start go to the whole channel, without an addressee.
+  private summonRaid(player: GamePlayer, at: number): string[] {
+    if (this.raidMembers < RAID_MIN_MEMBERS) {
+      return [
+        `@${player.login}, потрібно мінімум ${RAID_MIN_MEMBERS} учасники для рейду (зараз ${this.raidMembers}).`,
+      ];
+    }
+
+    // Production chat never recorded a summons during a raid.
+    if (this.guildRaid) {
+      return [];
+    }
+
+    const startsAt = at + RAID_DELAY_MS;
+
+    this.guildRaid = {
+      hp: this.raidHp,
+      maxHp: this.raidHp,
+      startsAt,
+      started: false,
+      leavesAt: startsAt + RAID_FIGHT_MS,
+    };
+
+    return [
+      `⚔️ Гільдія ⚔️ РибоАгроРейх починає рейд на ${RAID_BOSS}! Бій через 2 хвилин. Учасники: gazdazubb, papagelu, kaktusoidka, ortusss, linenmornings, plainvale, thirdfile`,
+    ];
+  }
+
+  private advanceRaid(now: number): void {
+    const raid = this.guildRaid;
+
+    if (raid && !raid.started && raid.startsAt <= now) {
+      raid.started = true;
+      this.pending.push({
+        at: raid.startsAt,
+        text: `⚔️ РЕЙД ПОЧАВСЯ! ${RAID_BOSS} | HP: ${raid.maxHp} | Гільдія: ⚔️ РибоАгроРейх | Атакуйте: !атака`,
+      });
+    }
+
+    if (raid && raid.leavesAt <= now) {
+      this.guildRaid = null;
+    }
+  }
+
+  // The killing blow is a hit at HP 0, then the channel hears of the win.
+  private attackRaid(player: GamePlayer, at: number): string[] {
+    const name = `@${player.login}`;
+    const raid = this.guildRaid;
+    const readyAt = this.attackReadyAt.get(player.login) ?? 0;
+
+    if (!raid?.started) {
+      return [`${name}, зараз немає боса!`];
+    }
+
+    if (readyAt > at) {
+      return [
+        `${name}, кулдаун! Зачекай ${Math.ceil((readyAt - at) / 1_000)}с.`,
+      ];
+    }
+
+    this.attackReadyAt.set(player.login, at + ATTACK_COOLDOWN_MS);
+    raid.hp = Math.max(raid.hp - ATTACK_DAMAGE, 0);
+    const hit = `${name} завдає ${ATTACK_DAMAGE} шкоди! 🗿 HP: ${raid.hp}/${raid.maxHp}`;
+
+    if (raid.hp > 0) {
+      return [hit];
+    }
+
+    this.guildRaid = null;
+
+    return [
+      hit,
+      '🏆 ⚔️ РибоАгроРейх перемогли боса! Кожен отримав 3000 хутра + лут! Гільдія +500 XP.',
+    ];
   }
 
   private busyReply(player: GamePlayer): string | null {

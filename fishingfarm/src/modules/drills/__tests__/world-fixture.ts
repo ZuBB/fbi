@@ -30,6 +30,7 @@ export const cooldowns = (values: Partial<Cooldowns> = {}): Cooldowns => {
     scout: READY,
     gather: READY,
     dig: READY,
+    attack: READY,
     ...values,
   };
   const byCommand = new Map<Commands, Date>([
@@ -37,6 +38,7 @@ export const cooldowns = (values: Partial<Cooldowns> = {}): Cooldowns => {
     [SocialCommands.SCOUT, resolved.scout],
     [ResourcesCommands.Gather, resolved.gather],
     [ResourcesCommands.Dig, resolved.dig],
+    [SocialCommands.ATTACK, resolved.attack],
   ]);
 
   return {
@@ -47,6 +49,7 @@ export const cooldowns = (values: Partial<Cooldowns> = {}): Cooldowns => {
 
 export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
   player: 'p1',
+  main: false,
   now: NOW,
   location: at(CurrentLocation.Sea),
   occupation: null,
@@ -74,6 +77,7 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
       observedAt: NOW,
       messageId: 'event',
     },
+    guildRaid: null,
   },
   observedSince: (): boolean => true,
   ...overrides,

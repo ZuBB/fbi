@@ -76,10 +76,10 @@ An unanswered command holds the stop until the reply timeout.
 
 Every reply is a `drills.result` event, and a `drills.snapshot` event is broadcast
 whenever the state changes. Reusing a `requestId` returns the first result instead of
-acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining` (blocking);
-`scouting`, `intelligence`, `dailies`, `gardening`, `banking`, `expeditioning`
-(background). Gardening, banking and expeditioning are placeholders: listed, but
-rejected.
+acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining`, `sea-golem`
+(blocking); `scouting`, `intelligence`, `dailies`, `gardening`, `banking`,
+`expeditioning` (background). Gardening, banking and expeditioning are
+placeholders: listed, but rejected.
 
 **Dailies** claims `бонус`, makes a `!бажання`, and takes the `дейлі` quest that
 pays least, once per game day. The game day starts at midnight in Kyiv (23:00 in
@@ -92,6 +92,35 @@ answered its own ask even when another player's list arrived after it.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.
+
+## Sea golem
+
+The guild raid on 🗿 Морський Голем. Start the `sea-golem` drill by hand on every
+player that should fight, in any order. Like any switch, it first stops the player's
+blocking drill.
+
+1. In the mine or meadow it sends `стоп`; ashore it sends `виплисти`.
+2. At sea the main player (`players.is_main`, gazdazubb) summons the boss with `рейд`.
+   The game announces it to the whole guild, and the fight starts two minutes later.
+   The other players wait for that announcement in chat.
+3. Once the fight starts, every player attacks every 20 s, alternating `атака` and
+   `!атака`. Twitch drops a message identical to the account's previous one within
+   30 s, and the two texts differ. If the game ever refuses `!атака`, set
+   `ATTACK_TEXTS` in `sea-golem.drill.ts` to one text: the scheduler then puts a
+   filler between two identical attacks by itself.
+4. When the guild wins (`🏆 … перемогли боса!`), every player sends `повернутись`.
+   The run completes, and the blocking drill it replaced starts again. A drill that
+   was stopped by hand before the raid stays stopped.
+
+A player gives up after waiting five minutes with no summons, or right away if the
+game refuses the summons ("потрібно мінімум 3 учасники для рейду"). It comes back
+ashore and finishes. The game allows two raids a day; its answer to a third summons
+is not known, so the main player asks at most twice per run.
+
+Only one raid has been recorded (2026-10-31, won in 12½ minutes), so nobody knows
+how long a raid boss stays. The world assumes it leaves 15 minutes after the fight
+starts, as sea bosses do (`guild-raid-reader.ts`). A broadcast for that, once seen,
+should end the raid there instead.
 
 ## Playing by hand on a bot account
 

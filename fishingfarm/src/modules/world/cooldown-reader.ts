@@ -33,6 +33,9 @@ const GATHER_COOLDOWN_MS =
 const DIG_COOLDOWN_MS =
   resourcesCommands[ResourcesCommands.Dig].cooldownSeconds *
   MILLISECONDS_PER_SECOND;
+const ATTACK_COOLDOWN_MS =
+  socialCommands[SocialCommands.ATTACK].cooldownSeconds *
+  MILLISECONDS_PER_SECOND;
 
 const waitedUntil = (row: ObservationRow): Date => {
   const waitMs = parseWaitMs(row.text) ?? 0;
@@ -138,12 +141,19 @@ export const readCooldowns = (options: {
       notReady: BotsMessageType.MINING_NOT_READY,
       cooldownMs: DIG_COOLDOWN_MS,
     }),
+    // A hit rests the harpoon like a trip rests a tool: 'кулдаун! Зачекай 10с.'
+    attack: readTool(observations, playerId, {
+      returned: BotsMessageType.GUILD_RAID_BOSS_TOOK_HIT,
+      notReady: BotsMessageType.GUILD_RAID_ATTACK_COOLDOWN,
+      cooldownMs: ATTACK_COOLDOWN_MS,
+    }),
   };
   const byCommand = new Map<Commands, Date>([
     [FishingCommands.FISHING, values.fishing],
     [SocialCommands.SCOUT, values.scout],
     [ResourcesCommands.Gather, values.gather],
     [ResourcesCommands.Dig, values.dig],
+    [SocialCommands.ATTACK, values.attack],
   ]);
 
   return {
