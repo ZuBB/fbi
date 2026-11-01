@@ -14,9 +14,10 @@ import {
   type NoMemory,
 } from './drill.js';
 
-// The aquarium parts carry no addressee, so players ask a minute apart and
-// the processor can tell whose parts follow a summary.
-const PLAYER_SLOT_MS = 60_000;
+// The aquarium parts carry no addressee and follow their summary within a
+// second, so players ask a few seconds apart and the processor can tell whose
+// parts follow a summary.
+const PLAYER_SLOT_MS = 5_000;
 
 // Asks once per player for the achievements tier and the aquarium; the
 // processor turns the two replies into the catch estimate.
@@ -36,6 +37,10 @@ export const fishSeedingDrill: Drill<NoMemory> = {
       return done();
     }
 
+    if (!world.observedSince(FactName.Achievements, run.startedAt)) {
+      return command(ProfileCommands.ACHIEVEMENTS, 'Read the fishing tier');
+    }
+
     const slotAt = new Date(
       run.startedAt.getTime() + playerIndex * PLAYER_SLOT_MS,
     );
@@ -44,16 +49,12 @@ export const fishSeedingDrill: Drill<NoMemory> = {
       return wait('Wait for this player’s aquarium slot', slotAt);
     }
 
-    if (!world.observedSince(FactName.Achievements, run.startedAt)) {
-      return command(ProfileCommands.ACHIEVEMENTS, 'Read the fishing tier');
-    }
-
     if (!world.observedSince(FactName.Aquarium, run.startedAt)) {
       return command(ProfileCommands.AQUARIUM, 'List the kinds caught');
     }
 
-    // Seeding happens when the last aquarium part is processed; an unseeded
-    // player is asked again on the next run.
+    // Seeding happens when the summary that lists the kinds, or its last
+    // part, is processed; an unseeded player is asked again on the next run.
     return done();
   },
 

@@ -21,23 +21,27 @@ describe('fish seeding drill', () => {
     ).toBe(StepKind.Done);
   });
 
-  test('waits for the player’s minute', () => {
-    const step = ask(fishSeedingDrill, { world: observed(), playerIndex: 2 });
+  test('reads the tier at once and waits for the player’s aquarium slot', () => {
+    expect(
+      commandOf(ask(fishSeedingDrill, { world: observed(), playerIndex: 2 })),
+    ).toBe(ProfileCommands.ACHIEVEMENTS);
 
-    expect(step).toEqual({
+    const tierRead = observed(FactName.Achievements);
+
+    expect(ask(fishSeedingDrill, { world: tierRead, playerIndex: 2 })).toEqual({
       kind: StepKind.Wait,
       reason: 'Wait for this player’s aquarium slot',
-      until: new Date(NOW.getTime() + 120_000),
+      until: new Date(NOW.getTime() + 10_000),
     });
     expect(
       commandOf(
         ask(fishSeedingDrill, {
-          world: observed(),
+          world: tierRead,
           playerIndex: 2,
-          now: new Date(NOW.getTime() + 120_000),
+          now: new Date(NOW.getTime() + 10_000),
         }),
       ),
-    ).toBe(ProfileCommands.ACHIEVEMENTS);
+    ).toBe(ProfileCommands.AQUARIUM);
   });
 
   test('asks for the tier, then the aquarium, then ends', () => {

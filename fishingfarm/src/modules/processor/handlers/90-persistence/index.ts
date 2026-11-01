@@ -50,7 +50,13 @@ export function createPersistenceCases({
     createProjectCurrentBuffsHandler(buffsRepository, findOwnPlayer),
     createSaveStateHandler({ statesRepository }),
     createCountCaughtFishCase({ fishCatches, findOwnPlayer }),
-    createApplyAquariumCase({ fishCatches, observations, logger, now }),
+    createApplyAquariumCase({
+      fishCatches,
+      findOwnPlayer,
+      observations,
+      logger,
+      now,
+    }),
     createRecordObservationCase({
       now,
       observations,

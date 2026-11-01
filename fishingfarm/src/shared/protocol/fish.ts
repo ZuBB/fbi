@@ -42,3 +42,8 @@ export type AquariumPartMeaningState = Record<string, unknown> & {
   parts: number;
   fish: AquariumFish[];
 };
+
+// A short collection is listed in the summary itself, with no parts.
+export type AquariumMeaningState = Record<string, unknown> & {
+  fish: AquariumFish[];
+};

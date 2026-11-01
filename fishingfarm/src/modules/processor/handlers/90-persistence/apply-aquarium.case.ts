@@ -5,9 +5,11 @@ import type {
 } from '../../../../infra/db/index.js';
 import { isFishingBotName } from '../../../../shared/constants/chat.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type {
   AchievementsListMeaningState,
   AquariumFish,
+  AquariumMeaningState,
   AquariumPartMeaningState,
 } from '../../../../shared/protocol/fish.js';
 import type { Logger } from '../../../../shared/services/logger.js';
@@ -15,18 +17,20 @@ import type {
   MessageHandler,
   MessageHandlerResult,
 } from '../_handler.interface.js';
+import type { PlayerLookup } from '../_own-players.js';
 import { fishSeedNotes, planFishSeed } from './fish-seed.js';
 
 type ApplyAquariumOptions = {
   fishCatches: FishCatchesRepository;
+  findOwnPlayer: PlayerLookup;
   observations: ObservationsRepository;
   logger?: Logger;
   now: () => Date;
 };
 
 const HANDLER_NAME = 'apply-aquarium';
-// The parts follow their summary within a second. Players ask a minute apart,
-// so no other player's summary falls in this window.
+// The parts follow their summary within a second. Players ask seconds apart,
+// so another player's summary lands before this one or after its last part.
 const SUMMARY_WINDOW_MS = 10_000;
 
 const parseState = (row: ObservationRow): unknown => {
@@ -114,8 +118,67 @@ const seedFromAquarium = (
   });
 };
 
-// Joins the aquarium summary, which names the player, with its numbered parts,
-// which do not, and fills in the sections of the player's kinds.
+const applyFish = (
+  options: ApplyAquariumOptions,
+  playerId: string,
+  fish: readonly AquariumFish[],
+): void => {
+  const at = options.now().toISOString();
+
+  options.fishCatches.fillGroups(playerId, fish, at);
+  seedFromAquarium(options, playerId, fish, at);
+};
+
+// A short collection is listed in the summary, which names the player.
+const applySummary = (
+  options: ApplyAquariumOptions,
+  data: MessageEventEnvelope,
+): void => {
+  const { addressee, meaning } = data.transformedEvent;
+  const playerId = options.findOwnPlayer(addressee);
+  const state = meaning?.state as AquariumMeaningState | undefined;
+
+  if (playerId && state?.fish) {
+    applyFish(options, playerId, state.fish);
+  }
+};
+
+// A longer one follows in numbered parts that name no player, so a part
+// belongs to the latest summary before it.
+const applyPart = (
+  options: ApplyAquariumOptions,
+  data: MessageEventEnvelope,
+): void => {
+  const { meaning } = data.transformedEvent;
+  const { observations } = options;
+  const windowStart = new Date(
+    Date.parse(data.occuredAt) - SUMMARY_WINDOW_MS,
+  ).toISOString();
+  const summary = observations
+    .since([BotsMessageType.AQUARIUM], windowStart)
+    .filter(
+      (row): boolean =>
+        row.player_id !== null && row.occurred_at <= data.occuredAt,
+    )
+    .at(-1);
+
+  if (!meaning || !summary?.player_id) {
+    return;
+  }
+
+  // The current part is recorded after this case, so it is passed in.
+  const fish = collectFish(
+    meaning.state as AquariumPartMeaningState,
+    observations.since([BotsMessageType.AQUARIUM_PART], summary.occurred_at),
+  );
+
+  if (fish) {
+    applyFish(options, summary.player_id, fish);
+  }
+};
+
+// Fills in the sections of the player's kinds from the aquarium, and seeds
+// the player's counts the first time.
 export const createApplyAquariumCase = (
   options: ApplyAquariumOptions,
 ): MessageHandler => ({
@@ -123,43 +186,17 @@ export const createApplyAquariumCase = (
   handle(data): MessageHandlerResult {
     const { author, meaning, messageType } = data.transformedEvent;
 
-    if (
-      !isFishingBotName(author) ||
-      messageType !== BotsMessageType.AQUARIUM_PART ||
-      !meaning
-    ) {
+    if (!isFishingBotName(author) || !meaning) {
       return data;
     }
 
-    const { fishCatches, observations, now } = options;
-    const windowStart = new Date(
-      Date.parse(data.occuredAt) - SUMMARY_WINDOW_MS,
-    ).toISOString();
-    const summary = observations
-      .since([BotsMessageType.AQUARIUM], windowStart)
-      .filter(
-        (row): boolean =>
-          row.player_id !== null && row.occurred_at <= data.occuredAt,
-      )
-      .at(-1);
-
-    if (!summary?.player_id) {
-      return data;
+    if (messageType === BotsMessageType.AQUARIUM) {
+      applySummary(options, data);
     }
 
-    // The current part is recorded after this case, so it is passed in.
-    const fish = collectFish(
-      meaning.state as AquariumPartMeaningState,
-      observations.since([BotsMessageType.AQUARIUM_PART], summary.occurred_at),
-    );
-
-    if (!fish) {
-      return data;
+    if (messageType === BotsMessageType.AQUARIUM_PART) {
+      applyPart(options, data);
     }
-
-    const at = now().toISOString();
-    fishCatches.fillGroups(summary.player_id, fish, at);
-    seedFromAquarium(options, summary.player_id, fish, at);
 
     return data;
   },
