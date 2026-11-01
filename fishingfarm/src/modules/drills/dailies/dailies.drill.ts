@@ -118,19 +118,17 @@ const dueOf = (
   return { task, at: scheduledAt, reason: `${LABELS[task]} due` };
 };
 
+// Other players' offers can be newer, so ours are looked up, not the latest.
 const ownOffers = (
   world: PlayerWorld,
   memory: DailiesMemory,
   dayStart: Date,
-): Fact<DailyQuestOffer[]> | null => {
-  const offers = world.dailies.questOffers;
-
-  return offers &&
-    offers.messageId === memory.offersMessageId &&
-    offers.observedAt >= dayStart
-    ? offers
-    : null;
-};
+): Fact<DailyQuestOffer[]> | null =>
+  world.dailies.questOffers.find(
+    (offers): boolean =>
+      offers.messageId === memory.offersMessageId &&
+      offers.observedAt >= dayStart,
+  ) ?? null;
 
 const questStep = (
   world: PlayerWorld,

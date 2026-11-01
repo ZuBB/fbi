@@ -262,15 +262,17 @@ describe('readPlayerWorld', () => {
         [DailyTask.Wish]: at(5),
         [DailyTask.Quest]: null,
       },
-      questOffers: {
-        value: [
-          { number: 1, title: 'Спіймай 5 риб', reward: 300 },
-          { number: 2, title: 'Завершити сесію на галявині', reward: 240 },
-          { number: 3, title: 'Наповни човен повністю', reward: 900 },
-        ],
-        observedAt: at(10),
-        messageId: offered,
-      },
+      questOffers: [
+        {
+          value: [
+            { number: 1, title: 'Спіймай 5 риб', reward: 300 },
+            { number: 2, title: 'Завершити сесію на галявині', reward: 240 },
+            { number: 3, title: 'Наповни човен повністю', reward: 900 },
+          ],
+          observedAt: at(10),
+          messageId: offered,
+        },
+      ],
     });
 
     await processRaw({

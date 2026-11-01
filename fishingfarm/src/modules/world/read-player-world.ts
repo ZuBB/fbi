@@ -55,6 +55,9 @@ const ITEMS_KEY = 'items';
 const INTERNAL_NAME_KEY = 'internalName';
 const QUANTITY_KEY = 'quantity';
 const OFFERS_KEY = 'offers';
+// Players asking at once each get their own offers; a player's stay findable
+// until this many newer lists arrive.
+const QUEST_OFFER_LISTS = 10;
 // '🛳️ @gazdazubb виплив! Галеон (110 риб) | ...'
 const MARINA_CAPACITY_PATTERN = /\((\d+) риб\)/u;
 
@@ -229,11 +232,20 @@ export class WorldReader {
 
       return row ? new Date(row.occurred_at) : null;
     };
-    const offers = this.observations.latest(null, [
-      BotsMessageType.DAILY_QUEST_OPTIONS,
-    ]);
-    const meaning = parseMeaning(offers);
-    const reported = isRecord(meaning) ? meaning[OFFERS_KEY] : undefined;
+    const offers = this.observations.recent(
+      null,
+      [BotsMessageType.DAILY_QUEST_OPTIONS],
+      QUEST_OFFER_LISTS,
+    );
+    const offersOf = (row: ObservationRow): Fact<DailyQuestOffer[]> => {
+      const meaning = parseMeaning(row);
+      const reported = isRecord(meaning) ? meaning[OFFERS_KEY] : undefined;
+
+      return toFact(
+        row,
+        Array.isArray(reported) ? reported.flatMap(toQuestOffer) : [],
+      );
+    };
 
     return Object.freeze({
       doneAt: Object.freeze({
@@ -241,12 +253,7 @@ export class WorldReader {
         [DailyTask.Wish]: doneAt(DailyTask.Wish),
         [DailyTask.Quest]: doneAt(DailyTask.Quest),
       }),
-      questOffers: offers
-        ? toFact(
-            offers,
-            Array.isArray(reported) ? reported.flatMap(toQuestOffer) : [],
-          )
-        : null,
+      questOffers: Object.freeze(offers.map(offersOf)),
     });
   }
 

@@ -98,9 +98,10 @@ export type Dailies = Readonly<{
   // When each task last proved done: its reward, or the game refusing a
   // repeat. The world does not know game days; drills compare these times.
   doneAt: Readonly<Record<DailyTask, Date | null>>;
-  // The latest quest offers. The game posts them without an addressee, so
-  // they can be another player's.
-  questOffers: Fact<DailyQuestOffer[]> | null;
+  // The latest quest offers, newest first. The game posts them without an
+  // addressee and each player gets its own, so a drill picks the ones that
+  // answered its own ask.
+  questOffers: readonly Fact<DailyQuestOffer[]>[];
 }>;
 
 export type SharedWorld = Readonly<{

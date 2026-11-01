@@ -1,6 +1,6 @@
 import { aggressiveFishingDrill } from './aggressive-fishing.drill.js';
 import { dailiesDrill } from './dailies/dailies.drill.js';
-import type { Drill } from './drill.js';
+import { DrillKind, type Drill } from './drill.js';
 import {
   bankingDrill,
   expeditioningDrill,
@@ -34,3 +34,9 @@ const BY_ID = new Map(
 export const findDrill = (id: string): AnyDrill | null => BY_ID.get(id) ?? null;
 
 export const STARTUP_DRILL: AnyDrill = initialDrill as AnyDrill;
+
+// Every implemented background drill starts by itself once Initial succeeds;
+// blocking drills are only ever started by hand.
+export const AUTO_STARTED_DRILLS: readonly AnyDrill[] = DRILLS.filter(
+  (drill): boolean => drill.kind === DrillKind.Nonblocking && drill.implemented,
+);

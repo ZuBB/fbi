@@ -64,7 +64,7 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
       [DailyTask.Wish]: null,
       [DailyTask.Quest]: null,
     },
-    questOffers: null,
+    questOffers: [],
   },
   fishCatchesSeeded: false,
   shared: {
