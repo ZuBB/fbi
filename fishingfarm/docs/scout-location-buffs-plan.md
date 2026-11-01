@@ -60,10 +60,11 @@ Decision branches:
 - No history, expired/left history, or `remainingTime <= 0`: move unconditionally.
 - `0 < remainingTime <= 10 minutes`: move unconditionally and bypass scoring.
 - `remainingTime > 10 minutes`: compare location buffs using:
-  - `rareness = 1`
-  - `cooldown = 0.7`
-  - `money = 0.3`
+  - `cooldown = 1`
+  - `rareness = 0.6`
+  - `money = 0.2`
   - Score = sum of `buff_value × weight`.
+  - Cooldown counts only up to `100 × (1 − 60 s / C)`, where `C` is the fishing cooldown from every non-location buff. Past that, fishing already sits at its 60 s minimum.
 - Move when candidate score is greater than or equal to current score.
 - Ignore zero-valued buffs and buffs from ship, rod, house, or other sources.
 
