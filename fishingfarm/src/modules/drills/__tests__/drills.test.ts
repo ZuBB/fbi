@@ -658,6 +658,26 @@ describe('Scouting', () => {
     ).toBeNull();
   });
 
+  test('keeps scouting when fishing already sits at its minimum cooldown', () => {
+    const input = (locationCooldownCap: number): PlayerWorld =>
+      world({
+        scoutCandidate: candidate,
+        activeSpot: {
+          kind: 'active',
+          startedAt: '2026-10-19T10:00:00.000Z',
+          buffs: [{ type: 'rareness', value: 10 }],
+        },
+        locationCooldownCap,
+      });
+
+    expect(commandOf(ask(scoutingDrill, { world: input(80) }))).toBe(
+      SocialCommands.RELOCATE,
+    );
+    expect(commandOf(ask(scoutingDrill, { world: input(0) }))).toBe(
+      SocialCommands.SCOUT,
+    );
+  });
+
   test('defers a spot while ashore and gives the fishing command time first', () => {
     const ashore = world({
       scoutCandidate: candidate,

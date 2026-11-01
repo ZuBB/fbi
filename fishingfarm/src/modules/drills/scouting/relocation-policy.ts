@@ -13,6 +13,7 @@ const COOLDOWN_SCORE_WEIGHT = 1;
 const RARENESS_SCORE_WEIGHT = 0.6;
 const MONEY_SCORE_WEIGHT = 0.2;
 
+const COOLDOWN_VALUE = 'cooldown';
 const NONE_VALUE = 'none';
 const NO_LOCATION_HISTORY_VALUE = 'no-location-history';
 const LEFT_VALUE = 'left';
@@ -40,10 +41,23 @@ export type LocationMovementDecision = {
   reason: LocationMovementReason;
 };
 
-export const scoreLocationBuffs = (buffs: LocationBuff[]): number => {
+// Cooldown past the cap leaves fishing at its minimum, so it is worth nothing.
+const scoreBuff = (buff: LocationBuff, cooldownCap: number): number => {
+  if (buff.value <= 0) return 0;
+
+  const value =
+    buff.type === COOLDOWN_VALUE
+      ? Math.min(buff.value, cooldownCap)
+      : buff.value;
+  return value * WEIGHTS[buff.type];
+};
+
+export const scoreLocationBuffs = (
+  buffs: LocationBuff[],
+  cooldownCap = Number.POSITIVE_INFINITY,
+): number => {
   return buffs.reduce(
-    (total, buff): number =>
-      total + (buff.value > 0 ? buff.value * WEIGHTS[buff.type] : 0),
+    (total, buff): number => total + scoreBuff(buff, cooldownCap),
     0,
   );
 };
@@ -52,6 +66,7 @@ export const decideLocationMovement = (
   current: ActiveSpot,
   candidate: LocationBuff[],
   now = new Date(),
+  cooldownCap = Number.POSITIVE_INFINITY,
 ): LocationMovementDecision => {
   if (current.kind === NONE_VALUE) {
     return { shouldMove: true, reason: NO_LOCATION_HISTORY_VALUE };
@@ -72,7 +87,8 @@ export const decideLocationMovement = (
   }
 
   const shouldMove =
-    scoreLocationBuffs(candidate) >= scoreLocationBuffs(current.buffs);
+    scoreLocationBuffs(candidate, cooldownCap) >=
+    scoreLocationBuffs(current.buffs, cooldownCap);
   const reason = shouldMove ? 'candidate-score' : 'candidate-score-too-low';
   return { shouldMove, reason };
 };

@@ -2,6 +2,7 @@ import type { CurrentBuffRow } from '../../infra/db/schema.js';
 import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import { commands } from '../../shared/protocol/commands/commands.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
+import { LOCATION_BUFF_SOURCE } from '../../shared/protocol/location-buffs.js';
 import {
   UNKNOWN_POSITION,
   WATER_POSITION,
@@ -40,4 +41,19 @@ export const calculateDynamicFishingCooldownMs = (
     roundedCooldownSeconds,
   );
   return safeCooldownSeconds * MILLISECONDS_PER_SECOND;
+};
+
+// The most location cooldown % that still shortens fishing: past it the
+// location and every other cooldown buff together reach the minimum.
+export const calculateLocationCooldownCap = (
+  buffs: Pick<CurrentBuffRow, 'buff_source' | 'buff_type' | 'buff_value'>[],
+  position: PlayerWaterPosition = UNKNOWN_POSITION,
+): number => {
+  const withoutLocationMs = calculateDynamicFishingCooldownMs(
+    buffs.filter((buff) => buff.buff_source !== LOCATION_BUFF_SOURCE),
+    position,
+  );
+  const minimumMs = MINIMUM_FISHING_COOLDOWN * MILLISECONDS_PER_SECOND;
+
+  return PERCENTAGE_BASE * (1 - minimumMs / withoutLocationMs);
 };

@@ -54,6 +54,7 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
   cooldowns: cooldowns(),
   scoutCandidate: null,
   activeSpot: { kind: 'none', buffs: [] },
+  locationCooldownCap: 80,
   profile: null,
   inventory: null,
   haul: null,

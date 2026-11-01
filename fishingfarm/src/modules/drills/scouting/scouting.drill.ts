@@ -29,8 +29,12 @@ const relocationTarget = (
     return null;
   }
 
-  return decideLocationMovement(world.activeSpot, candidate.buffs, now)
-    .shouldMove
+  return decideLocationMovement(
+    world.activeSpot,
+    candidate.buffs,
+    now,
+    world.locationCooldownCap,
+  ).shouldMove
     ? candidate
     : null;
 };

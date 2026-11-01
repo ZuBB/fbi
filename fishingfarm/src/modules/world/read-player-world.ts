@@ -24,6 +24,7 @@ import {
   HAUL_TYPES,
   SHARED_FACTS,
 } from './evidence.js';
+import { calculateLocationCooldownCap } from './fishing-cooldown.js';
 import {
   readLocation,
   readOccupation,
@@ -112,6 +113,10 @@ export class WorldReader {
       }),
       scoutCandidate: this.readScoutCandidate(playerId),
       activeSpot: this.buffs.getLocationState(playerId, now),
+      locationCooldownCap: calculateLocationCooldownCap(
+        this.buffs.findAllCurrent(playerId, now),
+        toWaterPosition(location),
+      ),
       profile: this.readProfile(playerId),
       inventory: this.readItems(playerId, [BotsMessageType.INVENTORY]),
       haul: this.readItems(playerId, HAUL_TYPES),

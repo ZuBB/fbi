@@ -119,6 +119,9 @@ export type PlayerWorld = Readonly<{
   cooldowns: Cooldowns;
   scoutCandidate: ScoutCandidate | null;
   activeSpot: ActiveSpot;
+  // The most location cooldown % that still shortens fishing, given every
+  // other cooldown buff. 80 with none of them; 0 once they alone reach 1 min.
+  locationCooldownCap: number;
   profile: Fact<ProfileFact> | null;
   // Only items the goods catalog knows.
   inventory: Fact<InventoryItem[]> | null;

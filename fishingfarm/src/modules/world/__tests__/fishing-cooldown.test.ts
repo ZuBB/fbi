@@ -1,6 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 
-import { calculateDynamicFishingCooldownMs } from '../fishing-cooldown.js';
+import {
+  calculateDynamicFishingCooldownMs,
+  calculateLocationCooldownCap,
+} from '../fishing-cooldown.js';
+
+const cooldownBuff = (
+  buff_source: string,
+  buff_value: number,
+): { buff_source: string; buff_type: string; buff_value: number } => ({
+  buff_source,
+  buff_type: 'cooldown',
+  buff_value,
+});
 
 describe('dynamic fishing cooldown', () => {
   test('multiplies reductions from each source and each consumable stack before rounding up', () => {
@@ -73,5 +85,39 @@ describe('dynamic fishing cooldown', () => {
     }));
 
     expect(calculateDynamicFishingCooldownMs(buffs, 'water')).toBe(96_000);
+  });
+});
+
+describe('location cooldown cap', () => {
+  test('leaves 80% to a location without other cooldown buffs', () => {
+    expect(calculateLocationCooldownCap([])).toBe(80);
+  });
+
+  test('ignores the current location and other buff types', () => {
+    expect(
+      calculateLocationCooldownCap([
+        cooldownBuff('equipment:ring', 50),
+        cooldownBuff('location', 40),
+        { buff_source: 'equipment:hat', buff_type: 'money', buff_value: 30 },
+      ]),
+    ).toBe(60);
+  });
+
+  test('counts the boat only on water', () => {
+    const buffs = [
+      cooldownBuff('equipment:ring', 20),
+      cooldownBuff('boat:stack-1', 50),
+    ];
+
+    expect(calculateLocationCooldownCap(buffs, 'water')).toBe(50);
+    expect(calculateLocationCooldownCap(buffs, 'shore')).toBe(75);
+  });
+
+  test('leaves nothing once other buffs reach the minimum', () => {
+    const buffs = [26, 30, 15, 15, 15, 15, 10, 30].map((value, index) =>
+      cooldownBuff(`source-${index}`, value),
+    );
+
+    expect(calculateLocationCooldownCap(buffs)).toBe(0);
   });
 });
