@@ -28,7 +28,7 @@ const sentAt = (playerId: string, text: string): number[] =>
 
 // Slots count from the run start, so the first player's startup eats into
 // the gap; the replies still never overlap.
-test('seeds each player once, the second a minute after the start', async () => {
+test('seeds each player once, the second at least its slot after the start', async () => {
   simulation = await Simulation.create([
     { ...FIRST, game: { location: GameLocation.Shore } },
     { ...SECOND, game: { location: GameLocation.Shore } },
@@ -45,8 +45,8 @@ test('seeds each player once, the second a minute after the start', async () => 
   const [firstAquarium] = sentAt(FIRST.id, 'акваріум');
   const [secondAquarium] = sentAt(SECOND.id, 'акваріум');
 
-  expect(firstAquarium).toBeLessThan(START + 60_000);
-  expect(secondAquarium).toBeGreaterThanOrEqual(START + 60_000);
+  expect(firstAquarium).toBeLessThan(secondAquarium ?? 0);
+  expect(secondAquarium).toBeGreaterThanOrEqual(START + 5_000);
 
   for (const playerId of [FIRST.id, SECOND.id]) {
     const rows = fishCatches.list(playerId);

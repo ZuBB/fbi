@@ -72,9 +72,11 @@ acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining` (blocking);
 `акваріум`, and the processor turns the replies into estimated catch counts in
 `fish_catches`. The first aquarium kind gets the fishing tier minus one per other
 kind; every other kind gets 1, and the rows carry the cutoff time in `notes`.
-Players ask a minute apart, in dispatcher order, because the aquarium's numbered
-parts name no player. A seeded player's run ends at once. Live catches are counted
-whether or not this drill ever runs.
+A short collection is listed in the aquarium summary itself; a longer one follows
+in numbered parts that name no player, so players ask for the aquarium five
+seconds apart, in dispatcher order, counted from each run's start. A seeded
+player's run ends at once. Live catches are counted whether or not this drill
+ever runs.
 
 **Dailies** claims `бонус`, makes a `!бажання`, and takes the `дейлі` quest that
 pays least, once per game day. The game day starts at midnight in Kyiv (23:00 in

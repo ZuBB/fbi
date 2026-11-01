@@ -7,6 +7,7 @@ import type {
 } from '../../../shared/protocol/chat.js';
 import type { Logger } from '../../../shared/services/logger.js';
 import { extractAchievementsListMeaning } from './08-meaning-extractors/achievements-list-meaning.extractor.js';
+import { extractAquariumMeaning } from './08-meaning-extractors/aquarium-meaning.extractor.js';
 import { extractAquariumPartMeaning } from './08-meaning-extractors/aquarium-part-meaning.extractor.js';
 import { extractBoatMeaning } from './08-meaning-extractors/boat-meaning.extractor.js';
 import { extractBuffsSummaryMeaning } from './08-meaning-extractors/buffs-summary-meaning.extractor.js';
@@ -142,6 +143,8 @@ const extractSimpleMeaning = (
       return extractNewSpeciesMeaning(message);
     case BotsMessageType.ACHIEVEMENTS_LIST:
       return extractAchievementsListMeaning(message);
+    case BotsMessageType.AQUARIUM:
+      return extractAquariumMeaning(message);
     case BotsMessageType.AQUARIUM_PART:
       return extractAquariumPartMeaning(message);
     case BotsMessageType.BUFFS_SUMMARY:

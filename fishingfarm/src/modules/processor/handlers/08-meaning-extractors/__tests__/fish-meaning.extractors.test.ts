@@ -1,8 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { AquariumFish } from '../../../../../shared/protocol/fish.js';
-import { AQUARIUM_PARTS } from '../../../testing/fish-chat-lines.js';
+import {
+  AQUARIUM_PARTS,
+  aquariumSummary,
+  SMALL_AQUARIUM_KINDS,
+  smallAquariumSummary,
+} from '../../../testing/fish-chat-lines.js';
 import { extractAchievementsListMeaning } from '../achievements-list-meaning.extractor.js';
+import { extractAquariumMeaning } from '../aquarium-meaning.extractor.js';
 import {
   extractAquariumPartMeaning,
   toAquariumGroup,
@@ -12,6 +18,10 @@ import { extractNewSpeciesMeaning } from '../new-species-meaning.extractor.js';
 
 // The pipeline strips the leading marker before the extractors run.
 const PART_TEXTS = AQUARIUM_PARTS.map((part) => part.replace(/^🏛️ /u, ''));
+
+// For a summary, the addressee goes too.
+const summaryText = (summary: string): string =>
+  summary.replace(/^🏛️ @\w+:? /u, '');
 
 const partState = (index: number): Record<string, unknown> | undefined =>
   extractAquariumPartMeaning(PART_TEXTS[index] ?? '')?.state;
@@ -133,6 +143,33 @@ describe('extractAquariumPartMeaning', () => {
       { emoji: '🐟', name: 'Лотосова рибка', group: 'lanterns' },
       { emoji: '🐟', name: "Сяйво-в'юн", group: 'lanterns' },
     ]);
+  });
+});
+
+describe('extractAquariumMeaning', () => {
+  test('reads the kinds a short collection lists in its summary', () => {
+    const fish = (
+      extractAquariumMeaning(summaryText(smallAquariumSummary('linenmornings')))
+        ?.state as { fish: AquariumFish[] } | undefined
+    )?.fish;
+
+    expect(fish).toHaveLength(SMALL_AQUARIUM_KINDS);
+    expect(fish?.[0]).toEqual({
+      emoji: '🐟',
+      name: 'Бичок',
+      group: 'standard',
+    });
+    expect(fish?.at(-1)).toEqual({
+      emoji: '🐸',
+      name: 'Болотяний сом',
+      group: 'standard',
+    });
+  });
+
+  test('has no meaning when the kinds follow in parts', () => {
+    expect(
+      extractAquariumMeaning(summaryText(aquariumSummary('gazdazubb'))),
+    ).toBeNull();
   });
 });
 

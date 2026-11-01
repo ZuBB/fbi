@@ -41,20 +41,13 @@ export const toAquariumGroup = (label: string): string => {
   return label.trim();
 };
 
-// Each part restates its section, and a new section can start mid-part.
-export const extractAquariumPartMeaning = (
-  message: string,
-): StateMeaning | null => {
-  const match = message.match(PART_PATTERN);
-
-  if (!match) {
-    return null;
-  }
-
+// Reads `🐟стандарт: 🐟Бичок, 🐟Плітка, ✦ЕП: 🐠Тропічний Окунь`, where a
+// section starts at its label and runs until the next one.
+export const readAquariumList = (list: string): AquariumFish[] => {
   const fish: AquariumFish[] = [];
   let group: string | null = null;
 
-  for (const item of match[3].split(ITEM_SEPARATOR)) {
+  for (const item of list.split(ITEM_SEPARATOR)) {
     const sectionEnd = item.indexOf(SECTION_SEPARATOR);
     const label =
       sectionEnd < 0 ? item : item.slice(sectionEnd + SECTION_SEPARATOR.length);
@@ -70,10 +63,23 @@ export const extractAquariumPartMeaning = (
     }
   }
 
+  return fish;
+};
+
+// Each part restates its section, and a new section can start mid-part.
+export const extractAquariumPartMeaning = (
+  message: string,
+): StateMeaning | null => {
+  const match = message.match(PART_PATTERN);
+
+  if (!match) {
+    return null;
+  }
+
   const state: AquariumPartMeaningState = {
     part: Number(match[1]),
     parts: Number(match[2]),
-    fish,
+    fish: readAquariumList(match[3]),
   };
 
   return { objectType: BotsMessageType.AQUARIUM_PART, state };
