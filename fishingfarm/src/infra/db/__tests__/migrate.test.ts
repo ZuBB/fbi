@@ -212,6 +212,8 @@ describe('runDatabaseMigrations', (): void => {
     runDatabaseMigrations(db);
     db.$client.run(`DELETE FROM __drizzle_migrations
       WHERE name >= '20260818120000_history_lifecycle_statuses'`);
+    // The view comes from a later migration; newer SQLite refuses the table rename while it exists.
+    db.$client.run('DROP VIEW buffs_projection');
     db.$client.run('DROP TABLE cooked_consumables_history');
     db.$client.run('DROP TABLE scouted_spots_history');
     db.$client.run(`CREATE TABLE cooked_consumables_history (
