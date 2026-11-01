@@ -323,13 +323,15 @@ const loopStep: StageStep = (world, memory, now) => {
 // Before the loop: return ashore if at sea. Each round then fishes, starts the
 // next activity, and while the player is away sells what the previous trip
 // brought back, plus any sale an earlier round could not get through. The
-// inventory keeps up to three worms as bait and one flint.
+// inventory keeps up to three worms as bait and one flint. Stopping cuts a
+// trip to the mine or the meadow short.
 export const guildXpMiningDrill: Drill<GuildXpMiningMemory> = {
   id: 'guild-xp-mining',
   name: 'Guild XP mining',
   kind: DrillKind.Blocking,
   implemented: true,
   initialMemory: INITIAL_MEMORY,
+  stop: [ResourcesCommands.Stop],
 
   loop: ({ world, memory, now }) =>
     world.location

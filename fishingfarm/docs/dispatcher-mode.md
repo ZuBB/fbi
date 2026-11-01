@@ -68,6 +68,12 @@ example to stop or restart a background drill:
 
 Without `playerId`, a message goes to the main player.
 
+Stopping a blocking drill, or switching to another one, first brings the player
+ashore: guild XP mining sends `стоп`, which ends a mine or meadow trip early, and
+aggressive fishing sends `повернутись`. Both go out wherever the player is; where one
+does not apply, the game refuses it or does not answer, and the drill stops anyway.
+An unanswered command holds the stop until the reply timeout.
+
 Every reply is a `drills.result` event, and a `drills.snapshot` event is broadcast
 whenever the state changes. Reusing a `requestId` returns the first result instead of
 acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining` (blocking);

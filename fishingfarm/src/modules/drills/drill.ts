@@ -56,7 +56,8 @@ export type Drill<Memory> = {
   initialMemory: Memory;
   // Blocking drills only; run once and in order by the dispatcher.
   preLoop?: Commands[];
-  // Blocking drills only; run in order by the dispatcher when stopping.
+  // Blocking drills only; run in order by the dispatcher when stopping,
+  // wherever the player is.
   stop?: Commands[];
   replyTimeoutMs?: number;
   // How every command of this drill is delivered unless a step overrides it.
