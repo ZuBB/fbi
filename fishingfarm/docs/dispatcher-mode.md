@@ -30,9 +30,12 @@ its unsent commands and drops its tables.
    `ensure` mode, so one Twitch never confirms is resent up to three times first. Any
    reply still missing after that, or refused, fails startup, which blocks all other
    drills until the bot restarts.
-4. Nothing else starts by itself. Drills that were active before the restart resume
-   once Initial succeeds; every other drill runs only when started from the overlay
-   or the control websocket.
+4. Once Initial succeeds, drills that were active before the restart resume, and every
+   implemented background drill that is not active starts by itself: today Scouting,
+   Intelligence and Dailies, on every player. This happens once per boot, so one
+   stopped by hand stays stopped until the bot restarts.
+5. Blocking drills never start by themselves. One runs at a time per player, only when
+   started from the overlay or the control websocket.
 
 ## Delivery modes
 
@@ -66,14 +69,17 @@ Every reply is a `drills.result` event, and a `drills.snapshot` event is broadca
 whenever the state changes. Reusing a `requestId` returns the first result instead of
 acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining` (blocking);
 `scouting`, `intelligence`, `dailies`, `gardening`, `banking`, `expeditioning`
-(background). Expeditioning is listed but rejected.
+(background). Gardening, banking and expeditioning are placeholders: listed, but
+rejected.
 
 **Dailies** claims `бонус`, makes a `!бажання`, and takes the `дейлі` quest that
 pays least, once per game day. The game day starts at midnight in Kyiv (23:00 in
 Warsaw). Each task is due at 10:00 Warsaw time, or as soon as the drill runs later
 that day; the rule lives per task in `drills/dailies/daily-schedule.ts`. Anything
 already done that day, by the bot or by hand, is skipped. A task whose ask gets no
-answer is asked again after 1, 2, 4… minutes, at most hourly.
+answer is asked again after 1, 2, 4… minutes, at most hourly. Each player gets its
+own offers, posted without an addressee, so the drill takes from the list that
+answered its own ask even when another player's list arrived after it.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.

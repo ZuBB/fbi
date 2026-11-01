@@ -234,7 +234,7 @@ Needs Phase 3. Can be developed alongside Phase 4.
 2. **Keep shared facts shared.** Weather and the two-day event stay global. Scouted spots
    are per player: the game only relocates a player to a spot that player scouted.
 3. **No default drills.** After Initial, no player starts a drill by itself; every drill is
-   started from the overlay (default 2 below).
+   started from the overlay (default 2 below, since superseded).
 4. **Check every world reader** for remaining global state.
 
 ## Phase 6: Bring the bots online
@@ -253,6 +253,10 @@ Needs Phase 3. Can be developed alongside Phase 4.
    Intelligence were removed: the overlay starts every drill for every player. Weather and
    events are shared, so Intelligence is needed on one player only, and Guild XP mining
    needs no scouting.
+
+   **Superseded on 2026-11-01.** Every implemented background drill now starts by itself
+   after Initial, on every player; blocking drills are still started only by hand. See
+   [dispatcher mode](dispatcher-mode.md#what-happens-on-start).
 3. **A police question or fishing sadness pauses only the addressed player.** Restart
    pauses stay global.
 

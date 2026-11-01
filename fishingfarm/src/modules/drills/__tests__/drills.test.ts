@@ -38,7 +38,7 @@ import {
   intelligenceDrill,
   type IntelligenceMemory,
 } from '../intelligence.drill.js';
-import { DRILLS, findDrill } from '../registry.js';
+import { AUTO_STARTED_DRILLS, DRILLS, findDrill } from '../registry.js';
 import { scoutingDrill } from '../scouting/scouting.drill.js';
 import {
   ask,
@@ -870,11 +870,19 @@ describe('catalog', () => {
       ['scouting', 'nonblocking', true],
       ['intelligence', 'nonblocking', true],
       ['dailies', 'nonblocking', true],
-      ['gardening', 'nonblocking', true],
-      ['banking', 'nonblocking', true],
+      ['gardening', 'nonblocking', false],
+      ['banking', 'nonblocking', false],
       ['expeditioning', 'nonblocking', false],
     ]);
     expect(findDrill('guild-xp-mining')).toBe(guildXpMiningDrill as never);
+  });
+
+  test('starts every implemented background drill by itself', () => {
+    expect(AUTO_STARTED_DRILLS.map((drill) => drill.id)).toEqual([
+      'scouting',
+      'intelligence',
+      'dailies',
+    ]);
   });
 
   test('empty drills finish at once; expeditioning fails', () => {

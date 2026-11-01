@@ -1,6 +1,11 @@
 import type { CommandSlot } from '../command-slot/command-slot.js';
 import { DrillKind, DrillPhase } from '../drills/drill.js';
-import { findDrill, STARTUP_DRILL, type AnyDrill } from '../drills/registry.js';
+import {
+  AUTO_STARTED_DRILLS,
+  findDrill,
+  STARTUP_DRILL,
+  type AnyDrill,
+} from '../drills/registry.js';
 import type { RunStore } from './run-store.js';
 import { RunStatus, type Run } from './run.types.js';
 
@@ -32,6 +37,8 @@ const occupiesBlockingSlot = (run: Run): boolean =>
 // Starting, stopping, switching, and finishing runs. Every rule that changes a
 // run's status lives here.
 export class Lifecycle {
+  private autoStarted = false;
+
   constructor(
     private readonly store: RunStore,
     private readonly slot: CommandSlot,
@@ -122,6 +129,20 @@ export class Lifecycle {
     return drill.kind === DrillKind.Blocking
       ? this.startBlocking(drill, active, now)
       : { ok: true, runId: this.createRun(drill, RunStatus.Running, now).id };
+  }
+
+  // Once a boot, after Initial succeeds. One already active is left alone; one
+  // stopped by hand stays stopped until the next boot.
+  startAutomatic(now: Date): void {
+    if (this.autoStarted || this.startupState() !== StartupState.Completed) {
+      return;
+    }
+
+    this.autoStarted = true;
+
+    for (const drill of AUTO_STARTED_DRILLS) {
+      this.start(drill.id, now);
+    }
   }
 
   stop(drillId: string, now: Date): ControlOutcome {

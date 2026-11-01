@@ -73,25 +73,33 @@ export class ObservationsRepository {
     playerId: string | null | undefined,
     types: readonly string[],
   ): ObservationRow | null {
+    return this.recent(playerId, types, 1)[0] ?? null;
+  }
+
+  // The newest game evidence of the given types, newest first; scoped like
+  // latest().
+  recent(
+    playerId: string | null | undefined,
+    types: readonly string[],
+    limit: number,
+  ): ObservationRow[] {
     if (types.length === 0) {
-      return null;
+      return [];
     }
 
-    return (
-      this.db
-        .select()
-        .from(observations)
-        .where(
-          and(
-            eq(observations.kind, GAME_KIND),
-            playerScope(playerId),
-            inArray(observations.type, [...types]),
-          ),
-        )
-        .orderBy(desc(observations.occurred_at), desc(observations.recorded_at))
-        .limit(1)
-        .get() ?? null
-    );
+    return this.db
+      .select()
+      .from(observations)
+      .where(
+        and(
+          eq(observations.kind, GAME_KIND),
+          playerScope(playerId),
+          inArray(observations.type, [...types]),
+        ),
+      )
+      .orderBy(desc(observations.occurred_at), desc(observations.recorded_at))
+      .limit(limit)
+      .all();
   }
 
   // Candidate replies recorded after a delivery attempt, oldest first.

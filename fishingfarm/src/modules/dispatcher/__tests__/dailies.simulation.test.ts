@@ -35,7 +35,6 @@ test('collects each daily once a day and takes the cheapest quest', async () => 
   simulation = await Simulation.create([
     { ...FIRST, game: { location: GameLocation.Shore } },
   ]);
-  simulation.service.control.start('dailies', 'dailies');
 
   await simulation.runUntil(() => started(FIRST.id), 180);
   await simulation.runFor(60);
@@ -64,9 +63,8 @@ test('counts dailies done by hand and asks only for the rest', async () => {
   ]);
 
   await simulation.runUntil(() => started(FIRST.id), 180);
+  // Claimed by hand before Dailies, started on the next step, asks for it.
   await simulation.say(FIRST.login, 'бонус');
-  await simulation.runFor(5);
-  simulation.service.control.start('dailies', 'dailies');
   await simulation.runFor(60);
 
   expect(dailyTexts(FIRST.id)).toEqual(['!бажання', 'дейлі', 'дейлі 2']);
@@ -77,8 +75,6 @@ test('gives each player its own dailies', async () => {
     { ...FIRST, game: { location: GameLocation.Shore } },
     { ...SECOND, game: { location: GameLocation.Shore } },
   ]);
-  simulation.service.control.start('d-1', 'dailies', FIRST.id);
-  simulation.service.control.start('d-2', 'dailies', SECOND.id);
 
   await simulation.runUntil(() => started(FIRST.id, SECOND.id), 300);
   await simulation.runFor(2 * 60);
@@ -86,4 +82,23 @@ test('gives each player its own dailies', async () => {
   expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
   expect(dailyTexts(SECOND.id)).toEqual(ONE_DAY);
   expect(simulation.game.player(SECOND.login).quest).toBe('Спіймай 5 Бичків');
+});
+
+test('takes its own quest when another player gets offers right after', async () => {
+  simulation = await Simulation.create([
+    { ...FIRST, game: { location: GameLocation.Shore } },
+    { ...SECOND, game: { location: GameLocation.Shore } },
+  ]);
+  await simulation.runUntil(
+    () => simulation.texts(FIRST.id).includes('дейлі'),
+    300,
+  );
+
+  // Answered in the same tick as the first player's ask, so the newest offers
+  // are someone else's when the first player picks one.
+  await simulation.say(SECOND.login, 'дейлі', simulation.clockMs - 1_000);
+  await simulation.runFor(60);
+
+  expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
+  expect(simulation.game.player(FIRST.login).quest).toBe('Спіймай 5 Бичків');
 });
