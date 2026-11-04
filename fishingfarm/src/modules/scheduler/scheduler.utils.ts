@@ -7,7 +7,9 @@ import type {
 
 export const OUTGOING_ID_PREFIX = 'out:';
 export const DEFAULT_PRIORITY = 5;
-export const MIN_SEND_INTERVAL_MS = 1_000;
+// Twitch ignores a regular account for a while once it sends more than 20
+// messages in 30 s; 2 s between one account's sends keeps it at about 15.
+export const MIN_SEND_INTERVAL_MS = 2_000;
 export const DUPLICATE_INTERVAL_MS = 30_000;
 // An ensure-mode command Twitch never confirmed is resent this long after.
 export const RESEND_DELAY_MS = 1_000;

@@ -280,9 +280,9 @@ export class MessageScheduler {
     return null;
   }
 
-  // Twitch drops a regular account's message that comes less than a second
-  // after its previous one reached the chat, so the gap counts from both the
-  // last attempt and the last confirmation.
+  // Twitch drops a regular account's message that comes too soon after its
+  // previous one reached the chat, so the gap counts from both the last
+  // attempt and the last confirmation.
   millisecondsUntilNextAttempt(playerId: string): number {
     const latest = Math.max(
       this.getStateMs(lastAttemptKey(playerId)),
