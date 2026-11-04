@@ -201,6 +201,13 @@ describe('ensure-mode redelivery', () => {
     scheduler.markSent(sent);
     clock += 600;
 
-    expect(scheduler.millisecondsUntilNextAttempt(PLAYER)).toBe(400);
+    expect(scheduler.millisecondsUntilNextAttempt(PLAYER)).toBe(1_400);
+  });
+
+  test('keeps the send gap before a resend that is due sooner', async () => {
+    queue('повернутись', 'e1');
+    loseConfirmation(await claim());
+
+    expect(scheduler.millisecondsUntilNextAttempt(PLAYER)).toBe(1_000);
   });
 });

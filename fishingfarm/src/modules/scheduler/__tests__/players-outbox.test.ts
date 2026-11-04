@@ -41,8 +41,8 @@ describe('outbox with several players', () => {
 
     expect(main?.playerId).toBe(MAIN);
     expect(bot?.playerId).toBe(BOT);
-    expect(scheduler.millisecondsUntilNextAttempt(MAIN)).toBe(1_000);
-    expect(scheduler.millisecondsUntilNextAttempt(BOT)).toBe(1_000);
+    expect(scheduler.millisecondsUntilNextAttempt(MAIN)).toBe(2_000);
+    expect(scheduler.millisecondsUntilNextAttempt(BOT)).toBe(2_000);
   });
 
   test('a player claims only its own commands, and the main one unowned rows', async () => {

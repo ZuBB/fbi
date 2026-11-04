@@ -57,7 +57,7 @@ describe('dispatcher outbox rows', () => {
 
     const filler = (await scheduler.claimNext('@gazdazubb'))!;
     scheduler.markSent(filler);
-    clock += 1_000;
+    clock += 2_000;
     const command = (await scheduler.claimNext('@gazdazubb'))!;
 
     expect(FILLER_COMMANDS).toContain(filler.message as never);
