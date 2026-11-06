@@ -57,6 +57,21 @@ test('collects each daily once a day and takes the cheapest quest', async () => 
   expect(dailyTexts(FIRST.id)).toEqual([...ONE_DAY, ...ONE_DAY]);
 });
 
+test('takes the cheapest quest from offers posted without an addressee', async () => {
+  simulation = await Simulation.create([
+    {
+      ...FIRST,
+      game: { location: GameLocation.Shore, addressedOffers: false },
+    },
+  ]);
+
+  await simulation.runUntil(() => started(FIRST.id), 180);
+  await simulation.runFor(60);
+
+  expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
+  expect(simulation.game.player(FIRST.login).quest).toBe('Спіймай 5 Бичків');
+});
+
 test('counts dailies done by hand and asks only for the rest', async () => {
   simulation = await Simulation.create([
     { ...FIRST, game: { location: GameLocation.Shore } },

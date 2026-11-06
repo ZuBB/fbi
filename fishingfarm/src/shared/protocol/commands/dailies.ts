@@ -36,7 +36,8 @@ export const commands: Record<DailiesCommands, CommandDefinition> = {
     id: DailiesCommands.QUEST,
     text: 'дейлі',
     cooldownSeconds: 0,
-    // The offers are posted without an addressee.
+    // The offers used to be posted without an addressee; now they name the
+    // asker. Both are matched.
     broadcastReply: true,
     replies: {
       [BotsMessageType.DAILY_QUEST_OPTIONS]: accepted(CommandOutcome.Offered),

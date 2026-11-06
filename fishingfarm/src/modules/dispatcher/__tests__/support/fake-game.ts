@@ -28,6 +28,9 @@ export type GamePlayer = {
   bonusClaimed: boolean;
   wished: boolean;
   quest: string | null;
+  // Since 2026-11 the game names the asker in its quest offers; it used to
+  // post them without an addressee.
+  addressedOffers: boolean;
 };
 
 export type GameEvent = { at: number; text: string };
@@ -58,8 +61,7 @@ const QUEST_OFFERS: [string, number][] = [
   ['Спіймай 5 Бичків', 210],
   ['Зібрати 10 трав', 510],
 ];
-// Posted without an addressee, like the game does.
-const QUEST_OFFERS_TEXT = `📋 Дейлі квести: ${QUEST_OFFERS.map(
+const QUEST_OFFERS_TEXT = `Дейлі квести: ${QUEST_OFFERS.map(
   ([title, reward], index) => `${index + 1}. ${title} (${reward}💰)`,
 ).join(' | ')} — !дейлі <номер>`;
 const SELL_ALL = 'все';
@@ -92,6 +94,11 @@ const waitText = (ms: number): string => {
 
   return `${Math.floor(seconds / 60)}хв ${seconds % 60}с`;
 };
+
+const questOffers = (player: GamePlayer): string =>
+  player.addressedOffers
+    ? `📋 @${player.login} ${QUEST_OFFERS_TEXT}`
+    : `📋 ${QUEST_OFFERS_TEXT}`;
 
 export class FakeGame {
   private readonly players = new Map<string, GamePlayer>();
@@ -126,6 +133,7 @@ export class FakeGame {
       bonusClaimed: false,
       wished: false,
       quest: null,
+      addressedOffers: true,
       ...state,
     };
 
@@ -312,7 +320,7 @@ export class FakeGame {
         return [
           player.quest
             ? `📋 ${name}: ${player.quest} — 0/5 (відмінити: !дейлі відмінити)`
-            : QUEST_OFFERS_TEXT,
+            : questOffers(player),
         ];
       case 'інв': {
         const items = [...player.goods]
@@ -367,7 +375,7 @@ export class FakeGame {
     }
 
     if (!offer) {
-      return QUEST_OFFERS_TEXT;
+      return questOffers(player);
     }
 
     player.quest = offer[0];

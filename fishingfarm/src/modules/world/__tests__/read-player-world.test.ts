@@ -285,6 +285,37 @@ describe('readPlayerWorld', () => {
     ).toEqual(at(30));
   });
 
+  test('reads quest offers addressed to the player, but not to others', async () => {
+    const shared = await processRaw({
+      text: '📋 Дейлі квести: 1. Спіймай 5 риб (300💰) — !дейлі <номер>',
+      at: at(0),
+    });
+    const own = await processRaw({
+      text: '📋 @gazdazubb Дейлі квести: 1. Зібрати 10 трав (510💰) | 2. Спіймай 3 риби (180💰) — !дейлі <номер>',
+      at: at(10),
+    });
+    await processRaw({
+      text: '📋 @ortusss Дейлі квести: 1. Знайти 2 кремені (360💰) — !дейлі <номер>',
+      at: at(20),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(30)).dailies.questOffers).toEqual([
+      {
+        value: [
+          { number: 1, title: 'Зібрати 10 трав', reward: 510 },
+          { number: 2, title: 'Спіймай 3 риби', reward: 180 },
+        ],
+        observedAt: at(10),
+        messageId: own,
+      },
+      {
+        value: [{ number: 1, title: 'Спіймай 5 риб', reward: 300 }],
+        observedAt: at(0),
+        messageId: shared,
+      },
+    ]);
+  });
+
   test('marks buffs stale after a wish', async () => {
     await processRaw({
       text: '🌙 @gazdazubb загадав бажання місяцю… ✨ +12% улов на 30 хв!',

@@ -29,8 +29,8 @@ type Retry = { misses: number; at: string };
 export type DailiesMemory = {
   // A task whose ask brought no proof back is asked again only after `at`.
   retries: Partial<Record<DailyTask, Retry>>;
-  // The offers our own ask brought back. The game posts offers without an
-  // addressee, so offers someone else asked for are never taken.
+  // The offers our own ask brought back. Offers someone else asked for are
+  // never taken, even when the game posts them without an addressee.
   offersMessageId: string | null;
 };
 
@@ -62,6 +62,10 @@ const isTake = (result: CommandResult): boolean =>
 // A take with a number the game does not offer brings the offers back.
 const isAnswered = (result: CommandResult): boolean =>
   result.ok && !(isTake(result) && result.outcome === CommandOutcome.Offered);
+
+// A fresh list of offers, asked for without a number.
+const isOffers = (result: CommandResult): boolean =>
+  result.ok && !isTake(result) && result.outcome === CommandOutcome.Offered;
 
 // The lowest reward; the lower number wins a tie.
 const cheapest = (offers: DailyQuestOffer[]): DailyQuestOffer | null =>
@@ -121,13 +125,12 @@ const dueOf = (
 // Other players' offers can be newer, so ours are looked up, not the latest.
 const ownOffers = (
   world: PlayerWorld,
-  memory: DailiesMemory,
+  messageId: string | null,
   dayStart: Date,
 ): Fact<DailyQuestOffer[]> | null =>
   world.dailies.questOffers.find(
     (offers): boolean =>
-      offers.messageId === memory.offersMessageId &&
-      offers.observedAt >= dayStart,
+      offers.messageId === messageId && offers.observedAt >= dayStart,
   ) ?? null;
 
 const questStep = (
@@ -135,7 +138,7 @@ const questStep = (
   memory: DailiesMemory,
   dayStart: Date,
 ): Step => {
-  const offers = ownOffers(world, memory, dayStart);
+  const offers = ownOffers(world, memory.offersMessageId, dayStart);
 
   if (!offers) {
     return command(DailiesCommands.QUEST, 'Ask for the daily quest offers');
@@ -217,7 +220,16 @@ export const dailiesDrill: Drill<DailiesMemory> = {
     }
 
     const { [task]: _previous, ...otherRetries } = memory.retries;
-    const answered = isAnswered(result);
+    // Offers the world cannot find would only be asked for again at once, so
+    // they count as a miss and wait like one.
+    const lostOffers =
+      isOffers(result) &&
+      !ownOffers(
+        world,
+        result.messageId ?? null,
+        gameDayStart(gameDate(world.now)),
+      );
+    const answered = isAnswered(result) && !lostOffers;
     const retries = answered
       ? otherRetries
       : { ...otherRetries, [task]: missed(memory, task, world.now) };
@@ -226,13 +238,10 @@ export const dailiesDrill: Drill<DailiesMemory> = {
       return { ...memory, retries };
     }
 
-    // Only a fresh list of offers, asked for without a number, is kept.
-    const offered =
-      answered && result.ok && result.outcome === CommandOutcome.Offered;
-
     return {
       retries,
-      offersMessageId: offered ? (result.messageId ?? null) : null,
+      offersMessageId:
+        answered && isOffers(result) ? (result.messageId ?? null) : null,
     };
   },
 };

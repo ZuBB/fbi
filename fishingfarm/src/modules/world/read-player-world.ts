@@ -239,11 +239,19 @@ export class WorldReader {
 
       return row ? new Date(row.occurred_at) : null;
     };
-    const offers = this.observations.recent(
-      null,
-      [BotsMessageType.DAILY_QUEST_OPTIONS],
-      QUEST_OFFER_LISTS,
-    );
+    // Offers used to be posted without an addressee; since 2026-11 the game
+    // names the asker, so both the player's own and shared lists count.
+    const offers = [playerId, null]
+      .flatMap((scope): ObservationRow[] =>
+        this.observations.recent(
+          scope,
+          [BotsMessageType.DAILY_QUEST_OPTIONS],
+          QUEST_OFFER_LISTS,
+        ),
+      )
+      .toSorted((left, right): number =>
+        right.occurred_at.localeCompare(left.occurred_at),
+      );
     const offersOf = (row: ObservationRow): Fact<DailyQuestOffer[]> => {
       const meaning = parseMeaning(row);
       const reported = isRecord(meaning) ? meaning[OFFERS_KEY] : undefined;

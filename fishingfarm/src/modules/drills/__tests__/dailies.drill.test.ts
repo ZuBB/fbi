@@ -106,8 +106,13 @@ const afterResult = (
   result: CommandResult,
   memory = memoryOf(),
   now = MORNING,
+  questOffers: PlayerWorld['dailies']['questOffers'] = [],
 ): DailiesMemory => {
-  const next = dailiesDrill.onResult!(memory, result, worldWith({}, [], now));
+  const next = dailiesDrill.onResult!(
+    memory,
+    result,
+    worldWith({}, questOffers, now),
+  );
 
   expect((next as Failure).failed).toBeUndefined();
 
@@ -269,7 +274,12 @@ describe('Dailies', () => {
     const ask = { command: DailiesCommands.QUEST };
 
     expect(
-      afterResult(answered(ask, CommandOutcome.Offered, 'offers-1')),
+      afterResult(
+        answered(ask, CommandOutcome.Offered, 'offers-1'),
+        memoryOf(),
+        MORNING,
+        [offers(OFFERS, 'offers-1')],
+      ),
     ).toEqual({ retries: {}, offersMessageId: 'offers-1' });
     expect(
       afterResult(
@@ -277,6 +287,28 @@ describe('Dailies', () => {
         memoryOf({ offersMessageId: 'offers-1' }),
       ),
     ).toEqual({ retries: {}, offersMessageId: null });
+  });
+
+  test('waits instead of asking again when its offers cannot be found', () => {
+    const ask = { command: DailiesCommands.QUEST };
+    const next = afterResult(
+      answered(ask, CommandOutcome.Offered, 'offers-1'),
+      memoryOf(),
+      MORNING,
+      [offers(OFFERS, 'someone-else')],
+    );
+
+    expect(next).toEqual({
+      retries: {
+        [DailyTask.Quest]: { misses: 1, at: minutes(1).toISOString() },
+      },
+      offersMessageId: null,
+    });
+    expect(step({ world: worldWith(ALL_BUT_QUEST), memory: next })).toEqual({
+      kind: StepKind.Wait,
+      reason: 'Daily quest retry',
+      until: minutes(1),
+    });
   });
 
   test('counts a take that brings the offers back as a miss', () => {
