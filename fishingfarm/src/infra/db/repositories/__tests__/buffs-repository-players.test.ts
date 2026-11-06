@@ -45,7 +45,7 @@ describe('BuffsRepository with several players', () => {
     repository.replacePlayerProjection(MAIN, [cooldown('equipment:boots', 10)]);
     repository.replacePlayerProjection(BOT, [cooldown('equipment:ring', 5)]);
     repository.replaceSourceProjection(BOT, 'boat', [cooldown('boat', 20)]);
-    repository.replaceTwoDayEventProjection(true);
+    repository.replaceTwoDayEventProjection(20);
 
     expect(sources(repository, MAIN)).toEqual([
       'equipment:boots',
@@ -56,6 +56,10 @@ describe('BuffsRepository with several players', () => {
       'equipment:ring',
       'two-day-event',
     ]);
+    for (const player of [MAIN, BOT])
+      expect(
+        repository.findCurrent('two-day-event', NOW, player)[0]?.buff_value,
+      ).toBe(20);
 
     repository.replacePlayerProjection(BOT, []);
 

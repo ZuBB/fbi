@@ -14,12 +14,12 @@ import {
   isPlayerBuffsState,
   isSourceBuffsState,
   isTwoDayEventState,
+  twoDayEventCooldownPercent,
   type SourceBuffsState,
 } from '../../shared/protocol/current-buffs.js';
 import type { Logger } from '../../shared/services/logger.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
 
-const CALM_WEATHER_NAME = 'Штиль';
 const BOAT_VALUE = 'boat';
 const TEMPORARY_VALUE = 'temporary';
 
@@ -110,7 +110,7 @@ export const rebuildBuffProjections = (
     states.find((row): boolean => row.object_type === TWO_DAY_EVENT_STATE),
   );
   repository.replaceTwoDayEventProjection(
-    isTwoDayEventState(event) && event.name === CALM_WEATHER_NAME,
+    isTwoDayEventState(event) ? twoDayEventCooldownPercent(event) : null,
   );
 };
 

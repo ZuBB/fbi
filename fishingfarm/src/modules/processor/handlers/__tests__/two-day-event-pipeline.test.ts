@@ -46,12 +46,20 @@ const runPipeline = async (
   return event;
 };
 
-test.each([
+test.each<[string, string, string, string, number?]>([
   [
     'Штиль',
     '🌊 @gazdazubb, Штиль: Кулдаун рибалки -30%! Лови частіше! | Залишилось: 26г 27хв',
     '2026-10-04T21:32:15.140Z',
     '2026-10-05T23:59:15.140Z',
+    30,
+  ],
+  [
+    'Штиль',
+    '🌊 @gazdazubb, Штиль: Кулдаун рибалки -20%! Лови частіше! | Залишилось: 7г 4хв',
+    '2026-11-06T16:55:25.925Z',
+    '2026-11-06T23:59:25.925Z',
+    20,
   ],
   // Chat lines the game sent; their emojis differ from the event's theme.
   [
@@ -59,28 +67,32 @@ test.each([
     '🎃 @gazdazubb, Фестиваль врожаю: Овочі дозрівають удвічі швидше! Подвійний дроп насіння. | Залишилось: 47г 59хв',
     '2026-10-30T00:00:31.187Z',
     '2026-10-31T23:59:31.187Z',
+    undefined,
   ],
   [
     'Фестиваль врожаю',
     '🎃 Нова подія: Фестиваль врожаю! Овочі дозрівають удвічі швидше! Подвійний дроп насіння. | Залишилось: 47г 30хв | !подія',
     '2026-10-30T00:29:30.436Z',
     '2026-10-31T23:59:30.436Z',
+    undefined,
   ],
   [
     'Золота лихоманка',
     '⛏️✨ Золота лихоманка: Шахта дає подвійні ресурси! | 🥇gazdazubb(13) | Залишилось: 47г 8хв',
     '2026-10-04T21:32:15.140Z',
     '2026-10-06T20:40:15.140Z',
+    undefined,
   ],
   [
     'Спокійний день',
     '☀️ @gazdazubb, Спокійний день: Без активних подій — просто гарний день для рибалки. | Залишилось: 47г 59хв',
     '2026-10-24T00:00:56.881Z',
     '2026-10-25T23:59:56.881Z',
+    undefined,
   ],
 ])(
   'extracts the %s event through the processor pipeline',
-  async (name, message, occuredAt, validTill) => {
+  async (name, message, occuredAt, validTill, cooldownPercent) => {
     const event = await runPipeline(message, occuredAt);
 
     expect(event.transformedEvent.messageType).toBe(
@@ -88,7 +100,12 @@ test.each([
     );
     expect(event.transformedEvent.meaning).toEqual({
       objectType: 'two-day-event',
-      state: { name, observedAt: occuredAt, validTill },
+      state: {
+        name,
+        observedAt: occuredAt,
+        validTill,
+        ...(cooldownPercent === undefined ? {} : { cooldownPercent }),
+      },
     });
   },
 );

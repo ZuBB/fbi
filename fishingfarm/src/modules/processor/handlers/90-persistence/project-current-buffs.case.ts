@@ -5,6 +5,7 @@ import {
   TWO_DAY_EVENT_STATE,
   BOAT_STATE,
   SOURCE_BUFFS_STATE_PREFIX,
+  twoDayEventCooldownPercent,
   type PlayerBuffsState,
   type SourceBuffsState,
   type TwoDayEventState,
@@ -14,8 +15,6 @@ import type {
   MessageHandlerResult,
 } from '../_handler.interface.js';
 import type { PlayerLookup } from '../_own-players.js';
-
-const CALM_WEATHER_NAME = 'Штиль';
 
 const PROJECT_CURRENT_BUFFS_VALUE = 'project-current-buffs';
 const BOAT_VALUE = 'boat';
@@ -66,8 +65,9 @@ export const createProjectCurrentBuffsHandler = (
     if (meaning.objectType === TWO_DAY_EVENT_STATE) {
       const event = meaning.state as TwoDayEventState;
       buffsRepository.replaceTwoDayEventProjection(
-        event.name === CALM_WEATHER_NAME &&
-          Date.parse(event.validTill) > Date.now(),
+        Date.parse(event.validTill) > Date.now()
+          ? twoDayEventCooldownPercent(event)
+          : null,
       );
       return data;
     }

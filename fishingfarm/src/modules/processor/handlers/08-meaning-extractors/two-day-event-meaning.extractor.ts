@@ -25,6 +25,7 @@ export const extractTwoDayEventMeaning = (
   const minutes =
     Number(remaining[1] ?? 0) * SECONDS_PER_MINUTE + Number(remaining[2] ?? 0);
   if (minutes <= 0) return null;
+  const cooldown = message.match(/Кулдаун рибалки -(\d+)%/u);
   return {
     objectType: TWO_DAY_EVENT_STATE,
     state: {
@@ -33,6 +34,7 @@ export const extractTwoDayEventMeaning = (
       validTill: new Date(
         Date.parse(observedAt) + minutes * MILLISECONDS_PER_MINUTE,
       ).toISOString(),
+      ...(cooldown ? { cooldownPercent: Number(cooldown[1]) } : {}),
     },
   };
 };

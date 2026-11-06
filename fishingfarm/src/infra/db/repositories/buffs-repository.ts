@@ -54,7 +54,6 @@ type ProjectionRow = Pick<
   'buff_source' | 'buff_type' | 'buff_operation' | 'buff_value'
 >;
 
-const DEFAULT_LOCATION_BUFF_PERCENT = 30;
 const LOCATION_VALUE = 'location';
 const CONSUMABLE_SOURCE_PREFIX = 'consumable:';
 const LEGACY_MEAL_SOURCE_PATTERN = 'recipes:meal:%';
@@ -298,19 +297,19 @@ export class BuffsRepository {
   }
 
   // The event is channel-wide, so it is stored once for every player.
-  replaceTwoDayEventProjection(activeCalm: boolean): void {
+  replaceTwoDayEventProjection(cooldownPercent: number | null): void {
     this.db.transaction((tx): void => {
       tx.delete(currentBuffs)
         .where(eq(currentBuffs.buff_source, TWO_DAY_EVENT_BUFF_SOURCE))
         .run();
-      if (activeCalm) {
+      if (cooldownPercent !== null) {
         tx.insert(currentBuffs)
           .values({
             player: SHARED_BUFFS_PLAYER,
             buff_source: TWO_DAY_EVENT_BUFF_SOURCE,
             buff_type: COOLDOWN_VALUE,
             buff_operation: PERCENT_VALUE,
-            buff_value: DEFAULT_LOCATION_BUFF_PERCENT,
+            buff_value: cooldownPercent,
           })
           .run();
       }

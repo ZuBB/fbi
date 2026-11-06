@@ -7,6 +7,9 @@ const PRESTIGE_VALUE = 'prestige';
 const PROFILE_PRESTIGE_VALUE = 'profile:prestige';
 const REPLACE_VALUE = 'replace';
 const TEMPORARY_VALUE = 'temporary';
+const CALM_EVENT_NAME = 'Штиль';
+// States stored before the cut was parsed have none; Штиль gave 30% then.
+const DEFAULT_CALM_COOLDOWN_PERCENT = 30;
 
 export const PLAYER_BUFFS_STATE = 'player-buffs' as const;
 export const TWO_DAY_EVENT_STATE = 'two-day-event' as const;
@@ -85,6 +88,8 @@ export type TwoDayEventState = {
   name: TwoDayEventName;
   observedAt: string;
   validTill: string;
+  // The fishing cooldown cut the message states; it varies between runs.
+  cooldownPercent?: number;
 };
 
 export const isPlayerBuffsState = (
@@ -128,7 +133,9 @@ export const isTwoDayEventState = (
     typeof candidate.name === 'string' &&
     TWO_DAY_EVENT_NAMES.includes(candidate.name) &&
     typeof candidate.observedAt === 'string' &&
-    typeof candidate.validTill === 'string'
+    typeof candidate.validTill === 'string' &&
+    (candidate.cooldownPercent === undefined ||
+      Number.isFinite(candidate.cooldownPercent))
   );
 };
 
@@ -145,3 +152,11 @@ export const isSourceBuffsState = (
     Array.isArray(candidate.effects)
   );
 };
+
+// The cooldown cut the event gives every player, or null when it gives none.
+export const twoDayEventCooldownPercent = (
+  event: TwoDayEventState,
+): number | null =>
+  event.name === CALM_EVENT_NAME
+    ? (event.cooldownPercent ?? DEFAULT_CALM_COOLDOWN_PERCENT)
+    : null;

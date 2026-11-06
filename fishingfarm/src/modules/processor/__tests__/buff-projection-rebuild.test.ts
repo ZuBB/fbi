@@ -150,4 +150,32 @@ describe('buff projection rebuild', () => {
 
     expect(sourceCalls).toEqual([['boat', [newerBoat]]]);
   });
+
+  test.each([
+    ['the stated cut', { name: 'Штиль', cooldownPercent: 20 }, 20],
+    ['30% for a state stored without one', { name: 'Штиль' }, 30],
+    ['nothing for another event', { name: 'Шторм' }, null],
+  ])('projects the two-day event with %s', (_, event, expected) => {
+    const calls: Array<number | null> = [];
+    const repository = {
+      deleteLegacyConsumableSnapshots: (): void => {},
+      replaceTwoDayEventProjection: (percent: number | null): void => {
+        calls.push(percent);
+      },
+    } as unknown as BuffsRepository;
+
+    rebuildBuffProjections(
+      [
+        row('two-day-event', '2026-11-06T16:55:25.925Z', {
+          ...event,
+          observedAt: '2026-11-06T16:55:25.925Z',
+          validTill: '2026-11-06T23:59:25.925Z',
+        }),
+      ],
+      repository,
+      [],
+    );
+
+    expect(calls).toEqual([expected]);
+  });
 });
