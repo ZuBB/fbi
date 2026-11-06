@@ -206,6 +206,28 @@ describe('readPlayerWorld', () => {
     );
   });
 
+  // linenmornings on 2026-11-06: the game kept the running cooldown after a
+  // move to a -15% spot and shortened only the next one.
+  test('applies a spot reached mid-cooldown from the next catch', async () => {
+    const caught =
+      '🎣 @gazdazubb зловив 🐟 Налим! +182 хутро (+17xp) 🚣40/110 ⏳20:14';
+    await processRaw({ text: caught, at: at(0) });
+    await processRaw({
+      text: '⚓ @gazdazubb переміщується на ❄️ Крижане джерело (-15% кулдаун)! Бонус активний!',
+      at: at(101),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(102)).cooldowns.fishing).toEqual(
+      at(300),
+    );
+
+    await processRaw({ text: caught, at: at(300) });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(301)).cooldowns.fishing).toEqual(
+      at(300 + 255),
+    );
+  });
+
   test('reads the latest scouted spot as a candidate', async () => {
     const id = await processRaw({
       text: '🗺️ @gazdazubb знайшов ❄️ Крижане джерело (-15% кулдаун)! Напиши !пересунутись щоб перейти (3 хв)',

@@ -86,6 +86,41 @@ describe('BuffsRepository with several players', () => {
     expect(sources(repository, BOT)).toHaveLength(1);
   });
 
+  test('leaves out a spot and a consumable begun after the given time', () => {
+    const buffs = [{ type: 'cooldown' as const, value: 15 }];
+    const catchAt = new Date('2026-10-22T11:50:00.000Z');
+    const startedBy = (at: Date): string[] =>
+      repository
+        .findAllCurrentStartedBy(BOT, at, NOW)
+        .map((row) => row.buff_source)
+        .sort();
+    repository.replacePlayerProjection(BOT, [cooldown('equipment:ring', 8)]);
+    repository.confirmArrival(
+      BOT,
+      'Крижане джерело',
+      buffs,
+      '2026-10-22T11:51:00.000Z',
+    );
+    repository.recordConsumableApplication(BOT, {
+      mode: 'temporary',
+      source: 'consumable:speed-potion',
+      observedAt: '2026-10-22T11:52:00.000Z',
+      validTill: '2026-10-22T13:00:00.000Z',
+      effects: [
+        {
+          ...cooldown('consumable:speed-potion', 15),
+          validTill: '2026-10-22T13:00:00.000Z',
+        },
+      ],
+    });
+
+    expect(startedBy(catchAt)).toEqual(['equipment:ring']);
+    expect(startedBy(new Date('2026-10-22T11:53:00.000Z'))).toEqual(
+      sources(repository, BOT),
+    );
+    expect(sources(repository, BOT)).toHaveLength(3);
+  });
+
   test("a player's location lifecycle does not touch another player's", () => {
     const buffs = [{ type: 'cooldown' as const, value: 15 }];
     repository.recordScoutCandidate(

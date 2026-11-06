@@ -64,8 +64,9 @@ const readFishing = (
     return waitedUntil(row);
   }
 
+  // The game fixes the cooldown at the catch; buffs begun since wait a round.
   const cooldownMs = calculateDynamicFishingCooldownMs(
-    buffs.findAllCurrent(playerId, now),
+    buffs.findAllCurrentStartedBy(playerId, new Date(row.occurred_at), now),
     position,
   );
 

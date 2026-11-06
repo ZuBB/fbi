@@ -34,6 +34,7 @@ import type { AppDatabase } from '../client.js';
 import type { CurrentBuffRow } from '../schema.js';
 import {
   buffsProjection,
+  cookedConsumablesHistory,
   currentBuffs,
   scoutedSpotsHistory,
 } from '../schema.js';
@@ -62,6 +63,8 @@ const BOAT_VALUE = 'boat';
 const PERCENT_VALUE = 'percent';
 const COOLDOWN_VALUE = 'cooldown';
 const NONE_VALUE = 'none';
+// Cooked consumable rows carry their history id in the projected source.
+const APPLICATION_SOURCE_PATTERN = /:application-(\d+):/u;
 const SCOUTED_VALUE = 'scouted';
 const IGNORED_VALUE = 'ignored';
 const EXPIRED_VALUE = 'expired';
@@ -188,6 +191,38 @@ export class BuffsRepository {
       )
       .orderBy(asc(buffsProjection.buff_source), asc(buffsProjection.buff_type))
       .all();
+  }
+
+  // The current buffs that had already begun at `startedBy`. The game fixes a
+  // fishing cooldown at the catch that starts it, so a spot moved to or a
+  // consumable taken later only shortens the next one.
+  findAllCurrentStartedBy(
+    playerId: string,
+    startedBy: Date,
+    now = new Date(),
+  ): ProjectionRow[] {
+    const cutoff = startedBy.toISOString();
+    const spot = this.getLocationState(playerId, now);
+    const laterSpot = spot.kind !== NONE_VALUE && spot.startedAt > cutoff;
+    const laterApplications = new Set(
+      this.db
+        .select({ id: cookedConsumablesHistory.id })
+        .from(cookedConsumablesHistory)
+        .where(
+          and(
+            eq(cookedConsumablesHistory.player, playerId),
+            gt(cookedConsumablesHistory.started_at, cutoff),
+          ),
+        )
+        .all()
+        .map((row): number => row.id),
+    );
+
+    return this.findAllCurrent(playerId, now).filter((row): boolean => {
+      if (row.buff_source === LOCATION_BUFF_SOURCE) return !laterSpot;
+      const application = row.buff_source.match(APPLICATION_SOURCE_PATTERN);
+      return !application || !laterApplications.has(Number(application[1]));
+    });
   }
 
   findPlayerProjection(playerId: string): PlayerBuffProjectionRow[] {
