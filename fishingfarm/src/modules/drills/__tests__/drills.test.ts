@@ -706,19 +706,13 @@ describe('Scouting', () => {
 });
 
 describe('Intelligence', () => {
-  test('refreshes stale buffs before the weather, but not the boat', () => {
+  test('refreshes stale buffs before the weather', () => {
     expect(
       commandOf(
-        ask(intelligenceDrill, {
-          world: world({ stale: { buffs: true, boat: true } }),
-        }),
+        ask(intelligenceDrill, { world: world({ stale: { buffs: true } }) }),
       ),
     ).toBe(ProfileCommands.BUFFS_ALL);
-    expect(
-      ask(intelligenceDrill, {
-        world: world({ stale: { buffs: false, boat: true } }),
-      }).kind,
-    ).toBe(StepKind.Wait);
+    expect(ask(intelligenceDrill).kind).toBe(StepKind.Wait);
   });
 
   test('asks for weather at HH:00:20 after the last report', () => {

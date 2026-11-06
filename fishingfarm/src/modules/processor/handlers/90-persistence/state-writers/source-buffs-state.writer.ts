@@ -1,5 +1,4 @@
 import {
-  BOAT_STATE,
   SOURCE_BUFFS_STATE_PREFIX,
   type SourceBuffsState,
 } from '../../../../../shared/protocol/current-buffs.js';
@@ -12,16 +11,6 @@ export const sourceBuffsStateWriter: StateWriter = {
   async write({ data, statesRepository }) {
     const { addressee, meaning } = data.transformedEvent;
     if (!meaning) return false;
-    if (meaning.objectType === BOAT_STATE) {
-      if (!addressee) return false;
-      await statesRepository.upsertPlayerState({
-        changedAt: data.occuredAt,
-        objectType: BOAT_STATE,
-        player: addressee,
-        state: JSON.stringify(meaning.state),
-      });
-      return true;
-    }
     if (!meaning.objectType.startsWith(SOURCE_BUFFS_STATE_PREFIX)) return false;
     const state = meaning.state as SourceBuffsState;
     if (state.mode === TEMPORARY_VALUE) {

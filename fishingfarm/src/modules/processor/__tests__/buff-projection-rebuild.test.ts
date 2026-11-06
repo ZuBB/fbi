@@ -100,7 +100,8 @@ describe('buff projection rebuild', () => {
     );
 
     expect(deletedLegacyConsumables).toBe(true);
-    expect(sourceCalls).toEqual([['boat', [effect('boat', 21)]]]);
+    // The summary carries the boat; stored boat details are not projected.
+    expect(sourceCalls).toEqual([]);
   });
 
   test('applies target-player source states that are newer than the summary', () => {
@@ -118,7 +119,24 @@ describe('buff projection rebuild', () => {
       },
       replaceTwoDayEventProjection: (): void => {},
     } as unknown as BuffsRepository;
-    const newerBoat = effect('boat', 35);
+    const newerBoots = effect('equipment:boots', 35);
+    const boughtBoots = (
+      changedAt: string,
+      boots: SourceBuffsState['effects'][number],
+      player: string,
+    ): StatesTable =>
+      row(
+        'source-buffs:equipment:boots',
+        changedAt,
+        {
+          mode: 'replace',
+          source: 'equipment:boots',
+          observedAt: changedAt,
+          validTill: null,
+          effects: [boots],
+        },
+        player,
+      );
 
     rebuildBuffProjections(
       [
@@ -131,16 +149,10 @@ describe('buff projection rebuild', () => {
           },
           '@gazdazubb',
         ),
-        row(
-          'boat',
-          '2026-08-01T00:03:00.000Z',
-          { effects: [newerBoat] },
-          '@gazdazubb',
-        ),
-        row(
-          'boat',
+        boughtBoots('2026-08-01T00:03:00.000Z', newerBoots, '@gazdazubb'),
+        boughtBoots(
           '2026-08-01T00:04:00.000Z',
-          { effects: [effect('boat', 5)] },
+          effect('equipment:boots', 5),
           '@ortusss',
         ),
       ],
@@ -148,7 +160,7 @@ describe('buff projection rebuild', () => {
       ['@gazdazubb'],
     );
 
-    expect(sourceCalls).toEqual([['boat', [newerBoat]]]);
+    expect(sourceCalls).toEqual([['equipment:boots', [newerBoots]]]);
   });
 
   test.each([

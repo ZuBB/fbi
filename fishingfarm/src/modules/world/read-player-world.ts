@@ -15,7 +15,6 @@ import {
 } from '../../shared/protocol/location-buffs.js';
 import { readCooldowns } from './cooldown-reader.js';
 import {
-  BOAT_CHANGED_TYPES,
   BOAT_EMPTIED_TYPES,
   BUFFS_CHANGED_TYPES,
   CATCH_WITH_LOAD_TYPES,
@@ -125,9 +124,6 @@ export class WorldReader {
       stale: Object.freeze({
         buffs: this.isNewer(playerId, BUFFS_CHANGED_TYPES, [
           BotsMessageType.BUFFS_SUMMARY,
-        ]),
-        boat: this.isNewer(playerId, BOAT_CHANGED_TYPES, [
-          BotsMessageType.BOAT_DETAILS,
         ]),
       }),
       dailies: this.readDailies(playerId),

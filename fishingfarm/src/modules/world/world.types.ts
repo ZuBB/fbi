@@ -143,7 +143,7 @@ export type PlayerWorld = Readonly<{
   // What the latest mine or meadow trip brought back.
   haul: Fact<InventoryItem[]> | null;
   // A newer game event changed something the last answer described.
-  stale: Readonly<{ buffs: boolean; boat: boolean }>;
+  stale: Readonly<{ buffs: boolean }>;
   dailies: Dailies;
   shared: SharedWorld;
   observedSince(fact: FactName, since: Date): boolean;

@@ -313,28 +313,32 @@ describe('BuffsRepository', () => {
     ]);
   });
 
-  test('keeps authoritative boat rows outside player summary replacement', () => {
+  test('takes the boat from the latest player summary', () => {
     db = createInMemoryDatabase();
     const repository = new BuffsRepository(db);
-    repository.replaceSourceProjection(PLAYER, 'boat', [
+    const boatRows = (): unknown[] =>
+      repository
+        .findAllCurrent(PLAYER)
+        .filter((row): boolean => row.buff_source === 'boat');
+    repository.replacePlayerProjection(PLAYER, [
       { ...playerEffect('boat'), type: 'cooldown', value: 25 },
     ]);
 
     repository.replacePlayerProjection(PLAYER, [
-      { ...playerEffect('boat'), type: 'cooldown', value: 50 },
+      { ...playerEffect('boat'), type: 'cooldown', value: 8, perStackValue: 8 },
       playerEffect('equipment:ring'),
     ]);
 
-    expect(repository.findAllCurrent(PLAYER)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          buff_source: 'boat',
-          buff_type: 'cooldown',
-          buff_value: 25,
-        }),
-        expect.objectContaining({ buff_source: 'equipment:ring' }),
-      ]),
-    );
+    expect(boatRows()).toEqual([
+      expect.objectContaining({ buff_type: 'cooldown', buff_value: 8 }),
+    ]);
+
+    // A summary taken ashore lists no boat.
+    repository.replacePlayerProjection(PLAYER, [
+      playerEffect('equipment:ring'),
+    ]);
+
+    expect(boatRows()).toEqual([]);
   });
 
   test('uses domain-specific player buff source names', () => {

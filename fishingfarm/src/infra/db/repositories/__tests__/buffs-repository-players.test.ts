@@ -43,8 +43,10 @@ describe('BuffsRepository with several players', () => {
 
   test("keeps each player's buffs apart and shares the two-day event", () => {
     repository.replacePlayerProjection(MAIN, [cooldown('equipment:boots', 10)]);
-    repository.replacePlayerProjection(BOT, [cooldown('equipment:ring', 5)]);
-    repository.replaceSourceProjection(BOT, 'boat', [cooldown('boat', 20)]);
+    repository.replacePlayerProjection(BOT, [
+      cooldown('equipment:ring', 5),
+      cooldown('boat', 20),
+    ]);
     repository.replaceTwoDayEventProjection(20);
 
     expect(sources(repository, MAIN)).toEqual([

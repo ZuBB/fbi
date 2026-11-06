@@ -9,7 +9,6 @@ import { runtimeConfig } from '../../shared/config/runtime.js';
 import {
   PLAYER_BUFFS_STATE,
   TWO_DAY_EVENT_STATE,
-  BOAT_STATE,
   SOURCE_BUFFS_STATE_PREFIX,
   isPlayerBuffsState,
   isSourceBuffsState,
@@ -20,7 +19,6 @@ import {
 import type { Logger } from '../../shared/services/logger.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
 
-const BOAT_VALUE = 'boat';
 const TEMPORARY_VALUE = 'temporary';
 
 const parseStoredState = (row: StatesTable | undefined): unknown => {
@@ -43,7 +41,6 @@ const shouldProjectSourceState = (
 const collectSourceEffects = (
   playerStates: StatesTable[],
   playerRow: StatesTable | undefined,
-  boatRow: StatesTable | undefined,
 ): Map<string, SourceBuffsState['effects']> => {
   const sourceEffects = new Map<string, SourceBuffsState['effects']>();
   for (const row of playerStates) {
@@ -55,17 +52,6 @@ const collectSourceEffects = (
       ...(sourceEffects.get(source.source) ?? []),
       ...source.effects,
     ]);
-  }
-  const boat = parseStoredState(boatRow);
-  if (
-    boat &&
-    typeof boat === 'object' &&
-    Array.isArray((boat as { effects?: unknown }).effects)
-  ) {
-    sourceEffects.set(
-      BOAT_VALUE,
-      (boat as { effects: SourceBuffsState['effects'] }).effects,
-    );
   }
   return sourceEffects;
 };
@@ -86,11 +72,7 @@ const rebuildPlayerProjection = (
     playerId,
     isPlayerBuffsState(player) ? player.effects : [],
   );
-  const sourceEffects = collectSourceEffects(
-    playerStates,
-    playerRow,
-    findRow(BOAT_STATE),
-  );
+  const sourceEffects = collectSourceEffects(playerStates, playerRow);
   for (const [source, effects] of sourceEffects)
     repository.replaceSourceProjection(playerId, source, effects);
 };

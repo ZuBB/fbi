@@ -3,7 +3,6 @@ import type { StateMeaning } from '../../../../shared/protocol/chat.js';
 import {
   PLAYER_BUFFS_STATE,
   TWO_DAY_EVENT_STATE,
-  BOAT_STATE,
   SOURCE_BUFFS_STATE_PREFIX,
   twoDayEventCooldownPercent,
   type PlayerBuffsState,
@@ -17,11 +16,10 @@ import type {
 import type { PlayerLookup } from '../_own-players.js';
 
 const PROJECT_CURRENT_BUFFS_VALUE = 'project-current-buffs';
-const BOAT_VALUE = 'boat';
 const REPLACE_VALUE = 'replace';
 
-// Buffs, the boat, equipment, and cooked consumables belong to the addressed
-// player; other people's messages in the channel are ignored.
+// Buffs (the boat among them), equipment, and cooked consumables belong to the
+// addressed player; other people's messages in the channel are ignored.
 const projectPlayerMeaning = (
   buffsRepository: BuffsRepository,
   playerId: string,
@@ -33,13 +31,6 @@ const projectPlayerMeaning = (
       playerId,
       state.effects,
       Date.parse(state.observedAt),
-    );
-  } else if (meaning.objectType === BOAT_STATE) {
-    const state = meaning.state as { effects: SourceBuffsState['effects'] };
-    buffsRepository.replaceSourceProjection(
-      playerId,
-      BOAT_VALUE,
-      state.effects,
     );
   } else if (meaning.objectType.startsWith(SOURCE_BUFFS_STATE_PREFIX)) {
     const state = meaning.state as SourceBuffsState;

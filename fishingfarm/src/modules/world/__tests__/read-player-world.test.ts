@@ -325,6 +325,20 @@ describe('readPlayerWorld', () => {
     expect(readPlayerWorld(db, PLAYER.id, at(1)).stale.buffs).toBe(true);
   });
 
+  // A summary from the shore lists no boat, so the boat needs a fresh one.
+  test.each([
+    '🚣 @gazdazubb виплив! Баркас (35 риб) | !рибалка ловити, !повернутись здати 🎣',
+    '⬆️🚢 @gazdazubb покращив човен до рівня 4 — 🚢 Бригантина! Ємність: 80 🎉',
+  ])('marks buffs stale after %s', async (text) => {
+    await processRaw({
+      text: '✨ @gazdazubb бафи: 🎣+10%улов +5%рідк',
+      at: at(0),
+    });
+    await processRaw({ text, at: at(10) });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(11)).stale.buffs).toBe(true);
+  });
+
   test('marks buffs stale after a relocation until they are refreshed', async () => {
     await processRaw({
       text: '✨ @gazdazubb бафи: 🎣+10%улов +5%рідк',

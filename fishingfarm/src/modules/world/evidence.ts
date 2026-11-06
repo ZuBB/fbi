@@ -78,11 +78,9 @@ export const BUFFS_CHANGED_TYPES = [
   BotsMessageType.PRESTIGE_BUMP,
   // A wish can grant a short boost.
   BotsMessageType.WISH_MADE,
-];
-
-export const BOAT_CHANGED_TYPES = [
+  // The summary lists the boat only on the water, so a shore one lacks it.
+  BotsMessageType.BOAT_LEFT_MARINA,
   BotsMessageType.BOAT_IMPROVED,
-  BotsMessageType.PRESTIGE_BUMP,
 ];
 
 export const FACT_TYPES: Record<FactName, readonly BotsMessageType[]> = {
