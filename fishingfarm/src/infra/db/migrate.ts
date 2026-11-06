@@ -722,6 +722,76 @@ const repairPlayerIdentity = (sqlite: Database): void => {
   })();
 };
 
+// `fish_catches` used to repeat each kind's emoji, section, and rarity per
+// player. It is keyed by kind ID now, and the kinds live in `fish_kinds`,
+// where players' rows only disagree when one is still empty. The
+// achievements-tier estimate put every catch it could not name on Бичок; they
+// move to `generic_fish`, and Бичок keeps the one the aquarium proves. This is
+// repair code because it must check the table's current shape.
+const repairFishCatchesByKind = (sqlite: Database): void => {
+  if (
+    !hasTable(sqlite, 'fish_kinds') ||
+    !getTableColumns(sqlite, 'fish_catches').includes('fish_name')
+  )
+    return;
+  sqlite.transaction((): void => {
+    sqlite.run(`
+      INSERT OR IGNORE INTO fish_kinds
+        (name, emoji, aquarium_group, rarity, created_at, updated_at)
+      SELECT
+        kind.fish_name,
+        (SELECT emoji FROM fish_catches
+          WHERE fish_name = kind.fish_name AND emoji IS NOT NULL
+          ORDER BY updated_at DESC LIMIT 1),
+        (SELECT aquarium_group FROM fish_catches
+          WHERE fish_name = kind.fish_name AND aquarium_group IS NOT NULL
+          ORDER BY updated_at DESC LIMIT 1),
+        (SELECT rarity FROM fish_catches
+          WHERE fish_name = kind.fish_name AND rarity IS NOT NULL
+          ORDER BY updated_at DESC LIMIT 1),
+        min(kind.created_at),
+        max(kind.updated_at)
+      FROM fish_catches AS kind
+      GROUP BY kind.fish_name
+      ORDER BY min(kind.created_at), kind.fish_name
+    `);
+    sqlite.run(`CREATE TABLE fish_catches_by_kind (
+      player_id text NOT NULL,
+      fish_id integer NOT NULL REFERENCES fish_kinds (id),
+      count integer DEFAULT 0 NOT NULL CHECK (count >= 0),
+      max_fur integer,
+      max_xp integer,
+      notes text,
+      last_message_id text,
+      created_at text NOT NULL,
+      updated_at text NOT NULL,
+      PRIMARY KEY (player_id, fish_id)
+    )`);
+    sqlite.run(`
+      INSERT INTO fish_catches_by_kind
+        (player_id, fish_id, count, max_fur, max_xp, notes, last_message_id,
+          created_at, updated_at)
+      SELECT
+        catch.player_id, kind.id, catch.count, catch.max_fur, catch.max_xp,
+        catch.notes, catch.last_message_id, catch.created_at, catch.updated_at
+      FROM fish_catches AS catch
+      JOIN fish_kinds AS kind ON kind.name = catch.fish_name
+    `);
+    const filler = `fish_id = (SELECT id FROM fish_kinds WHERE name = 'Бичок')
+      AND notes LIKE 'estimate%' AND count > 1`;
+    sqlite.run(`
+      INSERT INTO fish_catches_by_kind
+        (player_id, fish_id, count, notes, created_at, updated_at)
+      SELECT player_id, 1, count - 1, notes, created_at, updated_at
+      FROM fish_catches_by_kind
+      WHERE ${filler}
+    `);
+    sqlite.run(`UPDATE fish_catches_by_kind SET count = 1 WHERE ${filler}`);
+    sqlite.run('DROP TABLE fish_catches');
+    sqlite.run('ALTER TABLE fish_catches_by_kind RENAME TO fish_catches');
+  })();
+};
+
 // Ownership columns for dispatcher commands, added idempotently so a rebuilt
 // migration ledger can replay the dispatcher migration safely.
 const repairDispatcherOutboxColumns = (
@@ -893,6 +963,7 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairAuthCredentialColumns(db.$client);
   repairPlayerIdentity(db.$client);
   repairPerPlayerBuffs(db.$client);
+  repairFishCatchesByKind(db.$client);
 }
 
 export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {

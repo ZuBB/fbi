@@ -656,16 +656,31 @@ export const controlRequests = sqliteTable('control_requests', {
   created_at: text('created_at').notNull(),
 });
 
+// Fish kinds as the game shows them, the same for every player. Kind 1,
+// `generic_fish`, holds the catches no kind can be named for.
+export const fishKinds = sqliteTable(
+  'fish_kinds',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    emoji: text('emoji'),
+    aquarium_group: text('aquarium_group'),
+    rarity: text('rarity', { enum: FISH_RARITIES }),
+    created_at: text('created_at').notNull(),
+    updated_at: text('updated_at').notNull(),
+  },
+  (table) => [uniqueIndex('fish_kinds_name_unique').on(table.name)],
+);
+
 // Fish caught per player and kind. Rows with `notes` hold estimates seeded
 // from the achievements tier; the others were counted catch by catch.
 export const fishCatches = sqliteTable(
   'fish_catches',
   {
     player_id: text('player_id').notNull(),
-    fish_name: text('fish_name').notNull(),
-    emoji: text('emoji'),
-    aquarium_group: text('aquarium_group'),
-    rarity: text('rarity', { enum: FISH_RARITIES }),
+    fish_id: integer('fish_id')
+      .notNull()
+      .references(() => fishKinds.id),
     count: integer('count').notNull().default(0),
     max_fur: integer('max_fur'),
     max_xp: integer('max_xp'),
@@ -676,7 +691,7 @@ export const fishCatches = sqliteTable(
     updated_at: text('updated_at').notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.player_id, table.fish_name] }),
+    primaryKey({ columns: [table.player_id, table.fish_id] }),
     check('fish_catches_count_check', sql`${table.count} >= 0`),
   ],
 );
@@ -746,6 +761,7 @@ export type DrillKindValue = (typeof drillKinds)[number];
 export type DrillRunStatusValue = (typeof drillRunStatuses)[number];
 export type DrillPhaseValue = (typeof drillPhases)[number];
 export type PlayerSettingsRow = typeof playerSettings.$inferSelect;
+export type FishKindRow = typeof fishKinds.$inferSelect;
 export type FishCatchRow = typeof fishCatches.$inferSelect;
 
 export type GoodsTable = typeof goods.$inferSelect;

@@ -71,12 +71,9 @@ const collectFish = (
 
 const applyFish = (
   options: ApplyAquariumOptions,
-  playerId: string,
   fish: readonly AquariumFish[],
 ): void => {
-  const at = options.now().toISOString();
-
-  options.fishCatches.fillGroups(playerId, fish, at);
+  options.fishCatches.fillGroups(fish, options.now().toISOString());
 };
 
 // A short collection is listed in the summary, which names the player.
@@ -89,7 +86,7 @@ const applySummary = (
   const state = meaning?.state as AquariumMeaningState | undefined;
 
   if (playerId && state?.fish) {
-    applyFish(options, playerId, state.fish);
+    applyFish(options, state.fish);
   }
 };
 
@@ -123,7 +120,7 @@ const applyPart = (
   );
 
   if (fish) {
-    applyFish(options, summary.player_id, fish);
+    applyFish(options, fish);
   }
 };
 

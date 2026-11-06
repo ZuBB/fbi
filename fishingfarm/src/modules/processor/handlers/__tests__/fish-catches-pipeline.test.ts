@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   FishCatchesRepository,
   PlayersRepository,
-  type FishCatchRow,
+  type PlayerFishCatch,
 } from '../../../../infra/db/index.js';
 import {
   closeInMemoryDatabase,
@@ -55,7 +55,7 @@ describe('fish catch counting', () => {
     }
   };
 
-  const row = (name: string): FishCatchRow | undefined =>
+  const row = (name: string): PlayerFishCatch | undefined =>
     fishCatches.list(PLAYER.id).find((entry) => entry.fish_name === name);
 
   beforeEach(() => {

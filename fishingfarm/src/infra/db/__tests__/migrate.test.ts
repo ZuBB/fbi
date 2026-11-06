@@ -95,12 +95,18 @@ describe('runDatabaseMigrations', (): void => {
     expect(hasTable(db.$client, 'weather_history')).toBe(true);
     expect(hasTable(db.$client, 'weather_condition_stats')).toBe(true);
     expect(hasTable(db.$client, 'weather_buff_stats')).toBe(true);
-    expect(getColumnNames(db.$client, 'fish_catches')).toEqual([
-      'player_id',
-      'fish_name',
+    expect(getColumnNames(db.$client, 'fish_kinds')).toEqual([
+      'id',
+      'name',
       'emoji',
       'aquarium_group',
       'rarity',
+      'created_at',
+      'updated_at',
+    ]);
+    expect(getColumnNames(db.$client, 'fish_catches')).toEqual([
+      'player_id',
+      'fish_id',
       'count',
       'max_fur',
       'max_xp',
@@ -854,6 +860,156 @@ describe('runDatabaseMigrations', (): void => {
         )
         .all(),
     ).toEqual([{ player_id: '@gazdazubb' }, { player_id: null }]);
+  });
+
+  test('splits fish kinds out of catches and names the estimate filler generic', (): void => {
+    const cutoff = '2026-11-01T15:14:47.799Z';
+    const estimate = `estimate, cutoff ${cutoff} (досягнення 🎣Титан(15k🐟))`;
+
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run('DROP TABLE fish_catches');
+    db.$client.run('DROP TABLE fish_kinds');
+    db.$client.run(`
+      CREATE TABLE fish_catches (
+        player_id text NOT NULL,
+        fish_name text NOT NULL,
+        emoji text,
+        aquarium_group text,
+        rarity text,
+        count integer DEFAULT 0 NOT NULL,
+        max_fur integer,
+        max_xp integer,
+        notes text,
+        last_message_id text,
+        created_at text NOT NULL,
+        updated_at text NOT NULL,
+        PRIMARY KEY (player_id, fish_name)
+      )
+    `);
+    db.$client
+      .query(`
+        INSERT INTO fish_catches (
+          player_id, fish_name, emoji, aquarium_group, rarity, count,
+          max_fur, max_xp, notes, last_message_id, created_at, updated_at
+        ) VALUES
+          ('@gazdazubb', 'Бичок', '🐟', 'standard', NULL, 14931,
+            NULL, NULL, ?1, NULL, ?2, ?2),
+          ('@gazdazubb', 'Вугор', '🐍', 'standard', 'regular', 40,
+            428, 46, ?1, 'm-1', ?2, '2026-11-06T10:00:00.000Z'),
+          ('@thirdfile', 'Вугор', '🐍', NULL, NULL, 16,
+            NULL, NULL, ?1, NULL, '2026-11-01T15:40:03.719Z',
+            '2026-11-01T15:40:03.719Z'),
+          ('@dusk_rue', 'Бичок', '🐟', NULL, 'regular', 3,
+            73, 17, NULL, 'm-2', '2026-11-01T17:23:06.418Z',
+            '2026-11-01T17:30:00.000Z'),
+          ('@dusk_rue', 'Сом', '🐟', 'standard', 'regular', 12,
+            225, 34, NULL, 'm-3', '2026-11-01T17:23:06.418Z',
+            '2026-11-01T17:40:00.000Z')
+      `)
+      .run(estimate, cutoff);
+    db.$client.run(`
+      DELETE FROM __drizzle_migrations WHERE name = '20261106120000_fish_kinds'
+    `);
+
+    runDatabaseMigrations(db);
+
+    expect(getPrimaryKeyColumns(db.$client, 'fish_catches')).toEqual([
+      'player_id',
+      'fish_id',
+    ]);
+    expect(
+      db.$client
+        .query<Record<string, unknown>, []>(`
+          SELECT id, name, emoji, aquarium_group, rarity, created_at
+          FROM fish_kinds ORDER BY id
+        `)
+        .all(),
+    ).toEqual([
+      {
+        id: 1,
+        name: 'generic_fish',
+        emoji: null,
+        aquarium_group: null,
+        rarity: null,
+        created_at: cutoff,
+      },
+      {
+        id: 2,
+        name: 'Бичок',
+        emoji: '🐟',
+        aquarium_group: 'standard',
+        rarity: 'regular',
+        created_at: cutoff,
+      },
+      {
+        id: 3,
+        name: 'Вугор',
+        emoji: '🐍',
+        aquarium_group: 'standard',
+        rarity: 'regular',
+        created_at: cutoff,
+      },
+      {
+        id: 4,
+        name: 'Сом',
+        emoji: '🐟',
+        aquarium_group: 'standard',
+        rarity: 'regular',
+        created_at: '2026-11-01T17:23:06.418Z',
+      },
+    ]);
+    expect(
+      db.$client
+        .query<Record<string, unknown>, []>(`
+          SELECT player_id, fish_id, count, max_fur, notes IS NOT NULL AS estimated
+          FROM fish_catches ORDER BY player_id, fish_id
+        `)
+        .all(),
+    ).toEqual([
+      {
+        player_id: '@dusk_rue',
+        fish_id: 2,
+        count: 3,
+        max_fur: 73,
+        estimated: 0,
+      },
+      {
+        player_id: '@dusk_rue',
+        fish_id: 4,
+        count: 12,
+        max_fur: 225,
+        estimated: 0,
+      },
+      {
+        player_id: '@gazdazubb',
+        fish_id: 1,
+        count: 14930,
+        max_fur: null,
+        estimated: 1,
+      },
+      {
+        player_id: '@gazdazubb',
+        fish_id: 2,
+        count: 1,
+        max_fur: null,
+        estimated: 1,
+      },
+      {
+        player_id: '@gazdazubb',
+        fish_id: 3,
+        count: 40,
+        max_fur: 428,
+        estimated: 1,
+      },
+      {
+        player_id: '@thirdfile',
+        fish_id: 3,
+        count: 16,
+        max_fur: null,
+        estimated: 1,
+      },
+    ]);
   });
 
   test('rejects an older partial custom schema', (): void => {

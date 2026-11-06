@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
+import { asc } from 'drizzle-orm';
+
 import type { AppDatabase } from '../../client.js';
+import { fishKinds } from '../../schema.js';
 import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
@@ -11,6 +14,7 @@ import {
 } from '../fish-catches-repository.js';
 
 const PLAYER = '@gazdazubb';
+const OTHER = '@linenmornings';
 const AT = '2026-11-01T12:00:00.000Z';
 const LATER = '2026-11-01T12:05:00.000Z';
 
@@ -36,6 +40,14 @@ describe('FishCatchesRepository', () => {
   });
 
   afterEach(() => closeInMemoryDatabase(db));
+
+  const kindNames = (): string[] =>
+    db
+      .select({ name: fishKinds.name })
+      .from(fishKinds)
+      .orderBy(asc(fishKinds.id))
+      .all()
+      .map((kind) => kind.name);
 
   test('counts a retried catch once and the next catch again', () => {
     expect(repository.recordCatch(sazan())).toBe(true);
@@ -97,7 +109,6 @@ describe('FishCatchesRepository', () => {
     repository.recordCatch(sazan({ emoji: '✨', name: 'Зоряний окунь' }));
     repository.recordNewKind(PLAYER, { emoji: null, name: 'Сом' }, AT);
     repository.fillGroups(
-      PLAYER,
       [
         { emoji: '🐟', name: 'Зоряний окунь', group: 'lanterns' },
         { emoji: '🐟', name: 'Сом', group: 'standard' },
@@ -105,11 +116,7 @@ describe('FishCatchesRepository', () => {
       ],
       LATER,
     );
-    repository.fillGroups(
-      PLAYER,
-      [{ emoji: '🐠', name: 'Сом', group: 'ep1' }],
-      LATER,
-    );
+    repository.fillGroups([{ emoji: '🐠', name: 'Сом', group: 'ep1' }], LATER);
 
     expect(
       repository
@@ -118,6 +125,22 @@ describe('FishCatchesRepository', () => {
     ).toEqual([
       ['Зоряний окунь', '✨', 'lanterns'],
       ['Сом', '🐟', 'standard'],
+    ]);
+    expect(kindNames()).toEqual(['generic_fish', 'Зоряний окунь', 'Сом']);
+  });
+
+  test('shares a kind between players and counts each player apart', () => {
+    repository.recordCatch(sazan());
+    repository.recordCatch(
+      sazan({ messageId: 'catch-2', playerId: OTHER, rarity: 'rare' }),
+    );
+
+    expect(kindNames()).toEqual(['generic_fish', 'Сазан']);
+    expect(repository.list(PLAYER)).toEqual([
+      expect.objectContaining({ fish_name: 'Сазан', rarity: 'rare', count: 1 }),
+    ]);
+    expect(repository.list(OTHER)).toEqual([
+      expect.objectContaining({ fish_name: 'Сазан', rarity: 'rare', count: 1 }),
     ]);
   });
 });
