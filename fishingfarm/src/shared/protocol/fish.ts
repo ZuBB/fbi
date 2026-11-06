@@ -7,6 +7,9 @@ export type FishKind = {
   name: string;
 };
 
+// The game's catch total counts trash too, so it is kept as a kind of its own.
+export const TRASH_KIND = 'trash';
+
 export const STANDARD_GROUP = 'standard';
 export const LANTERNS_GROUP = 'lanterns';
 // Extended prestige sections are `ep1`, `ep2`, …

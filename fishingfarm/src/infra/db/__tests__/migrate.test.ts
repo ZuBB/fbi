@@ -63,6 +63,9 @@ const getPrimaryKeyColumns = (
     .map((row): string => row.name);
 };
 
+const trashObservation = (id: string, player: string, at: string): string =>
+  `('${id}', '${player}', 'game', 'caught-trash', 'витягнув 🥾', '${at}', '${at}')`;
+
 describe('runDatabaseMigrations', (): void => {
   let db: AppDatabase | null = null;
 
@@ -1008,6 +1011,75 @@ describe('runDatabaseMigrations', (): void => {
         count: 16,
         max_fur: null,
         estimated: 1,
+      },
+    ]);
+  });
+
+  test('moves trash seen before the cutoff out of generic_fish', (): void => {
+    const cutoff = '2026-11-06T21:00:00.000Z';
+
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run(`
+      INSERT INTO players (id, twitch_login, twitch_user_id) VALUES
+        ('@gazdazubb', 'gazdazubb', '1'), ('@dusk_rue', 'dusk_rue', '2')
+    `);
+    db.$client
+      .query(`
+        INSERT INTO fish_catches (player_id, fish_id, count, notes, created_at, updated_at)
+        VALUES
+          ('@gazdazubb', 1, 100, ?1, ?2, ?2),
+          ('@dusk_rue', 1, 3, ?1, ?2, ?2)
+      `)
+      .run(`estimate, cutoff ${cutoff} (улов: всього спіймано 92)`, cutoff);
+    db.$client.run(`
+      INSERT INTO observations
+        (message_id, player_id, kind, type, text, occurred_at, recorded_at)
+      VALUES
+        ${trashObservation('t-1', '@gazdazubb', '2026-10-31T10:00:00.000Z')},
+        ${trashObservation('t-2', '@gazdazubb', '2026-11-06T20:59:59.999Z')},
+        ${trashObservation('t-3', '@gazdazubb', '2026-11-06T21:05:00.000Z')},
+        ${trashObservation('t-4', '@dusk_rue', '2026-11-02T10:00:00.000Z')},
+        ${trashObservation('t-5', '@dusk_rue', '2026-11-03T10:00:00.000Z')},
+        ${trashObservation('t-6', '@dusk_rue', '2026-11-04T10:00:00.000Z')},
+        ${trashObservation('t-7', '@somebody_else', '2026-11-04T10:00:00.000Z')}
+    `);
+
+    runDatabaseMigrations(db);
+    runDatabaseMigrations(db);
+
+    expect(
+      db.$client
+        .query<Record<string, unknown>, []>(`
+          SELECT player_id, name, count, last_message_id
+          FROM fish_catches JOIN fish_kinds ON fish_kinds.id = fish_id
+          ORDER BY player_id, fish_id
+        `)
+        .all(),
+    ).toEqual([
+      {
+        player_id: '@dusk_rue',
+        name: 'generic_fish',
+        count: 0,
+        last_message_id: null,
+      },
+      {
+        player_id: '@dusk_rue',
+        name: 'trash',
+        count: 3,
+        last_message_id: 't-6',
+      },
+      {
+        player_id: '@gazdazubb',
+        name: 'generic_fish',
+        count: 98,
+        last_message_id: null,
+      },
+      {
+        player_id: '@gazdazubb',
+        name: 'trash',
+        count: 3,
+        last_message_id: 't-3',
       },
     ]);
   });

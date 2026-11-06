@@ -26,7 +26,8 @@ import {
 export type FishCatch = FishKind & {
   messageId: string;
   playerId: string;
-  rarity: FishRarity;
+  // Trash has none.
+  rarity: FishRarity | null;
   fur: number | null;
   xp: number | null;
   occurredAt: string;
@@ -69,6 +70,7 @@ export class FishCatchesRepository {
   recordCatch(fishCatch: FishCatch): boolean {
     return this.db.transaction((tx): boolean => {
       const emoji = sql`coalesce(excluded.emoji, ${fishKinds.emoji})`;
+      const rarity = sql`coalesce(excluded.rarity, ${fishKinds.rarity})`;
 
       tx.insert(fishKinds)
         .values({
@@ -83,11 +85,11 @@ export class FishCatchesRepository {
           set: {
             // The catch emoji wins over the aquarium one; they differ for lanterns.
             emoji,
-            rarity: sql`excluded.rarity`,
+            rarity,
             updated_at: sql`excluded.updated_at`,
           },
           setWhere: sql`${fishKinds.emoji} is not ${emoji}
-            or ${fishKinds.rarity} is not excluded.rarity`,
+            or ${fishKinds.rarity} is not ${rarity}`,
         })
         .run();
 

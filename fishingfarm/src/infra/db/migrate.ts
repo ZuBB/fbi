@@ -792,6 +792,56 @@ const repairFishCatchesByKind = (sqlite: Database): void => {
   })();
 };
 
+// A `generic_fish` row is the game's catch total at the cutoff in its notes
+// minus the named kinds, so it holds that player's trash until then. Trash
+// seen in observations moves to the `trash` kind; trash after the cutoff is
+// new and only added. Once any trash is counted this has run, and a rerun
+// before that moves nothing.
+const repairTrashCatches = (sqlite: Database): void => {
+  const trash = sqlite
+    .query<{ id: number }, []>("SELECT id FROM fish_kinds WHERE name = 'trash'")
+    .get();
+  if (
+    !trash ||
+    !getTableColumns(sqlite, 'fish_catches').includes('fish_id') ||
+    sqlite
+      .query<{ found: number }, [number]>(
+        'SELECT 1 AS found FROM fish_catches WHERE fish_id = ?1',
+      )
+      .get(trash.id) !== null
+  )
+    return;
+  const seenTrash = `FROM observations
+    WHERE kind = 'game' AND type = 'caught-trash'
+      AND player_id IN (SELECT id FROM players)`;
+  sqlite.transaction((): void => {
+    sqlite.run(`
+      UPDATE fish_catches
+      SET count = max(0, count - (
+          SELECT count(*) ${seenTrash}
+            AND player_id = fish_catches.player_id
+            AND occurred_at <= substr(
+              fish_catches.notes, instr(fish_catches.notes, 'cutoff ') + 7, 24
+            )
+        )),
+        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE fish_id = 1 AND instr(notes, 'cutoff ') > 0
+    `);
+    sqlite
+      .query(
+        `INSERT INTO fish_catches
+          (player_id, fish_id, count, last_message_id, created_at, updated_at)
+        SELECT player_id, ?1, count(*),
+          (SELECT message_id ${seenTrash} AND player_id = seen.player_id
+            ORDER BY occurred_at DESC LIMIT 1),
+          min(occurred_at), max(occurred_at)
+        FROM (SELECT player_id, occurred_at ${seenTrash}) AS seen
+        GROUP BY player_id`,
+      )
+      .run(trash.id);
+  })();
+};
+
 // Ownership columns for dispatcher commands, added idempotently so a rebuilt
 // migration ledger can replay the dispatcher migration safely.
 const repairDispatcherOutboxColumns = (
@@ -964,6 +1014,7 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairPlayerIdentity(db.$client);
   repairPerPlayerBuffs(db.$client);
   repairFishCatchesByKind(db.$client);
+  repairTrashCatches(db.$client);
 }
 
 export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {

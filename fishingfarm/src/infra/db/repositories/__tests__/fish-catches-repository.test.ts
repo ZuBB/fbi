@@ -126,7 +126,23 @@ describe('FishCatchesRepository', () => {
       ['Зоряний окунь', '✨', 'lanterns'],
       ['Сом', '🐟', 'standard'],
     ]);
-    expect(kindNames()).toEqual(['generic_fish', 'Зоряний окунь', 'Сом']);
+    expect(kindNames()).toEqual([
+      'generic_fish',
+      'trash',
+      'Зоряний окунь',
+      'Сом',
+    ]);
+  });
+
+  test('keeps a kind’s rarity when a catch has none', () => {
+    repository.recordCatch(sazan());
+    repository.recordCatch(
+      sazan({ messageId: 'catch-2', playerId: OTHER, rarity: null }),
+    );
+
+    expect(repository.list(OTHER)).toEqual([
+      expect.objectContaining({ fish_name: 'Сазан', rarity: 'regular' }),
+    ]);
   });
 
   test('shares a kind between players and counts each player apart', () => {
@@ -135,7 +151,7 @@ describe('FishCatchesRepository', () => {
       sazan({ messageId: 'catch-2', playerId: OTHER, rarity: 'rare' }),
     );
 
-    expect(kindNames()).toEqual(['generic_fish', 'Сазан']);
+    expect(kindNames()).toEqual(['generic_fish', 'trash', 'Сазан']);
     expect(repository.list(PLAYER)).toEqual([
       expect.objectContaining({ fish_name: 'Сазан', rarity: 'rare', count: 1 }),
     ]);

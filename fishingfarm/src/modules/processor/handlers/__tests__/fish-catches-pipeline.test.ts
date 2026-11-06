@@ -138,17 +138,29 @@ describe('fish catch counting', () => {
     expect(fishCatches.list(PLAYER.id)).toHaveLength(1);
   });
 
-  test('ignores other people and trash', async () => {
+  test('ignores other people', async () => {
     await processRaw({
       text: '🎣 @somebody_else зловив 🐟 Сом! +225 хутро (+34xp) ⏳17:38',
       at: at(0),
     });
     await processRaw({
-      text: '🎣 @gazdazubb витягнув 🥾 Старий чобіт! +5 хутро 😅 ⏳17:40',
+      text: '🎣 @somebody_else витягнув 🥾 Старий чобіт! +5 хутро 😅 ⏳17:40',
       at: at(1),
     });
 
     expect(fishCatches.list(PLAYER.id)).toEqual([]);
     expect(fishCatches.list('@somebody_else')).toEqual([]);
+  });
+
+  test('counts trash once under its own kind', async () => {
+    const boot = '🎣 @gazdazubb витягнув 🥾 Старий чобіт! +5 хутро 😅 ⏳17:40';
+
+    await processRaw({ text: boot, at: at(0), id: 'trash-1' });
+    await processRaw({ text: boot, at: at(0), id: 'trash-1' });
+    await processRaw({ text: boot, at: at(30), id: 'trash-2' });
+
+    expect(fishCatches.list(PLAYER.id)).toEqual([
+      expect.objectContaining({ fish_name: 'trash', count: 2, rarity: null }),
+    ]);
   });
 });
