@@ -34,6 +34,9 @@ export enum CommandOutcome {
   NotEnoughMembers = 'not-enough-members',
   Hit = 'hit',
   AttackNotReady = 'attack-not-ready',
+  Upgraded = 'upgraded',
+  LevelTooLow = 'level-too-low',
+  MaxLevel = 'max-level',
 }
 
 export type CommandReply = {

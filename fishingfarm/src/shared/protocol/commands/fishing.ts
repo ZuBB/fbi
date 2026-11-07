@@ -16,6 +16,7 @@ export enum FishingCommands {
   SAIL = 'sail',
   RETURN = 'return',
   BOAT_DETAILS = 'boat-details',
+  BOAT_UPGRADE = 'boat-upgrade',
 }
 
 const BUSY_ELSEWHERE_REPLIES: CommandReplies = {
@@ -87,6 +88,26 @@ export const commands: Record<FishingCommands, CommandDefinition> = {
     cooldownSeconds: 0,
     replies: {
       [BotsMessageType.BOAT_DETAILS]: accepted(CommandOutcome.Answered),
+    },
+  },
+  // Works only ashore. The upgrade also costs fur, but no refusal for too
+  // little fur has been recorded yet.
+  [FishingCommands.BOAT_UPGRADE]: {
+    id: FishingCommands.BOAT_UPGRADE,
+    text: 'човен покращити',
+    cooldownSeconds: 0,
+    replies: {
+      [BotsMessageType.BOAT_IMPROVED]: accepted(CommandOutcome.Upgraded),
+      [BotsMessageType.ACTION_REQUIRES_SHORE]: refused(
+        CommandOutcome.NotAtShore,
+      ),
+      [BotsMessageType.FISHER_LEVEL_REQUIRED]: refused(
+        CommandOutcome.LevelTooLow,
+      ),
+      [BotsMessageType.UPGRADE_RESOURCES_MISSING]: refused(
+        CommandOutcome.NotEnough,
+      ),
+      [BotsMessageType.BOAT_AT_MAX_LEVEL]: refused(CommandOutcome.MaxLevel),
     },
   },
 };

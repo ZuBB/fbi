@@ -7,6 +7,7 @@ import { detectAfterRestartDetector } from './detect-after-restart.detector.js';
 import { detectAlreadyOnWaterDetector } from './detect-already-on-water.detector.js';
 import { detectAquariumPartDetector } from './detect-aquarium-part.detector.js';
 import { detectAquariumDetector } from './detect-aquarium.detector.js';
+import { detectBoatAtMaxLevelDetector } from './detect-boat-at-max-level.detector.js';
 import { detectBoatDetailsDetector } from './detect-boat-details.detector.js';
 import { detectBoatImprovedDetector } from './detect-boat-improved.detector.js';
 import { detectBoatLeftMarinaDetector } from './detect-boat-left-marina.detector.js';
@@ -30,6 +31,7 @@ import { detectDailyQuestStatusDetector } from './detect-daily-quest-status.dete
 import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js';
 import { detectEquipmentBoughtDetector } from './detect-equipment-bought.detector.js';
 import { detectEventTwoDayTournamentDetector } from './detect-event-two-day-tournament.detector.js';
+import { detectFisherLevelRequiredDetector } from './detect-fisher-level-required.detector.js';
 import { detectFurBalanceDetector } from './detect-fur-balance.detector.js';
 import { detectGardenImprovedDetector } from './detect-garden-improved.detector.js';
 // import { detectDailyQuestCompletedDetector } from './detect-daily-quest-completed.detector.js';
@@ -89,6 +91,7 @@ import { detectThisTitulusAlreadyGoneDetector } from './detect-this-titulus-alre
 import { detectTopFurEarnersDetector } from './detect-top-fur-earners.detector.js';
 import { detectTopXpEarnersDetector } from './detect-top-xp-earners.detector.js';
 import { detectUnknownOriginalTypeDetector } from './detect-unknown-original-type.detector.js';
+import { detectUpgradeResourcesMissingDetector } from './detect-upgrade-resources-missing.detector.js';
 import { detectWeeklyCupStatusDetector } from './detect-weekly-cup-status.detector.js';
 import { detectWelcomeDetector } from './detect-welcome.detector.js';
 import {
@@ -193,6 +196,9 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectGoodsNotOwnedDetector,
   detectGoodsNotEnoughDetector,
   detectFurBalanceDetector,
+  detectBoatAtMaxLevelDetector,
+  detectFisherLevelRequiredDetector,
+  detectUpgradeResourcesMissingDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,

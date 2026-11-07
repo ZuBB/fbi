@@ -35,8 +35,6 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set<string>([
   // for some reason adressee is not extracted from this message
   // "@papagelu, немає насіння! Купи на базарі або знайди під час активностей",
   'немає насіння! Купи на базарі або знайди під час активностей',
-  // "@kaktusoidka, Не вистачає ресурсів! 🪵дерево: 59/150",
-  'Не вистачає ресурсів!',
   // "@kaktusoidka, 📖 Повний гайд по рибалці: https://bot.neohomka.com/guide"
   'Повний гайд по рибалці',
   // "@neohomka, недостатньо хутра! Професійний спінінг коштує 23000, у тебе 4957 💰",

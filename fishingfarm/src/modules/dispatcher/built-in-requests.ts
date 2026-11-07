@@ -11,17 +11,35 @@ const PROBE_INTERVAL_MS = 600_000;
 const COMMAND_PREFIX = /^!/u;
 const WORD_SEPARATOR = /\s+/u;
 
-const resolveManualCommand = (text: string): Commands => {
-  const word = text.trim().replace(COMMAND_PREFIX, '').split(WORD_SEPARATOR)[0];
-  const match = Object.values(commands).find(
-    (definition): boolean =>
-      definition.text.replace(COMMAND_PREFIX, '') === word ||
-      (definition.aliases ?? []).includes(word ?? ''),
-  );
+type Spelling = { id: Commands; words: string[] };
 
-  return match && match.id !== OthersCommands.MANUAL
-    ? match.id
-    : OthersCommands.MANUAL;
+const wordsOf = (text: string): string[] =>
+  text
+    .trim()
+    .replace(COMMAND_PREFIX, '')
+    .split(WORD_SEPARATOR)
+    .filter((word): boolean => word.length > 0);
+
+const SPELLINGS: Spelling[] = Object.values(commands).flatMap(
+  (definition): Spelling[] =>
+    [definition.text, ...(definition.aliases ?? [])].map(
+      (text): Spelling => ({ id: definition.id, words: wordsOf(text) }),
+    ),
+);
+
+const spells = (words: string[], spelling: Spelling): boolean =>
+  spelling.words.length > 0 &&
+  spelling.words.every((word, index): boolean => words[index] === word);
+
+// The command spelled by the most leading words: 'човен покращити' is the
+// upgrade, while 'човен' with any other words asks for the boat's details.
+const resolveManualCommand = (text: string): Commands => {
+  const words = wordsOf(text);
+  const [match] = SPELLINGS.filter((spelling): boolean =>
+    spells(words, spelling),
+  ).toSorted((left, right): number => right.words.length - left.words.length);
+
+  return match?.id ?? OthersCommands.MANUAL;
 };
 
 // Requests the dispatcher makes itself rather than on behalf of a drill. They

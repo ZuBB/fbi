@@ -13,6 +13,7 @@ export type GamePlayer = {
   location: GameLocation;
   load: number;
   capacity: number;
+  boatLevel: number;
   rodReadyAt: number;
   scoutReadyAt: number;
   // Each tool rests after the player returns, however long the trip.
@@ -53,6 +54,14 @@ const ATTACK_COOLDOWN_MS = 20_000;
 const ATTACK_DAMAGE = 300;
 const COOLDOWN_MS = 300_000;
 const ACTIVITY_MS = 300_000;
+// Each boat a level reaches, as the upgrade announces it.
+const BOATS = new Map([
+  [2, '🚣 Баркас! Ємність: 35'],
+  [3, '⛵ Шхуна! Ємність: 55'],
+  [4, '🚢 Бригантина! Ємність: 80'],
+  [5, '🛳️ Галеон! Ємність: 110'],
+]);
+const MAX_BOAT_LEVEL = 5;
 const SELL_PREFIX = 'продати ';
 const QUEST_PREFIX = 'дейлі ';
 // Every player is offered the same quests; the second pays least.
@@ -119,6 +128,7 @@ export class FakeGame {
       location: GameLocation.Shore,
       load: 0,
       capacity: 110,
+      boatLevel: MAX_BOAT_LEVEL,
       rodReadyAt: 0,
       scoutReadyAt: 0,
       shovelReadyAt: 0,
@@ -295,6 +305,19 @@ export class FakeGame {
       case 'човен':
         return [
           `🛳️ ${name} — Галеон (рів.5) | Ємність: ${player.capacity} | +34% хутро, -30% кулдаун, +4% рідкісність | MAX 🏴‍☠️`,
+        ];
+      case 'човен покращити':
+        if (player.location === GameLocation.Sea) {
+          return [
+            `${name}, не можна покращувати човен у морі! Спочатку !повернутись 🚣`,
+          ];
+        }
+        if (player.boatLevel >= MAX_BOAT_LEVEL) {
+          return [`${name}, Твій човен вже максимального рівня! 🏴‍☠️`];
+        }
+        player.boatLevel += 1;
+        return [
+          `⬆️🚢 ${name} покращив човен до рівня ${player.boatLevel} — ${BOATS.get(player.boatLevel)} 🎉`,
         ];
       case 'профіль':
         return [

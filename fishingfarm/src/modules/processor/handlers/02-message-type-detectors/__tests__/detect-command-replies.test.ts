@@ -200,6 +200,34 @@ test.each([
     '@gazdazubb, ти вже виконав дейлі квест сьогодні! Завтра буде новий 📋✅',
     BotsMessageType.DAILY_QUEST_ALREADY_COMPLETED,
   ],
+  [
+    '⬆️🚢 @thirdfile покращив човен до рівня 2 — 🚣 Баркас! Ємність: 35 🎉',
+    BotsMessageType.BOAT_IMPROVED,
+  ],
+  [
+    '⬆️🚢 @thirdfile покращив човен до рівня 5 — 🛳️ Галеон! Ємність: 110 🎉',
+    BotsMessageType.BOAT_IMPROVED,
+  ],
+  [
+    '@thirdfile, не можна покращувати човен у морі! Спочатку !повернутись 🚣',
+    BotsMessageType.ACTION_REQUIRES_SHORE,
+  ],
+  [
+    '@gazdazubb, Потрібен рівень рибака 8!',
+    BotsMessageType.FISHER_LEVEL_REQUIRED,
+  ],
+  [
+    '@dusk_rue, Не вистачає ресурсів! 🪵дерево: 0/40, 💎бурштин: 0/3',
+    BotsMessageType.UPGRADE_RESOURCES_MISSING,
+  ],
+  [
+    '@kaktusoidka, Не вистачає ресурсів! 🪵дерево: 59/150',
+    BotsMessageType.UPGRADE_RESOURCES_MISSING,
+  ],
+  [
+    '@thirdfile, Твій човен вже максимального рівня! 🏴‍☠️',
+    BotsMessageType.BOAT_AT_MAX_LEVEL,
+  ],
 ] as const)('detects %s', async (raw, expected) => {
   expect(await detect(raw)).toBe(expected);
 });

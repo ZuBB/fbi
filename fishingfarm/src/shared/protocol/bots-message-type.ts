@@ -30,6 +30,10 @@ export enum BotsMessageType {
   RETURN_FROM_FISHING = 'return-from-fishing',
   BOAT_DETAILS = 'boat-details',
   BOAT_IMPROVED = 'boat-improved',
+  BOAT_AT_MAX_LEVEL = 'boat-at-max-level',
+  // Upgrade refusals that name no item; seen for `човен покращити`.
+  FISHER_LEVEL_REQUIRED = 'fisher-level-required',
+  UPGRADE_RESOURCES_MISSING = 'upgrade-resources-missing',
   BOAT_LEFT_MARINA = 'boat-left-marina',
   ALREADY_ON_WATER = 'already-on-water',
   GULL_STEAL_FISH = 'gull-steal-fish',
