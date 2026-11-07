@@ -25,6 +25,9 @@ type Handlers = {
   armWatchdog(reason: string): void;
   // Twitch refused to let this account send; the reason is the NOTICE msg-id.
   handleRefusal(reason: string, message: string): void;
+  // Any other NOTICE, such as a refused message, which otherwise only shows
+  // as a missing USERSTATE.
+  reportNotice(reason: string, message: string): void;
   markRecoveryReady(): void;
   wakeSender(): void;
 };
@@ -261,9 +264,11 @@ const registerRefusals = (client: TmiClient, handlers: Handlers): Disposer => {
     if (ircMessage.command !== NOTICE_COMMAND) return;
     const tags = ircMessage.tags as { msgId?: unknown };
     const msgId = typeof tags.msgId === 'string' ? tags.msgId : null;
-    if (!msgId || !ACCOUNT_REFUSALS.has(msgId)) return;
+    if (!msgId) return;
     const [text] = ircMessage.params;
-    handlers.handleRefusal(msgId, typeof text === 'string' ? text : '');
+    const message = typeof text === 'string' ? text : '';
+    if (ACCOUNT_REFUSALS.has(msgId)) handlers.handleRefusal(msgId, message);
+    else handlers.reportNotice(msgId, message);
   };
 
   client.on(IRC_MESSAGE_VALUE, listener);

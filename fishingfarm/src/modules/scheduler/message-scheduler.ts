@@ -84,8 +84,23 @@ const NORMAL_PAUSE_SCOPE = 'normal';
 const EXPIRED_VALUE = 'expired';
 const RECOVERED_CLAIM_VALUE = 'claim recovered after restart';
 const FILLER_OCCURRENCE_PREFIX = 'filler:execution:';
+const FILLER_ANSWER_PREFIX = 'filler:outgoing:';
+// Statuses of a command that left the outbox without reaching the chat.
+const UNDELIVERED_STATUSES: ReadonlySet<string> = new Set([
+  DELIVERY_UNKNOWN_VALUE,
+  EXPIRED_VALUE,
+  FAILED_VALUE,
+  REJECTED_VALUE,
+]);
 
 const commandId = (id: number): string => `${OUTGOING_ID_PREFIX}${id}`;
+// One filler per dispatcher execution, or per police answer, which is the
+// only emergency-lane command.
+const toFillerOccurrenceId = (row: OutgoingCommandRow): string | null => {
+  if (row.execution_id) return `${FILLER_OCCURRENCE_PREFIX}${row.execution_id}`;
+  if (row.lane === EMERGENCY_VALUE) return `${FILLER_ANSWER_PREFIX}${row.id}`;
+  return null;
+};
 const lastAttemptKey = (playerId: string): string =>
   `${LAST_ATTEMPT_AT_VALUE}:${playerId}`;
 const lastSentKey = (playerId: string): string =>
@@ -434,6 +449,18 @@ export class MessageScheduler {
     return result.changes > 0;
   }
 
+  // True once the command was given up without reaching the chat.
+  isUndelivered(id: SchedulerId): boolean {
+    const persistentId = parseOutgoingId(id);
+    if (!persistentId) return false;
+    const row = this.db
+      .select({ status: outgoingCommands.status })
+      .from(outgoingCommands)
+      .where(eq(outgoingCommands.id, persistentId))
+      .get();
+    return row !== undefined && UNDELIVERED_STATUSES.has(row.status);
+  }
+
   processSentOutcomes(limit = DEFAULT_PROCESSING_BATCH_SIZE): number {
     const rows = this.db
       .select()
@@ -728,12 +755,14 @@ export class MessageScheduler {
   }
 
   // Twitch drops a message identical to the previous one within 30 s. A
-  // dispatcher command keeps its place and a filler goes out first instead.
+  // dispatcher command or a police answer keeps its place and a filler goes
+  // out first instead.
   private claimFillerBefore(
     candidate: OutgoingCommandRow,
     playerId: string,
   ): ClaimedSchedulerMessage | null {
-    if (!candidate.execution_id) return null;
+    const occurrenceId = toFillerOccurrenceId(candidate);
+    if (!occurrenceId) return null;
     const attemptAt = toIso(this.nowMs());
     const filler = this.db
       .insert(outgoingCommands)
@@ -743,7 +772,7 @@ export class MessageScheduler {
         lane: candidate.lane,
         priority: candidate.priority,
         queue_position: candidate.queue_position,
-        origin_occurrence_id: `${FILLER_OCCURRENCE_PREFIX}${candidate.execution_id}`,
+        origin_occurrence_id: occurrenceId,
         player_id: candidate.player_id,
         status: SENDING_VALUE,
         attempt_count: 1,

@@ -41,6 +41,7 @@ describe('Twitch refusals on a player connection', () => {
     });
     connection.setClient(client);
     const refusals: string[] = [];
+    const notices: string[] = [];
     attachChatterClientListeners(client, {
       connection,
       expectedChannelLogin: 'homkasfishingbot',
@@ -52,6 +53,9 @@ describe('Twitch refusals on a player connection', () => {
       armWatchdog: (): void => {},
       handleRefusal: (reason: string): void => {
         refusals.push(reason);
+      },
+      reportNotice: (reason: string): void => {
+        notices.push(reason);
       },
       markRecoveryReady: (): void => {},
       wakeSender: (): void => {},
@@ -65,8 +69,16 @@ describe('Twitch refusals on a player connection', () => {
       ),
     );
     emit('ircMessage', notice('msg_duplicate', 'Your message was not sent.'));
+    emit(
+      'ircMessage',
+      notice(
+        'msg_rejected_mandatory',
+        "Your message wasn't posted due to conflicts with the channel's moderation settings.",
+      ),
+    );
     emit('ircMessage', { command: 'PRIVMSG', tags: {}, params: ['hi'] });
 
     expect(refusals).toEqual(['msg_requires_verified_phone_number']);
+    expect(notices).toEqual(['msg_duplicate', 'msg_rejected_mandatory']);
   });
 });

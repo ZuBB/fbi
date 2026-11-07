@@ -7,6 +7,7 @@ import {
   createOllamaQuestionWorker,
 } from '../../infra/queue/ollama-queues.js';
 import { runtimeConfig } from '../../shared/config/runtime.js';
+import { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import type { ServiceDependencies } from '../../shared/types/service-dependencies.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
 import type { MessageScheduler } from '../scheduler/index.js';
@@ -115,13 +116,15 @@ export function createFishingPoliceService({
     answerService: new FishingPoliceAnswerService(),
     deterministicAnswerService: new FishingPoliceDeterministicAnswerService(),
     delayAnswer: delayFishingPoliceAnswer,
-    // Answers go out on the emergency lane, from the addressed player.
+    // Answers go out on the emergency lane, from the addressed player, and
+    // are resent while Twitch has not confirmed them.
     enqueueOutgoingMessage: async (
       message: string,
       addressee: string,
     ): Promise<string> =>
       scheduler.emergency.appendMessage({
         channel: runtimeConfig.chatter.channelUsername,
+        deliveryMode: DeliveryMode.Ensure,
         message,
         playerId: players.findByLogin(addressee)?.id,
       }),

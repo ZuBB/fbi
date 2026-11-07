@@ -6,6 +6,7 @@ import type {
 } from '../../shared/protocol/fishing-police-challenge.js';
 import type { Logger } from '../../shared/services/logger.js';
 import type { FishingPoliceAnswerService } from './fishing-police-answer-service.js';
+import { toFishingPoliceChatText } from './fishing-police-answer-text.js';
 import type { FishingPoliceDeterministicAnswerService } from './fishing-police-deterministic-answer-service.js';
 import {
   enqueueFishingPoliceConfirmation,
@@ -97,8 +98,9 @@ const deliverAnswer = async (
     );
     return;
   }
+  // The attempt keeps the prefixed answer, which rejected answers compare to.
   const outgoingMessageId = await dependencies.enqueueOutgoingMessage(
-    answer,
+    toFishingPoliceChatText(question.question, answer),
     addressee,
   );
   const sentAt = outgoingMessageId ? undefined : toIso(dependencies.now());

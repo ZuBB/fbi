@@ -129,7 +129,7 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
       asked_at: '2026-07-07T03:05:06.530Z',
       status: 'pending',
     });
-    expect(outgoing).toEqual(['!16']);
+    expect(outgoing).toEqual(['16']);
     expect(repository.parseAnswers(row)).toEqual([
       {
         answer: '!16',
@@ -208,13 +208,28 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
 
     const row = await repository.findQuestionByMessageId('message-@gazdazubb');
 
-    expect(outgoing).toEqual(['!щука']);
+    expect(outgoing).toEqual(['щука']);
     expect(repository.parseAnswers(row)).toMatchObject([
       {
         answer: '!щука',
         status: 'sent',
       },
     ]);
+  });
+
+  test('keeps the prefix on option-number answers', async (): Promise<void> => {
+    const { outgoing, processor } = createProcessor(['!3']);
+
+    await processor({
+      data: {
+        ...questionJobData(),
+        question:
+          'тест! Що НЕ фрукт: 1)Манго 2)Лимон 3)Ключ 4)Слива 5)Персик? Відповідь: !<номер>',
+      },
+      name: FISHING_POLICE_QUESTION_JOB_NAME,
+    });
+
+    expect(outgoing).toEqual(['!3']);
   });
 
   test('retries after confirmation delay without passed message', async (): Promise<void> => {
@@ -255,7 +270,7 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
 
     const updated = await repository.findQuestionById(row.id);
 
-    expect(outgoing).toEqual(['!27', '!24']);
+    expect(outgoing).toEqual(['27', '24']);
     expect(rejectedAnswerCalls).toEqual([[], ['!27']]);
     expect(repository.parseAnswers(updated)).toMatchObject([
       {
@@ -287,7 +302,7 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
       name: FISHING_POLICE_QUESTION_JOB_NAME,
     });
 
-    expect(outgoing).toEqual(['!3']);
+    expect(outgoing).toEqual(['3']);
     expect(rejectedAnswerCalls).toEqual([]);
   });
 
@@ -332,7 +347,7 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
       name: retry!.name,
     });
 
-    expect(outgoing).toEqual(['!3', '!4']);
+    expect(outgoing).toEqual(['3', '4']);
     expect(rejectedAnswerCalls).toEqual([['!3']]);
   });
 
@@ -369,7 +384,7 @@ describe('createFishingPoliceQuestionProcessor', (): void => {
         name: retry!.name,
       }),
     ).rejects.toThrow('Fishing police answer was already rejected: !4');
-    expect(outgoing).toEqual(['!4']);
+    expect(outgoing).toEqual(['4']);
   });
 
   test('does not retry answered questions', async (): Promise<void> => {

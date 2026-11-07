@@ -122,6 +122,7 @@ export class ChatterRuntime {
         this.credentialGuard.handleAuthenticationError(error),
       armWatchdog: this.recovery.armWatchdog,
       handleRefusal: this.handleRefusal,
+      reportNotice: this.reportNotice,
       markRecoveryReady: this.recovery.markReady,
       wakeSender: this.sender.wake,
     });
@@ -144,6 +145,11 @@ export class ChatterRuntime {
       .catch((error: unknown): void =>
         logger.error('Failed to pause a refused player', { error }),
       );
+  };
+
+  private reportNotice = (reason: string, message: string): void => {
+    const { logger, playerId } = this.dependencies;
+    logger.warn(`Twitch notice to ${playerId}: ${reason} (${message})`);
   };
 
   private retire = (client: TmiClient): void => {

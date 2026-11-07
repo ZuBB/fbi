@@ -716,11 +716,13 @@ export type OutgoingCommandRow = typeof outgoingCommands.$inferSelect;
 
 export type FishingPoliceQuestionStatus =
   (typeof fishingPoliceQuestionStatuses)[number];
+// `undelivered` answers never reached the chat, so they were not wrong.
 export type FishingPoliceQuestionAnswerStatus =
   | 'computed'
   | 'queued'
   | 'sent'
-  | 'rejected';
+  | 'rejected'
+  | 'undelivered';
 
 export type FishingPoliceQuestionAnswer = {
   answer: string;

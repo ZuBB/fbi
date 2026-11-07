@@ -8,6 +8,7 @@ const PENDING_VALUE = 'pending';
 const SENT_VALUE = 'sent';
 const REJECTED_VALUE = 'rejected';
 const QUEUED_VALUE = 'queued';
+const UNDELIVERED_VALUE = 'undelivered';
 const ANSWERED_VALUE = 'answered';
 const FAILED_VALUE = 'failed';
 
@@ -223,6 +224,38 @@ export class FishingPoliceQuestionsRepository {
       ...answers[index],
       status: REJECTED_VALUE,
     };
+
+    await this.db
+      .update(fishingPoliceQuestions)
+      .set({ answers: JSON.stringify(answers) })
+      .where(eq(fishingPoliceQuestions.id, questionId));
+
+    return true;
+  }
+
+  async markQueuedAttemptUndelivered(
+    questionId: number,
+    outgoingMessageId: string,
+  ): Promise<boolean> {
+    const question = await this.findQuestionById(questionId);
+
+    if (!question || question.status !== PENDING_VALUE) {
+      return false;
+    }
+
+    const answers = parseAnswers(question.answers);
+    const index = answers.findIndex((answer): boolean => {
+      return (
+        answer.status === QUEUED_VALUE &&
+        answer.outgoingMessageId === outgoingMessageId
+      );
+    });
+
+    if (index === -1) {
+      return false;
+    }
+
+    answers[index] = { ...answers[index], status: UNDELIVERED_VALUE };
 
     await this.db
       .update(fishingPoliceQuestions)

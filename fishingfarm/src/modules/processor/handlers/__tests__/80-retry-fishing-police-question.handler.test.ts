@@ -70,6 +70,7 @@ describe('80 fishing police: retry question', () => {
           jobs.push({ name, data, options });
         },
       },
+      scheduler: { isUndelivered: (): boolean => false },
     });
 
     await handler.handle(createEnvelope(BotsMessageType.POLICE_CHECK_WAITING));
@@ -99,17 +100,26 @@ describe('80 fishing police: retry question', () => {
     ).not.toContain(':');
   });
 
-  test('does not retry when warning has no pending sent attempt', async () => {
+  test('does not retry while the latest answer is still being delivered', async () => {
     const jobs: unknown[] = [];
+    const answers = [
+      {
+        answer: '!вугор',
+        computedAt: '2026-07-07T03:05:09.000Z',
+        outgoingMessageId: 'out:12',
+        status: 'queued',
+      },
+    ];
     const handler = createRetryFishingPoliceQuestionHandler({
       fishingPoliceQuestionsRepository: {
         async findLatestPendingQuestionForAddressee() {
-          return {
-            id: 7,
-          };
+          return { answers: JSON.stringify(answers), id: 7 };
         },
         async markLatestSentAttemptRejected() {
           return false;
+        },
+        parseAnswers() {
+          return answers;
         },
       } as unknown as FishingPoliceQuestionsRepository,
       ollamaQuestionQueue: {
@@ -117,10 +127,72 @@ describe('80 fishing police: retry question', () => {
           jobs.push({ name, data, options });
         },
       },
+      scheduler: { isUndelivered: (): boolean => false },
     });
 
     await handler.handle(createEnvelope(BotsMessageType.POLICE_CHECK_WAITING));
 
     expect(jobs).toEqual([]);
+  });
+
+  test('resends an answer that never reached the chat without rejecting it', async () => {
+    const jobs: unknown[] = [];
+    const undelivered: unknown[] = [];
+    const answers = [
+      {
+        answer: '!вугор',
+        computedAt: '2026-07-07T03:05:09.000Z',
+        outgoingMessageId: 'out:12',
+        status: 'queued',
+      },
+    ];
+    const handler = createRetryFishingPoliceQuestionHandler({
+      fishingPoliceQuestionsRepository: {
+        async findLatestPendingQuestionForAddressee() {
+          return {
+            addressee: '@gazdazubb',
+            answers: JSON.stringify(answers),
+            asked_at: '2026-07-07T03:05:06.530Z',
+            deadline_at: '2026-07-07T03:08:06.530Z',
+            id: 7,
+            message_id: 'question-message-1',
+            question:
+              'перевірка кмітливості! Розбери слово «гуовр» — які букви переплутані? Відповідь: !<слово>',
+          };
+        },
+        async markLatestSentAttemptRejected() {
+          return false;
+        },
+        async markQueuedAttemptUndelivered(
+          questionId: number,
+          outgoingMessageId: string,
+        ) {
+          undelivered.push([questionId, outgoingMessageId]);
+          return true;
+        },
+        parseAnswers() {
+          return answers;
+        },
+      } as unknown as FishingPoliceQuestionsRepository,
+      ollamaQuestionQueue: {
+        async add(name, data, options) {
+          jobs.push({ name, data, options });
+        },
+      },
+      scheduler: {
+        isUndelivered: (id: string): boolean => id === 'out:12',
+      },
+    });
+
+    await handler.handle(createEnvelope(BotsMessageType.POLICE_CHECK_WAITING));
+
+    expect(undelivered).toEqual([[7, 'out:12']]);
+    expect(jobs).toMatchObject([
+      {
+        name: 'fishing-police-question',
+        data: { questionId: 7 },
+        options: { delay: 0 },
+      },
+    ]);
   });
 });

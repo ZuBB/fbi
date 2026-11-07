@@ -117,6 +117,32 @@ describe('FishingPoliceQuestionsRepository', () => {
     ]);
   });
 
+  test('marks a queued attempt undelivered once', async () => {
+    const question = await repository.createQuestion({
+      addressee: '@gazdazubb',
+      asked_at: '2026-11-06T23:01:05.815Z',
+      deadline_at: '2026-11-06T23:04:05.815Z',
+      message_id: 'message-1',
+      question: 'Розбери слово «гуовр». Відповідь: !<слово>',
+    });
+    await repository.appendAnswerAttempt(question.id, {
+      answer: '!вугор',
+      computedAt: '2026-11-06T23:01:08.834Z',
+      outgoingMessageId: 'out:115326',
+      status: 'queued',
+    });
+
+    expect(
+      await repository.markQueuedAttemptUndelivered(question.id, 'out:115326'),
+    ).toBe(true);
+    expect(
+      await repository.markQueuedAttemptUndelivered(question.id, 'out:115326'),
+    ).toBe(false);
+    expect(
+      repository.parseAnswers(await repository.findQuestionById(question.id)),
+    ).toMatchObject([{ answer: '!вугор', status: 'undelivered' }]);
+  });
+
   test('marks latest pending question for addressee as answered', async () => {
     await repository.createQuestion({
       addressee: '@gazdazubb',

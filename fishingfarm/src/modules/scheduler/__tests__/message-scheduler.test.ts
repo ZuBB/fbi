@@ -14,6 +14,7 @@ import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
 } from '../../../infra/db/test-utils.js';
+import { FILLER_COMMANDS } from '../../../shared/protocol/commands/filler.js';
 import { createNoopLogger } from '../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../message-scheduler.js';
 
@@ -78,6 +79,21 @@ describe('MessageScheduler', () => {
 
     const next = await scheduler.claimNext(MAIN);
     expect(next?.message).toBe('same');
+  });
+
+  test('sends a filler before repeating a police answer within 30 seconds', async () => {
+    scheduler.emergency.appendMessage({ message: '64', playerId: MAIN });
+    scheduler.markSent((await scheduler.claimNext(MAIN))!);
+    nowMs += 2_000;
+    scheduler.emergency.appendMessage({ message: '64', playerId: MAIN });
+
+    const filler = (await scheduler.claimNext(MAIN))!;
+    scheduler.markSent(filler);
+    nowMs += 2_000;
+    const answer = await scheduler.claimNext(MAIN);
+
+    expect(FILLER_COMMANDS).toContain(filler.message as never);
+    expect(answer).toMatchObject({ message: '64', source: 'emergency' });
   });
 
   test('pause prevents selection until resume', async () => {
@@ -203,6 +219,22 @@ describe('MessageScheduler', () => {
     expect(await scheduler.claimNext(MAIN)).toBeNull();
     expect(scheduler.retryDeliveryUnknown(id)).toBe(true);
     expect((await scheduler.claimNext(MAIN))?.message).toBe('uncertain');
+  });
+
+  test('tells a command given up without reaching the chat', async () => {
+    const lost = scheduler.emergency.appendMessage('вугор');
+    scheduler.markUnconfirmed(
+      (await scheduler.claimNext(MAIN))!,
+      'no USERSTATE',
+    );
+    nowMs += 2_000;
+    const delivered = scheduler.emergency.appendMessage('64');
+    scheduler.markSent((await scheduler.claimNext(MAIN))!);
+    const waiting = scheduler.emergency.appendMessage('7');
+
+    expect(scheduler.isUndelivered(lost)).toBe(true);
+    expect(scheduler.isUndelivered(delivered)).toBe(false);
+    expect(scheduler.isUndelivered(waiting)).toBe(false);
   });
 
   test('does not release a claim after its status changed', async () => {
