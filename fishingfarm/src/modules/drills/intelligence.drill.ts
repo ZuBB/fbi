@@ -79,6 +79,11 @@ export const intelligenceDrill: Drill<IntelligenceMemory> = {
       return command(ProfileCommands.BUFFS_ALL, 'Buffs changed');
     }
 
+    // Weather and the event are shared by every player, so only main asks.
+    if (!world.main) {
+      return wait('Main player asks for weather and events');
+    }
+
     const weatherAt = nextWeatherAt(world.shared.weather?.observedAt ?? null);
 
     if (weatherAt <= now) {

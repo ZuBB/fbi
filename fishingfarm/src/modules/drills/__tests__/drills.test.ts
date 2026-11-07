@@ -86,6 +86,9 @@ const withEvent = (
   guildRaid: null,
 });
 
+const mainWorld = (overrides: Partial<PlayerWorld> = {}): PlayerWorld =>
+  world({ main: true, ...overrides });
+
 describe('Initial', () => {
   test('always probes first, even with a fresh location', () => {
     expect(commandOf(ask(initialDrill))).toBe(FishingCommands.SAIL);
@@ -706,17 +709,38 @@ describe('Scouting', () => {
 });
 
 describe('Intelligence', () => {
+  test('leaves weather and the event to the main player', () => {
+    const due = { ...withEvent(null), weather: null };
+
+    expect(ask(intelligenceDrill, { world: world({ shared: due }) })).toEqual({
+      kind: StepKind.Wait,
+      reason: 'Main player asks for weather and events',
+      until: undefined,
+    });
+    expect(
+      commandOf(
+        ask(intelligenceDrill, {
+          world: world({ shared: due, stale: { buffs: true } }),
+        }),
+      ),
+    ).toBe(ProfileCommands.BUFFS_ALL);
+  });
+
   test('refreshes stale buffs before the weather', () => {
     expect(
       commandOf(
-        ask(intelligenceDrill, { world: world({ stale: { buffs: true } }) }),
+        ask(intelligenceDrill, {
+          world: mainWorld({ stale: { buffs: true } }),
+        }),
       ),
     ).toBe(ProfileCommands.BUFFS_ALL);
-    expect(ask(intelligenceDrill).kind).toBe(StepKind.Wait);
+    expect(ask(intelligenceDrill, { world: mainWorld() }).kind).toBe(
+      StepKind.Wait,
+    );
   });
 
   test('asks for weather at HH:00:20 after the last report', () => {
-    expect(ask(intelligenceDrill)).toEqual({
+    expect(ask(intelligenceDrill, { world: mainWorld() })).toEqual({
       kind: StepKind.Wait,
       reason: 'Next weather report',
       until: new Date('2026-10-19T11:00:20.000Z'),
@@ -724,7 +748,9 @@ describe('Intelligence', () => {
     expect(
       commandOf(
         ask(intelligenceDrill, {
-          world: world({ shared: { ...world().shared, weather: null } }),
+          world: mainWorld({
+            shared: { ...mainWorld().shared, weather: null },
+          }),
         }),
       ),
     ).toBe(OthersCommands.WEATHER);
@@ -733,13 +759,15 @@ describe('Intelligence', () => {
   test('asks for the two-day event when none was reported', () => {
     expect(
       commandOf(
-        ask(intelligenceDrill, { world: world({ shared: withEvent(null) }) }),
+        ask(intelligenceDrill, {
+          world: mainWorld({ shared: withEvent(null) }),
+        }),
       ),
     ).toBe(OthersCommands.TWO_DAY_EVENT);
     expect(
       commandOf(
         ask(intelligenceDrill, {
-          world: world({ shared: { ...withEvent(null), weather: null } }),
+          world: mainWorld({ shared: { ...withEvent(null), weather: null } }),
         }),
       ),
     ).toBe(OthersCommands.WEATHER);
@@ -748,7 +776,7 @@ describe('Intelligence', () => {
   test('asks for the next event a minute after the reported one ends', () => {
     expect(
       ask(intelligenceDrill, {
-        world: world({
+        world: mainWorld({
           shared: withEvent(
             observed({
               name: 'Штиль',
@@ -765,7 +793,7 @@ describe('Intelligence', () => {
     expect(
       commandOf(
         ask(intelligenceDrill, {
-          world: world({
+          world: mainWorld({
             shared: withEvent(
               observed(
                 { name: 'Штиль', endsAt: later(-120) },
@@ -785,7 +813,7 @@ describe('Intelligence', () => {
     ]) {
       expect(
         ask(intelligenceDrill, {
-          world: world({ shared: withEvent(observed(value, later(-20))) }),
+          world: mainWorld({ shared: withEvent(observed(value, later(-20))) }),
         }),
       ).toEqual({
         kind: StepKind.Wait,
@@ -795,7 +823,9 @@ describe('Intelligence', () => {
       expect(
         commandOf(
           ask(intelligenceDrill, {
-            world: world({ shared: withEvent(observed(value, later(-60))) }),
+            world: mainWorld({
+              shared: withEvent(observed(value, later(-60))),
+            }),
           }),
         ),
       ).toBe(OthersCommands.TWO_DAY_EVENT);
@@ -804,7 +834,7 @@ describe('Intelligence', () => {
 
   describe('after event asks that bring no report back', () => {
     // An unrecognized reply leaves the ended event in the world.
-    const ended = world({
+    const ended = mainWorld({
       shared: withEvent(
         observed({ name: 'Повний місяць', endsAt: later(-600) }, later(-600)),
       ),
@@ -836,7 +866,7 @@ describe('Intelligence', () => {
     test('also waits when no event was reported at all', () => {
       expect(
         ask(intelligenceDrill, {
-          world: world({ shared: withEvent(null) }),
+          world: mainWorld({ shared: withEvent(null) }),
           memory: afterMiss(intelligenceDrill.initialMemory),
         }),
       ).toEqual({
