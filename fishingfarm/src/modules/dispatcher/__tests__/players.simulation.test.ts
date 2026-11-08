@@ -91,6 +91,7 @@ test('every player starts only the background drills by itself', async () => {
       ['dailies', DrillKind.Nonblocking],
       ['intelligence', DrillKind.Nonblocking],
       ['scouting', DrillKind.Nonblocking],
+      ['sea-boss', DrillKind.Nonblocking],
     ]);
   }
 });

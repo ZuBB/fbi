@@ -32,9 +32,11 @@ describe('00 filterOutMessageHandler', () => {
     expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
   });
 
-  test('no boss now', () => {
+  test('keeps no-boss reply for attack outcomes', () => {
     const message = '@gazdazubb, зараз немає боса!';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
   test('unknown crop with available crops list', () => {

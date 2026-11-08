@@ -3,6 +3,7 @@ import type {
   PlayersRepository,
 } from '../../../../infra/db/index.js';
 import { isFishingBotName } from '../../../../shared/constants/chat.js';
+import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type {
   MessageHandler,
@@ -11,6 +12,11 @@ import type {
 
 const HANDLER_NAME = 'record-observation';
 const GAME_KIND = 'game';
+// Channel broadcasts that name players only in passing, such as a beaten
+// boss's top attackers. They belong to nobody, even when no one named plays.
+const CHANNEL_BROADCASTS = new Set<string>([
+  BotsMessageType.SEA_MONSTER_DEFEATED,
+]);
 
 // Runs after every other persistence case so a recorded observation implies
 // that the facts it carries are already stored.
@@ -32,9 +38,10 @@ export const createRecordObservationCase = ({
       return data;
     }
 
-    const player = players.findByLogin(addressee);
+    const broadcast = CHANNEL_BROADCASTS.has(messageType);
+    const player = broadcast ? null : players.findByLogin(addressee);
 
-    if (addressee && !player) {
+    if (addressee && !broadcast && !player) {
       return data;
     }
 

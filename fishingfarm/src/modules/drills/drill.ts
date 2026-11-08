@@ -70,6 +70,13 @@ export type Drill<Memory> = {
   // Level-triggered: asked again after every change, so it must not assume
   // that its last command succeeded.
   loop: (context: DrillContext<Memory>) => Step;
+  // HACK(sea-boss): lets a background drill take over the player for a while,
+  // as a stand-in for a team-level "interrupt and resume" that does not exist
+  // yet. While it returns true the dispatcher does not ask blocking runs, asks
+  // this run before other background runs, and lets it move the avatar. The
+  // blocking run never stops, so it simply carries on afterwards. See
+  // "Sea boss (temporary)" in docs/dispatcher-mode.md before adding a second.
+  claimsAvatar?: (context: DrillContext<Memory>) => boolean;
   // Only results of commands this run issued. The world already includes the
   // reply, so a drill can keep what an answer reported.
   onResult?: (

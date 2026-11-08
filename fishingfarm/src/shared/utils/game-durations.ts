@@ -9,6 +9,8 @@ const WAIT_PATTERN = /зачекай\s*(?:(\d+)\s*хв)?\s*(?:(\d+)\s*с)?/iu;
 const REMAINING_PATTERN = /~\s*(\d+)\s*хв залишилось/u;
 // '... пішов у шахту на 5 хв ...'
 const ACTIVITY_PATTERN = / на (\d+) хв/u;
+// 'кулдаун атаки! 10с ⏳'
+const ATTACK_COOLDOWN_PATTERN = /кулдаун атаки!\s*(\d+)\s*с/u;
 
 const minutesToMs = (minutes: number): number =>
   minutes * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND;
@@ -36,4 +38,12 @@ export const parseActivityMs = (text: string): number | null => {
   const minutes = text.match(ACTIVITY_PATTERN)?.[1];
 
   return minutes === undefined ? null : minutesToMs(Number(minutes));
+};
+
+export const parseAttackCooldownMs = (text: string): number | null => {
+  const seconds = text.match(ATTACK_COOLDOWN_PATTERN)?.[1];
+
+  return seconds === undefined
+    ? null
+    : Number(seconds) * MILLISECONDS_PER_SECOND;
 };

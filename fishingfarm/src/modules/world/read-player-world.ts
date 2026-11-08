@@ -32,6 +32,7 @@ import {
   toWaterPosition,
 } from './location-reader.js';
 import { isRecord, parseMeaning, toFact } from './observed-fact.js';
+import { readSeaBoss } from './sea-boss-reader.js';
 import {
   DailyTask,
   FactName,
@@ -133,6 +134,7 @@ export class WorldReader {
         weather: weather ? toFact(weather, parseMeaning(weather)) : null,
         twoDayEvent: this.readTwoDayEvent(),
         guildRaid: readGuildRaid(this.observations, now),
+        seaBoss: readSeaBoss(this.observations, now),
       }),
       observedSince: (fact: FactName, since: Date): boolean =>
         (latestRecorded.get(fact) ?? 0) >= since.getTime(),

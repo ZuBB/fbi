@@ -21,7 +21,7 @@ import {
 import { findDrill, type AnyDrill } from '../drills/registry.js';
 import { WorldReader } from '../world/read-player-world.js';
 import type { PlayerPlace, PlayerWorld } from '../world/world.types.js';
-import { arbitrationOrder } from './arbitration.js';
+import { orderWithClaims } from './avatar-claims.js';
 import { BuiltInRequests } from './built-in-requests.js';
 import { Lifecycle, StartupState } from './lifecycle.js';
 import {
@@ -181,8 +181,9 @@ export class PlayerDispatcher {
 
   private askRuns(world: PlayerWorld, now: Date): Date | null {
     const wakeTimes: Date[] = [];
+    const { order, claimant } = this.orderRuns(world, now);
 
-    for (const run of arbitrationOrder(this.askable())) {
+    for (const run of order) {
       const drill = findDrill(run.drillId);
 
       if (!drill) {
@@ -190,7 +191,12 @@ export class PlayerDispatcher {
         continue;
       }
 
-      const step = this.allowed(run, nextStep(run, drill, world, now), world);
+      const step = this.allowed(
+        run,
+        nextStep(run, drill, world, now),
+        world,
+        run === claimant,
+      );
 
       this.record(run, step, now);
 
@@ -241,15 +247,38 @@ export class PlayerDispatcher {
     return active.filter((run): boolean => run.status !== RunStatus.Queued);
   }
 
+  // HACK(sea-boss): see orderWithClaims.
+  private orderRuns(
+    world: PlayerWorld,
+    now: Date,
+  ): { order: Run[]; claimant: Run | null } {
+    const { order, claimant, paused } = orderWithClaims(
+      this.askable(),
+      world,
+      now,
+    );
+
+    for (const run of paused) {
+      this.record(run, wait(`Paused while ${claimant?.drillId} runs`), now);
+    }
+
+    return { order, claimant };
+  }
+
   // A disallowed command is a wait; the drill is asked again on the next step.
   // Stop commands go out wherever the player is: one that does not fit is
   // only refused, and it still brings back a player the world has lost track of.
-  private allowed(run: Run, step: Step, world: PlayerWorld): Step {
+  private allowed(
+    run: Run,
+    step: Step,
+    world: PlayerWorld,
+    claiming: boolean,
+  ): Step {
     if (step.kind !== StepKind.Command || run.phase === DrillPhase.Stop) {
       return step;
     }
 
-    return commandAllowed(run.kind, step.request.command, world)
+    return commandAllowed(run.kind, step.request.command, world, claiming)
       ? step
       : wait(`${step.reason}: not possible here yet`);
   }

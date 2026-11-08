@@ -8,6 +8,7 @@ import {
   isFailure,
   StepKind,
   wait,
+  type DrillContext,
   type Step,
 } from '../drills/drill.js';
 import type { AnyDrill } from '../drills/registry.js';
@@ -32,6 +33,36 @@ const isIgnoredLoss = (result: CommandResult): boolean =>
   !result.ok &&
   UNDELIVERED.has(result.reason) &&
   result.request.delivery === DeliveryMode.BestEffort;
+
+const contextOf = (
+  run: Run,
+  world: PlayerWorld,
+  now: Date,
+): DrillContext<unknown> => ({
+  world,
+  memory: run.memory,
+  run: {
+    id: run.id,
+    startedAt: run.startedAt ?? run.createdAt,
+    phase: run.phase,
+  },
+  now,
+});
+
+// HACK(sea-boss): see Drill.claimsAvatar. A drill that throws claims nothing,
+// and its loop reports the error on the next ask.
+export const claimsAvatar = (
+  run: Run,
+  drill: AnyDrill,
+  world: PlayerWorld,
+  now: Date,
+): boolean => {
+  try {
+    return drill.claimsAvatar?.(contextOf(run, world, now)) ?? false;
+  } catch {
+    return false;
+  }
+};
 
 export const snapshotOf = (step: Step): StepSnapshot => {
   switch (step.kind) {
@@ -77,16 +108,7 @@ export const nextStep = (
   }
 
   try {
-    return drill.loop({
-      world,
-      memory: run.memory,
-      run: {
-        id: run.id,
-        startedAt: run.startedAt ?? run.createdAt,
-        phase: run.phase,
-      },
-      now,
-    });
+    return drill.loop(contextOf(run, world, now));
   } catch (error) {
     return fail(`Drill error: ${String(error)}`);
   }
