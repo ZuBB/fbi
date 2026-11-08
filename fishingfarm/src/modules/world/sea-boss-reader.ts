@@ -7,11 +7,12 @@ import type { Fact, SeaBoss } from './world.types.js';
 
 // 'Гігантський Восьминіг АТАКУЄ! HP: 3000 | У вас 5 хвилин! Пишіть !атака ⚔️'
 const SEA_BOSS_PATTERN = /^(.+?) АТАКУЄ! HP: (\d+)/u;
-// The announcement says five minutes, but every boss in the logs from July to
-// November 2026 fled 15 minutes after it, whatever its kind.
-const SEA_BOSS_LIFETIME_MINUTES = 15;
-const SEA_BOSS_LIFETIME_MS =
-  SEA_BOSS_LIFETIME_MINUTES * MILLISECONDS_PER_MINUTE;
+// '… | У вас 15 хвилин! …'
+const STATED_LIFETIME_PATTERN = /У вас (\d+) хвилин/u;
+// Until November 2026 the announcement said five minutes, yet every boss in
+// the logs fled 15 minutes after it, whatever its kind. Since 2026-11-07 it
+// says 15. The longer of the two counts.
+const MIN_LIFETIME_MINUTES = 15;
 
 // One boss for the whole channel, so any player's report counts. A newer
 // "beaten" or "fled" broadcast, or the end of its time, ends it.
@@ -27,7 +28,13 @@ export const readSeaBoss = (
 
   const match = row.text.match(SEA_BOSS_PATTERN);
   const ended = observations.latest(undefined, SEA_MONSTER_ENDED_TYPES);
-  const fleesAt = new Date(Date.parse(row.occurred_at) + SEA_BOSS_LIFETIME_MS);
+  const lifetimeMinutes = Math.max(
+    Number(row.text.match(STATED_LIFETIME_PATTERN)?.[1] ?? 0),
+    MIN_LIFETIME_MINUTES,
+  );
+  const fleesAt = new Date(
+    Date.parse(row.occurred_at) + lifetimeMinutes * MILLISECONDS_PER_MINUTE,
+  );
   let endedAt: Date | null = null;
 
   if (ended && ended.occurred_at > row.occurred_at) {

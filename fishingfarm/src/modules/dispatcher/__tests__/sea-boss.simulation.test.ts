@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { asc, eq } from 'drizzle-orm';
+
+import { commandExecutions } from '../../../infra/db/schema.js';
 import { FILLER_COMMANDS } from '../../../shared/protocol/commands/filler.js';
+import { SocialCommands } from '../../../shared/protocol/commands/social.js';
 import { StartupState } from '../lifecycle.js';
 import { RunStatus } from '../run.types.js';
 import { GameLocation } from './support/fake-game.js';
@@ -35,6 +39,19 @@ const fight = (
     boss: texts.filter((text) => BOSS.test(text)),
     routineDuringFight: during.filter((text) => ROUTINE.test(text)),
   };
+};
+
+// The drill behind each attack, in the order they were issued.
+const attackers = (simulation: Simulation): (string | undefined)[] => {
+  const runs = simulation.runs(PLAYER.id);
+
+  return simulation.db
+    .select({ runId: commandExecutions.run_id })
+    .from(commandExecutions)
+    .where(eq(commandExecutions.command_id, SocialCommands.ATTACK))
+    .orderBy(asc(commandExecutions.created_at))
+    .all()
+    .map(({ runId }) => runs.find((run) => run.id === runId)?.drillId);
 };
 
 const returnedAfter = (simulation: Simulation, since: number): boolean =>
@@ -155,5 +172,75 @@ describe('the sea boss in the simulated game', () => {
 
     expect(texts.filter((text) => /атака/u.test(text))).toEqual([]);
     expect(texts).toContain('р');
+  });
+
+  test('a guild raid outranks the sea boss, which is fought once the raid is won', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Sea } },
+    ]);
+    simulation.service.control.start('fish', 'aggressive-fishing', PLAYER.id);
+    await simulation.runUntil(() => startupCompleted(simulation), 3 * 60);
+    const since = simulation.sent.length;
+
+    simulation.service.control.start('raid', 'sea-golem', PLAYER.id);
+    await simulation.runUntil(
+      () => sentSince(simulation, since).includes('!атака'),
+      5 * 60,
+    );
+    simulation.game.spawnBoss(simulation.clockMs);
+    await simulation.runUntil(
+      () =>
+        simulation
+          .runs(PLAYER.id)
+          .some(
+            (run) =>
+              run.drillId === 'sea-golem' && run.status === RunStatus.Completed,
+          ),
+      12 * 60,
+    );
+
+    const texts = sentSince(simulation, since).filter((text) =>
+      /^(стоп|виплисти|рейд|!?атака|повернутись)$/u.test(text),
+    );
+    const back = texts.indexOf('повернутись', 1);
+
+    // The switch stops fishing, the raid takes ten hits, then the sea boss
+    // ten more; the only way back is after the boss is beaten.
+    expect(texts.slice(0, 3)).toEqual(['повернутись', 'виплисти', 'рейд']);
+    expect(
+      texts.slice(3, back).filter((text) => /атака/u.test(text)),
+    ).toHaveLength(20);
+    expect(texts.slice(3, back).every((text) => /атака/u.test(text))).toBe(
+      true,
+    );
+    expect(attackers(simulation)).toEqual([
+      ...Array<string>(10).fill('sea-golem'),
+      ...Array<string>(10).fill('sea-boss'),
+    ]);
+    expect(simulation.game.raid).toBeNull();
+    expect(simulation.game.boss).toBeNull();
+
+    await simulation.runUntil(
+      () => simulation.activeRun(PLAYER.id, 'aggressive-fishing') !== undefined,
+      60,
+    );
+  });
+
+  test('startup waits for the boss to go before undoing its probe', async () => {
+    simulation = await Simulation.create([PLAYER]);
+    simulation.game.spawnBoss(simulation.clockMs);
+    await simulation.runFor(60);
+
+    // The probe sailed out; the game would refuse the way back.
+    expect(simulation.game.player(PLAYER.login).location).toBe(
+      GameLocation.Sea,
+    );
+    expect(simulation.texts()).not.toContain('повернутись');
+    expect(startupCompleted(simulation)).toBe(false);
+
+    simulation.game.defeatBoss(simulation.clockMs, '@neohomka: 3000шк');
+    await simulation.runUntil(() => startupCompleted(simulation), 3 * 60);
+
+    expect(simulation.texts()).toContain('повернутись');
   });
 });

@@ -21,12 +21,11 @@ import {
 import { findDrill, type AnyDrill } from '../drills/registry.js';
 import { WorldReader } from '../world/read-player-world.js';
 import type { PlayerPlace, PlayerWorld } from '../world/world.types.js';
-import { arbitrationOrder, pausedByClaimant } from './arbitration.js';
+import { orderWithClaims } from './avatar-claims.js';
 import { BuiltInRequests } from './built-in-requests.js';
 import { Lifecycle, StartupState } from './lifecycle.js';
 import {
   applyResult,
-  claimsAvatar,
   DeliveryKind,
   nextStep,
   snapshotOf,
@@ -248,30 +247,26 @@ export class PlayerDispatcher {
     return active.filter((run): boolean => run.status !== RunStatus.Queued);
   }
 
-  // HACK(sea-boss): the first running background run that claims the avatar
-  // goes first and keeps blocking runs waiting; see Drill.claimsAvatar.
+  // HACK(sea-boss): see orderWithClaims.
   private orderRuns(
     world: PlayerWorld,
     now: Date,
   ): { order: Run[]; claimant: Run | null } {
-    const askable = this.askable();
-    const claimant =
-      askable.find((run): boolean => {
-        const drill = findDrill(run.drillId);
+    const { order, claimant, paused, idle } = orderWithClaims(
+      this.askable(),
+      world,
+      now,
+    );
 
-        return (
-          run.kind === DrillKind.Nonblocking &&
-          run.status === RunStatus.Running &&
-          drill !== null &&
-          claimsAvatar(run, drill, world, now)
-        );
-      }) ?? null;
-
-    for (const run of pausedByClaimant(askable, claimant)) {
+    for (const run of paused) {
       this.record(run, wait(`Paused while ${claimant?.drillId} runs`), now);
     }
 
-    return { order: arbitrationOrder(askable, claimant), claimant };
+    for (const run of idle) {
+      this.record(run, wait('Nothing to take the player for'), now);
+    }
+
+    return { order, claimant };
   }
 
   // A disallowed command is a wait; the drill is asked again on the next step.

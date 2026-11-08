@@ -4,6 +4,7 @@ import { CommandOutcome } from '../../../shared/protocol/commands/command-outcom
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { ResourcesCommands } from '../../../shared/protocol/commands/resources.js';
 import { SocialCommands } from '../../../shared/protocol/commands/social.js';
+import { ResultReason } from '../../command-slot/command-result.js';
 import {
   CurrentLocation,
   type Fact,
@@ -45,7 +46,11 @@ const withBoss = (
   return world({ ...overrides, shared: { ...base.shared, seaBoss } });
 };
 
-const joined: SeaBossMemory = { joined: BOSS_ID, attacks: 0 };
+const joined: SeaBossMemory = {
+  joined: BOSS_ID,
+  attacks: 0,
+  quietUntil: null,
+};
 
 const claims = (
   input: PlayerWorld,
@@ -83,7 +88,7 @@ describe('Sea boss', () => {
     const textOf = (attacks: number): string | undefined => {
       const step = ask(seaBossDrill, {
         world: input,
-        memory: { joined: BOSS_ID, attacks },
+        memory: { ...joined, attacks },
       });
 
       return step.kind === StepKind.Command ? step.request.text : undefined;
@@ -126,7 +131,7 @@ describe('Sea boss', () => {
     ],
     ['the boss ended long ago', withBoss(boss(later(-6 * 60))), BOSS_ID],
   ])('lets go when %s', (_case, input, joinedId) => {
-    const memory = { joined: joinedId, attacks: 0 };
+    const memory = { ...joined, joined: joinedId };
 
     expect(claims(input, memory)).toBe(false);
     expect(ask(seaBossDrill, { world: input, memory }).kind).toBe(
@@ -144,16 +149,47 @@ describe('Sea boss', () => {
         ok(FishingCommands.SAIL, CommandOutcome.Departed),
         fighting,
       ),
-    ).toEqual({ joined: BOSS_ID, attacks: 0 });
+    ).toEqual(joined);
     expect(
       onResult(joined, ok(SocialCommands.ATTACK, CommandOutcome.Hit), fighting),
-    ).toEqual({ joined: BOSS_ID, attacks: 1 });
+    ).toEqual({ ...joined, attacks: 1 });
     expect(
       onResult(
         joined,
         ok(FishingCommands.RETURN, CommandOutcome.Arrived),
         withBoss(boss(later(-10))),
       ),
-    ).toEqual({ joined: null, attacks: 0 });
+    ).toEqual({ ...joined, joined: null });
+  });
+
+  test('waits one attack cooldown after the game says there is no boss', () => {
+    const fighting = withBoss(boss());
+    const memory = seaBossDrill.onResult!(
+      joined,
+      {
+        ok: false,
+        executionId: 'execution',
+        command: SocialCommands.ATTACK,
+        request: { command: SocialCommands.ATTACK },
+        reason: ResultReason.Refused,
+        outcome: CommandOutcome.NoBoss,
+      },
+      fighting,
+    ) as SeaBossMemory;
+
+    expect(memory.quietUntil).toBe(later(20).toISOString());
+    expect(claims(fighting, memory)).toBe(true);
+    expect(ask(seaBossDrill, { world: fighting, memory })).toEqual({
+      kind: StepKind.Wait,
+      reason: 'The game said there is no boss',
+      until: later(20),
+    });
+    expect(
+      seaBossDrill.onResult!(
+        memory,
+        ok(SocialCommands.ATTACK, CommandOutcome.Hit),
+        fighting,
+      ),
+    ).toMatchObject({ quietUntil: null });
   });
 });

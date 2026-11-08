@@ -128,11 +128,11 @@ A quick and deliberately dirty way to join sea boss fights on every player, unti
 drills can ask a team layer to interrupt and resume each other. Every piece is
 marked `HACK(sea-boss)` in the code.
 
-**What happens.** A boss announcement (`🐙 … АТАКУЄ! HP: 3000 | …`) puts a boss in
-the shared world. It stays up until a `ПЕРЕМОЖЕНИЙ` or `ВТІК` broadcast, or for
-15 minutes: the announcement says five, but every boss in the logs from July to
-November 2026 fled after 15. The `sea-boss` background drill on each player then
-takes over:
+**What happens.** A boss announcement (`🐙 … АТАКУЄ! HP: 3000 | У вас 15 хвилин! …`)
+puts a boss in the shared world. It stays up until a `ПЕРЕМОЖЕНИЙ` or `ВТІК`
+broadcast, or for the stated time but never less than 15 minutes: until November
+2026 the announcement said five, yet every boss in the logs fled after 15. The
+`sea-boss` background drill on each player then takes over:
 
 1. In the mine or meadow it sends `стоп`, which ends the trip early for half the
    haul. Ashore it sends `виплисти`.
@@ -140,7 +140,9 @@ takes over:
    message identical to the account's previous one within 30 s, and the two texts
    differ, so no filler line is needed. If the game ever refuses `!атака`, set
    `ATTACK_TEXTS` in `sea-boss.drill.ts` to one text: the scheduler then puts a
-   filler between two identical attacks by itself.
+   filler between two identical attacks by itself. "зараз немає боса!" does not end
+   the fight: it once came mid-fight and the next attack hit. The drill only waits
+   one attack cooldown after it.
 3. Once the boss it fought is beaten or gone, it sends `повернутись` (the game
    refuses that while a boss is up) and lets go.
 
@@ -151,19 +153,32 @@ move the player, which background drills otherwise may not. The blocking run nev
 stops; the panel shows it waiting with "Paused while sea-boss runs", and afterwards
 it carries on from whatever the world shows, ashore.
 
+**The guild raid comes first.** While both are up, the raid boss takes every
+`атака`. So a `sea-golem` run declares `outranksClaims` until it only has the way
+back left. Until then no sea-boss claim is made on that player, and the sea-boss
+drill is not asked at all. Once the raid is won, the sea boss is fought if it is
+still up, and the sea-golem run finishes after the sea-boss drill has brought the
+player back.
+
+**No `повернутись` while a boss is up.** The game refuses it, and a refusal is
+asked again at once, so `preconditions.ts` holds every return until the boss is
+gone. Blocking drills, the golem's way home, and Initial's probe all wait. A restart
+during a fight therefore delays startup until the boss is beaten or flees, instead
+of failing it.
+
 **Keeping a player out.** Stop the drill for that player over the control websocket:
 `{ "type": "drills.stop", "requestId": "…", "drillId": "sea-boss", "playerId": "@…" }`.
 It starts again on the next boot.
 
 **Known gaps.** Nobody has seen the reply to `атака` from ashore or to `стоп` away from
-the mine and meadow, so the drill never sends them there. A guild raid also takes
-`атака` while it runs. A restart during a fight sends Initial's probe `повернутись`,
-which the game refuses while the boss is up, and that fails startup.
+the mine and meadow, so the drill never sends them there. After a restart during a
+fight, no one fights until startup is done.
 
-**Removing it.** Delete `sea-boss.drill.ts`, `Drill.claimsAvatar` and the code that
-reads it (`arbitration.ts`, `player-dispatcher.ts`, `run-steps.ts`,
-`preconditions.ts`). Replace them with a team-level rule that interrupts the blocking
-drill and resumes it afterwards.
+**Removing it.** Delete `sea-boss.drill.ts`, `Drill.claimsAvatar`,
+`Drill.outranksClaims` and the code that reads them (`arbitration.ts`,
+`player-dispatcher.ts`, `run-steps.ts`, `preconditions.ts`, `sea-golem.drill.ts`).
+Replace them with a team-level rule that interrupts the blocking drill and resumes
+it afterwards. Keep the return precondition.
 
 ## Playing by hand on a bot account
 
