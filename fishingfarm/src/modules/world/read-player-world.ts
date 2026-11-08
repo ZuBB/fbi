@@ -13,6 +13,7 @@ import {
   SCOUT_CANDIDATE_TTL_MINUTES,
   type LocationBuff,
 } from '../../shared/protocol/location-buffs.js';
+import { readBank } from './bank-reader.js';
 import { readCooldowns } from './cooldown-reader.js';
 import {
   BOAT_EMPTIED_TYPES,
@@ -128,6 +129,7 @@ export class WorldReader {
         ]),
       }),
       dailies: this.readDailies(playerId),
+      bank: readBank(this.observations, playerId),
       shared: Object.freeze({
         weather: weather ? toFact(weather, parseMeaning(weather)) : null,
         twoDayEvent: this.readTwoDayEvent(),

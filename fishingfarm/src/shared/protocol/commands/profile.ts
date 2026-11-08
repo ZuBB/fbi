@@ -7,6 +7,7 @@ export enum ProfileCommands {
   BUFFS_ALL = 'buffs-all',
   ACHIEVEMENTS = 'achievements',
   AQUARIUM = 'aquarium',
+  BALANCE = 'balance',
 }
 
 export const commands: Record<ProfileCommands, CommandDefinition> = {
@@ -42,6 +43,14 @@ export const commands: Record<ProfileCommands, CommandDefinition> = {
     cooldownSeconds: 0,
     replies: {
       [BotsMessageType.AQUARIUM]: accepted(CommandOutcome.Answered),
+    },
+  },
+  [ProfileCommands.BALANCE]: {
+    id: ProfileCommands.BALANCE,
+    text: 'баланс',
+    cooldownSeconds: 0,
+    replies: {
+      [BotsMessageType.FUR_BALANCE]: accepted(CommandOutcome.Answered),
     },
   },
 };

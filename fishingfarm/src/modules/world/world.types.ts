@@ -125,6 +125,32 @@ export type SeaBoss = {
   endedAt: Date | null;
 };
 
+export enum DepositStatus {
+  // No deposit; the game offers one.
+  None = 'none',
+  Running = 'running',
+  // Matured, waiting to be withdrawn.
+  Ready = 'ready',
+}
+
+export type Deposit = {
+  status: DepositStatus;
+  // When a running deposit matures, as the game last put it: its time left is
+  // shown in whole minutes, so it can mature up to a minute later. Null when
+  // the reply did not say.
+  maturesAt: Date | null;
+};
+
+export type Bank = Readonly<{
+  // The latest report of the player's deposit, whoever asked for it.
+  deposit: Fact<Deposit> | null;
+  // A new deposit is refused until then: two hours after a withdrawal, or as
+  // long as the game said. Null without either.
+  reopensAt: Date | null;
+  // Fur on hand, from `баланс` or a withdrawal.
+  balance: Fact<number> | null;
+}>;
+
 export type SharedWorld = Readonly<{
   weather: Fact<unknown> | null;
   // The latest event report; its value is null when the end time is unreadable.
@@ -157,6 +183,7 @@ export type PlayerWorld = Readonly<{
   // A newer game event changed something the last answer described.
   stale: Readonly<{ buffs: boolean }>;
   dailies: Dailies;
+  bank: Bank;
   shared: SharedWorld;
   observedSince(fact: FactName, since: Date): boolean;
 }>;

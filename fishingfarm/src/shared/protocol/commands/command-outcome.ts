@@ -40,6 +40,11 @@ export enum CommandOutcome {
   BossDefeated = 'boss-defeated',
   NoBoss = 'no-boss',
   BossActive = 'boss-active',
+  Deposited = 'deposited',
+  Withdrawn = 'withdrawn',
+  DepositExists = 'deposit-exists',
+  NoDeposit = 'no-deposit',
+  BankCooldown = 'bank-cooldown',
 }
 
 export type CommandReply = {

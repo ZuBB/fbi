@@ -7,6 +7,12 @@ import { detectAfterRestartDetector } from './detect-after-restart.detector.js';
 import { detectAlreadyOnWaterDetector } from './detect-already-on-water.detector.js';
 import { detectAquariumPartDetector } from './detect-aquarium-part.detector.js';
 import { detectAquariumDetector } from './detect-aquarium.detector.js';
+import {
+  detectBankDepositExistsDetector,
+  detectBankNoDepositDetector,
+  detectBankOnlyAshoreDetector,
+  detectBankWithdrawalCooldownDetector,
+} from './detect-bank-refusal.detector.js';
 import { detectBoatAtMaxLevelDetector } from './detect-boat-at-max-level.detector.js';
 import { detectBoatDetailsDetector } from './detect-boat-details.detector.js';
 import { detectBoatImprovedDetector } from './detect-boat-improved.detector.js';
@@ -211,6 +217,10 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectBoatAtMaxLevelDetector,
   detectFisherLevelRequiredDetector,
   detectUpgradeResourcesMissingDetector,
+  detectBankDepositExistsDetector,
+  detectBankNoDepositDetector,
+  detectBankWithdrawalCooldownDetector,
+  detectBankOnlyAshoreDetector,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,

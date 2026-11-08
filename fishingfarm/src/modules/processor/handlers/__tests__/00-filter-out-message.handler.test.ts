@@ -58,14 +58,18 @@ describe('00 filterOutMessageHandler', () => {
     ).not.toBeNull();
   });
 
-  test('bank only on shore', () => {
+  test('keeps bank-only-ashore reply for command outcomes', () => {
     const message = '@gazdazubb, банк працює тільки на березі!';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
-  test('no deposit', () => {
+  test('keeps no-deposit reply for command outcomes', () => {
     const message = '@gazdazubb, у вас немає депозиту!';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
   test('keeps must-return-to-shore reply for command outcomes', () => {
@@ -102,9 +106,11 @@ describe('00 filterOutMessageHandler', () => {
     ).not.toBeNull();
   });
 
-  test('deposit withdrawal cooldown', () => {
+  test('keeps deposit withdrawal cooldown for command outcomes', () => {
     const message = '@gazdazubb, зачекайте 1г 43хв після зняття вкладу!';
-    expect(filterOutMessageHandler.handle(createEnvelope(message))).toBeNull();
+    expect(
+      filterOutMessageHandler.handle(createEnvelope(message)),
+    ).not.toBeNull();
   });
 
   test('guide link', () => {

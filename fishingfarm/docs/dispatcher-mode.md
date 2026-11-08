@@ -9,10 +9,10 @@ maintenance plans) has been removed.
 
 Set these in the bot's env file and restart the bot process:
 
-| Variable | Meaning |
-| --- | --- |
-| `DISPATCHER_DRY_RUN` | `true` records every dispatcher command as skipped instead of sending it. Defaults to `true` in development and `false` in production. |
-| `DISPATCHER_REPLY_TIMEOUT_MS` | How long a command waits for its typed game reply. Default 30 000. The startup drill always waits three minutes. |
+| Variable                      | Meaning                                                                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `DISPATCHER_DRY_RUN`          | `true` records every dispatcher command as skipped instead of sending it. Defaults to `true` in development and `false` in production. |
+| `DISPATCHER_REPLY_TIMEOUT_MS` | How long a command waits for its typed game reply. Default 30 000. The startup drill always waits three minutes.                       |
 
 `SKIP_COMMAND_SENDING_COMMANDS` still applies on top of the dry run.
 
@@ -32,8 +32,8 @@ its unsent commands and drops its tables.
    drills until the bot restarts.
 4. Once Initial succeeds, drills that were active before the restart resume, and every
    implemented background drill that is not active starts by itself: today Scouting,
-   Intelligence, Dailies and Sea boss, on every player. This happens once per boot, so one
-   stopped by hand stays stopped until the bot restarts.
+   Intelligence, Dailies, Sea boss and Banking, on every player. This happens once
+   per boot, so one stopped by hand stays stopped until the bot restarts.
 5. Blocking drills never start by themselves. One runs at a time per player, only when
    started from the overlay or the control websocket.
 
@@ -42,11 +42,11 @@ its unsent commands and drops its tables.
 Each command is sent in one of three modes, taken from the step's request, then the
 drill's `delivery`, then `report`:
 
-| Mode | When Twitch never confirms the command |
-| --- | --- |
-| `ensure` | The scheduler resends it, holding the player's other commands; see [message scheduler](message-scheduler.md). Only a command still unconfirmed after that reaches the drill. |
-| `best-effort` | The drill is not told; the run just waits the usual 15 s before it is asked again. |
-| `report` | The drill's `onResult` gets the `not-sent` or `uncertain` result and decides. |
+| Mode          | When Twitch never confirms the command                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ensure`      | The scheduler resends it, holding the player's other commands; see [message scheduler](message-scheduler.md). Only a command still unconfirmed after that reaches the drill. |
+| `best-effort` | The drill is not told; the run just waits the usual 15 s before it is asked again.                                                                                           |
+| `report`      | The drill's `onResult` gets the `not-sent` or `uncertain` result and decides.                                                                                                |
 
 Only Initial uses `ensure` so far.
 
@@ -77,8 +77,8 @@ An unanswered command holds the stop until the reply timeout.
 Every reply is a `drills.result` event, and a `drills.snapshot` event is broadcast
 whenever the state changes. Reusing a `requestId` returns the first result instead of
 acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining`, `sea-golem`
-(blocking); `scouting`, `intelligence`, `dailies`, `sea-boss`, `gardening`,
-`banking`, `expeditioning` (background). Gardening, banking and expeditioning are
+(blocking); `scouting`, `intelligence`, `dailies`, `sea-boss`, `banking`,
+`gardening`, `expeditioning` (background). Gardening and expeditioning are
 placeholders: listed, but rejected.
 
 **Dailies** claims `бонус`, makes a `!бажання`, and takes the `дейлі` quest that
@@ -89,6 +89,29 @@ already done that day, by the bot or by hand, is skipped. A task whose ask gets 
 answer is asked again after 1, 2, 4… minutes, at most hourly. Each player gets its
 own offers, posted without an addressee, so the drill takes from the list that
 answered its own ask even when another player's list arrived after it.
+
+**Banking** keeps one locked deposit (`вклад <сума> лок`, 5% for 10 hours) working
+on every player:
+
+1. It asks `вклад` when it knows nothing about the deposit, or when a reply did not
+   say when the deposit matures.
+2. With no deposit, it asks `баланс` (a balance older than a minute is asked
+   again) and deposits the balance rounded down to a multiple of 50 000, at most
+   500 000. Below 50 000 it deposits nothing and asks again half an hour later.
+3. A minute after the deposit matures it sends `вклад забрати`. The minute covers
+   the game showing time left in whole minutes.
+4. The bank refuses a new deposit for two hours after a withdrawal. The drill
+   waits that out, plus a minute, and starts again from step 2.
+
+It reads the deposit from the player's latest bank reply, so deposits and
+withdrawals typed by hand count too. A bank command that gets no reply, or one
+the world cannot read, is asked again after 1, 2, 4… minutes, at most every half
+hour. A refusal the cycle cannot act on fails the run, which then stays stopped
+until the bot restarts or it is started again over the control websocket.
+
+The bank works only ashore, and for now the drill does not expect to be at sea.
+There the game refuses at once with "банк працює тільки на березі!", so the
+command settles without holding the slot, and the run fails.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.
