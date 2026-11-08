@@ -4,7 +4,9 @@ import { CommandDefinition } from './command-definition.js';
 import { accepted, CommandOutcome, refused } from './command-outcome.js';
 
 const DEFAULT_COMMAND_COOLDOWN_MINUTES = 5;
-// Logs show the next hit lands 20 s after the previous one.
+// Logs show the next hit lands 20 s after the previous one. Spells that
+// reduce cooldowns can shorten this interval; that is ignored for now, and
+// every attack waits the full 20 s after a hit.
 const ATTACK_COOLDOWN_SECONDS = 20;
 
 export enum SocialCommands {
