@@ -89,7 +89,13 @@ export enum BotsMessageType {
 
   // BUILDINGS
   BANK = 'bank',
+  // Every '💎' reply to `вклад`: the offer, the deposit, its state, and a
+  // withdrawal.
   BANK_DEPOSIT = 'bank-deposit',
+  BANK_DEPOSIT_EXISTS = 'bank-deposit-exists',
+  BANK_NO_DEPOSIT = 'bank-no-deposit',
+  BANK_WITHDRAWAL_COOLDOWN = 'bank-withdrawal-cooldown',
+  BANK_ONLY_ASHORE = 'bank-only-ashore',
   HOME = 'home',
 
   // QUESTS

@@ -32,7 +32,14 @@ export type GamePlayer = {
   // Since 2026-11 the game names the asker in its quest offers; it used to
   // post them without an addressee.
   addressedOffers: boolean;
+  // Fur on hand, as `баланс` shows it; nothing else here changes it.
+  fur: number;
+  deposit: GameDeposit | null;
+  // No new deposit before this time, set by a withdrawal.
+  bankReopensAt: number;
 };
+
+export type GameDeposit = { amount: number; payout: number; maturesAt: number };
 
 export type GameEvent = { at: number; text: string };
 
@@ -74,6 +81,16 @@ const QUEST_OFFERS_TEXT = `Дейлі квести: ${QUEST_OFFERS.map(
   ([title, reward], index) => `${index + 1}. ${title} (${reward}💰)`,
 ).join(' | ')} — !дейлі <номер>`;
 const SELL_ALL = 'все';
+const DEPOSIT_PREFIX = 'вклад ';
+const LOCKED_DEPOSIT_PATTERN = /^(\d+) лок$/u;
+const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+const DEPOSIT_MS = 10 * HOUR_MS;
+const DEPOSIT_RATE = 1.05;
+const BANK_REOPEN_MS = 2 * HOUR_MS;
+const DEPOSIT_MAX = 500_000;
+const BANK_OFFER =
+  'депозит (макс 500,000🪶): !вклад <сума> — 3% за 10г (можна зняти) | !вклад <сума> лок — 5% за 10г (не можна зняти достроково)';
 const PRICE = 65;
 // What the market trades, with the icons the inventory shows.
 const MARKET_GOODS = new Map([
@@ -102,6 +119,14 @@ const waitText = (ms: number): string => {
   const seconds = Math.ceil(ms / 1_000);
 
   return `${Math.floor(seconds / 60)}хв ${seconds % 60}с`;
+};
+
+// '3г 2хв' or '26хв', rounded down to the minute.
+const bankTime = (ms: number): string => {
+  const minutes = Math.floor(ms / MINUTE_MS);
+  const hours = Math.floor(minutes / 60);
+
+  return hours > 0 ? `${hours}г ${minutes % 60}хв` : `${minutes}хв`;
 };
 
 const questOffers = (player: GamePlayer): string =>
@@ -144,6 +169,9 @@ export class FakeGame {
       wished: false,
       quest: null,
       addressedOffers: true,
+      fur: 0,
+      deposit: null,
+      bankReopensAt: 0,
       ...state,
     };
 
@@ -220,6 +248,10 @@ export class FakeGame {
 
     if (text.startsWith(QUEST_PREFIX)) {
       return [this.takeQuest(player, text.slice(QUEST_PREFIX.length))];
+    }
+
+    if (text === 'вклад' || text.startsWith(DEPOSIT_PREFIX)) {
+      return this.bank(player, text.slice(DEPOSIT_PREFIX.length), at);
     }
 
     switch (text) {
@@ -319,6 +351,10 @@ export class FakeGame {
         return [
           `⬆️🚢 ${name} покращив човен до рівня ${player.boatLevel} — ${BOATS.get(player.boatLevel)} 🎉`,
         ];
+      case 'баланс':
+        return [
+          `💰 ${name}: ${player.fur} хутро (зароблено: ${player.fur}, витрачено: 0)`,
+        ];
       case 'профіль':
         return [
           `${name}: ★★Lv.7 Ветеран (8245/10000xp) | 👑Герцог | 🎣 Вудка Посейдона`,
@@ -404,6 +440,70 @@ export class FakeGame {
     player.quest = offer[0];
 
     return `📋 ${name} взяв дейлі квест: ${offer[0]}! Нагорода: ${offer[1]}💰`;
+  }
+
+  // `вклад` alone shows the deposit; with an amount and 'лок' it deposits,
+  // and with 'забрати' it withdraws. Only a locked deposit is modelled.
+  private bank(player: GamePlayer, request: string, at: number): string[] {
+    const name = `@${player.login}`;
+    const deposit = player.deposit;
+    const locked = request.match(LOCKED_DEPOSIT_PATTERN);
+
+    if (player.location !== GameLocation.Shore) {
+      return [`${name}, банк працює тільки на березі!`];
+    }
+
+    if (request === 'забрати') {
+      if (!deposit) {
+        return [`${name}, у вас немає депозиту!`];
+      }
+
+      player.deposit = null;
+      player.fur += deposit.payout;
+      player.bankReopensAt = at + BANK_REOPEN_MS;
+      return [
+        `💎 ${name} зняв депозит: +${deposit.payout}💰 (з відсотками!) | Баланс: ${player.fur}💰`,
+      ];
+    }
+
+    if (locked) {
+      const amount = Number(locked[1]);
+
+      if (deposit) {
+        return [`${name}, у вас вже є депозит!`];
+      }
+
+      if (player.bankReopensAt > at) {
+        return [
+          `${name}, зачекайте ${bankTime(player.bankReopensAt - at)} після зняття вкладу!`,
+        ];
+      }
+
+      // Production chat never recorded a refused amount.
+      if (amount > player.fur || amount > DEPOSIT_MAX) {
+        return [];
+      }
+
+      const payout = Math.round(amount * DEPOSIT_RATE);
+
+      player.fur -= amount;
+      player.deposit = { amount, payout, maturesAt: at + DEPOSIT_MS };
+      return [`💎 ${name} вклав 🔒 ${amount}💰 під 5% на 10г → ${payout}💰`];
+    }
+
+    if (!deposit) {
+      return [`💎 ${name}, ${BANK_OFFER}`];
+    }
+
+    if (deposit.maturesAt <= at) {
+      return [
+        `💎 ${name}, депозит дозрів! ${deposit.amount}→${deposit.payout}💰 | !вклад зняти`,
+      ];
+    }
+
+    return [
+      `💎 ${name}, 🔒 ${deposit.amount}→${deposit.payout}💰 (5%) ⏱️${bankTime(deposit.maturesAt - at)}`,
+    ];
   }
 
   // The summons and the start go to the whole channel, without an addressee.

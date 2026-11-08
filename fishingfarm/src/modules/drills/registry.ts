@@ -1,11 +1,8 @@
 import { aggressiveFishingDrill } from './aggressive-fishing.drill.js';
+import { bankingDrill } from './banking.drill.js';
 import { dailiesDrill } from './dailies/dailies.drill.js';
 import { DrillKind, type Drill } from './drill.js';
-import {
-  bankingDrill,
-  expeditioningDrill,
-  gardeningDrill,
-} from './empty.drills.js';
+import { expeditioningDrill, gardeningDrill } from './empty.drills.js';
 import { guildXpMiningDrill } from './guild-xp-mining.drill.js';
 import { initialDrill } from './initial.drill.js';
 import { intelligenceDrill } from './intelligence.drill.js';

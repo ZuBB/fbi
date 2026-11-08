@@ -70,6 +70,7 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
     },
     questOffers: [],
   },
+  bank: { deposit: null, reopensAt: null, balance: null },
   shared: {
     weather: { value: null, observedAt: NOW, messageId: 'weather' },
     twoDayEvent: {

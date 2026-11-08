@@ -37,6 +37,11 @@ export enum CommandOutcome {
   Upgraded = 'upgraded',
   LevelTooLow = 'level-too-low',
   MaxLevel = 'max-level',
+  Deposited = 'deposited',
+  Withdrawn = 'withdrawn',
+  DepositExists = 'deposit-exists',
+  NoDeposit = 'no-deposit',
+  BankCooldown = 'bank-cooldown',
 }
 
 export type CommandReply = {

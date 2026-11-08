@@ -1,3 +1,5 @@
+import { BankCommands } from './bank.js';
+import { commands as bankCommands } from './bank.js';
 import { CommandDefinition } from './command-definition.js';
 import { DailiesCommands } from './dailies.js';
 import { commands as dailiesCommands } from './dailies.js';
@@ -24,7 +26,8 @@ export type Commands =
   | ProfileCommands
   | FarmingCommands
   | FillerCommands
-  | DailiesCommands;
+  | DailiesCommands
+  | BankCommands;
 
 export const commands = {
   ...othersCommands,
@@ -35,4 +38,5 @@ export const commands = {
   ...farmingCommands,
   ...fillerCommands,
   ...dailiesCommands,
+  ...bankCommands,
 } satisfies Record<Commands, CommandDefinition>;

@@ -11,15 +11,6 @@ export const gardeningDrill: Drill<NoMemory> = {
   loop: () => done(),
 };
 
-export const bankingDrill: Drill<NoMemory> = {
-  id: 'banking',
-  name: 'Banking',
-  kind: DrillKind.Nonblocking,
-  implemented: false,
-  initialMemory: {},
-  loop: () => done(),
-};
-
 export const expeditioningDrill: Drill<NoMemory> = {
   id: 'expeditioning',
   name: 'Expeditioning',

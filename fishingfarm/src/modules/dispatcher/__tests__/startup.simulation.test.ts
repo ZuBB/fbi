@@ -62,6 +62,7 @@ describe('startup in the simulated game', () => {
         .toSorted((left, right) => left.drillId.localeCompare(right.drillId))
         .map((run) => [run.drillId, run.kind, run.status]),
     ).toEqual([
+      ['banking', DrillKind.Nonblocking, RunStatus.Running],
       ['dailies', DrillKind.Nonblocking, RunStatus.Running],
       ['intelligence', DrillKind.Nonblocking, RunStatus.Running],
       ['scouting', DrillKind.Nonblocking, RunStatus.Running],

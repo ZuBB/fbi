@@ -228,6 +228,44 @@ test.each([
     '@thirdfile, Твій човен вже максимального рівня! 🏴‍☠️',
     BotsMessageType.BOAT_AT_MAX_LEVEL,
   ],
+  [
+    '💎 @papagelu, депозит (макс 500,000🪶): !вклад <сума> — 3% за 10г (можна зняти) | !вклад <сума> лок — 5% за 10г (не можна зняти достроково)',
+    BotsMessageType.BANK_DEPOSIT,
+  ],
+  [
+    '💎 @plainvale вклав 🔒 150000💰 під 5% на 10г → 157500💰',
+    BotsMessageType.BANK_DEPOSIT,
+  ],
+  [
+    '💎 @linenmornings, 🔒 400000→420000💰 (5%) ⏱️3г 2хв',
+    BotsMessageType.BANK_DEPOSIT,
+  ],
+  [
+    '💎 @papagelu, депозит дозрів! 499999→524999💰 | !вклад зняти',
+    BotsMessageType.BANK_DEPOSIT,
+  ],
+  [
+    '💎 @gazdazubb зняв депозит: +525000💰 (з відсотками!) | Баланс: 1308430💰',
+    BotsMessageType.BANK_DEPOSIT,
+  ],
+  ['@thirdfile, у вас вже є депозит!', BotsMessageType.BANK_DEPOSIT_EXISTS],
+  ['@ortusss, у вас немає депозиту!', BotsMessageType.BANK_NO_DEPOSIT],
+  [
+    '@gazdazubb, банк працює тільки на березі!',
+    BotsMessageType.BANK_ONLY_ASHORE,
+  ],
+  [
+    '@gazdazubb, зачекайте 2г 0хв після зняття вкладу!',
+    BotsMessageType.BANK_WITHDRAWAL_COOLDOWN,
+  ],
+  [
+    '@ortusss, зачекайте 26хв після зняття вкладу!',
+    BotsMessageType.BANK_WITHDRAWAL_COOLDOWN,
+  ],
+  [
+    '💰 @gazdazubb: 245201 хутро (зароблено: 55285746, витрачено: 61272054)',
+    BotsMessageType.FUR_BALANCE,
+  ],
 ] as const)('detects %s', async (raw, expected) => {
   expect(await detect(raw)).toBe(expected);
 });

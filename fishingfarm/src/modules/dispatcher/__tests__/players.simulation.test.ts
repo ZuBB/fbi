@@ -87,6 +87,7 @@ test('every player starts only the background drills by itself', async () => {
         .toSorted((left, right) => left.drillId.localeCompare(right.drillId))
         .map((run) => [run.drillId, run.kind]),
     ).toEqual([
+      ['banking', DrillKind.Nonblocking],
       ['dailies', DrillKind.Nonblocking],
       ['intelligence', DrillKind.Nonblocking],
       ['scouting', DrillKind.Nonblocking],
