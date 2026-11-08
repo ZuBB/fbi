@@ -37,6 +37,9 @@ export enum CommandOutcome {
   Upgraded = 'upgraded',
   LevelTooLow = 'level-too-low',
   MaxLevel = 'max-level',
+  BossDefeated = 'boss-defeated',
+  NoBoss = 'no-boss',
+  BossActive = 'boss-active',
 }
 
 export type CommandReply = {

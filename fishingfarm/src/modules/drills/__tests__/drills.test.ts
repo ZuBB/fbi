@@ -84,6 +84,7 @@ const withEvent = (
   weather: observed(null),
   twoDayEvent,
   guildRaid: null,
+  seaBoss: null,
 });
 
 const mainWorld = (overrides: Partial<PlayerWorld> = {}): PlayerWorld =>
@@ -916,6 +917,7 @@ describe('catalog', () => {
       ['scouting', 'nonblocking', true],
       ['intelligence', 'nonblocking', true],
       ['dailies', 'nonblocking', true],
+      ['sea-boss', 'nonblocking', true],
       ['gardening', 'nonblocking', false],
       ['banking', 'nonblocking', false],
       ['expeditioning', 'nonblocking', false],
@@ -928,6 +930,7 @@ describe('catalog', () => {
       'scouting',
       'intelligence',
       'dailies',
+      'sea-boss',
     ]);
   });
 

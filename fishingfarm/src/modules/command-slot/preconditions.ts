@@ -14,26 +14,43 @@ const isAt =
   (world: PlayerWorld): boolean =>
     world.location !== null && places.includes(world.location.value);
 
+// The game refuses every return while a sea boss is up ("Не можна
+// повернутись поки бос активний!"), and a refusal is asked again at once, so
+// a drill would repeat it every few seconds. Startup waits here too.
+const canReturn = (world: PlayerWorld): boolean =>
+  isAt(CurrentLocation.Sea)(world) &&
+  (world.shared.seaBoss === null ||
+    world.shared.seaBoss.value.endedAt !== null);
+
 // What may be sent where. Commands that are not listed have no precondition:
 // the startup sail probes every location, and queries work anywhere.
 export const PRECONDITIONS: Partial<Record<Commands, Precondition>> = {
-  [FishingCommands.RETURN]: isAt(CurrentLocation.Sea),
+  [FishingCommands.RETURN]: canReturn,
   [FishingCommands.FISHING]: isAt(CurrentLocation.Sea, CurrentLocation.Shore),
   [ResourcesCommands.Gather]: isAt(CurrentLocation.Shore),
   [ResourcesCommands.Dig]: isAt(CurrentLocation.Shore),
+  [ResourcesCommands.Stop]: isAt(CurrentLocation.Mine, CurrentLocation.Meadow),
   [SocialCommands.RELOCATE]: isAt(CurrentLocation.Sea),
-  // Raid bosses are fought from the boat; no reply from ashore has been seen.
+  // Raid and sea bosses are fought from the boat; no reply from ashore has
+  // been seen.
   [SocialCommands.ATTACK]: isAt(CurrentLocation.Sea),
 };
 
 // Only the startup and blocking runs move the avatar. Background runs may
 // query and relocate, which keeps the player at sea.
+// HACK(sea-boss): ...unless the run currently claims the avatar; see
+// `Drill.claimsAvatar`.
 export const commandAllowed = (
   kind: DrillKind,
   command: Commands,
   world: PlayerWorld,
+  claimsAvatar = false,
 ): boolean => {
-  if (kind === DrillKind.Nonblocking && commands[command].body) {
+  if (
+    kind === DrillKind.Nonblocking &&
+    commands[command].body &&
+    !claimsAvatar
+  ) {
     return false;
   }
 

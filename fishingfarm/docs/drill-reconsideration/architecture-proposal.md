@@ -962,6 +962,14 @@ Answers recorded on 2026-10-17 follow each question.
 - If team play needs simultaneous actions across players (raids), the
   `TeamDispatcher` may need its own clock and a barrier between player
   dispatchers.
+- Drills asking each other for things. Sea boss fights (November 2026) run on a
+  `HACK(sea-boss)`: a background drill that claims the avatar while the blocking
+  drill waits; see [Sea boss (temporary)](../dispatcher-mode.md#sea-boss-temporary).
+  The idea for replacing it is to grow the `TeamDispatcher` into a mediator. It
+  would have rules (world condition → interrupt a player's blocking drill and resume
+  it afterwards, with interrupt and resume as a lifecycle action) and a request board.
+  On the board, drills declare what they `provide` and what they `need`, and the
+  mediator routes the needs: aggressive fishing → gardening → market, for example.
 - If queries must overlap long replies, allow a second in-flight query when its
   reply types are disjoint from the pending command's.
 - Observation log retention and size.
