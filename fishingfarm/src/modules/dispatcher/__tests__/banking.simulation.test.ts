@@ -74,12 +74,18 @@ test('waits half an hour on a balance below 50k', async () => {
 
   expect(bankTexts()).toEqual(['вклад', 'баланс']);
 
+  // The balance was read within the last minute, so it is asked again
+  // between 29 and 30 minutes from here.
+  const askedBy = simulation.clockMs;
+
   simulation.game.player(PLAYER.login).fur = 120_000;
-  await simulation.runFor(25 * 60);
+  jumpTo(askedBy + 25 * MINUTE_MS);
+  await simulation.runFor(5);
 
   expect(bankTexts()).toEqual(['вклад', 'баланс']);
 
-  await simulation.runFor(6 * 60);
+  jumpTo(askedBy + 30 * MINUTE_MS);
+  await simulation.runFor(30);
 
   expect(bankTexts()).toEqual([
     'вклад',
@@ -133,7 +139,8 @@ test('fails at once when the bank refuses at sea', async () => {
       .map((run) => run.status),
   ).toEqual([RunStatus.Failed]);
 
-  await simulation.runFor(HOUR_MS / 1_000);
+  jumpTo(simulation.clockMs + HOUR_MS);
+  await simulation.runFor(30);
 
   expect(bankTexts()).toEqual(['вклад']);
 });
