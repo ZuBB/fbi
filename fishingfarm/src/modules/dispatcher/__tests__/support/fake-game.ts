@@ -154,6 +154,11 @@ export class FakeGame {
     });
   }
 
+  // The boss is gone, but its broadcast never reaches the bot.
+  loseBoss(): void {
+    this.seaBoss = null;
+  }
+
   // Someone outside the team lands the killing blow.
   defeatBoss(at: number, top: string): void {
     const boss = this.seaBoss;

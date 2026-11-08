@@ -138,6 +138,31 @@ describe('the sea boss in the simulated game', () => {
     expect(fight(simulation, since).boss.at(-1)).toBe('повернутись');
   });
 
+  test('ends the fight when the game says there is no boss', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Sea } },
+    ]);
+    await simulation.runUntil(() => startupCompleted(simulation), 3 * 60);
+    await simulation.runFor(30);
+    const since = simulation.sent.length;
+
+    simulation.game.spawnBoss(simulation.clockMs);
+    await simulation.runUntil(
+      () => sentSince(simulation, since).includes('!атака'),
+      2 * 60,
+    );
+    simulation.game.loseBoss();
+    await simulation.runUntil(() => returnedAfter(simulation, since), 2 * 60);
+
+    // One more attack learns the boss is gone; then straight back.
+    expect(fight(simulation, since).boss).toEqual([
+      'атака',
+      '!атака',
+      'атака',
+      'повернутись',
+    ]);
+  });
+
   test('startup waits for the boss to go before undoing its probe', async () => {
     simulation = await Simulation.create([PLAYER]);
     simulation.game.spawnBoss(simulation.clockMs);

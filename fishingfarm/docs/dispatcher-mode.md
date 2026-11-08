@@ -130,8 +130,9 @@ marked `HACK(sea-boss)` in the code.
 
 **What happens.** A boss announcement (`🐙 … АТАКУЄ! HP: 3000 | У вас 15 хвилин! …`)
 puts a boss in the shared world. It stays up until a `ПЕРЕМОЖЕНИЙ` or `ВТІК`
-broadcast, or until the time the announcement states runs out. The `sea-boss`
-background drill on each player then takes over:
+broadcast, until the game answers any player's attack with "зараз немає боса!", or
+until the time the announcement states runs out. The `sea-boss` background drill on
+each player then takes over:
 
 1. In the mine or meadow it sends `стоп`, which ends the trip early for half the
    haul. Ashore it sends `виплисти`.
@@ -157,9 +158,9 @@ both wait. A restart during a fight therefore delays startup until the boss is
 beaten or flees, instead of failing it.
 
 **Assumptions.** Sea bosses and the guild raid on the sea golem are taken never to
-overlap, and the announcement's time is taken as exact. "зараз немає боса!" in the
-middle of a fight is a game bug that has been reported; the drill treats it as any
-refused attack and simply attacks again.
+overlap, and the announcement's time is taken as exact. "зараз немає боса!" is
+taken at its word: it ends the fight for everyone, even if a "beaten" broadcast was
+missed. In the middle of a fight it is a game bug, which has been reported.
 
 **Known gaps.** Nobody has seen the reply to `атака` from ashore or to `стоп` away from
 the mine and meadow, so the drill never sends them there. After a restart during a

@@ -532,6 +532,22 @@ describe('readPlayerWorld', () => {
       ).toEqual(at(15 * 60 + 2));
     });
 
+    test('ends the boss when the game tells any player there is none', async () => {
+      new PlayersRepository(db).ensure({
+        login: 'thirdfile',
+        twitchUserId: '1',
+      });
+      await processRaw({ text: APPEARED, at: at(0) });
+      await processRaw({
+        text: '@thirdfile, зараз немає боса!',
+        at: at(200),
+      });
+
+      expect(
+        readPlayerWorld(db, PLAYER.id, at(201)).shared.seaBoss?.value.endedAt,
+      ).toEqual(at(200));
+    });
+
     test('an older end does not end a newer boss', async () => {
       await processRaw({
         text: '🦈 Акула-Мегалодон ВТІК! 0% шкоди 💀',

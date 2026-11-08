@@ -95,10 +95,13 @@ export const FACT_TYPES: Record<FactName, readonly BotsMessageType[]> = {
 // Weather is a channel broadcast, so any player's observation counts.
 export const SHARED_FACTS = new Set<FactName>([FactName.Weather]);
 
-// Broadcasts that end the boss of the latest announcement.
+// Messages that end the boss of the latest announcement. The game's
+// "зараз немає боса!" to any player counts too: there is one boss for the
+// whole channel, and its "beaten" broadcast can be missed.
 export const SEA_MONSTER_ENDED_TYPES = [
   BotsMessageType.SEA_MONSTER_DEFEATED,
   BotsMessageType.SEA_MONSTER_FLED,
+  BotsMessageType.SEA_MONSTER_ABSENT,
 ];
 
 // A hit starts the attack cooldown; the game's refusal says what is left.

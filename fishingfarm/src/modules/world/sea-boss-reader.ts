@@ -13,8 +13,8 @@ const STATED_LIFETIME_PATTERN = /У вас (\d+) хвилин/u;
 const DEFAULT_LIFETIME_MINUTES = 15;
 
 // One boss for the whole channel, so any player's report counts. A newer
-// "beaten" or "fled" broadcast, or the end of the time its announcement
-// states, ends it.
+// "beaten" or "fled" broadcast, the game telling any player there is no boss,
+// or the end of the time its announcement states, ends it.
 export const readSeaBoss = (
   observations: ObservationsRepository,
   now: Date,
