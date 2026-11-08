@@ -73,19 +73,6 @@ const raidOver = (world: PlayerWorld, startedAt: Date): boolean => {
   return endedAt !== null && endedAt >= startedAt;
 };
 
-// Over, refused, or never summoned in time: only the way back is left.
-const headingHome = ({
-  world,
-  memory,
-  run,
-  now,
-}: DrillContext<SeaGolemMemory>): boolean => {
-  const giveUpAt = new Date(run.startedAt.getTime() + SUMMONS_WAIT_MS);
-  const noRaid = !liveRaid(world) && (memory.refused || now >= giveUpAt);
-
-  return raidOver(world, run.startedAt) || noRaid;
-};
-
 const attackText = (memory: SeaGolemMemory): string =>
   ATTACK_TEXTS[memory.attacks % ATTACK_TEXTS.length] ?? ATTACK_TEXT;
 
@@ -98,22 +85,17 @@ export const seaGolemDrill: Drill<SeaGolemMemory> = {
   // Stopped by hand: back ashore, as aggressive fishing does.
   stop: [FishingCommands.RETURN],
   resumesReplaced: true,
-  // HACK(sea-boss): the raid boss takes every 'атака' while both are up, so a
-  // sea boss waits until this run has only the way back left.
-  outranksClaims: (context: DrillContext<SeaGolemMemory>) =>
-    !headingHome(context),
 
   // oxlint-disable-next-line complexity
-  loop: (context: DrillContext<SeaGolemMemory>) => {
-    const { world, memory, run, now } = context;
+  loop: ({ world, memory, run, now }: DrillContext<SeaGolemMemory>) => {
     const raid = liveRaid(world);
     const giveUpAt = new Date(run.startedAt.getTime() + SUMMONS_WAIT_MS);
+    const over = raidOver(world, run.startedAt);
+    const noRaid = !raid && (memory.refused || now >= giveUpAt);
     const atSea = world.location?.value === CurrentLocation.Sea;
 
-    if (headingHome(context)) {
-      const reason = raidOver(world, run.startedAt)
-        ? 'Back ashore after the raid'
-        : 'No raid came';
+    if (over || noRaid) {
+      const reason = over ? 'Back ashore after the raid' : 'No raid came';
 
       return atSea ? command(FishingCommands.RETURN, reason) : done();
     }

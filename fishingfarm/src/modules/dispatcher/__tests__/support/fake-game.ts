@@ -150,7 +150,7 @@ export class FakeGame {
     };
     this.pending.push({
       at,
-      text: `${marker} ${name} АТАКУЄ! HP: ${BOSS_HP} | У вас 5 хвилин! Пишіть !атака ⚔️`,
+      text: `${marker} ${name} АТАКУЄ! HP: ${BOSS_HP} | У вас 15 хвилин! Пишіть !атака ⚔️`,
     });
   }
 

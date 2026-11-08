@@ -252,7 +252,7 @@ export class PlayerDispatcher {
     world: PlayerWorld,
     now: Date,
   ): { order: Run[]; claimant: Run | null } {
-    const { order, claimant, paused, idle } = orderWithClaims(
+    const { order, claimant, paused } = orderWithClaims(
       this.askable(),
       world,
       now,
@@ -260,10 +260,6 @@ export class PlayerDispatcher {
 
     for (const run of paused) {
       this.record(run, wait(`Paused while ${claimant?.drillId} runs`), now);
-    }
-
-    for (const run of idle) {
-      this.record(run, wait('Nothing to take the player for'), now);
     }
 
     return { order, claimant };

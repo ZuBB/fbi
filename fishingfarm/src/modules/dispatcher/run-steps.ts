@@ -49,36 +49,20 @@ const contextOf = (
   now,
 });
 
-// A drill that throws holds nothing, and its loop reports the error on the
-// next ask.
-const holds = (
-  check: ((context: DrillContext<unknown>) => boolean) | undefined,
-  run: Run,
-  world: PlayerWorld,
-  now: Date,
-): boolean => {
-  try {
-    return check?.(contextOf(run, world, now)) ?? false;
-  } catch {
-    return false;
-  }
-};
-
-// HACK(sea-boss): see Drill.claimsAvatar.
+// HACK(sea-boss): see Drill.claimsAvatar. A drill that throws claims nothing,
+// and its loop reports the error on the next ask.
 export const claimsAvatar = (
   run: Run,
   drill: AnyDrill,
   world: PlayerWorld,
   now: Date,
-): boolean => holds(drill.claimsAvatar, run, world, now);
-
-// HACK(sea-boss): see Drill.outranksClaims.
-export const outranksClaims = (
-  run: Run,
-  drill: AnyDrill,
-  world: PlayerWorld,
-  now: Date,
-): boolean => holds(drill.outranksClaims, run, world, now);
+): boolean => {
+  try {
+    return drill.claimsAvatar?.(contextOf(run, world, now)) ?? false;
+  } catch {
+    return false;
+  }
+};
 
 export const snapshotOf = (step: Step): StepSnapshot => {
   switch (step.kind) {

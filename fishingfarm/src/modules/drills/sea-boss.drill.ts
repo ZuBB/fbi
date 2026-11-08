@@ -1,8 +1,4 @@
-import {
-  MILLISECONDS_PER_MINUTE,
-  MILLISECONDS_PER_SECOND,
-} from '../../shared/constants/time.js';
-import { CommandOutcome } from '../../shared/protocol/commands/command-outcome.js';
+import { MILLISECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
 import {
@@ -30,15 +26,12 @@ import {
 //   mine or meadow → стоп, shore → виплисти, sea → атака / !атака every 20 s.
 // Once the boss is beaten or gone it brings the player back with повернутись
 // and lets go, and the blocking drill carries on from what the world shows.
-// Stopping this drill for a player keeps that player out of fights.
 
 export type SeaBossMemory = {
   // The announcement of the boss this run went out for.
   joined: string | null;
   // Attacks so far, which picks the next attack's text.
   attacks: number;
-  // No attack before this time, after the game said there was no boss.
-  quietUntil: string | null;
 };
 
 const ATTACK_TEXT = socialCommands[SocialCommands.ATTACK].text;
@@ -52,19 +45,8 @@ const ATTACK_TEXTS = [ATTACK_TEXT, `!${ATTACK_TEXT}`];
 // Nothing else moves the player meanwhile, so a later trip is never cut short.
 const RETURN_WINDOW_MINUTES = 5;
 const RETURN_WINDOW_MS = RETURN_WINDOW_MINUTES * MILLISECONDS_PER_MINUTE;
-// "зараз немає боса!" once came mid-fight (2026-11-07, 5 min before the boss
-// fled) and the next attack hit, so it does not end the fight. Waiting one
-// attack cooldown after it keeps a lost "beaten" broadcast from turning into
-// an attack every few seconds until the boss's time is up.
-const NO_BOSS_WAIT_MS =
-  socialCommands[SocialCommands.ATTACK].cooldownSeconds *
-  MILLISECONDS_PER_SECOND;
 
-const INITIAL_MEMORY: SeaBossMemory = {
-  joined: null,
-  attacks: 0,
-  quietUntil: null,
-};
+const INITIAL_MEMORY: SeaBossMemory = { joined: null, attacks: 0 };
 
 const isUp = (boss: Fact<SeaBoss> | null): boss is Fact<SeaBoss> =>
   boss !== null && boss.value.endedAt === null;
@@ -127,12 +109,6 @@ export const seaBossDrill: Drill<SeaBossMemory> = {
       return wait('Attack cooldown', world.cooldowns.attack);
     }
 
-    const quietUntil = memory.quietUntil ? new Date(memory.quietUntil) : null;
-
-    if (quietUntil && quietUntil > now) {
-      return wait('The game said there is no boss', quietUntil);
-    }
-
     return command(
       { command: SocialCommands.ATTACK, text: attackText(memory) },
       `Attack ${name}`,
@@ -150,18 +126,12 @@ export const seaBossDrill: Drill<SeaBossMemory> = {
       joined = boss.messageId;
     }
 
-    if (result.command !== SocialCommands.ATTACK) {
-      return { ...memory, joined };
-    }
-
-    const noBoss = !result.ok && result.outcome === CommandOutcome.NoBoss;
-
     return {
       joined,
-      attacks: memory.attacks + 1,
-      quietUntil: noBoss
-        ? new Date(world.now.getTime() + NO_BOSS_WAIT_MS).toISOString()
-        : null,
+      attacks:
+        result.command === SocialCommands.ATTACK
+          ? memory.attacks + 1
+          : memory.attacks,
     };
   },
 };

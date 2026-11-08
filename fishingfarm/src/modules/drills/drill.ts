@@ -74,13 +74,9 @@ export type Drill<Memory> = {
   // as a stand-in for a team-level "interrupt and resume" that does not exist
   // yet. While it returns true the dispatcher does not ask blocking runs, asks
   // this run before other background runs, and lets it move the avatar. The
-  // blocking run never stops, so it simply carries on afterwards. A drill that
-  // declares it is asked only while it claims. See "Sea boss (temporary)" in
-  // docs/dispatcher-mode.md before adding a second.
+  // blocking run never stops, so it simply carries on afterwards. See
+  // "Sea boss (temporary)" in docs/dispatcher-mode.md before adding a second.
   claimsAvatar?: (context: DrillContext<Memory>) => boolean;
-  // HACK(sea-boss): blocking drills only. While it returns true, no background
-  // drill may claim the avatar from this run; see claimsAvatar.
-  outranksClaims?: (context: DrillContext<Memory>) => boolean;
   // Only results of commands this run issued. The world already includes the
   // reply, so a drill can keep what an answer reported.
   onResult?: (

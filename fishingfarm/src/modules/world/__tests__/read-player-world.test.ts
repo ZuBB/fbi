@@ -473,7 +473,7 @@ describe('readPlayerWorld', () => {
 
   describe('sea boss', () => {
     const APPEARED =
-      '🐙 Гігантський Восьминіг АТАКУЄ! HP: 3000 | У вас 5 хвилин! Пишіть !атака ⚔️';
+      '🐙 Гігантський Восьминіг АТАКУЄ! HP: 3000 | У вас 15 хвилин! Пишіть !атака ⚔️';
 
     test('reads the announced boss as up until something ends it', async () => {
       const id = await processRaw({ text: APPEARED, at: at(0) });
@@ -488,6 +488,17 @@ describe('readPlayerWorld', () => {
         observedAt: at(0),
         messageId: id,
       });
+    });
+
+    test('takes the time the announcement states', async () => {
+      await processRaw({
+        text: '🦈 Акула-Мегалодон АТАКУЄ! HP: 7500 | У вас 5 хвилин! Пишіть !атака ⚔️',
+        at: at(0),
+      });
+
+      expect(
+        readPlayerWorld(db, PLAYER.id, at(5 * 60)).shared.seaBoss?.value,
+      ).toMatchObject({ fleesAt: at(5 * 60), endedAt: at(5 * 60) });
     });
 
     test('ends the boss when it is beaten, even by players we do not know', async () => {
