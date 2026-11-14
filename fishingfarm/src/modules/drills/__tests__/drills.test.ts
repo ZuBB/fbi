@@ -909,6 +909,7 @@ describe('catalog', () => {
       ['initial', 'startup', true],
       ['aggressive-fishing', 'blocking', true],
       ['guild-xp-mining', 'blocking', true],
+      ['active-mining', 'blocking', true],
       ['sea-golem', 'blocking', true],
       ['scouting', 'nonblocking', true],
       ['intelligence', 'nonblocking', true],

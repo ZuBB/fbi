@@ -20,6 +20,13 @@ export type GamePlayer = {
   shovelReadyAt: number;
   sickleReadyAt: number;
   activityEndsAt: number | null;
+  // When the current trip began. A trip mints its goods into the inventory
+  // as it goes, one batch every five minutes.
+  activityStartedAt: number | null;
+  // Batches the current trip has put into the inventory so far.
+  batchesMinted: number;
+  // One batch of what a mine trip mints.
+  mineLoot: [string, number][];
   scouted: boolean;
   // Lost replies: the game hears the command but its answer never arrives.
   silent: boolean;
@@ -71,7 +78,10 @@ const RAID_MIN_MEMBERS = 3;
 const ATTACK_COOLDOWN_MS = 20_000;
 const ATTACK_DAMAGE = 300;
 const COOLDOWN_MS = 300_000;
-const ACTIVITY_MS = 300_000;
+const DEFAULT_ACTIVITY_MINUTES = 5;
+const BATCH_MS = 300_000;
+// 'копати', or 'копати 120' for a trip of that many minutes.
+const ACTIVITY_PATTERN = /^(копати|збирати)(?: (\d+))?$/u;
 // Each boat a level reaches, as the upgrade announces it.
 const BOATS = new Map([
   [2, '🚣 Баркас! Ємність: 35'],
@@ -112,7 +122,11 @@ const MARKET_GOODS = new Map([
   ['Ягоди', '🫐'],
   ['Лотос', '🪷'],
   ['Коралова ягода', '🪸'],
+  ['Пальмова олія', '🫒'],
   ["Черв'як", '🪱'],
+  ['Кремінь', '🔥'],
+  ['Насіння моркви', '🌱'],
+  ['Насіння помідора', '🍒'],
 ]);
 // Each return brings manor resources, which the inventory never lists, and goods.
 const MINE_LOOT: [string, number][] = [
@@ -210,6 +224,9 @@ export class FakeGame {
       shovelReadyAt: 0,
       sickleReadyAt: 0,
       activityEndsAt: null,
+      activityStartedAt: null,
+      batchesMinted: 0,
+      mineLoot: MINE_LOOT,
       scouted: false,
       silent: false,
       goods: new Map([
@@ -274,6 +291,8 @@ export class FakeGame {
     this.advanceBoss(now);
 
     for (const player of this.players.values()) {
+      this.mint(player, now);
+
       if (player.activityEndsAt !== null && player.activityEndsAt <= now) {
         const at = player.activityEndsAt;
 
@@ -304,6 +323,16 @@ export class FakeGame {
 
     if (text === 'вклад' || text.startsWith(DEPOSIT_PREFIX)) {
       return this.bank(player, text.slice(DEPOSIT_PREFIX.length), at);
+    }
+
+    const activity = ACTIVITY_PATTERN.exec(text);
+
+    if (activity) {
+      const minutes = Number(activity[2] ?? DEFAULT_ACTIVITY_MINUTES);
+
+      return [
+        this.startActivity(player, activity[1] === 'копати', at, minutes),
+      ];
     }
 
     switch (text) {
@@ -350,9 +379,6 @@ export class FakeGame {
           ];
         }
         return [`🎣 ${name} зловив 🐟 Сом! +212 хутро (+16xp) ⏳00:27`];
-      case 'збирати':
-      case 'копати':
-        return [this.startActivity(player, text === 'копати', at)];
       case 'рейд':
         return this.summonRaid(player, at);
       // While both are up, the raid boss takes every attack.
@@ -727,10 +753,39 @@ export class FakeGame {
     return null;
   }
 
+  private lootOf(player: GamePlayer): [string, number][] {
+    return player.location === GameLocation.Mine
+      ? player.mineLoot
+      : MEADOW_LOOT;
+  }
+
+  private addGoods(player: GamePlayer, loot: [string, number][]): void {
+    for (const [item, quantity] of loot) {
+      player.goods.set(item, (player.goods.get(item) ?? 0) + quantity);
+    }
+  }
+
+  // Puts every batch due by now into the inventory, never past the trip's end.
+  private mint(player: GamePlayer, now: number): void {
+    const { activityStartedAt, activityEndsAt } = player;
+
+    if (activityStartedAt === null || activityEndsAt === null) {
+      return;
+    }
+
+    const minted = Math.min(now, activityEndsAt) - activityStartedAt;
+    const due = Math.floor(minted / BATCH_MS);
+
+    for (; player.batchesMinted < due; player.batchesMinted += 1) {
+      this.addGoods(player, this.lootOf(player));
+    }
+  }
+
   private startActivity(
     player: GamePlayer,
     mining: boolean,
     at: number,
+    minutes: number,
   ): string {
     const name = `@${player.login}`;
     const busy = this.busyReply(player);
@@ -748,27 +803,40 @@ export class FakeGame {
     }
 
     player.location = mining ? GameLocation.Mine : GameLocation.Meadow;
-    player.activityEndsAt = at + ACTIVITY_MS;
+    player.activityStartedAt = at;
+    player.activityEndsAt = at + minutes * MINUTE_MS;
+    player.batchesMinted = 0;
 
     return mining
-      ? `⛏️ ${name} пішов у шахту на 5 хв 🪨`
-      : `🌿 ${name} пішов на галявину на 5 хв 🌲`;
+      ? `⛏️ ${name} пішов у шахту на ${minutes} хв 🪨`
+      : `🌿 ${name} пішов на галявину на ${minutes} хв 🌲`;
   }
 
-  // Back ashore with the loot; a trip cut short brings half of it.
+  // Back ashore. A full trip has minted all its batches and the summary adds
+  // them up; a trip cut short brings half a batch more. A trip set up without
+  // a start counts as one batch.
   private endActivity(player: GamePlayer, at: number, early: boolean): string {
     const name = `@${player.login}`;
     const mine = player.location === GameLocation.Mine;
-    const loot = (mine ? MINE_LOOT : MEADOW_LOOT).map(
-      ([item, quantity]): [string, number] => [
-        item,
-        early ? Math.ceil(quantity / 2) : quantity,
-      ],
-    );
+    const batch = this.lootOf(player);
+
+    if (!early) {
+      this.mint(player, at);
+    }
+
+    if (!early && player.batchesMinted === 0) {
+      this.addGoods(player, batch);
+      player.batchesMinted = 1;
+    }
+
+    const loot = batch.map(([item, quantity]): [string, number] => [
+      item,
+      early ? Math.ceil(quantity / 2) : quantity * player.batchesMinted,
+    ]);
     const found = loot.map(([item, quantity]) => label(item, quantity));
 
-    for (const [item, quantity] of loot) {
-      player.goods.set(item, (player.goods.get(item) ?? 0) + quantity);
+    if (early) {
+      this.addGoods(player, loot);
     }
 
     if (mine) {
@@ -779,6 +847,8 @@ export class FakeGame {
 
     player.location = GameLocation.Shore;
     player.activityEndsAt = null;
+    player.activityStartedAt = null;
+    player.batchesMinted = 0;
 
     if (early) {
       return mine

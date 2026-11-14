@@ -69,15 +69,15 @@ example to stop or restart a background drill:
 Without `playerId`, a message goes to the main player.
 
 Stopping a blocking drill, or switching to another one, first brings the player
-ashore: guild XP mining sends `стоп`, which ends a mine or meadow trip early, and
-aggressive fishing sends `повернутись`. Both go out wherever the player is; where one
+ashore: guild XP mining and active mining send `стоп`, which ends a mine or meadow
+trip early, and aggressive fishing sends `повернутись`. Each goes out wherever the player is; where one
 does not apply, the game refuses it or does not answer, and the drill stops anyway.
 An unanswered command holds the stop until the reply timeout.
 
 Every reply is a `drills.result` event, and a `drills.snapshot` event is broadcast
 whenever the state changes. Reusing a `requestId` returns the first result instead of
-acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining`, `sea-golem`
-(blocking); `scouting`, `intelligence`, `dailies`, `sea-boss`, `banking`,
+acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining`, `active-mining`,
+`sea-golem` (blocking); `scouting`, `intelligence`, `dailies`, `sea-boss`, `banking`,
 `gardening`, `expeditioning` (background). Gardening and expeditioning are
 placeholders: listed, but rejected.
 
@@ -115,6 +115,44 @@ command settles without holding the slot, and the run fails.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.
+
+## Active mining
+
+A blocking drill that keeps the player in the mine and sells what it mints while
+it is still down there. A mine trip puts goods into the inventory as it goes; the
+"повернувся з шахти! …" message only sums them up.
+
+1. Before the loop it sends `повернутись` if the player is at sea, and lets a mine
+   or meadow trip already under way finish.
+2. It waits out the shovel's rest (five minutes after a return), sends `копати 120`,
+   and notes the inventory with `інв`.
+3. While the player is in the mine, three groups of goods are sold, each on its own
+   clock counted from the dig. A round asks `інв` and sells, item by item, whatever
+   of its group the inventory holds beyond the note:
+   - extended prestige goods every 11 minutes: Коралова ягода, Пальмова олія,
+     Тропічна сіль and Екзотичний мох, the goods of extended prestige level 1;
+   - regular mine goods every 16 minutes: Кремінь and Черв'як;
+   - seeds every 31 minutes: all seven kinds.
+4. Once the player is back, each group gets a closing round: regular, seeds, then
+   extended. Then the loop starts again from step 2.
+
+Everything outside these groups is never sold, and nothing is kept back. Goods are
+matched by their catalog ID, never by emoji. Each extended prestige level mints its
+own goods instead of the previous level's, so the drill sells every level's goods it
+knows and does not need the player's level; a player without extended prestige never
+has them. Later levels' goods are added to `EXTENDED_PRESTIGE_GOODS` in
+`active-mining.drill.ts` once they are known.
+
+A count that drops below the note (goods used by hand) lowers the note, so later
+gains still sell. A sale the game never answers stays above the note, so the next
+round of its group sells it again. An item the market calls unknown is kept from then
+on. A late round does not make the next ones bunch up: each group's next round is the
+next point on its own clock.
+
+At sea in the middle of the loop the drill stops with an alarm, like guild XP mining.
+Stopping it sends `стоп`, which ends the trip early with half the haul, and leaves
+whatever is still unsold in the inventory. The game does not let a player with a full
+inventory into the mine; for now the drill takes the inventory to have room.
 
 ## Sea golem
 
