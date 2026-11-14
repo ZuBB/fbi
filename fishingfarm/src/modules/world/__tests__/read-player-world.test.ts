@@ -11,6 +11,7 @@ import { MessageScheduler } from '../../scheduler/index.js';
 import { readPlayerWorld } from '../read-player-world.js';
 import {
   CurrentLocation,
+  GoodsCategory,
   DailyTask,
   FactName,
   Occupation,
@@ -114,12 +115,43 @@ describe('readPlayerWorld', () => {
 
     expect(readPlayerWorld(db, PLAYER.id, at(1)).haul).toEqual({
       value: [
-        { id: 'stone', name: 'камінь', quantity: 4 },
-        { id: 'worm', name: "Черв'як", quantity: 2 },
-        { id: 'tropical_salt', name: 'Тропічна сіль', quantity: 1 },
+        {
+          id: 'stone',
+          name: 'камінь',
+          quantity: 4,
+          category: GoodsCategory.Manor,
+          epLevel: null,
+        },
+        {
+          id: 'worm',
+          name: "Черв'як",
+          quantity: 2,
+          category: GoodsCategory.Mine,
+          epLevel: null,
+        },
+        {
+          id: 'tropical_salt',
+          name: 'Тропічна сіль',
+          quantity: 1,
+          category: GoodsCategory.ExtendedPrestige,
+          epLevel: 1,
+        },
       ],
       observedAt: at(0),
       messageId: returned,
+    });
+  });
+
+  test('reads the extended prestige level from the profile', async () => {
+    await processRaw({
+      text: '@gazdazubb: ★23 ✦1 Lv.10 Бог рибалки (60677/58000xp) | 👑Герцог | 🎣 Вудка Посейдона',
+      at: at(0),
+    });
+
+    expect(readPlayerWorld(db, PLAYER.id, at(1)).profile?.value).toEqual({
+      level: 10,
+      prestigeLevel: 23,
+      extendedPrestigeLevel: 1,
     });
   });
 

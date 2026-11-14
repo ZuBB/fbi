@@ -209,7 +209,13 @@ const memory = (
 });
 
 const items = (...entries: [string, string, number][]): InventoryItem[] =>
-  entries.map(([id, name, quantity]) => ({ id, name, quantity }));
+  entries.map(([id, name, quantity]) => ({
+    id,
+    name,
+    quantity,
+    category: null,
+    epLevel: null,
+  }));
 
 const away = (overrides: Partial<PlayerWorld> = {}): PlayerWorld =>
   world({
@@ -909,6 +915,7 @@ describe('catalog', () => {
       ['initial', 'startup', true],
       ['aggressive-fishing', 'blocking', true],
       ['guild-xp-mining', 'blocking', true],
+      ['active-mining', 'blocking', true],
       ['sea-golem', 'blocking', true],
       ['scouting', 'nonblocking', true],
       ['intelligence', 'nonblocking', true],

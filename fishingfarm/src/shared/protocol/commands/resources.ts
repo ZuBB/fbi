@@ -45,6 +45,7 @@ export const commands: Record<ResourcesCommands, CommandDefinition> = {
       ...ACTIVITY_REFUSALS,
     },
   },
+  // Takes an optional duration in minutes: 'копати 120'.
   [ResourcesCommands.Dig]: {
     id: ResourcesCommands.Dig,
     text: 'копати',

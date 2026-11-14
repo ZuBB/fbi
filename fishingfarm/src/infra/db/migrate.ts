@@ -10,6 +10,7 @@ import {
   SHARED_BUFFS_PLAYER,
 } from './buffs-projection-view.js';
 import type { AppDatabase } from './client.js';
+import { syncCatalogGoods } from './sync-catalog-goods.js';
 
 const migrationsFolder = path.resolve(process.cwd(), 'drizzle');
 const SPOT_HISTORY_MIGRATION = '20260802120000_consumable_and_spot_history';
@@ -512,8 +513,18 @@ const repairGoodsCatalogTables = (sqlite: Database): void => {
       sqlite.run('DROP TABLE goods_catalog_old');
     }
 
-    if (!getTableColumns(sqlite, 'goods_catalog').includes('note')) {
+    const catalogColumns = new Set(getTableColumns(sqlite, 'goods_catalog'));
+
+    if (!catalogColumns.has('note')) {
       sqlite.run('ALTER TABLE goods_catalog ADD note text');
+    }
+
+    if (!catalogColumns.has('category')) {
+      sqlite.run('ALTER TABLE goods_catalog ADD category text');
+    }
+
+    if (!catalogColumns.has('ep_level')) {
+      sqlite.run('ALTER TABLE goods_catalog ADD ep_level integer');
     }
 
     sqlite.run(`
@@ -1009,6 +1020,7 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   addGoodsPriceColumnIfMissing(db.$client);
   repairGoodsIdentityColumn(db.$client);
   repairGoodsCatalogTables(db.$client);
+  syncCatalogGoods(db);
   repairMessageSchedulerSchema(db.$client);
   repairAuthCredentialColumns(db.$client);
   repairPlayerIdentity(db.$client);
