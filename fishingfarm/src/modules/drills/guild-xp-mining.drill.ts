@@ -134,7 +134,9 @@ const stageOf = (memory: GuildXpMiningMemory): Stage => {
     : memory.stage;
 };
 
-const countsOf = (items: InventoryItem[]): Map<string, number> => {
+const countsOf = (
+  items: Pick<InventoryItem, 'id' | 'quantity'>[],
+): Map<string, number> => {
   const counts = new Map<string, number>();
 
   for (const item of items) {

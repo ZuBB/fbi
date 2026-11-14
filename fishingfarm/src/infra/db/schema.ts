@@ -291,6 +291,10 @@ export const goodsCatalog = sqliteTable(
     icon: text('icon'),
     external_name: text('external_name'),
     note: text('note'),
+    // What kind of good it is; see GoodsCategory in shared/protocol.
+    category: text('category'),
+    // The extended prestige level whose trips mint it; null for other goods.
+    ep_level: integer('ep_level'),
     created_at: text('created_at')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),

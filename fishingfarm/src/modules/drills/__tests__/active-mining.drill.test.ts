@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { CommandOutcome } from '../../../shared/protocol/commands/command-outcome.js';
 import type { Commands } from '../../../shared/protocol/commands/commands.js';
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
+import { ProfileCommands } from '../../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../../shared/protocol/commands/resources.js';
 import {
   ResultReason,
@@ -10,10 +11,12 @@ import {
 } from '../../command-slot/command-result.js';
 import {
   CurrentLocation,
+  GoodsCategory,
   Occupation,
   type Fact,
   type InventoryItem,
   type PlayerWorld,
+  type ProfileFact,
 } from '../../world/world.types.js';
 import {
   activeMiningDrill,
@@ -41,10 +44,33 @@ const minutesAgo = (minutes: number): Date =>
 const afterStart = (start: Date, minutes: number): string =>
   new Date(start.getTime() + minutes * MINUTE_MS).toISOString();
 
-const item = (id: string, name: string, quantity: number): InventoryItem => ({
-  id,
-  name,
-  quantity,
+const CATEGORIES: Record<string, GoodsCategory> = {
+  flint: GoodsCategory.Mine,
+  worm: GoodsCategory.Mine,
+  carrot_seed: GoodsCategory.Seed,
+  tomato_seed: GoodsCategory.Seed,
+  sea_salt: GoodsCategory.Other,
+  coral_berry: GoodsCategory.ExtendedPrestige,
+  palm_oil: GoodsCategory.ExtendedPrestige,
+};
+
+// Goods as the catalog files them; the extended prestige ones are level 1.
+const item = (id: string, name: string, quantity: number): InventoryItem => {
+  const category = CATEGORIES[id] ?? null;
+
+  return {
+    id,
+    name,
+    quantity,
+    category,
+    epLevel: category === GoodsCategory.ExtendedPrestige ? 1 : null,
+  };
+};
+
+const profile = (extendedPrestigeLevel: number): Fact<ProfileFact> => ({
+  value: { level: 10, prestigeLevel: 23, extendedPrestigeLevel },
+  observedAt: NOW,
+  messageId: 'profile',
 });
 
 const inventory = (...items: InventoryItem[]): Fact<InventoryItem[]> => ({
@@ -53,12 +79,18 @@ const inventory = (...items: InventoryItem[]): Fact<InventoryItem[]> => ({
   messageId: 'inventory',
 });
 
+// The player is at extended prestige level 1 unless a test says otherwise.
 const shore = (overrides: Partial<PlayerWorld> = {}): PlayerWorld =>
-  world({ location: at(CurrentLocation.Shore), ...overrides });
+  world({
+    location: at(CurrentLocation.Shore),
+    profile: profile(1),
+    ...overrides,
+  });
 
 const mine = (overrides: Partial<PlayerWorld> = {}): PlayerWorld =>
   world({
     location: at(CurrentLocation.Mine),
+    profile: profile(1),
     occupation: {
       kind: Occupation.Mining,
       endsAt: later(60 * 60),
@@ -206,6 +238,30 @@ describe('Active mining', () => {
       });
     });
 
+    test('asks the profile once when the level is unknown', () => {
+      const snapshot = {
+        ...activeMiningDrill.initialMemory,
+        stage: Stage.Snapshot,
+        tripStartedAt: NOW.toISOString(),
+      };
+      const unknown = mine({ profile: null });
+
+      expect(
+        commandOf(ask(activeMiningDrill, { world: unknown, memory: snapshot })),
+      ).toBe(ProfileCommands.PROFILE);
+
+      const asked = onResult(
+        snapshot,
+        ok(ProfileCommands.PROFILE, CommandOutcome.Answered),
+        unknown,
+      );
+
+      expect(asked.profileAsked).toBe(true);
+      expect(
+        commandOf(ask(activeMiningDrill, { world: unknown, memory: asked })),
+      ).toBe(ResourcesCommands.Inventory);
+    });
+
     test('digs again when an unanswered dig never sent the player down', () => {
       const unanswered = refusedWith(
         ResourcesCommands.Dig,
@@ -271,6 +327,28 @@ describe('Active mining', () => {
         command: ResourcesCommands.Sell,
         args: ['коралова ягода', '3'],
       });
+    });
+
+    test('sells no extended goods below extended prestige', () => {
+      const memory = trip(minutesAgo(11));
+      const next = onResult(
+        memory,
+        counted,
+        mine({ inventory: grown, profile: profile(0) }),
+      );
+
+      expect(next).toMatchObject({ stage: Stage.Trip, sales: [] });
+    });
+
+    test('sells no extended goods of another level', () => {
+      const memory = trip(minutesAgo(11));
+      const next = onResult(
+        memory,
+        counted,
+        mine({ inventory: grown, profile: profile(2) }),
+      );
+
+      expect(next.sales).toEqual([]);
     });
 
     test('runs the group that has been due the longest first', () => {

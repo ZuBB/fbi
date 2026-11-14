@@ -2,9 +2,11 @@ import type { LocationState } from '../../infra/db/repositories/location-state.j
 import type { Commands } from '../../shared/protocol/commands/commands.js';
 import type { TwoDayEventName } from '../../shared/protocol/current-buffs.js';
 import type { CurrentLocation } from '../../shared/protocol/current-location.js';
+import type { GoodsCategory } from '../../shared/protocol/goods-catalog.js';
 import type { LocationBuff } from '../../shared/protocol/location-buffs.js';
 
 export { CurrentLocation } from '../../shared/protocol/current-location.js';
+export { GoodsCategory } from '../../shared/protocol/goods-catalog.js';
 
 export type PlayerId = string;
 
@@ -55,6 +57,8 @@ export type ActiveSpot = LocationState;
 export type ProfileFact = {
   level: number;
   prestigeLevel: number;
+  // 0 below extended prestige.
+  extendedPrestigeLevel: number;
 };
 
 export type InventoryItem = {
@@ -63,6 +67,10 @@ export type InventoryItem = {
   // What the game calls the item, as the market accepts it.
   name: string;
   quantity: number;
+  // The catalog's kind of good; null when the catalog has none.
+  category: GoodsCategory | null;
+  // The extended prestige level that mints it; null for other goods.
+  epLevel: number | null;
 };
 
 export enum FactName {

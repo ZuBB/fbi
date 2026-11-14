@@ -1,5 +1,5 @@
 import { MILLISECONDS_PER_MINUTE } from '../../../shared/constants/time.js';
-import type { InventoryItem } from '../../world/world.types.js';
+import { GoodsCategory, type InventoryItem } from '../../world/world.types.js';
 
 export enum SaleGroup {
   Extended = 'extended',
@@ -12,6 +12,8 @@ export type Sale = {
   name: string;
   quantity: number;
 };
+
+export type Round = { group: SaleGroup; closing: boolean };
 
 const EXTENDED_ROUND_MINUTES = 11;
 const REGULAR_ROUND_MINUTES = 16;
@@ -31,32 +33,15 @@ export const CLOSING_ORDER: readonly SaleGroup[] = [
   SaleGroup.Extended,
 ];
 
-// Each extended prestige level mints its own goods in the mine and the meadow,
-// replacing the previous level's. A player only ever mints one level's goods,
-// so selling every level's goods works without knowing the player's level.
-const EXTENDED_PRESTIGE_GOODS: Record<number, readonly string[]> = {
-  1: ['coral_berry', 'palm_oil', 'tropical_salt', 'exotic_moss'],
-};
-
-// TODO: the meadow's goods (chamomile, mushroom, berries, wormwood, lavender,
-// lotus) join Regular once the drill gathers too.
-const MINE_GOODS: readonly string[] = ['flint', 'worm'];
-
-const SEEDS: readonly string[] = [
-  'onion_seed',
-  'garlic_seed',
-  'carrot_seed',
-  'tomato_seed',
-  'potato_seed',
-  'pepper_seed',
-  'pumpkin_seed',
-];
-
-// Goods outside every group are never sold.
-const GOODS: Record<SaleGroup, ReadonlySet<string>> = {
-  [SaleGroup.Extended]: new Set(Object.values(EXTENDED_PRESTIGE_GOODS).flat()),
-  [SaleGroup.Regular]: new Set(MINE_GOODS),
-  [SaleGroup.Seeds]: new Set(SEEDS),
+// Which goods each group sells, by the catalog's kind of good. Extended
+// prestige goods are the ones the player's own level mints.
+const IN_GROUP: Record<
+  SaleGroup,
+  (item: InventoryItem, extendedPrestigeLevel: number) => boolean
+> = {
+  [SaleGroup.Extended]: (item, level) => level > 0 && item.epLevel === level,
+  [SaleGroup.Regular]: (item) => item.category === GoodsCategory.Mine,
+  [SaleGroup.Seeds]: (item) => item.category === GoodsCategory.Seed,
 };
 
 export const countsOf = (items: InventoryItem[]): Map<string, number> => {
@@ -95,6 +80,31 @@ export const firstDueAt = (startedAt: string): Record<SaleGroup, string> => {
   };
 };
 
+// The round to run now: the next closing round once the player is out of the
+// mine, otherwise the group that has been due the longest.
+export const dueRound = (
+  dueAt: Record<SaleGroup, string> | null,
+  closing: SaleGroup[] | null,
+  inMine: boolean,
+  now: Date,
+): Round | null => {
+  if (!inMine) {
+    const [group] = closing ?? CLOSING_ORDER;
+
+    return group ? { group, closing: true } : null;
+  }
+
+  const [first] = Object.values(SaleGroup)
+    .map((group): [SaleGroup, number] => [
+      group,
+      Date.parse(dueAt?.[group] ?? ''),
+    ])
+    .filter(([, time]): boolean => time <= now.getTime())
+    .toSorted(([, a], [, b]): number => a - b);
+
+  return first ? { group: first[0], closing: false } : null;
+};
+
 // Lowers the baseline to whatever the inventory holds less of now.
 export const lowered = (
   baseline: Record<string, number>,
@@ -113,18 +123,20 @@ export const salesOf = (
   items: InventoryItem[],
   baseline: Record<string, number>,
   unsellable: string[],
+  extendedPrestigeLevel: number,
 ): Sale[] => {
+  const goods = items.filter(
+    (item): boolean =>
+      IN_GROUP[group](item, extendedPrestigeLevel) &&
+      !unsellable.includes(item.id),
+  );
   const names = new Map(
-    items.map((item): [string, string] => [item.id, item.name]),
+    goods.map((item): [string, string] => [item.id, item.name]),
   );
 
-  return [...countsOf(items)].flatMap(([id, owned]): Sale[] => {
+  return [...countsOf(goods)].flatMap(([id, owned]): Sale[] => {
     const quantity = owned - (baseline[id] ?? 0);
 
-    if (quantity <= 0 || !GOODS[group].has(id) || unsellable.includes(id)) {
-      return [];
-    }
-
-    return [{ id, name: names.get(id) ?? id, quantity }];
+    return quantity > 0 ? [{ id, name: names.get(id) ?? id, quantity }] : [];
   });
 };

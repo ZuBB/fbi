@@ -1,5 +1,9 @@
 import { asc, and, eq, notInArray, sql } from 'drizzle-orm';
 
+import {
+  toGoodsCategory,
+  type GoodsCategory,
+} from '../../../shared/protocol/goods-catalog.js';
 import type { AppDatabase } from '../client.js';
 import {
   goods,
@@ -16,6 +20,15 @@ export type GoodsSnapshotItem = Pick<
   'internal_name' | 'quantity'
 > & {
   price: number | null;
+};
+
+// A catalogued good as the world sees it.
+export type CatalogEntry = {
+  // What the game calls it.
+  name: string;
+  category: GoodsCategory | null;
+  // The extended prestige level that mints it.
+  epLevel: number | null;
 };
 
 type SaveGoodsSnapshotOptions = {
@@ -98,20 +111,33 @@ export class GoodsRepository {
     return this.db.select().from(goodsCatalog).orderBy(asc(goodsCatalog.id));
   }
 
-  // What the game calls each catalogued item, by internal name.
-  findGoodsNames(): Map<string, string> {
+  // Each catalogued item that has a name, by internal name.
+  findCatalogEntries(): Map<string, CatalogEntry> {
     const rows = this.db
       .select({
         internalName: goodsCatalog.internal_name,
         externalName: goodsCatalog.external_name,
+        category: goodsCatalog.category,
+        epLevel: goodsCatalog.ep_level,
       })
       .from(goodsCatalog)
       .all();
 
     return new Map(
-      rows.flatMap(({ externalName, internalName }): [string, string][] =>
-        externalName ? [[internalName, externalName]] : [],
-      ),
+      rows.flatMap((row): [string, CatalogEntry][] => {
+        if (!row.externalName) {
+          return [];
+        }
+
+        const category = toGoodsCategory(row.category);
+
+        return [
+          [
+            row.internalName,
+            { name: row.externalName, category, epLevel: row.epLevel },
+          ],
+        ];
+      }),
     );
   }
 

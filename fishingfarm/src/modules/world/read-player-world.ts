@@ -54,6 +54,7 @@ const BOAT_CAPACITY_KEY = 'boatCapacity';
 const BOAT_LOAD_KEY = 'currentBoatLoad';
 const LEVEL_KEY = 'level';
 const PRESTIGE_LEVEL_KEY = 'prestigeLevel';
+const EXTENDED_PRESTIGE_LEVEL_KEY = 'extendedPrestigeLevel';
 const ITEMS_KEY = 'items';
 const INTERNAL_NAME_KEY = 'internalName';
 const QUANTITY_KEY = 'quantity';
@@ -230,6 +231,8 @@ export class WorldReader {
     return toFact(row, {
       level,
       prestigeLevel: numberField(meaning, PRESTIGE_LEVEL_KEY) ?? 0,
+      extendedPrestigeLevel:
+        numberField(meaning, EXTENDED_PRESTIGE_LEVEL_KEY) ?? 0,
     });
   }
 
@@ -304,14 +307,15 @@ export class WorldReader {
       return null;
     }
 
-    const names = this.goods.findGoodsNames();
+    const catalog = this.goods.findCatalogEntries();
     const items = reported.flatMap((item: unknown): InventoryItem[] => {
       const id = isRecord(item) ? item[INTERNAL_NAME_KEY] : undefined;
-      const name = typeof id === 'string' ? names.get(id) : undefined;
+      const entry = typeof id === 'string' ? catalog.get(id) : undefined;
       const quantity = numberField(item, QUANTITY_KEY);
 
-      return typeof id === 'string' && name && quantity !== null
-        ? [{ id, name, quantity }]
+      // A catalog entry carries the item's name, category and level.
+      return typeof id === 'string' && entry && quantity !== null
+        ? [{ id, ...entry, quantity }]
         : [];
     });
 

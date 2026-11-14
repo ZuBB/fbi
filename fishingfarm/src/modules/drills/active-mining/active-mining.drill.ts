@@ -1,5 +1,6 @@
 import { CommandOutcome } from '../../../shared/protocol/commands/command-outcome.js';
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
+import { ProfileCommands } from '../../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../../shared/protocol/commands/resources.js';
 import {
   ResultReason,
@@ -18,11 +19,13 @@ import {
 import {
   CLOSING_ORDER,
   countsOf,
+  dueRound,
   firstDueAt,
   lowered,
   nextDueAt,
   salesOf,
   SaleGroup,
+  type Round,
   type Sale,
 } from './sale-rounds.js';
 
@@ -33,7 +36,8 @@ export enum Stage {
   Ashore = 'ashore',
   // Wait out the shovel's rest, then go down for TRIP_MINUTES.
   Dig = 'dig',
-  // Note the inventory the trip starts with.
+  // Note the inventory the trip starts with, and learn the player's extended
+  // prestige level from the profile when the world does not know it.
   Snapshot = 'snapshot',
   // In the mine: start each round when it is due, and the closing rounds
   // once the player is back.
@@ -58,11 +62,11 @@ export type ActiveMiningMemory = {
   sales: Sale[];
   // Items the market refused; they are kept from then on.
   unsellable: string[];
+  // This trip asked for the profile, so an unreadable one is not asked again.
+  profileAsked: boolean;
 };
 
 type Outcome = ActiveMiningMemory | Failure;
-
-type Round = { group: SaleGroup; closing: boolean };
 
 type StageStep = (
   world: PlayerWorld,
@@ -96,6 +100,7 @@ const INITIAL_MEMORY: ActiveMiningMemory = {
   closing: null,
   sales: [],
   unsellable: [],
+  profileAsked: false,
 };
 
 const AT_SEA_ALARM =
@@ -122,28 +127,15 @@ const stageOf = (memory: ActiveMiningMemory): Stage => {
 const inMine = (world: PlayerWorld): boolean =>
   world.location?.value === CurrentLocation.Mine;
 
-// The round to run now: the next closing round once the player is out of the
-// mine, otherwise the group that has been due the longest.
 const roundOf = (
   memory: ActiveMiningMemory,
   world: PlayerWorld,
-): Round | null => {
-  if (!inMine(world)) {
-    const [group] = memory.closing ?? CLOSING_ORDER;
+): Round | null =>
+  dueRound(memory.dueAt, memory.closing, inMine(world), world.now);
 
-    return group ? { group, closing: true } : null;
-  }
-
-  const due = Object.values(SaleGroup)
-    .map((group): [SaleGroup, number] => [
-      group,
-      Date.parse(memory.dueAt?.[group] ?? ''),
-    ])
-    .filter(([, dueAt]): boolean => dueAt <= world.now.getTime())
-    .toSorted(([, a], [, b]): number => a - b);
-
-  return due[0] ? { group: due[0][0], closing: false } : null;
-};
+// 0 below extended prestige, and while the profile is unknown.
+const extendedPrestigeOf = (world: PlayerWorld): number =>
+  world.profile?.value.extendedPrestigeLevel ?? 0;
 
 const awayStep = (world: PlayerWorld): Step | null =>
   world.occupation
@@ -251,11 +243,16 @@ const afterDig: StageResult = (memory, result, world) => {
         ...memory,
         stage: Stage.Snapshot,
         tripStartedAt: result.observedAt ?? world.now.toISOString(),
+        profileAsked: false,
       }
     : memory;
 };
 
 const afterSnapshot: StageResult = (memory, result, world) => {
+  if (result.command === ProfileCommands.PROFILE) {
+    return { ...memory, profileAsked: true };
+  }
+
   if (result.command !== ResourcesCommands.Inventory || !result.ok) {
     return memory;
   }
@@ -291,7 +288,13 @@ const afterCount: StageResult = (memory, result, world) => {
 
   const items = world.inventory.value;
   const baseline = lowered(memory.baseline, countsOf(items));
-  const sales = salesOf(round.group, items, baseline, memory.unsellable);
+  const sales = salesOf(
+    round.group,
+    items,
+    baseline,
+    memory.unsellable,
+    extendedPrestigeOf(world),
+  );
   const next: ActiveMiningMemory = {
     ...memory,
     stage: Stage.Sell,
@@ -331,8 +334,10 @@ const LOOP_STEPS: Record<Stage, StageStep> = {
   [Stage.Ashore]: (world, _memory, now) =>
     awayStep(world) ?? digStep(world, now),
   [Stage.Dig]: (world, _memory, now) => awayStep(world) ?? digStep(world, now),
-  [Stage.Snapshot]: () =>
-    command(ResourcesCommands.Inventory, 'Note what the trip starts with'),
+  [Stage.Snapshot]: (world, memory) =>
+    !world.profile && !memory.profileAsked
+      ? command(ProfileCommands.PROFILE, 'Learn the extended prestige level')
+      : command(ResourcesCommands.Inventory, 'Note what the trip starts with'),
   [Stage.Trip]: tripStep,
   [Stage.Sell]: (_world, memory) => sellStep(memory.sales),
 };
@@ -360,9 +365,10 @@ const loopStep: StageStep = (world, memory, now) => {
 // Before the loop: return ashore if at sea, and let a trip already under way
 // finish. Each round then waits out the shovel's rest, digs for two hours and
 // notes the inventory. While the player is in the mine, the goods it mints
-// are sold in three groups, each on its own clock: extended prestige goods
-// every 11 minutes, flint and worms every 16, seeds every 31. Only what grew
-// beyond the note is sold. Once the player is back, each group gets one
+// are sold in three groups, each on its own clock: the goods of the player's
+// extended prestige level every 11 minutes, mine goods every 16, seeds every
+// 31. The catalog says which group a good is in. Only what grew beyond the
+// note is sold. Once the player is back, each group gets one
 // closing round: regular, seeds, then extended. Stopping cuts the trip short.
 export const activeMiningDrill: Drill<ActiveMiningMemory> = {
   id: 'active-mining',

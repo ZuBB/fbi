@@ -1100,3 +1100,94 @@ describe('runDatabaseMigrations', (): void => {
     );
   });
 });
+
+describe('goods catalog categories', (): void => {
+  type CatalogRow = {
+    internal_name: string;
+    icon: string | null;
+    external_name: string | null;
+    note: string | null;
+    category: string | null;
+    ep_level: number | null;
+  };
+
+  let db: AppDatabase | null = null;
+
+  const catalog = (database: AppDatabase): CatalogRow[] =>
+    database.$client
+      .query<CatalogRow, []>(
+        `SELECT internal_name, icon, external_name, note, category, ep_level
+        FROM goods_catalog ORDER BY internal_name`,
+      )
+      .all();
+
+  afterEach((): void => {
+    if (db) {
+      closeDatabase(db);
+      db = null;
+    }
+  });
+
+  test('gives every catalogued good a category', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+
+    const rows = catalog(db);
+
+    expect(rows.filter((row): boolean => row.category === null)).toEqual([]);
+    expect(
+      rows
+        .filter((row): boolean => row.ep_level !== null)
+        .map((row): [string, string | null, number | null] => [
+          row.internal_name,
+          row.category,
+          row.ep_level,
+        ]),
+    ).toEqual([
+      ['coral_berry', 'extended-prestige', 1],
+      ['exotic_moss', 'extended-prestige', 1],
+      ['palm_oil', 'extended-prestige', 1],
+      ['tropical_salt', 'extended-prestige', 1],
+    ]);
+    expect(
+      rows.find((row): boolean => row.internal_name === 'titan_shard')
+        ?.category,
+    ).toBe('extra-rare');
+  });
+
+  test('rewrites regular goods in place and leaves everything else', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run(`UPDATE goods_catalog
+      SET icon = '❓', external_name = 'old', category = 'meadow',
+        note = 'kept by hand'
+      WHERE internal_name = 'flint'`);
+    db.$client.run(`UPDATE goods_catalog SET icon = '❓'
+      WHERE internal_name = 'coral_berry'`);
+    db.$client
+      .run(`INSERT INTO goods_catalog (internal_name, icon, external_name)
+      VALUES ('bat_wing', '🦇', 'Крило кажана')`);
+    const before = catalog(db);
+
+    runDatabaseMigrations(db);
+    const after = catalog(db);
+
+    expect(after).toHaveLength(before.length);
+    expect(after.find((row): boolean => row.internal_name === 'flint')).toEqual(
+      {
+        internal_name: 'flint',
+        icon: '🔥',
+        external_name: 'Кремінь',
+        note: 'kept by hand',
+        category: 'mine',
+        ep_level: null,
+      },
+    );
+    // Extended prestige goods and goods outside the list stay as they are.
+    for (const name of ['coral_berry', 'bat_wing']) {
+      expect(after.find((row): boolean => row.internal_name === name)).toEqual(
+        before.find((row): boolean => row.internal_name === name),
+      );
+    }
+  });
+});

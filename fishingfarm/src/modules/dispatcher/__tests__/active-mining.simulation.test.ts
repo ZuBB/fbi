@@ -64,6 +64,7 @@ describe('active mining in the simulated game', () => {
             location: GameLocation.Shore,
             goods: new Map(GOODS),
             mineLoot: LOOT,
+            extendedPrestige: 1,
           },
         },
       ]);

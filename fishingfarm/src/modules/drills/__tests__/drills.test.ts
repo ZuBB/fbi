@@ -209,7 +209,13 @@ const memory = (
 });
 
 const items = (...entries: [string, string, number][]): InventoryItem[] =>
-  entries.map(([id, name, quantity]) => ({ id, name, quantity }));
+  entries.map(([id, name, quantity]) => ({
+    id,
+    name,
+    quantity,
+    category: null,
+    epLevel: null,
+  }));
 
 const away = (overrides: Partial<PlayerWorld> = {}): PlayerWorld =>
   world({

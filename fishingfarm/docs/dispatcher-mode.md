@@ -125,23 +125,32 @@ it is still down there. A mine trip puts goods into the inventory as it goes; th
 1. Before the loop it sends `повернутись` if the player is at sea, and lets a mine
    or meadow trip already under way finish.
 2. It waits out the shovel's rest (five minutes after a return), sends `копати 120`,
-   and notes the inventory with `інв`.
+   and notes the inventory with `інв`. When the world does not know the player's
+   profile, it asks `профіль` once first.
 3. While the player is in the mine, three groups of goods are sold, each on its own
    clock counted from the dig. A round asks `інв` and sells, item by item, whatever
    of its group the inventory holds beyond the note:
-   - extended prestige goods every 11 minutes: Коралова ягода, Пальмова олія,
-     Тропічна сіль and Екзотичний мох, the goods of extended prestige level 1;
-   - regular mine goods every 16 minutes: Кремінь and Черв'як;
-   - seeds every 31 minutes: all seven kinds.
+   - every 11 minutes, the goods of the player's own extended prestige level (`✦N`
+     in the profile; none below extended prestige);
+   - every 16 minutes, mine goods (category `mine`: Кремінь and Черв'як);
+   - every 31 minutes, seeds (category `seed`: all seven kinds).
 4. Once the player is back, each group gets a closing round: regular, seeds, then
    extended. Then the loop starts again from step 2.
 
-Everything outside these groups is never sold, and nothing is kept back. Goods are
-matched by their catalog ID, never by emoji. Each extended prestige level mints its
-own goods instead of the previous level's, so the drill sells every level's goods it
-knows and does not need the player's level; a player without extended prestige never
-has them. Later levels' goods are added to `EXTENDED_PRESTIGE_GOODS` in
-`active-mining.drill.ts` once they are known.
+Everything outside these groups is never sold, and nothing is kept back. The drill
+names no goods: the goods catalog says which group a good is in.
+
+- `goods_catalog.category` holds every good's kind: `mine`, `meadow`, `seed`,
+  `vegetable`, `extended-prestige`, `extra-rare`, `manor` or `other`. The regular
+  goods are listed in `CATALOG_GOODS` (`shared/protocol/goods-catalog.ts`), and
+  `db:migrate` writes their title, icon and category into the catalog on every run.
+- `goods_catalog.ep_level` says which extended prestige level mints a good. Each
+  level mints its own goods instead of the previous level's, so these are data:
+  `db:migrate` tags level 1's Коралова ягода, Пальмова олія, Тропічна сіль and
+  Екзотичний мох while they have no category, and nothing adds later levels' goods
+  yet. Goods of an older level
+  are never sold. Expedition finds and the other goods still in
+  `goods_catalog_candidates` have no category yet.
 
 A count that drops below the note (goods used by hand) lowers the note, so later
 gains still sell. A sale the game never answers stays above the note, so the next
