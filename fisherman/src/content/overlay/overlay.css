@@ -102,6 +102,26 @@
   line-height: 1;
 }
 
+/* Only the grip starts a drag, so the controls keep their clicks. */
+.fisherman-panel .fisherman-grip {
+  min-width: 0;
+  margin-left: -8px;
+  padding: 4px 5px 4px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: rgba(240, 255, 244, 0.5);
+  letter-spacing: -0.1em;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.fisherman-panel .fisherman-grip[data-dragging='true'] {
+  cursor: grabbing;
+}
+
 /* Rows 2-5 and the feedback line. */
 
 .fisherman-body {

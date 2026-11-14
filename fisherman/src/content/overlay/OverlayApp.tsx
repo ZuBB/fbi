@@ -3,6 +3,7 @@ import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { selectPlayer } from '@/src/content/overlay/drill-controls';
 import type { OverlayActions } from '@/src/content/overlay/overlay-actions';
 import { PlayerControls } from '@/src/content/overlay/PlayerControls';
+import { usePanelDrag } from '@/src/content/overlay/use-panel-drag';
 import type { SessionStore } from '@/src/content/state/session-store';
 import { runtimeConfig } from '@/src/shared/config/runtime';
 import type { PlayerDrillsView } from '@/src/shared/protocol/drills';
@@ -48,10 +49,23 @@ export function OverlayApp({ store, actions }: OverlayAppProps) {
   const { drills, preferences } = state;
   const player = selectPlayer(drills, preferences.playerId);
   const latest = state.logs[0];
+  const drag = usePanelDrag(preferences.position, (position) =>
+    actions.updatePreferences({ position }),
+  );
 
   return (
-    <div className="fisherman-panel">
+    <div className="fisherman-panel" ref={drag.panelRef} style={drag.panelStyle}>
       <div className="fisherman-header">
+        <button
+          type="button"
+          className="fisherman-grip"
+          aria-label="Move panel"
+          title="Drag to move the panel. Double-click to put it back in the corner."
+          data-dragging={drag.dragging}
+          {...drag.gripHandlers}
+        >
+          ⋮⋮
+        </button>
         <span className="fisherman-dot" data-state={state.controlConnection} />
         <strong title={runtimeConfig.dashboard.socket.url}>
           {runtimeConfig.dashboard.serverHost}
