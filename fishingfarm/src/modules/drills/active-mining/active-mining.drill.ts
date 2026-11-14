@@ -376,6 +376,9 @@ export const activeMiningDrill: Drill<ActiveMiningMemory> = {
   kind: DrillKind.Blocking,
   implemented: true,
   initialMemory: INITIAL_MEMORY,
+  // TODO: `стоп` keeps only half of what the trip has minted. Sell it first,
+  // once drills can run their own steps before the stop list; see
+  // docs/sell-before-stop.plan.md.
   stop: [ResourcesCommands.Stop],
 
   loop: ({ world, memory, now }) =>

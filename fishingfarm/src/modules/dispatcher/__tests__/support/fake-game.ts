@@ -27,7 +27,7 @@ export type GamePlayer = {
   batchesMinted: number;
   // One batch of what a mine trip mints.
   mineLoot: [string, number][];
-  // 0 below extended prestige; the profile then shows the older format.
+  // 0 below extended prestige; the profile then shows neither ★ nor ✦.
   extendedPrestige: number;
   scouted: boolean;
   // Lost replies: the game hears the command but its answer never arrives.
@@ -448,7 +448,7 @@ export class FakeGame {
         return [
           player.extendedPrestige > 0
             ? `${name}: ★23 ✦${player.extendedPrestige} Lv.10 Бог рибалки (60677/58000xp) | 👑Герцог | 🎣 Вудка Посейдона`
-            : `${name}: ★★Lv.7 Ветеран (8245/10000xp) | 👑Герцог | 🎣 Вудка Посейдона`,
+            : `${name}: Lv.7 Ветеран (8245/10000xp) | 👑Герцог | 🎣 Вудка Посейдона`,
         ];
       case 'бонус':
         if (player.bonusClaimed) {

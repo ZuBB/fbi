@@ -10,10 +10,6 @@ describe('extractProfileMeaning', () => {
       { prestigeLevel: 23, extendedPrestigeLevel: 1, level: 10 },
     ],
     [
-      '★★Lv.9 Легенда (21566/50000xp) | 🏰Барон | 🎣 Вудка Посейдона',
-      { prestigeLevel: 2, extendedPrestigeLevel: 0, level: 9 },
-    ],
-    [
       'Lv.9 Легенда (37013/50000xp) | Вудка Посейдона',
       { prestigeLevel: 0, extendedPrestigeLevel: 0, level: 9 },
     ],

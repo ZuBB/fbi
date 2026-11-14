@@ -160,7 +160,8 @@ next point on its own clock.
 
 At sea in the middle of the loop the drill stops with an alarm, like guild XP mining.
 Stopping it sends `стоп`, which ends the trip early with half the haul, and leaves
-whatever is still unsold in the inventory. The game does not let a player with a full
+whatever is still unsold in the inventory. Selling first is planned in
+[sell before stop](sell-before-stop.plan.md). The game does not let a player with a full
 inventory into the mine; for now the drill takes the inventory to have room.
 
 ## Sea golem
