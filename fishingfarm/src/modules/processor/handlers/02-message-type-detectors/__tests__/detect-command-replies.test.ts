@@ -201,6 +201,22 @@ test.each([
     BotsMessageType.DAILY_QUEST_ALREADY_COMPLETED,
   ],
   [
+    '❌ @plainvale відмінив дейлі квест. Можеш взяти інший — !дейлі',
+    BotsMessageType.DAILY_QUEST_CANCELLED,
+  ],
+  [
+    '@gazdazubb, у тебе немає активного квесту!',
+    BotsMessageType.DAILY_QUEST_NOT_ACTIVE,
+  ],
+  [
+    '❌ @gazdazubb відмінив квест з пляшки. Лови рибу — знайдеш нову! 🍾',
+    BotsMessageType.BOTTLE_QUEST_CANCELLED,
+  ],
+  [
+    '❌ @linenmornings, неправильно! Спробуй через 5 хвилин.',
+    BotsMessageType.BOTTLE_QUEST_CANCELLED,
+  ],
+  [
     '⬆️🚢 @thirdfile покращив човен до рівня 2 — 🚣 Баркас! Ємність: 35 🎉',
     BotsMessageType.BOAT_IMPROVED,
   ],
@@ -268,6 +284,14 @@ test.each([
   ],
 ] as const)('detects %s', async (raw, expected) => {
   expect(await detect(raw)).toBe(expected);
+});
+
+test('does not take a missing bottle quest for a missing daily one', async () => {
+  expect(
+    await detect(
+      '@gazdazubb, у тебе немає активного квесту. Лови рибу — шанс знайти пляшку! 🍾',
+    ),
+  ).not.toBe(BotsMessageType.DAILY_QUEST_NOT_ACTIVE);
 });
 
 test('does not take the wish reminder for a wish', async () => {

@@ -108,6 +108,8 @@ export enum BotsMessageType {
   DAILY_QUEST_STATUS = 'daily-quest-status',
   DAILY_QUEST_COMPLETED = 'daily-quest-completed',
   DAILY_QUEST_ALREADY_COMPLETED = 'daily-quest-already-completed',
+  DAILY_QUEST_CANCELLED = 'daily-quest-cancelled',
+  DAILY_QUEST_NOT_ACTIVE = 'daily-quest-not-active',
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
   BOTTLE_QUEST = 'bottle-quest',
   BOTTLE_QUEST_STATUS = 'bottle-quest-status',

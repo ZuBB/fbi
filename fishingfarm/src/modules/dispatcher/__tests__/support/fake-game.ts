@@ -82,6 +82,7 @@ const BOATS = new Map([
 const MAX_BOAT_LEVEL = 5;
 const SELL_PREFIX = 'продати ';
 const QUEST_PREFIX = 'дейлі ';
+const QUEST_CANCEL = 'відмінити';
 // Every player is offered the same quests; the second pays least.
 const QUEST_OFFERS: [string, number][] = [
   ['Видобути 10 каменю', 480],
@@ -488,6 +489,10 @@ export class FakeGame {
     const name = `@${player.login}`;
     const offer = QUEST_OFFERS[Number(number) - 1];
 
+    if (number === QUEST_CANCEL) {
+      return this.cancelQuest(player);
+    }
+
     if (player.quest) {
       return `📋 ${name}: ${player.quest} — 0/5 (відмінити: !дейлі відмінити)`;
     }
@@ -499,6 +504,18 @@ export class FakeGame {
     player.quest = offer[0];
 
     return `📋 ${name} взяв дейлі квест: ${offer[0]}! Нагорода: ${offer[1]}💰`;
+  }
+
+  private cancelQuest(player: GamePlayer): string {
+    const name = `@${player.login}`;
+
+    if (!player.quest) {
+      return `${name}, у тебе немає активного квесту!`;
+    }
+
+    player.quest = null;
+
+    return `❌ ${name} відмінив дейлі квест. Можеш взяти інший — !дейлі`;
   }
 
   // `вклад` alone shows the deposit; with an amount and 'лок' it deposits,

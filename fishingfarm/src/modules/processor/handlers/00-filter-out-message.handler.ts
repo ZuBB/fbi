@@ -43,11 +43,21 @@ const FILTERED_OUT_MESSAGE_PARTS = new Set<string>([
   // "@papagelu, грядка порожня (овочі вже в інвентарі). !посадити <культура> 🌱",
   'грядка порожня (овочі вже в інвентарі). !посадити <культура>',
 ]);
+// Replies a command waits for, although a filtered part above matches them.
+const KEPT_MESSAGE_ENDINGS = [
+  // '@gazdazubb, у тебе немає активного квесту!', the answer to 'дейлі
+  // відмінити' with no daily quest taken.
+  ', у тебе немає активного квесту!',
+];
 
 export const filterOutMessageHandler: MessageHandler = {
   name: HANDLER_NAME,
   handle(data: MessageEventEnvelope): MessageHandlerResult {
     const rawMessage = data.transformedEvent.message.trim();
+
+    if (KEPT_MESSAGE_ENDINGS.some((ending) => rawMessage.endsWith(ending))) {
+      return data;
+    }
 
     for (const part of FILTERED_OUT_MESSAGE_PARTS) {
       if (rawMessage.includes(part)) {

@@ -30,6 +30,8 @@ export enum CommandOutcome {
   AlreadyDone = 'already-done',
   Offered = 'offered',
   Taken = 'taken',
+  Cancelled = 'cancelled',
+  NoActiveQuest = 'no-active-quest',
   RaidSummoned = 'raid-summoned',
   NotEnoughMembers = 'not-enough-members',
   Hit = 'hit',

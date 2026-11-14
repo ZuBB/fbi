@@ -32,6 +32,7 @@ import { detectDailyCupManualStatusDetector } from './detect-daily-cup-manual-st
 import { detectDailyCupResultsDetector } from './detect-daily-cup-results.detector.js';
 import { detectDailyQuestAlreadyCompletedDetector } from './detect-daily-quest-already-completed.detector.js';
 import { detectDailyQuestConfirmedDetector } from './detect-daily-quest-confirmed.detector.js';
+import { detectDailyQuestNotActiveDetector } from './detect-daily-quest-not-active.detector.js';
 import { detectDailyQuestOptionsDetector } from './detect-daily-quest-options.detector.js';
 import { detectDailyQuestStatusDetector } from './detect-daily-quest-status.detector.js';
 import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js';
@@ -77,6 +78,10 @@ import { detectPotionCookedDetector } from './detect-potion-cooked.detector.js';
 import { detectPrestigeBumpDetector } from './detect-prestige-bump.detector.js';
 import { detectProfileResponseDetector } from './detect-profile-response.detector.js';
 import { detectPushedToShoreDetector } from './detect-pushed-to-shore.detector.js';
+import {
+  detectBottleQuestCancelledDetector,
+  detectDailyQuestCancelledDetector,
+} from './detect-quest-cancelled.detector.js';
 import { detectRepositionToScoutedLocationDetector } from './detect-reposition-to-scouted-locatation.detector.js';
 import { detectRequrryingQuestInDetector } from './detect-requrring-quest-in.detector.js';
 import { detectReturnWithEmptyBoatDetector } from './detect-return-with-empty-boat.detector.js';
@@ -137,6 +142,10 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectDailyQuestStatusDetector,
   // detectDailyQuestCompletedDetector,
   detectDailyQuestAlreadyCompletedDetector,
+  detectDailyQuestNotActiveDetector,
+  // Keep the broad '❌' bottle-quest detector behind the daily quest's.
+  detectDailyQuestCancelledDetector,
+  detectBottleQuestCancelledDetector,
   detectDailyBonusAlreadyClaimedDetector,
   detectWishMadeDetector,
   detectWishAlreadyMadeDetector,
