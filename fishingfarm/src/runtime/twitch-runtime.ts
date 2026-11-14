@@ -31,7 +31,7 @@ const scopedLogger = (scope: string): Logger => getAppLogger(scope);
 const loadPlayers = (db: AppDatabase): Player[] => {
   const players = new PlayersRepository(db)
     .listEnabled()
-    .sort((a, b): number => Number(b.isMain) - Number(a.isMain));
+    .toSorted((a, b): number => Number(b.isMain) - Number(a.isMain));
   if (!players[0]?.isMain) {
     throw new Error(
       'No enabled main player; add one with bun run players:add @login --main',

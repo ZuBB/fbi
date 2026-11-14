@@ -56,7 +56,7 @@ const createDispatcher = (
     // Main first: control requests without a player go to the first one.
     players: new PlayersRepository(db)
       .listEnabled()
-      .sort((a, b): number => Number(b.isMain) - Number(a.isMain)),
+      .toSorted((a, b): number => Number(b.isMain) - Number(a.isMain)),
     scheduler,
     skipCommandIds: runtimeConfig.commands.skipCommandSendingCommandIds,
     waitForBacklog: async (): Promise<void> => {

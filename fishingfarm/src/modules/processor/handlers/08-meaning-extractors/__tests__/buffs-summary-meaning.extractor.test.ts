@@ -4,6 +4,14 @@ import { buildPlayerBuffProjection } from '../../../../../infra/db/repositories/
 import type { PlayerBuffsState } from '../../../../../shared/protocol/current-buffs.js';
 import { extractBuffsSummaryMeaning } from '../buffs-summary-meaning.extractor.js';
 
+const parseFirstSource = (segment: string): string => {
+  const state = extractBuffsSummaryMeaning(
+    `бафи: ${segment}`,
+    '2026-10-04T21:48:00.834Z',
+  )?.state as PlayerBuffsState;
+  return state.effects[0].source;
+};
+
 describe('buffs summary meaning', () => {
   test('keeps an unknown tonic source stable when a location is inserted', () => {
     const observedAt = '2026-10-04T21:48:00.834Z';
@@ -30,18 +38,11 @@ describe('buffs summary meaning', () => {
   });
 
   test('keeps unknown labels distinct and independent of values, stacks, and duration', () => {
-    const parse = (segment: string): string => {
-      const state = extractBuffsSummaryMeaning(
-        `бафи: ${segment}`,
-        '2026-10-04T21:48:00.834Z',
-      )?.state as PlayerBuffsState;
-      return state.effects[0].source;
-    };
-    expect(parse('🏝️Лагунний тонік x2 -30%кд (3г58хв)')).toBe(
-      parse('🏝️Лагунний тонік -15%кд (3г59хв)'),
+    expect(parseFirstSource('🏝️Лагунний тонік x2 -30%кд (3г58хв)')).toBe(
+      parseFirstSource('🏝️Лагунний тонік -15%кд (3г59хв)'),
     );
-    expect(parse('🏝️Інший тонік -15%кд (3г59хв)')).not.toBe(
-      parse('🏝️Лагунний тонік -15%кд (3г59хв)'),
+    expect(parseFirstSource('🏝️Інший тонік -15%кд (3г59хв)')).not.toBe(
+      parseFirstSource('🏝️Лагунний тонік -15%кд (3г59хв)'),
     );
   });
 
