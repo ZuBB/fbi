@@ -18,7 +18,7 @@
 }
 
 .fisherman-panel {
-  width: min(360px, calc(100vw - 32px));
+  width: min(520px, calc(100vw - 32px));
   pointer-events: auto;
   border: 1px solid rgba(172, 221, 190, 0.25);
   border-radius: 16px;
@@ -285,6 +285,6 @@
   }
 
   .fisherman-panel {
-    width: min(300px, calc(100vw - 24px));
+    width: min(432px, calc(100vw - 24px));
   }
 }
