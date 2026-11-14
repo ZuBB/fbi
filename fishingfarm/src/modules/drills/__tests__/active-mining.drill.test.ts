@@ -18,12 +18,9 @@ import {
   type PlayerWorld,
   type ProfileFact,
 } from '../../world/world.types.js';
-import {
-  activeMiningDrill,
-  Stage,
-  type ActiveMiningMemory,
-} from '../active-mining/active-mining.drill.js';
+import { activeMiningDrill } from '../active-mining/active-mining.drill.js';
 import { SaleGroup, type Sale } from '../active-mining/sale-rounds.js';
+import { Stage, type ActiveMiningMemory } from '../active-mining/stages.js';
 import { isFailure, StepKind } from '../drill.js';
 import {
   ask,
@@ -113,6 +110,7 @@ const refusedWith = (
 });
 
 const counted = ok(ResourcesCommands.Inventory, CommandOutcome.Answered);
+const caught = ok(FishingCommands.FISHING, CommandOutcome.Caught);
 const sold = ok(ResourcesCommands.Sell, CommandOutcome.Sold);
 
 const onResult = (
@@ -503,12 +501,57 @@ describe('Active mining', () => {
   });
 
   describe('after the trip', () => {
-    test('closes with regular, seeds, then extended goods', () => {
+    test('casts once before the closing rounds', () => {
       const memory = trip(minutesAgo(121));
       const back = shore({ inventory: grown });
 
-      expect(ask(activeMiningDrill, { world: back, memory }).kind).toBe(
-        StepKind.Command,
+      expect(commandOf(ask(activeMiningDrill, { world: back, memory }))).toBe(
+        FishingCommands.FISHING,
+      );
+
+      const cast = onResult(memory, caught, back);
+
+      expect(cast.castAfterReturn).toBe(true);
+      expect(
+        commandOf(ask(activeMiningDrill, { world: back, memory: cast })),
+      ).toBe(ResourcesCommands.Inventory);
+    });
+
+    test('waits for the rod before the cast', () => {
+      const back = shore({ cooldowns: cooldowns({ fishing: later(30) }) });
+
+      expect(
+        ask(activeMiningDrill, { world: back, memory: trip(minutesAgo(121)) }),
+      ).toEqual({
+        kind: StepKind.Wait,
+        reason: 'Rod cooldown',
+        until: later(30),
+      });
+    });
+
+    test('casts again when the rod was not ready', () => {
+      const memory = trip(minutesAgo(121));
+      const notReady = refusedWith(
+        FishingCommands.FISHING,
+        CommandOutcome.RodNotReady,
+      );
+
+      expect(onResult(memory, notReady, shore()).castAfterReturn).toBe(false);
+    });
+
+    test('counts a cast the game refused for good', () => {
+      const memory = trip(minutesAgo(121));
+      const muted = refusedWith(FishingCommands.FISHING, CommandOutcome.Muted);
+
+      expect(onResult(memory, muted, shore()).castAfterReturn).toBe(true);
+    });
+
+    test('closes with regular, seeds, then extended goods', () => {
+      const memory = trip(minutesAgo(121), { castAfterReturn: true });
+      const back = shore({ inventory: grown });
+
+      expect(commandOf(ask(activeMiningDrill, { world: back, memory }))).toBe(
+        ResourcesCommands.Inventory,
       );
 
       const regular = onResult(memory, counted, back);

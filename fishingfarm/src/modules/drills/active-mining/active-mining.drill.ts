@@ -28,43 +28,13 @@ import {
   type Round,
   type Sale,
 } from './sale-rounds.js';
-
-export enum Stage {
-  // Before the loop: back ashore if at sea, otherwise like Dig.
-  // TODO: the game does not let a player with a full inventory into the mine;
-  // for now the inventory is taken to have room.
-  Ashore = 'ashore',
-  // Wait out the shovel's rest, then go down for TRIP_MINUTES.
-  Dig = 'dig',
-  // Note the inventory the trip starts with, and learn the player's extended
-  // prestige level from the profile when the world does not know it.
-  Snapshot = 'snapshot',
-  // In the mine: start each round when it is due, and the closing rounds
-  // once the player is back.
-  Trip = 'trip',
-  Sell = 'sell',
-}
-
-export type ActiveMiningMemory = {
-  stage: Stage;
-  // When this run's current trip started; null between trips.
-  tripStartedAt: string | null;
-  // Goods counts when the trip started. A count only ever goes down, so goods
-  // used up by hand do not hide later gains.
-  baseline: Record<string, number>;
-  // When each group's next round is due while the player is in the mine.
-  dueAt: Record<SaleGroup, string> | null;
-  // The group whose round is under way.
-  round: SaleGroup | null;
-  // Closing rounds still ahead, this one first; null until the player is back.
-  closing: SaleGroup[] | null;
-  // What this round still sells, in order.
-  sales: Sale[];
-  // Items the market refused; they are kept from then on.
-  unsellable: string[];
-  // This trip asked for the profile, so an unreadable one is not asked again.
-  profileAsked: boolean;
-};
+import {
+  INITIAL_MEMORY,
+  Stage,
+  stageOf,
+  withDefaults,
+  type ActiveMiningMemory,
+} from './stages.js';
 
 type Outcome = ActiveMiningMemory | Failure;
 
@@ -89,40 +59,16 @@ const DIG_MAYBE_STARTED = new Set([
   ResultReason.Ambiguous,
 ]);
 
-const STAGES = new Set<string>(Object.values(Stage));
-
-const INITIAL_MEMORY: ActiveMiningMemory = {
-  stage: Stage.Ashore,
-  tripStartedAt: null,
-  baseline: {},
-  dueAt: null,
-  round: null,
-  closing: null,
-  sales: [],
-  unsellable: [],
-  profileAsked: false,
-};
+// Fishing answers that mean "not yet"; the world says when to try again.
+const FISHING_POSTPONED = new Set([
+  CommandOutcome.RodNotReady,
+  CommandOutcome.InMine,
+  CommandOutcome.InMeadow,
+]);
 
 const AT_SEA_ALARM =
   '🚨 The player is AT SEA in the middle of active mining. Something ' +
   'else sailed the boat; the drill stops instead of mining from it.';
-
-// Runs saved by an older version get defaults for the fields they lack.
-const withDefaults = (memory: ActiveMiningMemory): ActiveMiningMemory => ({
-  ...INITIAL_MEMORY,
-  ...memory,
-});
-
-// An unknown stage, such as an older version's, starts over ashore.
-const stageOf = (memory: ActiveMiningMemory): Stage => {
-  if (!STAGES.has(memory.stage)) {
-    return Stage.Ashore;
-  }
-
-  return memory.stage === Stage.Sell && memory.sales.length === 0
-    ? Stage.Trip
-    : memory.stage;
-};
 
 const inMine = (world: PlayerWorld): boolean =>
   world.location?.value === CurrentLocation.Mine;
@@ -155,7 +101,17 @@ const digStep = (world: PlayerWorld, now: Date): Step => {
   );
 };
 
+// Once the player is back, one cast comes before the closing rounds.
+const castStep = (world: PlayerWorld, now: Date): Step =>
+  world.cooldowns.fishing > now
+    ? wait('Rod cooldown', world.cooldowns.fishing)
+    : command(FishingCommands.FISHING, 'Cast once the trip is over');
+
 const tripStep: StageStep = (world, memory, now) => {
+  if (!inMine(world) && !memory.castAfterReturn) {
+    return castStep(world, now);
+  }
+
   const round = roundOf(memory, world);
 
   if (round) {
@@ -209,6 +165,7 @@ const finishRound = (
           baseline: {},
           dueAt: null,
           closing: null,
+          castAfterReturn: false,
         };
   }
 
@@ -244,6 +201,7 @@ const afterDig: StageResult = (memory, result, world) => {
         stage: Stage.Snapshot,
         tripStartedAt: result.observedAt ?? world.now.toISOString(),
         profileAsked: false,
+        castAfterReturn: false,
       }
     : memory;
 };
@@ -329,6 +287,22 @@ const afterSale: StageResult = (memory, result, world) => {
   return rest.length > 0 ? next : finishRound(next, world);
 };
 
+// A cast the rod or the trip put off is tried again; any other answer counts.
+const afterCast: StageResult = (memory, result) => {
+  const cast =
+    result.ok ||
+    (result.reason === ResultReason.Refused &&
+      result.outcome !== null &&
+      !FISHING_POSTPONED.has(result.outcome));
+
+  return cast ? { ...memory, castAfterReturn: true } : memory;
+};
+
+const afterTrip: StageResult = (memory, result, world) =>
+  result.command === FishingCommands.FISHING
+    ? afterCast(memory, result, world)
+    : afterCount(memory, result, world);
+
 // The inventory and the market answer while the player is in the mine.
 const LOOP_STEPS: Record<Stage, StageStep> = {
   [Stage.Ashore]: (world, _memory, now) =>
@@ -346,7 +320,7 @@ const AFTER: Record<Stage, StageResult> = {
   [Stage.Ashore]: afterDig,
   [Stage.Dig]: afterDig,
   [Stage.Snapshot]: afterSnapshot,
-  [Stage.Trip]: afterCount,
+  [Stage.Trip]: afterTrip,
   [Stage.Sell]: afterSale,
 };
 
@@ -368,8 +342,9 @@ const loopStep: StageStep = (world, memory, now) => {
 // are sold in three groups, each on its own clock: the goods of the player's
 // extended prestige level every 11 minutes, mine goods every 16, seeds every
 // 31. The catalog says which group a good is in. Only what grew beyond the
-// note is sold. Once the player is back, each group gets one
-// closing round: regular, seeds, then extended. Stopping cuts the trip short.
+// note is sold. Once the player is back, it casts once with `р`, and then each
+// group gets one closing round: regular, seeds, then extended. Stopping cuts
+// the trip short.
 export const activeMiningDrill: Drill<ActiveMiningMemory> = {
   id: 'active-mining',
   name: 'Active mining',

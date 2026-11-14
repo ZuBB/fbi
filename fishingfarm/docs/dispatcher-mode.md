@@ -134,8 +134,10 @@ it is still down there. A mine trip puts goods into the inventory as it goes; th
      in the profile; none below extended prestige);
    - every 16 minutes, mine goods (category `mine`: Кремінь and Черв'як);
    - every 31 minutes, seeds (category `seed`: all seven kinds).
-4. Once the player is back, each group gets a closing round: regular, seeds, then
-   extended. Then the loop starts again from step 2.
+4. Once the player is back, it casts once with `р`, waiting for the rod if it is
+   still resting. A "not yet" answer is cast again; any other answer counts. Then
+   each group gets a closing round: regular, seeds, then extended, and the loop
+   starts again from step 2.
 
 Everything outside these groups is never sold, and nothing is kept back. The drill
 names no goods: the goods catalog says which group a good is in.
