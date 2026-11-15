@@ -122,8 +122,8 @@ test('waits out a deposit that already runs', async () => {
   expect(bankTexts()).toEqual(['вклад', 'вклад забрати']);
 });
 
-// The drill does not expect to be at sea; a refusal there ends the run.
-test('fails at once when the bank refuses at sea', async () => {
+// The bank is shore work: at sea nothing is asked, not even the balance.
+test('waits at sea without asking the bank', async () => {
   simulation = await Simulation.create([
     { ...PLAYER, game: { location: GameLocation.Sea, fur: 390_462 } },
   ]);
@@ -131,16 +131,76 @@ test('fails at once when the bank refuses at sea', async () => {
   await simulation.runUntil(started, 180);
   await simulation.runFor(60);
 
-  expect(bankTexts()).toEqual(['вклад']);
+  expect(bankTexts()).toEqual([]);
+  expect(simulation.activeRun(PLAYER.id, 'banking')?.status).toBe(
+    RunStatus.Running,
+  );
+  expect(simulation.activeRun(PLAYER.id, 'banking')?.lastStep).toMatchObject({
+    kind: 'wait',
+    reason: 'Check the deposit: waiting for the shore',
+  });
+});
+
+// A full boat brings the player ashore; the bank is done before fishing
+// sails again.
+test('banks at a landing before aggressive fishing sails again', async () => {
+  simulation = await Simulation.create([
+    {
+      ...PLAYER,
+      game: { location: GameLocation.Sea, load: 109, fur: 390_462 },
+    },
+  ]);
+  const player = simulation.game.player(PLAYER.login);
+
+  simulation.service.control.start('fish', 'aggressive-fishing');
+  await simulation.runUntil(() => player.deposit !== null, 600);
+  await simulation.runUntil(() => player.location === GameLocation.Sea, 60);
+
+  const texts = simulation.texts(PLAYER.id);
+  const landed = texts.lastIndexOf('повернутись');
+
+  expect(landed).toBeGreaterThan(-1);
+  expect(
+    texts
+      .slice(landed)
+      .filter((text) => BANK_TEXTS.test(text) || /^(р|виплисти)$/u.test(text)),
+  ).toEqual(['вклад', 'баланс', 'вклад 350000 лок', 'виплисти']);
+  expect(player.fur).toBe(40_462);
+});
+
+// A matured deposit waits for the next landing instead of failing the run.
+test('withdraws at the next landing a deposit that matured at sea', async () => {
+  simulation = await Simulation.create([
+    {
+      ...PLAYER,
+      game: {
+        location: GameLocation.Sea,
+        load: 109,
+        fur: 10_000,
+        deposit: { amount: 200_000, payout: 210_000, maturesAt: START - 1 },
+      },
+    },
+  ]);
+  const player = simulation.game.player(PLAYER.login);
+
+  await simulation.runUntil(started, 180);
+  await simulation.runFor(60);
+
+  expect(bankTexts()).toEqual([]);
+
+  simulation.service.control.start('fish', 'aggressive-fishing');
+  await simulation.runUntil(() => player.deposit === null, 600);
+  await simulation.runUntil(() => player.location === GameLocation.Sea, 60);
+
+  const texts = simulation.texts(PLAYER.id);
+  const afterLanding = texts.slice(texts.lastIndexOf('повернутись') + 1);
+
+  expect(afterLanding.slice(0, 2)).toEqual(['вклад', 'вклад забрати']);
+  expect(afterLanding).toContain('виплисти');
   expect(
     simulation
       .runs(PLAYER.id)
       .filter((run) => run.drillId === 'banking')
       .map((run) => run.status),
-  ).toEqual([RunStatus.Failed]);
-
-  jumpTo(simulation.clockMs + HOUR_MS);
-  await simulation.runFor(30);
-
-  expect(bankTexts()).toEqual(['вклад']);
+  ).toEqual([RunStatus.Running]);
 });

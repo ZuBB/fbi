@@ -925,6 +925,8 @@ describe('catalog', () => {
       ['gardening', 'nonblocking', false],
       ['banking', 'nonblocking', true],
       ['expeditioning', 'nonblocking', false],
+      ['equipment-bump', 'nonblocking', false],
+      ['boat-bump', 'nonblocking', false],
     ]);
     expect(findDrill('guild-xp-mining')).toBe(guildXpMiningDrill as never);
   });
