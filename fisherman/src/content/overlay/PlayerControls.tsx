@@ -9,6 +9,7 @@ import {
   selectDrillRow,
 } from '@/src/content/overlay/drill-controls';
 import type { OverlayActions } from '@/src/content/overlay/overlay-actions';
+import { getPlayerOptionLabel } from '@/src/content/overlay/player-label';
 import { getStage, type StageDisplay } from '@/src/content/overlay/stage';
 import type { DrillsSnapshot, PlayerDrillsView } from '@/src/shared/protocol/drills';
 
@@ -79,8 +80,10 @@ export function PlayerControls({
             onSelectPlayer(playerId, getActiveDrillId(snapshot, playerId));
           }}
         >
-          {snapshot.players.map((option) => (
-            <option key={option.playerId} value={option.playerId}>{option.login}</option>
+          {snapshot.players.map((option, index) => (
+            <option key={option.playerId} value={option.playerId}>
+              {getPlayerOptionLabel(option, index)}
+            </option>
           ))}
         </select>
         {note && <span className="fisherman-note">{note}</span>}

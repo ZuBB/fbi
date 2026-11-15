@@ -142,7 +142,7 @@ describe('readPlayerWorld', () => {
     });
   });
 
-  test('reads the extended prestige level from the profile', async () => {
+  test('reads the levels and XP from the profile', async () => {
     await processRaw({
       text: '@gazdazubb: ★23 ✦1 Lv.10 Бог рибалки (60677/58000xp) | 👑Герцог | 🎣 Вудка Посейдона',
       at: at(0),
@@ -152,6 +152,7 @@ describe('readPlayerWorld', () => {
       level: 10,
       prestigeLevel: 23,
       extendedPrestigeLevel: 1,
+      xp: 60677,
     });
   });
 

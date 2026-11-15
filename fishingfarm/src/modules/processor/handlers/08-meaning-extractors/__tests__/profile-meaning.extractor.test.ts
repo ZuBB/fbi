@@ -7,11 +7,15 @@ describe('extractProfileMeaning', () => {
   test.each([
     [
       '★23 ✦1 Lv.10 Бог рибалки (60677/58000xp) | 👑Герцог | 🌕Хранитель ліхтарів',
-      { prestigeLevel: 23, extendedPrestigeLevel: 1, level: 10 },
+      { prestigeLevel: 23, extendedPrestigeLevel: 1, level: 10, xp: 60677 },
     ],
     [
       'Lv.9 Легенда (37013/50000xp) | Вудка Посейдона',
-      { prestigeLevel: 0, extendedPrestigeLevel: 0, level: 9 },
+      { prestigeLevel: 0, extendedPrestigeLevel: 0, level: 9, xp: 37013 },
+    ],
+    [
+      'Lv.9 Легенда | Вудка Посейдона',
+      { prestigeLevel: 0, extendedPrestigeLevel: 0, level: 9, xp: null },
     ],
   ])('reads %s', (message, state) => {
     expect(extractProfileMeaning(message)).toEqual({

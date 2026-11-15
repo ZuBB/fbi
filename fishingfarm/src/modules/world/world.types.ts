@@ -59,6 +59,8 @@ export type ProfileFact = {
   prestigeLevel: number;
   // 0 below extended prestige.
   extendedPrestigeLevel: number;
+  // XP within the level; null in profiles recorded before it was read.
+  xp: number | null;
 };
 
 export type InventoryItem = {
@@ -197,4 +199,8 @@ export type PlayerWorld = Readonly<{
 }>;
 
 // Where the player is and what keeps them there, without the rest of the world.
-export type PlayerPlace = Pick<PlayerWorld, 'location' | 'occupation'>;
+// What the drills panel shows, read without the whole world.
+export type PlayerPlace = Pick<
+  PlayerWorld,
+  'location' | 'occupation' | 'profile'
+>;

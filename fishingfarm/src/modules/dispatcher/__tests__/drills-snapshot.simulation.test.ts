@@ -68,6 +68,28 @@ describe('drills panel snapshot', () => {
     expect(queries).not.toHaveBeenCalled();
   });
 
+  test('shows the profile each player last reported', async () => {
+    simulation = await Simulation.create([
+      { ...FIRST, game: { ...FIRST.game, extendedPrestige: 1 } },
+      SECOND,
+    ]);
+    await simulation.runUntil(
+      () =>
+        startupCompleted(simulation, FIRST.id) &&
+        startupCompleted(simulation, SECOND.id),
+      300,
+    );
+
+    expect(
+      simulation.service.control
+        .snapshot()
+        .players.map(({ profile }) => profile),
+    ).toEqual([
+      { level: 10, prestigeLevel: 23, extendedPrestigeLevel: 1, xp: 60677 },
+      { level: 7, prestigeLevel: 0, extendedPrestigeLevel: 0, xp: 8245 },
+    ]);
+  });
+
   test('reads the place at most once per step while steps skip the world', async () => {
     simulation = await Simulation.create([FIRST]);
     await simulation.runUntil(() => startupCompleted(simulation, FIRST.id));
