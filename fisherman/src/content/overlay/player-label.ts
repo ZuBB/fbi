@@ -2,6 +2,8 @@ import type { PlayerDrillsView } from '@/src/shared/protocol/drills';
 
 const EXTENDED_PRESTIGE_MARK = '✦';
 const PRESTIGE_MARK = '★';
+// Before the bot has seen where the player is, the snapshot's location is null.
+const UNKNOWN_LOCATION = 'unknown';
 
 function getProfileParts(profile: NonNullable<PlayerDrillsView['profile']>) {
   const parts: string[] = [];
@@ -15,9 +17,11 @@ function getProfileParts(profile: NonNullable<PlayerDrillsView['profile']>) {
   return parts;
 }
 
-// '[1] gazdazubb ✦1 ★24 Lv.7 (9228XP)'; the index counts from 1.
+// '[1] gazdazubb ✦1 ★24 Lv.7 (9228XP) <shore>'; the index counts from 1.
+// The location is the backend's own name for it: sea, shore, mine or meadow.
 export function getPlayerOptionLabel(player: PlayerDrillsView, index: number) {
   const parts = [`[${index + 1}]`, player.login];
   if (player.profile) parts.push(...getProfileParts(player.profile));
+  parts.push(`<${player.location ?? UNKNOWN_LOCATION}>`);
   return parts.join(' ');
 }
