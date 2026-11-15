@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type {
+  DrillDefinitionView,
   DrillRunView,
   DrillsSnapshot,
   PlayerDrillsView,
@@ -16,6 +17,24 @@ import {
 } from '../drill-controls';
 
 const UPDATED_AT = '2026-10-22T12:00:00.000Z';
+
+const DRILLS: DrillDefinitionView[] = [
+  { id: 'initial', name: 'Initial', kind: 'startup', implemented: true },
+  { id: 'aggressive-fishing', name: 'Aggressive fishing', kind: 'blocking', implemented: true },
+  { id: 'scouting', name: 'Scouting', kind: 'nonblocking', implemented: true },
+  { id: 'guild-xp-mining', name: 'Guild XP mining', kind: 'blocking', implemented: true },
+  { id: 'expeditioning', name: 'Expeditioning', kind: 'nonblocking', implemented: false },
+  { id: 'sea-boss', name: 'Sea boss', kind: 'blocking', implemented: false },
+];
+
+// Sent out of alphabetical order, with mixed case and two drills sharing a name.
+const UNSORTED_DRILLS: DrillDefinitionView[] = [
+  { id: 'trolling', name: 'trolling', kind: 'blocking', implemented: true },
+  { id: 'night-fishing', name: 'Night fishing', kind: 'blocking', implemented: true },
+  { id: 'deep-sea-b', name: 'deep sea', kind: 'blocking', implemented: true },
+  { id: 'bait-crafting', name: 'Bait crafting', kind: 'blocking', implemented: true },
+  { id: 'deep-sea-a', name: 'Deep sea', kind: 'blocking', implemented: true },
+];
 
 const run = (drillId: string, status: string, reason: string | null = null): DrillRunView => ({
   id: `${drillId}-${status}`,
@@ -42,15 +61,8 @@ const player = (runs: DrillRunView[], overrides: Partial<PlayerDrillsView> = {})
   ...overrides,
 });
 
-const snapshot = (players: PlayerDrillsView[]): DrillsSnapshot => ({
-  drills: [
-    { id: 'initial', name: 'Initial', kind: 'startup', implemented: true },
-    { id: 'aggressive-fishing', name: 'Aggressive fishing', kind: 'blocking', implemented: true },
-    { id: 'scouting', name: 'Scouting', kind: 'nonblocking', implemented: true },
-    { id: 'guild-xp-mining', name: 'Guild XP mining', kind: 'blocking', implemented: true },
-    { id: 'expeditioning', name: 'Expeditioning', kind: 'nonblocking', implemented: false },
-    { id: 'sea-boss', name: 'Sea boss', kind: 'blocking', implemented: false },
-  ],
+const snapshot = (players: PlayerDrillsView[], drills: DrillDefinitionView[] = DRILLS): DrillsSnapshot => ({
+  drills: drills.map((drill) => ({ ...drill })),
   players,
 });
 
@@ -81,6 +93,31 @@ describe('drill control rows', () => {
     const [fishing, mining] = getDrillControlRows(snapshot([current]), current);
     expect(fishing).toMatchObject({ status: 'stopping', active: true, action: null });
     expect(mining).toMatchObject({ status: 'queued', active: true, action: 'stop' });
+  });
+
+  test('sorts drills by name, ignoring case, and leaves the backend order alone', () => {
+    const current = player([]);
+    const unsorted = snapshot([current], UNSORTED_DRILLS);
+    const rows = getDrillControlRows(unsorted, current);
+    expect(rows.map((row) => row.name)).toEqual([
+      'Bait crafting',
+      'Deep sea',
+      'deep sea',
+      'Night fishing',
+      'trolling',
+    ]);
+    expect(unsorted.drills.map((drill) => drill.id)).toEqual(UNSORTED_DRILLS.map((drill) => drill.id));
+  });
+
+  test('breaks name ties by drill id, whatever order they arrive in', () => {
+    const current = player([]);
+    const reversed = snapshot([current], [...UNSORTED_DRILLS].reverse());
+    const ids = (drills: DrillsSnapshot) =>
+      getDrillControlRows(drills, current)
+        .filter((row) => row.name.toLowerCase() === 'deep sea')
+        .map((row) => row.drillId);
+    expect(ids(snapshot([current], UNSORTED_DRILLS))).toEqual(['deep-sea-a', 'deep-sea-b']);
+    expect(ids(reversed)).toEqual(['deep-sea-a', 'deep-sea-b']);
   });
 });
 
@@ -115,6 +152,16 @@ describe('selection', () => {
     const background = player([run('scouting', 'running')]);
     expect(getActiveDrillId(snapshot([stopping]), 'player-1')).toBe('aggressive-fishing');
     expect(getActiveDrillId(snapshot([background]), 'player-1')).toBeNull();
+  });
+
+  test('defaults to the first drill by name, but still follows the active one', () => {
+    const idle = player([]);
+    const busy = player([run('night-fishing', 'running')], { playerId: 'player-2', login: 'fisher' });
+    const unsorted = snapshot([idle, busy], UNSORTED_DRILLS);
+    expect(selectDrillRow(getDrillControlRows(unsorted, idle), null)?.drillId).toBe('bait-crafting');
+    expect(selectDrillRow(getDrillControlRows(unsorted, busy), null)?.drillId).toBe('night-fishing');
+    expect(selectDrillRow(getDrillControlRows(unsorted, busy), 'trolling')?.drillId).toBe('trolling');
+    expect(getActiveDrillId(unsorted, 'player-2')).toBe('night-fishing');
   });
 });
 

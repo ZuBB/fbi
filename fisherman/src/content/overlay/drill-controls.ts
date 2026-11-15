@@ -38,6 +38,14 @@ function getAction(run: DrillRunView | undefined): DrillAction | null {
   return run.status === STOPPING_STATUS ? null : 'stop';
 }
 
+// Case-insensitive by name; the id breaks ties so equal names keep one order.
+function compareRows(left: DrillControlRow, right: DrillControlRow) {
+  return (
+    left.name.localeCompare(right.name, undefined, { sensitivity: 'accent' }) ||
+    left.drillId.localeCompare(right.drillId)
+  );
+}
+
 export function getDrillControlRows(
   snapshot: DrillsSnapshot,
   player: PlayerDrillsView,
@@ -57,7 +65,9 @@ export function getDrillControlRows(
         active: run ? isActiveRun(run) : false,
         action: getAction(run),
       };
-    });
+    })
+    // Sorts the mapped copy, so the snapshot keeps the backend's order.
+    .sort(compareRows);
 }
 
 // A remembered player that left the snapshot falls back to the first one.
