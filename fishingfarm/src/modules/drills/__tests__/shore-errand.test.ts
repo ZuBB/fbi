@@ -4,7 +4,6 @@ import { BankCommands } from '../../../shared/protocol/commands/bank.js';
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import {
   CurrentLocation,
-  Occupation,
   type Fact,
   type GuildRaid,
   type PlayerWorld,
@@ -132,18 +131,6 @@ describe('shoreErrand', () => {
       expect(errand.claims).toBe(false);
     },
   );
-
-  test('waits while a trip is still under way', () => {
-    const away = placed(CurrentLocation.Shore, {
-      occupation: {
-        kind: Occupation.Mining,
-        endsAt: later(60),
-        overdue: false,
-      },
-    });
-
-    expect(shoreErrand(away, WORK, { now: NOW }).step.kind).toBe(StepKind.Wait);
-  });
 
   test('waits while the place is unknown', () => {
     expect(

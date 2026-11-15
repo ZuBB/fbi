@@ -25,8 +25,10 @@ export type ShoreErrand = {
 const HOLD_MINUTES = 3;
 const HOLD_MS = HOLD_MINUTES * MILLISECONDS_PER_MINUTE;
 
+// A trip to the mine or the meadow is a place of its own, so the shore alone
+// already means the player is free.
 const isAshore = (world: PlayerWorld): boolean =>
-  world.location?.value === CurrentLocation.Shore && world.occupation === null;
+  world.location?.value === CurrentLocation.Shore;
 
 const isAtSea = (world: PlayerWorld): boolean =>
   world.location?.value === CurrentLocation.Sea;
