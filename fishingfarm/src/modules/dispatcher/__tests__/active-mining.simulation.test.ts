@@ -12,7 +12,7 @@ const PLAYER = {
 };
 const DRILL = 'active-mining';
 const DIG = 'копати 120';
-const ROUTINE = /^(повернутись|копати 120|інв|продати .+)$/u;
+const ROUTINE = /^(повернутись|р|копати 120|інв|продати .+)$/u;
 const MINUTE_MS = 60_000;
 // A trip is two hours, and the tests run on a one-second tick.
 const TEST_TIMEOUT_MS = 120_000;
@@ -102,12 +102,14 @@ describe('active mining in the simulated game', () => {
         'інв',
         'продати кремінь 3',
       ]);
-      // Back ashore: regular, seeds, then extended, and the shovel's rest.
+      // Back ashore: one cast, then regular, seeds and extended, and the
+      // shovel's rest.
       expect(
         sent
           .filter((entry) => entry.at >= firstDig.at + 115 * MINUTE_MS)
           .map((entry) => entry.text),
       ).toEqual([
+        'р',
         'інв',
         'продати кремінь 2',
         'інв',
