@@ -8,6 +8,7 @@ import type {
 } from '@/src/shared/protocol/drills';
 import {
   describeDrillRequest,
+  getActiveDrillId,
   getDrillControlRows,
   getPlayerNote,
   selectDrillRow,
@@ -101,6 +102,19 @@ describe('selection', () => {
     expect(selectDrillRow(rows, 'gone')?.drillId).toBe('guild-xp-mining');
     expect(selectDrillRow(getDrillControlRows(current, first), null)?.drillId).toBe('aggressive-fishing');
     expect(selectDrillRow([], null)).toBeNull();
+  });
+
+  test('finds the blocking drill a newly picked player runs', () => {
+    expect(getActiveDrillId(current, 'player-2')).toBe('guild-xp-mining');
+    expect(getActiveDrillId(current, 'player-1')).toBeNull();
+    expect(getActiveDrillId(current, 'gone')).toBeNull();
+  });
+
+  test('counts a stopping run as active and ignores background drills', () => {
+    const stopping = player([run('scouting', 'running'), run('aggressive-fishing', 'stopping')]);
+    const background = player([run('scouting', 'running')]);
+    expect(getActiveDrillId(snapshot([stopping]), 'player-1')).toBe('aggressive-fishing');
+    expect(getActiveDrillId(snapshot([background]), 'player-1')).toBeNull();
   });
 });
 

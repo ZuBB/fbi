@@ -69,6 +69,16 @@ export function selectPlayer(
   return players.find((player) => player.playerId === playerId) ?? players[0] ?? null;
 }
 
+// A newly picked player shows the drill it runs now, not the one picked for it last time.
+export function getActiveDrillId(
+  snapshot: DrillsSnapshot,
+  playerId: string,
+): string | null {
+  const player = snapshot.players.find((candidate) => candidate.playerId === playerId);
+  if (!player) return null;
+  return getDrillControlRows(snapshot, player).find((row) => row.active)?.drillId ?? null;
+}
+
 // Without a remembered drill, the first active one is the likeliest to stop.
 export function selectDrillRow(
   rows: DrillControlRow[],
