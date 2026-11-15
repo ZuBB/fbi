@@ -50,6 +50,7 @@ export const buildDrillsSnapshot = (options: {
       return {
         playerId,
         login: players.findById(playerId)?.login ?? playerId,
+        profile: place.profile?.value ?? null,
         startup: {
           status: dispatcher.lifecycle.startupState(),
           reason: startup?.reason ?? null,

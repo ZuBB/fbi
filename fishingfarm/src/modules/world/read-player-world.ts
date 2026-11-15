@@ -55,6 +55,7 @@ const BOAT_LOAD_KEY = 'currentBoatLoad';
 const LEVEL_KEY = 'level';
 const PRESTIGE_LEVEL_KEY = 'prestigeLevel';
 const EXTENDED_PRESTIGE_LEVEL_KEY = 'extendedPrestigeLevel';
+const XP_KEY = 'xp';
 const ITEMS_KEY = 'items';
 const INTERNAL_NAME_KEY = 'internalName';
 const QUANTITY_KEY = 'quantity';
@@ -95,7 +96,7 @@ export class WorldReader {
   }
 
   read(playerId: string, now: Date): PlayerWorld {
-    const { location, occupation } = this.readPlace(playerId, now);
+    const { location, occupation, profile } = this.readPlace(playerId, now);
     const latestRecorded = this.readLatestRecorded(playerId);
     const weather = this.observations.latest(undefined, [
       BotsMessageType.WEATHER,
@@ -121,7 +122,7 @@ export class WorldReader {
         this.buffs.findAllCurrent(playerId, now),
         toWaterPosition(location),
       ),
-      profile: this.readProfile(playerId),
+      profile,
       inventory: this.readItems(playerId, [BotsMessageType.INVENTORY]),
       haul: this.readItems(playerId, HAUL_TYPES),
       stale: Object.freeze({
@@ -149,6 +150,7 @@ export class WorldReader {
     return Object.freeze({
       location,
       occupation: readOccupation(this.observations, playerId, location, now),
+      profile: this.readProfile(playerId),
     });
   }
 
@@ -233,6 +235,7 @@ export class WorldReader {
       prestigeLevel: numberField(meaning, PRESTIGE_LEVEL_KEY) ?? 0,
       extendedPrestigeLevel:
         numberField(meaning, EXTENDED_PRESTIGE_LEVEL_KEY) ?? 0,
+      xp: numberField(meaning, XP_KEY),
     });
   }
 

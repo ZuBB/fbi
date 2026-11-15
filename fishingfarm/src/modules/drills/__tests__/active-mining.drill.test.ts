@@ -68,7 +68,7 @@ const item = (id: string, name: string, quantity: number): InventoryItem => {
 };
 
 const profile = (extendedPrestigeLevel: number): Fact<ProfileFact> => ({
-  value: { level: 10, prestigeLevel: 23, extendedPrestigeLevel },
+  value: { level: 10, prestigeLevel: 23, extendedPrestigeLevel, xp: 60677 },
   observedAt: NOW,
   messageId: 'profile',
 });

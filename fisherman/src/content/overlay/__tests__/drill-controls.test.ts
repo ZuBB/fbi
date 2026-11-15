@@ -52,6 +52,7 @@ const run = (drillId: string, status: string, reason: string | null = null): Dri
 const player = (runs: DrillRunView[], overrides: Partial<PlayerDrillsView> = {}): PlayerDrillsView => ({
   playerId: 'player-1',
   login: 'homka',
+  profile: null,
   startup: { status: 'completed', reason: null },
   location: null,
   occupation: null,
