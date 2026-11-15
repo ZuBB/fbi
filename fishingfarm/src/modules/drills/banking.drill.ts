@@ -3,6 +3,8 @@ import {
   BankCommands,
   LOCKED_DEPOSIT,
 } from '../../shared/protocol/commands/bank.js';
+import { CommandOutcome } from '../../shared/protocol/commands/command-outcome.js';
+import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { ProfileCommands } from '../../shared/protocol/commands/profile.js';
 import {
   ResultReason,
@@ -22,6 +24,7 @@ import {
   type DrillContext,
   type Step,
 } from './drill.js';
+import { shoreErrand, type ShoreErrand } from './shore-errand.js';
 
 export type BankingMemory = {
   // Bank asks in a row that brought no reply, or one the world could not read.
@@ -128,13 +131,54 @@ const missed = (memory: BankingMemory, now: Date): BankingMemory => {
   return { misses, retryAt: later(now, delayMs).toISOString() };
 };
 
+// What the cycle would do next if the bank were at hand.
+const cycleStep = (context: DrillContext<BankingMemory>): Step => {
+  const { world, memory, now } = context;
+  const retryAt = memory.retryAt ? new Date(memory.retryAt) : null;
+  const deposit = world.bank.deposit?.value;
+
+  if (retryAt && retryAt > now) {
+    return wait('The bank did not answer', retryAt);
+  }
+
+  if (!deposit) {
+    return command(BankCommands.STATUS, 'Check the deposit');
+  }
+
+  if (deposit.status === DepositStatus.None) {
+    return depositStep(world, now);
+  }
+
+  if (deposit.status === DepositStatus.Ready) {
+    return command(BankCommands.WITHDRAW, 'Withdraw the matured deposit');
+  }
+
+  if (!deposit.maturesAt) {
+    return command(BankCommands.STATUS, 'Ask when the deposit matures');
+  }
+
+  const readyAt = later(deposit.maturesAt, MARGIN_MS);
+
+  return readyAt <= now
+    ? command(BankCommands.WITHDRAW, 'Withdraw the matured deposit')
+    : wait('Deposit matures', readyAt);
+};
+
+// The bank works only ashore and can wait for the next landing, so the cycle
+// never brings the player back. The balance is asked ashore too: one asked at
+// sea would be stale by the landing.
+const errand = (context: DrillContext<BankingMemory>): ShoreErrand =>
+  shoreErrand(context.world, cycleStep(context), { now: context.now });
+
 // Keeps a locked deposit working: deposits the balance in whole 50k steps,
 // at most 500k, withdraws it once it matures ten hours later, and deposits
 // again when the bank reopens two hours after that. Deposits and withdrawals
 // typed by hand are read the same way.
 //
-// A refusal the cycle cannot act on fails the run. The bank works only ashore,
-// so its refusal at sea is one; for now the drill does not expect to be there.
+// All of it is shore work: at sea the drill waits for a landing, and ashore it
+// keeps the blocking drill waiting until the bank is done. A refusal the cycle
+// cannot act on fails the run; "only ashore" is not one, since it only means
+// the world had the place wrong.
 export const bankingDrill: Drill<BankingMemory> = {
   id: 'banking',
   name: 'Banking',
@@ -142,44 +186,26 @@ export const bankingDrill: Drill<BankingMemory> = {
   implemented: true,
   initialMemory: INITIAL_MEMORY,
 
-  loop: (context: DrillContext<BankingMemory>) => {
-    const { world, memory, now } = context;
-    const retryAt = memory.retryAt ? new Date(memory.retryAt) : null;
-    const deposit = world.bank.deposit?.value;
+  claimsAvatar: (context: DrillContext<BankingMemory>) =>
+    errand(context).claims,
 
-    if (retryAt && retryAt > now) {
-      return wait('The bank did not answer', retryAt);
-    }
-
-    if (!deposit) {
-      return command(BankCommands.STATUS, 'Check the deposit');
-    }
-
-    if (deposit.status === DepositStatus.None) {
-      return depositStep(world, now);
-    }
-
-    if (deposit.status === DepositStatus.Ready) {
-      return command(BankCommands.WITHDRAW, 'Withdraw the matured deposit');
-    }
-
-    if (!deposit.maturesAt) {
-      return command(BankCommands.STATUS, 'Ask when the deposit matures');
-    }
-
-    const readyAt = later(deposit.maturesAt, MARGIN_MS);
-
-    return readyAt <= now
-      ? command(BankCommands.WITHDRAW, 'Withdraw the matured deposit')
-      : wait('Deposit matures', readyAt);
-  },
+  loop: (context: DrillContext<BankingMemory>) => errand(context).step,
 
   onResult: (memory, result, world) => {
+    // A return ashore is not the bank's answer.
+    if (result.command === FishingCommands.RETURN) {
+      return memory;
+    }
+
     if (progressed(result, world)) {
       return INITIAL_MEMORY;
     }
 
-    if (!result.ok && result.reason === ResultReason.Refused) {
+    if (
+      !result.ok &&
+      result.reason === ResultReason.Refused &&
+      result.outcome !== CommandOutcome.NotAtShore
+    ) {
       return failure(`The bank refused: ${result.outcome}`);
     }
 

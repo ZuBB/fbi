@@ -79,8 +79,9 @@ Every reply is a `drills.result` event, and a `drills.snapshot` event is broadca
 whenever the state changes. Reusing a `requestId` returns the first result instead of
 acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining`, `active-mining`,
 `active-gathering`, `sea-golem` (blocking); `scouting`, `intelligence`, `dailies`,
-`sea-boss`, `banking`, `gardening`, `expeditioning` (background). Gardening and
-expeditioning are placeholders: listed, but rejected.
+`sea-boss`, `banking`, `gardening`, `expeditioning`, `equipment-bump`, `boat-bump`
+(background). Gardening, expeditioning, equipment bump and boat bump are
+placeholders: listed, but rejected.
 
 **Dailies** claims `бонус`, makes a `!бажання`, and takes the `дейлі` quest that
 pays least, once per game day. The game day starts at midnight in Kyiv (23:00 in
@@ -110,9 +111,11 @@ the world cannot read, is asked again after 1, 2, 4… minutes, at most every ha
 hour. A refusal the cycle cannot act on fails the run, which then stays stopped
 until the bot restarts or it is started again over the control websocket.
 
-The bank works only ashore, and for now the drill does not expect to be at sea.
-There the game refuses at once with "банк працює тільки на березі!", so the
-command settles without holding the slot, and the run fails.
+The bank works only ashore, so banking is a [shore errand](#shore-errands). At sea,
+or on a trip, it sends nothing, not even `баланс`, and shows "waiting for the
+shore". At any landing it does its bank work before the blocking drill takes the
+player away again. It never brings the player back by itself. If the game still
+answers "банк працює тільки на березі!", that counts as a miss, not a failure.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.
@@ -205,11 +208,53 @@ how long a raid boss stays. The world assumes it leaves 15 minutes after the fig
 starts, as sea bosses do (`guild-raid-reader.ts`). A broadcast for that, once seen,
 should end the raid there instead.
 
+## Shore errands
+
+Some actions work only ashore: the bank, boat upgrades, the shop, launching an
+expedition. A background drill that needs one passes its next step through
+`shoreErrand` (`drills/shore-errand.ts`), in both its `loop` and its `claimsAvatar`:
+
+| The drill's step | Where the player is | What happens | Claims the player |
+| --- | --- | --- | --- |
+| not a command | anywhere | the step as it is | no |
+| a command | ashore, not on a trip | the command goes out | yes |
+| a command | at sea, and the drill calls it urgent | `повернутись` | yes |
+| a command | anywhere else | waits for the shore | no |
+
+While a drill claims the player, the dispatcher asks it first, does not ask the
+blocking run, and lets it move the player. The claim is checked on every step, so
+any landing counts: a full boat, a wave, falling asleep on the water, a stop, a
+move typed by hand. The blocking run carries on afterwards from what the world
+shows, so aggressive fishing sails out again by itself.
+
+- **Urgency** is a function the drill supplies (`(world, now) => boolean`), asked
+  only at sea. Without one the work waits for the next landing.
+- **Per step.** A step the drill does not pass through `shoreErrand` goes out
+  wherever the player is.
+- **Hold.** A claim ashore lasts at most three minutes after the landing. Past that
+  the command still goes out before the blocking run's, but nothing keeps the
+  player ashore.
+- **Fights and trips.** Nothing brings the player back during a guild raid or a sea
+  boss, and a trip to the mine or the meadow is never cut short.
+- **Misses.** A drill that got no usable answer returns a wait, not the command
+  again. A wait claims nothing, so the player is let go and the work is tried at
+  the next landing.
+- **Several at once.** The claim order is in `arbitration.ts`: sea boss, boat bump,
+  expeditioning, equipment bump, banking. Spending comes before the bank, so the
+  bank deposits what is left.
+
+The game's own rule for each command is in `preconditions.ts`: the bank commands
+and `човен покращити` go out only ashore.
+
+Banking is the first user and never urgent. Expeditioning (urgent launch;
+completion works at sea too), boat bump (urgent) and equipment bump (not urgent)
+are placeholders that will use it; see the [plan](shore-errands.plan.md).
+
 ## Sea boss (temporary)
 
-A quick and deliberately dirty way to join sea boss fights on every player, until
-drills can ask a team layer to interrupt and resume each other. Every piece is
-marked `HACK(sea-boss)` in the code.
+A quick way to join sea boss fights on every player, until drills can ask a team
+layer to interrupt and resume each other. The drill itself is marked
+`HACK(sea-boss)`; the claim it uses is now shared with [shore errands](#shore-errands).
 
 **What happens.** A boss announcement (`🐙 … АТАКУЄ! HP: 3000 | У вас 15 хвилин! …`)
 puts a boss in the shared world. It stays up until a `ПЕРЕМОЖЕНИЙ` or `ВТІК`
@@ -249,11 +294,9 @@ missed. In the middle of a fight it is a game bug, which has been reported.
 the mine and meadow, so the drill never sends them there. After a restart during a
 fight, no one fights until startup is done.
 
-**Removing it.** Delete `sea-boss.drill.ts`, `Drill.claimsAvatar` and the code that
-reads it (`avatar-claims.ts`, `arbitration.ts`, `player-dispatcher.ts`,
-`run-steps.ts`, `preconditions.ts`). Replace them with a team-level rule that
-interrupts the blocking drill and resumes it afterwards. Keep the return
-precondition.
+**Removing it.** Delete `sea-boss.drill.ts` and its place in the claim order
+(`arbitration.ts`). `Drill.claimsAvatar` stays: shore errands use it. Keep the
+return precondition.
 
 ## Playing by hand on a bot account
 

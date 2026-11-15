@@ -1,8 +1,9 @@
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { ProfileCommands } from '../../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../../shared/protocol/commands/resources.js';
-import { CurrentLocation, type PlayerWorld } from '../../world/world.types.js';
+import type { PlayerWorld } from '../../world/world.types.js';
 import { command, fail, wait, type Step } from '../drill.js';
+import { isAtSea } from '../place.js';
 import { SaleGroup, type Sale } from './sale-rounds.js';
 import {
   isAway,
@@ -100,7 +101,7 @@ const LOOP_STEPS: Record<Stage, StageStep> = {
 export const loopStep: StageStep = (trip, world, memory, now) => {
   const stage = stageOf(memory);
 
-  if (world.location?.value === CurrentLocation.Sea) {
+  if (isAtSea(world)) {
     return stage === Stage.Ashore
       ? command(FishingCommands.RETURN, 'The routine runs ashore')
       : fail(atSeaAlarm(trip));

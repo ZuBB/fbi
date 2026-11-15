@@ -18,6 +18,7 @@ import {
   type Drill,
   type DrillContext,
 } from './drill.js';
+import { isAtSea } from './place.js';
 
 // HACK(sea-boss): a quick stand-in until drills can ask a team layer to
 // interrupt each other. It runs in the background on every player and waits
@@ -64,7 +65,7 @@ const needsReturn = (
     boss !== null &&
     endedAt !== null &&
     memory.joined === boss.messageId &&
-    world.location?.value === CurrentLocation.Sea &&
+    isAtSea(world) &&
     now.getTime() < endedAt.getTime() + RETURN_WINDOW_MS
   );
 };

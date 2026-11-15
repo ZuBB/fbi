@@ -49,7 +49,7 @@ const contextOf = (
   now,
 });
 
-// HACK(sea-boss): see Drill.claimsAvatar. A drill that throws claims nothing,
+// See Drill.claimsAvatar. A drill that throws claims nothing,
 // and its loop reports the error on the next ask.
 export const claimsAvatar = (
   run: Run,

@@ -247,7 +247,7 @@ export class PlayerDispatcher {
     return active.filter((run): boolean => run.status !== RunStatus.Queued);
   }
 
-  // HACK(sea-boss): see orderWithClaims.
+  // A claiming run goes first and pauses blocking runs; see orderWithClaims.
   private orderRuns(
     world: PlayerWorld,
     now: Date,

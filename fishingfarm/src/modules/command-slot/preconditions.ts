@@ -1,3 +1,4 @@
+import { BankCommands } from '../../shared/protocol/commands/bank.js';
 import { commands } from '../../shared/protocol/commands/commands.js';
 import type { Commands } from '../../shared/protocol/commands/commands.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
@@ -27,6 +28,12 @@ const canReturn = (world: PlayerWorld): boolean =>
 export const PRECONDITIONS: Partial<Record<Commands, Precondition>> = {
   [FishingCommands.RETURN]: canReturn,
   [FishingCommands.FISHING]: isAt(CurrentLocation.Sea, CurrentLocation.Shore),
+  // "не можна покращувати човен у морі! Спочатку !повернутись"
+  [FishingCommands.BOAT_UPGRADE]: isAt(CurrentLocation.Shore),
+  // "банк працює тільки на березі!"
+  [BankCommands.STATUS]: isAt(CurrentLocation.Shore),
+  [BankCommands.DEPOSIT]: isAt(CurrentLocation.Shore),
+  [BankCommands.WITHDRAW]: isAt(CurrentLocation.Shore),
   [ResourcesCommands.Gather]: isAt(CurrentLocation.Shore),
   [ResourcesCommands.Dig]: isAt(CurrentLocation.Shore),
   [ResourcesCommands.Stop]: isAt(CurrentLocation.Mine, CurrentLocation.Meadow),
@@ -38,7 +45,7 @@ export const PRECONDITIONS: Partial<Record<Commands, Precondition>> = {
 
 // Only the startup and blocking runs move the avatar. Background runs may
 // query and relocate, which keeps the player at sea.
-// HACK(sea-boss): ...unless the run currently claims the avatar; see
+// ...unless the run currently claims the avatar; see
 // `Drill.claimsAvatar`.
 export const commandAllowed = (
   kind: DrillKind,

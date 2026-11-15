@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { BankCommands } from '../../../shared/protocol/commands/bank.js';
 import { CommandOutcome } from '../../../shared/protocol/commands/command-outcome.js';
 import type { Commands } from '../../../shared/protocol/commands/commands.js';
+import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { ProfileCommands } from '../../../shared/protocol/commands/profile.js';
 import {
   ResultReason,
@@ -10,6 +11,7 @@ import {
   type CommandResult,
 } from '../../command-slot/command-result.js';
 import {
+  CurrentLocation,
   DepositStatus,
   type Bank,
   type Deposit,
@@ -22,7 +24,7 @@ import {
   type BankingMemory,
 } from '../banking.drill.js';
 import { DrillPhase, StepKind, type Failure, type Step } from '../drill.js';
-import { NOW, world } from './world-fixture.js';
+import { at, NOW, world } from './world-fixture.js';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -42,10 +44,25 @@ const deposit = (
 
 const NONE = deposit(DepositStatus.None);
 
-const bankWorld = (bank: Partial<Bank> = {}): PlayerWorld =>
+// The bank is shore work, so the cycle is tested ashore.
+const bankWorld = (
+  bank: Partial<Bank> = {},
+  location = CurrentLocation.Shore,
+): PlayerWorld =>
   world({
+    location: at(location),
     bank: { deposit: null, reopensAt: null, balance: null, ...bank },
   });
+
+const claims = (
+  input: { world?: PlayerWorld; memory?: BankingMemory; now?: Date } = {},
+): boolean =>
+  bankingDrill.claimsAvatar?.({
+    world: input.world ?? bankWorld(),
+    memory: input.memory ?? bankingDrill.initialMemory,
+    run: { id: 'run', startedAt: NOW, phase: DrillPhase.Loop },
+    now: input.now ?? NOW,
+  }) ?? false;
 
 const step = (
   input: { world?: PlayerWorld; memory?: BankingMemory; now?: Date } = {},
@@ -280,6 +297,23 @@ describe('bankingDrill results', () => {
         {
           ok: false,
           executionId: 'execution',
+          command: BankCommands.WITHDRAW,
+          request: { command: BankCommands.WITHDRAW },
+          reason: ResultReason.Refused,
+          outcome: CommandOutcome.NoDeposit,
+          messageId: 'refusal',
+        },
+        { deposit: deposit(DepositStatus.Ready, null, 'older') },
+      ),
+    ).toEqual({ failed: true, reason: 'The bank refused: no-deposit' });
+  });
+
+  test('"only ashore" is a miss: the world had the place wrong', () => {
+    expect(
+      resultOf(
+        {
+          ok: false,
+          executionId: 'execution',
           command: BankCommands.STATUS,
           request: { command: BankCommands.STATUS },
           reason: ResultReason.Refused,
@@ -288,7 +322,19 @@ describe('bankingDrill results', () => {
         },
         { deposit: NONE },
       ),
-    ).toEqual({ failed: true, reason: 'The bank refused: not-at-shore' });
+    ).toMatchObject({ misses: 1 });
+  });
+
+  test("a return ashore is not the bank's answer", () => {
+    const memory = { misses: 2, retryAt: NOW.toISOString() };
+
+    expect(
+      resultOf(
+        answered(FishingCommands.RETURN, CommandOutcome.Arrived),
+        { deposit: NONE },
+        memory,
+      ),
+    ).toEqual(memory);
   });
 
   test('a withdrawal that leaves no deposit is an answer', () => {
@@ -305,5 +351,56 @@ describe('bankingDrill results', () => {
         balance: fact(390_462),
       }),
     ).toEqual(bankingDrill.initialMemory);
+  });
+});
+
+describe('bankingDrill as shore work', () => {
+  const atSea = bankWorld({}, CurrentLocation.Sea);
+
+  test('waits for the shore at sea, without asking the balance there', () => {
+    expect(step({ world: atSea })).toEqual({
+      kind: StepKind.Wait,
+      reason: 'Check the deposit: waiting for the shore',
+      until: undefined,
+    });
+    expect(
+      step({ world: bankWorld({ deposit: NONE }, CurrentLocation.Sea) }),
+    ).toMatchObject({
+      kind: StepKind.Wait,
+      reason: 'Check the balance to deposit: waiting for the shore',
+    });
+    expect(claims({ world: atSea })).toBe(false);
+  });
+
+  test('never brings the player back for the bank', () => {
+    const ready = bankWorld(
+      { deposit: deposit(DepositStatus.Ready) },
+      CurrentLocation.Sea,
+    );
+
+    expect(requestOf(step({ world: ready }))).toBeNull();
+  });
+
+  test('claims the player ashore while the bank has work', () => {
+    expect(claims()).toBe(true);
+  });
+
+  test('lets the player go while it waits', () => {
+    const running = bankWorld({
+      deposit: deposit(DepositStatus.Running, shifted(HOUR_MS)),
+    });
+    const backingOff = {
+      misses: 1,
+      retryAt: shifted(MINUTE_MS).toISOString(),
+    };
+
+    expect(claims({ world: running })).toBe(false);
+    expect(claims({ memory: backingOff })).toBe(false);
+  });
+
+  test('waits in the mine', () => {
+    expect(
+      requestOf(step({ world: bankWorld({}, CurrentLocation.Mine) })),
+    ).toBeNull();
   });
 });
