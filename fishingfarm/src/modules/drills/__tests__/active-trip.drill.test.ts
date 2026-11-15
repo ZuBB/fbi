@@ -18,9 +18,10 @@ import {
   type PlayerWorld,
   type ProfileFact,
 } from '../../world/world.types.js';
-import { activeMiningDrill } from '../active-mining/active-mining.drill.js';
-import { SaleGroup, type Sale } from '../active-mining/sale-rounds.js';
-import { Stage, type ActiveMiningMemory } from '../active-mining/stages.js';
+import { activeGatheringDrill } from '../active-gathering.drill.js';
+import { activeMiningDrill } from '../active-mining.drill.js';
+import { SaleGroup, type Sale } from '../active-trip/sale-rounds.js';
+import { Stage, type ActiveTripMemory } from '../active-trip/stages.js';
 import { isFailure, StepKind } from '../drill.js';
 import {
   ask,
@@ -47,6 +48,8 @@ const CATEGORIES: Record<string, GoodsCategory> = {
   carrot_seed: GoodsCategory.Seed,
   tomato_seed: GoodsCategory.Seed,
   sea_salt: GoodsCategory.Other,
+  mushroom: GoodsCategory.Meadow,
+  lavender: GoodsCategory.Meadow,
   coral_berry: GoodsCategory.ExtendedPrestige,
   palm_oil: GoodsCategory.ExtendedPrestige,
 };
@@ -114,10 +117,10 @@ const caught = ok(FishingCommands.FISHING, CommandOutcome.Caught);
 const sold = ok(ResourcesCommands.Sell, CommandOutcome.Sold);
 
 const onResult = (
-  memory: ActiveMiningMemory,
+  memory: ActiveTripMemory,
   result: CommandResult,
   input: PlayerWorld,
-): ActiveMiningMemory => {
+): ActiveTripMemory => {
   const next = activeMiningDrill.onResult!(memory, result, input);
 
   if (isFailure(next)) {
@@ -130,8 +133,8 @@ const onResult = (
 // In the mine since `start`, with flint, coral berries and a carrot seed noted.
 const trip = (
   start: Date,
-  overrides: Partial<ActiveMiningMemory> = {},
-): ActiveMiningMemory => ({
+  overrides: Partial<ActiveTripMemory> = {},
+): ActiveTripMemory => ({
   ...activeMiningDrill.initialMemory,
   stage: Stage.Trip,
   tripStartedAt: start.toISOString(),
@@ -145,10 +148,10 @@ const trip = (
 });
 
 const selling = (
-  memory: ActiveMiningMemory,
+  memory: ActiveTripMemory,
   round: SaleGroup,
   sales: Sale[],
-): ActiveMiningMemory => ({ ...memory, stage: Stage.Sell, round, sales });
+): ActiveTripMemory => ({ ...memory, stage: Stage.Sell, round, sales });
 
 const grown = inventory(
   item('flint', 'Кремінь', 9),
@@ -168,7 +171,10 @@ describe('Active mining', () => {
     });
 
     test('stops with an alarm when at sea later on', () => {
-      const memory = { ...activeMiningDrill.initialMemory, stage: Stage.Dig };
+      const memory = {
+        ...activeMiningDrill.initialMemory,
+        stage: Stage.Depart,
+      };
 
       expect(ask(activeMiningDrill, { world: world(), memory }).kind).toBe(
         StepKind.Fail,
@@ -275,7 +281,7 @@ describe('Active mining', () => {
       expect(snapshot.stage).toBe(Stage.Snapshot);
       expect(
         onResult(snapshot, counted, shore({ inventory: inventory() })),
-      ).toMatchObject({ stage: Stage.Dig, tripStartedAt: null });
+      ).toMatchObject({ stage: Stage.Depart, tripStartedAt: null });
     });
 
     test('keeps waiting when the shovel is not ready', () => {
@@ -295,7 +301,7 @@ describe('Active mining', () => {
 
       expect(ask(activeMiningDrill, { world: mine(), memory })).toEqual({
         kind: StepKind.Wait,
-        reason: 'Mining until the next round',
+        reason: 'Away until the next round',
         until: new Date(afterStart(minutesAgo(5), 11)),
       });
     });
@@ -595,7 +601,7 @@ describe('Active mining', () => {
 
       expect(next).toEqual({
         ...activeMiningDrill.initialMemory,
-        stage: Stage.Dig,
+        stage: Stage.Depart,
       });
       expect(
         ask(activeMiningDrill, {
@@ -608,5 +614,113 @@ describe('Active mining', () => {
         until: later(60),
       });
     });
+  });
+});
+
+describe('Active gathering', () => {
+  const meadow = (overrides: Partial<PlayerWorld> = {}): PlayerWorld =>
+    world({
+      location: at(CurrentLocation.Meadow),
+      profile: profile(1),
+      occupation: {
+        kind: Occupation.Gathering,
+        endsAt: later(60 * 60),
+        overdue: false,
+      },
+      ...overrides,
+    });
+
+  const gathered = (
+    memory: ActiveTripMemory,
+    result: CommandResult,
+    input: PlayerWorld,
+  ): ActiveTripMemory => {
+    const next = activeGatheringDrill.onResult!(memory, result, input);
+
+    if (isFailure(next)) {
+      throw new Error(next.reason);
+    }
+
+    return next;
+  };
+
+  const herbs = inventory(
+    item('flint', 'Кремінь', 9),
+    item('mushroom', 'Гриб', 7),
+    item('lavender', 'Лаванда', 2),
+    item('carrot_seed', 'Насіння моркви', 4),
+  );
+
+  test('waits out the sickle, then gathers for two hours', () => {
+    const resting = shore({ cooldowns: cooldowns({ gather: later(90) }) });
+
+    expect(ask(activeGatheringDrill, { world: resting })).toEqual({
+      kind: StepKind.Wait,
+      reason: 'Sickle cooldown',
+      until: later(90),
+    });
+
+    const step = ask(activeGatheringDrill, { world: shore() });
+
+    expect(step.kind === StepKind.Command && step.request).toEqual({
+      command: ResourcesCommands.Gather,
+      args: ['120'],
+    });
+  });
+
+  test('notes the inventory once the player is in the meadow', () => {
+    const started = {
+      ...ok(ResourcesCommands.Gather, CommandOutcome.Started),
+      observedAt: NOW.toISOString(),
+    };
+    const snapshot = gathered(
+      activeGatheringDrill.initialMemory,
+      started,
+      meadow(),
+    );
+
+    expect(snapshot.stage).toBe(Stage.Snapshot);
+    expect(
+      gathered(snapshot, counted, meadow({ inventory: herbs })),
+    ).toMatchObject({
+      stage: Stage.Trip,
+      baseline: { flint: 9, mushroom: 7, lavender: 2, carrot_seed: 4 },
+    });
+  });
+
+  test('sells meadow goods as its regular group, never mine goods', () => {
+    const start = minutesAgo(16);
+    const memory = trip(start, {
+      baseline: { flint: 5, mushroom: 3 },
+      dueAt: {
+        [SaleGroup.Extended]: afterStart(start, 22),
+        [SaleGroup.Regular]: afterStart(start, 16),
+        [SaleGroup.Seeds]: afterStart(start, 31),
+      },
+    });
+
+    expect(
+      gathered(memory, counted, meadow({ inventory: herbs })).sales,
+    ).toEqual([
+      { id: 'mushroom', name: 'Гриб', quantity: 4 },
+      { id: 'lavender', name: 'Лаванда', quantity: 2 },
+    ]);
+  });
+
+  test('keeps waiting in the meadow and casts once back ashore', () => {
+    const memory = trip(minutesAgo(20), {
+      dueAt: {
+        [SaleGroup.Extended]: afterStart(minutesAgo(20), 22),
+        [SaleGroup.Regular]: afterStart(minutesAgo(20), 32),
+        [SaleGroup.Seeds]: afterStart(minutesAgo(20), 31),
+      },
+    });
+
+    expect(ask(activeGatheringDrill, { world: meadow(), memory }).kind).toBe(
+      StepKind.Wait,
+    );
+    expect(
+      commandOf(ask(activeGatheringDrill, { world: shore(), memory })),
+    ).toBe(FishingCommands.FISHING);
   });
 });

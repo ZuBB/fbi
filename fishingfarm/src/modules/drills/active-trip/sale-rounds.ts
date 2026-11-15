@@ -33,14 +33,15 @@ export const CLOSING_ORDER: readonly SaleGroup[] = [
   SaleGroup.Extended,
 ];
 
-// Which goods each group sells, by the catalog's kind of good. Extended
-// prestige goods are the ones the player's own level mints.
+// Which goods each group sells, by the catalog's kind of good: the regular
+// group takes the trip's own kind, and extended prestige goods are the ones
+// the player's own level mints.
 const IN_GROUP: Record<
   SaleGroup,
-  (item: InventoryItem, extendedPrestigeLevel: number) => boolean
+  (item: InventoryItem, level: number, regular: GoodsCategory) => boolean
 > = {
   [SaleGroup.Extended]: (item, level) => level > 0 && item.epLevel === level,
-  [SaleGroup.Regular]: (item) => item.category === GoodsCategory.Mine,
+  [SaleGroup.Regular]: (item, _level, regular) => item.category === regular,
   [SaleGroup.Seeds]: (item) => item.category === GoodsCategory.Seed,
 };
 
@@ -80,15 +81,15 @@ export const firstDueAt = (startedAt: string): Record<SaleGroup, string> => {
   };
 };
 
-// The round to run now: the next closing round once the player is out of the
-// mine, otherwise the group that has been due the longest.
+// The round to run now: the next closing round once the player is back from
+// the trip, otherwise the group that has been due the longest.
 export const dueRound = (
   dueAt: Record<SaleGroup, string> | null,
   closing: SaleGroup[] | null,
-  inMine: boolean,
+  away: boolean,
   now: Date,
 ): Round | null => {
-  if (!inMine) {
+  if (!away) {
     const [group] = closing ?? CLOSING_ORDER;
 
     return group ? { group, closing: true } : null;
@@ -124,10 +125,11 @@ export const salesOf = (
   baseline: Record<string, number>,
   unsellable: string[],
   extendedPrestigeLevel: number,
+  regular: GoodsCategory,
 ): Sale[] => {
   const goods = items.filter(
     (item): boolean =>
-      IN_GROUP[group](item, extendedPrestigeLevel) &&
+      IN_GROUP[group](item, extendedPrestigeLevel, regular) &&
       !unsellable.includes(item.id),
   );
   const names = new Map(

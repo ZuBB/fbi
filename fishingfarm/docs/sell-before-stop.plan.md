@@ -1,11 +1,13 @@
 # Sell Before Stop Plan
 
-Status: not started. Active mining sends `стоп` straight away for now.
+Status: not started. Active mining and active gathering send `стоп` straight away
+for now.
 
 ## Task
 
 `стоп` ends a mine or meadow trip early, and the player keeps only half of what the
-trip has minted so far. When active mining is stopped, by hand or by a switch to
+trip has minted so far. When active mining or active gathering is stopped, by hand
+or by a switch to
 another blocking drill, it should first sell what the trip has minted, and only then
 send `стоп`. The sale is unplanned: one round per sale group, outside the groups'
 own clocks.
@@ -40,10 +42,12 @@ So a drill has no way to send its own commands before the stop list.
      moves on to `Stop`. The player must never be left without `стоп`.
    - `finishStopSequences` only finishes runs in `Stop`.
    - Drills without `unwind` behave exactly as today.
-2. **Active mining's unwind.**
-   - In the mine with the trip's inventory noted (stages `Trip` and `Sell`): finish
-     the sales of the round under way, then run one round per group in the closing
-     order (regular, seeds, extended), as after a normal return. Then return done.
+2. **The active trip drills' unwind** (`drills/active-trip/`, shared by active
+   mining and active gathering).
+   - Away, in the mine or the meadow, with the trip's inventory noted (stages
+     `Trip` and `Sell`): finish the sales of the round under way, then run one
+     round per group in the closing order (regular, seeds, extended), as after a
+     normal return. Then return done.
    - Anywhere else, or before the inventory is noted: return done at once.
    - The round machinery can stay as it is: an unwinding run picks closing rounds
      the way a run that is out of the mine does.
@@ -54,7 +58,7 @@ So a drill has no way to send its own commands before the stop list.
    - A simulation that stops active mining mid-trip and expects `інв`, the sales,
      and then `стоп`.
 4. **Docs.** "Controlling drills" in `dispatcher-mode.md`: a stop may sell first.
-   The Active mining section.
+   The Active mining and active gathering section.
 
 ## Open points
 
