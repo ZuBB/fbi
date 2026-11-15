@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { getCountdownDisplay } from '@/src/content/overlay/countdown';
 import {
   DRILL_ACTION_LABELS,
+  getActiveDrillId,
   getDrillControlRows,
   getPlayerNote,
   selectDrillRow,
@@ -17,6 +18,7 @@ type PlayerControlsProps = {
   drillId: string | null;
   connected: boolean;
   actions: OverlayActions;
+  onSelectPlayer: (playerId: string, activeDrillId: string | null) => void;
   onSelectDrill: (drillId: string) => void;
 };
 
@@ -58,6 +60,7 @@ export function PlayerControls({
   drillId,
   connected,
   actions,
+  onSelectPlayer,
   onSelectDrill,
 }: PlayerControlsProps) {
   const rows = getDrillControlRows(snapshot, player);
@@ -71,7 +74,10 @@ export function PlayerControls({
         <select
           id="fisherman-player"
           value={player.playerId}
-          onChange={(event) => actions.updatePreferences({ playerId: event.target.value })}
+          onChange={(event) => {
+            const playerId = event.target.value;
+            onSelectPlayer(playerId, getActiveDrillId(snapshot, playerId));
+          }}
         >
           {snapshot.players.map((option) => (
             <option key={option.playerId} value={option.playerId}>{option.login}</option>

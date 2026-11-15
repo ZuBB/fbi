@@ -52,6 +52,10 @@ export function OverlayApp({ store, actions }: OverlayAppProps) {
   const drag = usePanelDrag(preferences.position, (position) =>
     actions.updatePreferences({ position }),
   );
+  const rememberDrill = (playerId: string, drillId: string) => ({
+    ...preferences.drillIds,
+    [playerId]: drillId,
+  });
 
   return (
     <div className="fisherman-panel" ref={drag.panelRef} style={drag.panelStyle}>
@@ -93,10 +97,16 @@ export function OverlayApp({ store, actions }: OverlayAppProps) {
               drillId={preferences.drillIds[player.playerId] ?? null}
               connected={state.controlConnection === 'open'}
               actions={actions}
+              // With no active drill, the player keeps the drill picked for it last time.
+              onSelectPlayer={(playerId, activeDrillId) =>
+                actions.updatePreferences(
+                  activeDrillId
+                    ? { playerId, drillIds: rememberDrill(playerId, activeDrillId) }
+                    : { playerId },
+                )
+              }
               onSelectDrill={(drillId) =>
-                actions.updatePreferences({
-                  drillIds: { ...preferences.drillIds, [player.playerId]: drillId },
-                })
+                actions.updatePreferences({ drillIds: rememberDrill(player.playerId, drillId) })
               }
             />
           )}
