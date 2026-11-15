@@ -277,14 +277,3 @@
 .fisherman-feedback[data-level='error'] span {
   color: #ff8f8f;
 }
-
-@media (max-width: 640px) {
-  #fisherman-overlay-root {
-    top: 12px;
-    right: 12px;
-  }
-
-  .fisherman-panel {
-    width: min(432px, calc(100vw - 24px));
-  }
-}
