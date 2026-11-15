@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { StartupState } from '../lifecycle.js';
 import { RunStatus } from '../run.types.js';
-import { GameLocation } from './support/fake-game.js';
+import { GameLocation, type GamePlayer } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
 const PLAYER = {
@@ -10,22 +10,56 @@ const PLAYER = {
   login: 'gazdazubb',
   twitchUserId: '1392174604',
 };
+type TripCase = {
+  drill: string;
+  // The command that starts each trip.
+  depart: string;
+  // The trip's regular good and seed, as sales name them.
+  regular: string;
+  seed: string;
+  // Every five minutes away puts one of each into the inventory.
+  game: Partial<GamePlayer>;
+};
+
 const DRILL = 'active-mining';
 const DIG = 'копати 120';
-const ROUTINE = /^(повернутись|р|копати 120|інв|продати .+)$/u;
+const ROUTINE = /^(повернутись|р|копати 120|збирати 120|інв|продати .+)$/u;
 const MINUTE_MS = 60_000;
 // A trip is two hours, and the tests run on a one-second tick.
 const TEST_TIMEOUT_MS = 120_000;
-// Every five minutes in the mine puts this into the inventory.
-const LOOT: [string, number][] = [
-  ['Коралова ягода', 1],
-  ['Кремінь', 1],
-  ['Насіння помідора', 1],
-];
 const GOODS: [string, number][] = [
   ['Морква', 9],
   ['Кремінь', 2],
+  ['Гриб', 2],
   ['Коралова ягода', 1],
+];
+const TRIPS: TripCase[] = [
+  {
+    drill: 'active-mining',
+    depart: DIG,
+    regular: 'кремінь',
+    seed: 'насіння помідора',
+    game: {
+      mineLoot: [
+        ['Коралова ягода', 1],
+        ['Кремінь', 1],
+        ['Насіння помідора', 1],
+      ],
+    },
+  },
+  {
+    drill: 'active-gathering',
+    depart: 'збирати 120',
+    regular: 'гриб',
+    seed: 'насіння моркви',
+    game: {
+      meadowLoot: [
+        ['Коралова ягода', 1],
+        ['Гриб', 1],
+        ['Насіння моркви', 1],
+      ],
+    },
+  },
 ];
 
 const startupCompleted = (simulation: Simulation): boolean =>
@@ -49,35 +83,37 @@ const owned = (simulation: Simulation): [string, number][] =>
     ([, quantity]) => quantity > 0,
   );
 
-describe('active mining in the simulated game', () => {
+describe('active trips in the simulated game', () => {
   let simulation: Simulation;
 
   afterEach(() => simulation.close());
 
-  test(
-    'sells each group on its own clock, closes the trip, and digs again',
-    async () => {
+  test.each(TRIPS)(
+    '$drill sells each group on its own clock, closes the trip, and goes again',
+    async ({ drill, depart, regular, seed, game }) => {
       simulation = await Simulation.create([
         {
           ...PLAYER,
           game: {
             location: GameLocation.Shore,
             goods: new Map(GOODS),
-            mineLoot: LOOT,
             extendedPrestige: 1,
+            ...game,
           },
         },
       ]);
-      simulation.service.control.start('active', DRILL);
+      simulation.service.control.start('active', drill);
       await simulation.runUntil(() => startupCompleted(simulation), 120);
       const since = simulation.sent.length;
-      const digs = (): number =>
-        texts(simulation, since).filter((text) => text === DIG).length;
+      const trips = (): number =>
+        texts(simulation, since).filter((text) => text === depart).length;
 
-      await simulation.runUntil(() => digs() >= 2, 3 * 60 * 60);
+      await simulation.runUntil(() => trips() >= 2, 3 * 60 * 60);
 
       const sent = routine(simulation, since);
-      const [firstDig, secondDig] = sent.filter((entry) => entry.text === DIG);
+      const [firstDig, secondDig] = sent.filter(
+        (entry) => entry.text === depart,
+      );
       const counts = sent
         .filter((entry) => entry.at < secondDig.at && entry.text === 'інв')
         .map((entry) => Math.round((entry.at - firstDig.at) / MINUTE_MS));
@@ -89,21 +125,21 @@ describe('active mining in the simulated game', () => {
         99, 110, 112, 120, 120, 120,
       ]);
       expect(texts(simulation, since).slice(0, 12)).toEqual([
-        DIG,
+        depart,
         'інв',
         'інв',
         'продати коралова ягода 2',
         'інв',
-        'продати кремінь 3',
+        `продати ${regular} 3`,
         'інв',
         'продати коралова ягода 2',
         'інв',
-        'продати насіння помідора 6',
+        `продати ${seed} 6`,
         'інв',
-        'продати кремінь 3',
+        `продати ${regular} 3`,
       ]);
       // Back ashore: one cast, then regular, seeds and extended, and the
-      // shovel's rest.
+      // tool's rest.
       expect(
         sent
           .filter((entry) => entry.at >= firstDig.at + 115 * MINUTE_MS)
@@ -111,17 +147,17 @@ describe('active mining in the simulated game', () => {
       ).toEqual([
         'р',
         'інв',
-        'продати кремінь 2',
+        `продати ${regular} 2`,
         'інв',
-        'продати насіння помідора 6',
+        `продати ${seed} 6`,
         'інв',
         'продати коралова ягода 2',
-        DIG,
+        depart,
       ]);
       expect(Math.round((secondDig.at - firstDig.at) / MINUTE_MS)).toBe(125);
       // Everything the trip minted is sold; the goods the player had stay.
       expect(owned(simulation)).toEqual(GOODS);
-      expect(simulation.activeRun(PLAYER.id, DRILL)?.status).toBe(
+      expect(simulation.activeRun(PLAYER.id, drill)?.status).toBe(
         RunStatus.Running,
       );
     },

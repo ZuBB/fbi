@@ -27,6 +27,8 @@ export type GamePlayer = {
   batchesMinted: number;
   // One batch of what a mine trip mints.
   mineLoot: [string, number][];
+  // One batch of what a meadow trip mints.
+  meadowLoot: [string, number][];
   // 0 below extended prestige; the profile then shows neither ★ nor ✦.
   extendedPrestige: number;
   scouted: boolean;
@@ -242,6 +244,7 @@ export class FakeGame {
       activityStartedAt: null,
       batchesMinted: 0,
       mineLoot: MINE_LOOT,
+      meadowLoot: MEADOW_LOOT,
       extendedPrestige: 0,
       scouted: false,
       silent: false,
@@ -774,7 +777,7 @@ export class FakeGame {
   private lootOf(player: GamePlayer): [string, number][] {
     return player.location === GameLocation.Mine
       ? player.mineLoot
-      : MEADOW_LOOT;
+      : player.meadowLoot;
   }
 
   private addGoods(player: GamePlayer, loot: [string, number][]): void {
