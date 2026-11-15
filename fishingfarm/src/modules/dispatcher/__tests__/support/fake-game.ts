@@ -81,9 +81,11 @@ const ATTACK_COOLDOWN_MS = 20_000;
 const ATTACK_DAMAGE = 300;
 const COOLDOWN_MS = 300_000;
 const DEFAULT_ACTIVITY_MINUTES = 5;
+const ACTIVITY_STEP_MINUTES = 5;
+const LONGEST_ACTIVITY_MINUTES = 120;
 const BATCH_MS = 300_000;
 // 'копати', or 'копати 120' for a trip of that many minutes.
-const ACTIVITY_PATTERN = /^(копати|збирати)(?: (\d+))?$/u;
+const ACTIVITY_PATTERN = /^(копати|збирати)(?: (\S+))?$/u;
 // Each boat a level reaches, as the upgrade announces it.
 const BOATS = new Map([
   [2, '🚣 Баркас! Ємність: 35'],
@@ -155,6 +157,17 @@ const bankTime = (ms: number): string => {
   const hours = Math.floor(minutes / 60);
 
   return hours > 0 ? `${hours}г ${minutes % 60}хв` : `${minutes}хв`;
+};
+
+// Trips last a multiple of 5 minutes, at most 120; anything else is the default.
+const activityMinutes = (arg = ''): number => {
+  const minutes = /^\d+$/u.test(arg) ? Number(arg) : 0;
+
+  if (minutes === 0 || minutes % ACTIVITY_STEP_MINUTES !== 0) {
+    return DEFAULT_ACTIVITY_MINUTES;
+  }
+
+  return Math.min(minutes, LONGEST_ACTIVITY_MINUTES);
 };
 
 const questOffers = (player: GamePlayer): string =>
@@ -331,7 +344,7 @@ export class FakeGame {
     const activity = ACTIVITY_PATTERN.exec(text);
 
     if (activity) {
-      const minutes = Number(activity[2] ?? DEFAULT_ACTIVITY_MINUTES);
+      const minutes = activityMinutes(activity[2]);
 
       return [
         this.startActivity(player, activity[1] === 'копати', at, minutes),
