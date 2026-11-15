@@ -1,6 +1,9 @@
 import { SECONDS_PER_MINUTE } from '../../constants/time.js';
 import { BotsMessageType } from '../bots-message-type.js';
-import { CommandDefinition } from './command-definition.js';
+import {
+  CommandDefinition,
+  type CommandExample,
+} from './command-definition.js';
 import {
   accepted,
   CommandOutcome,
@@ -17,6 +20,25 @@ export enum ResourcesCommands {
   Stop = 'stop',
 }
 
+export type TripExample = CommandExample & {
+  // How long the game sends the player away for.
+  minutes: number;
+};
+
+// The mine and the meadow take the same trip lengths.
+// oxlint-disable no-magic-numbers -- each example states the game's answer
+export const TRIP_EXAMPLES: TripExample[] = [
+  { args: [], minutes: 5, note: 'no length: the default' },
+  { args: ['погода'], minutes: 5, note: 'not a number: the default' },
+  { args: ['2'], minutes: 5, note: 'below the shortest: the default' },
+  { args: ['5'], minutes: 5, note: 'the shortest' },
+  { args: ['10'], minutes: 10, note: 'a multiple of 5' },
+  { args: ['13'], minutes: 5, note: 'not a multiple of 5: the default' },
+  { args: ['120'], minutes: 120, note: 'the longest' },
+  { args: ['210'], minutes: 120, note: 'beyond the longest: the longest' },
+];
+// oxlint-enable no-magic-numbers
+
 // The sickle and the shovel rest this long after the player returns, however
 // long the trip was.
 const TOOL_COOLDOWN_MINUTES = 5;
@@ -30,12 +52,12 @@ const ACTIVITY_REFUSALS: CommandReplies = {
 };
 
 export const commands: Record<ResourcesCommands, CommandDefinition> = {
-  // Without a duration the game sends the player away for five minutes.
   [ResourcesCommands.Gather]: {
     id: ResourcesCommands.Gather,
     text: 'збирати',
     cooldownSeconds: TOOL_COOLDOWN_SECONDS,
     body: true,
+    examples: TRIP_EXAMPLES,
     replies: {
       [BotsMessageType.GATHERING_STARTED]: accepted(CommandOutcome.Started),
       [BotsMessageType.ALREADY_GATHERING]: refused(CommandOutcome.AlreadyBusy),
@@ -45,12 +67,12 @@ export const commands: Record<ResourcesCommands, CommandDefinition> = {
       ...ACTIVITY_REFUSALS,
     },
   },
-  // Takes an optional duration in minutes: 'копати 120'.
   [ResourcesCommands.Dig]: {
     id: ResourcesCommands.Dig,
     text: 'копати',
     cooldownSeconds: TOOL_COOLDOWN_SECONDS,
     body: true,
+    examples: TRIP_EXAMPLES,
     replies: {
       [BotsMessageType.MINING_STARTED]: accepted(CommandOutcome.Started),
       [BotsMessageType.ALREADY_MINING]: refused(CommandOutcome.AlreadyBusy),
