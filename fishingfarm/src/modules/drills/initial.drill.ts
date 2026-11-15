@@ -4,7 +4,7 @@ import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { ProfileCommands } from '../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
 import { CommandResult } from '../command-slot/command-result.js';
-import { CurrentLocation, FactName } from '../world/world.types.js';
+import { FactName } from '../world/world.types.js';
 import {
   command,
   done,
@@ -13,6 +13,7 @@ import {
   failure,
   type Drill,
 } from './drill.js';
+import { isAtSea } from './place.js';
 
 type InitialMemory = { probed: boolean; mustReturn: boolean };
 
@@ -45,7 +46,7 @@ export const initialDrill: Drill<InitialMemory> = {
   loop: (context: DrillContext<InitialMemory>) => {
     const { world, memory, run } = context;
 
-    if (memory.mustReturn && world.location?.value === CurrentLocation.Sea) {
+    if (memory.mustReturn && isAtSea(world)) {
       return command(FishingCommands.RETURN, 'Undo the probe departure');
     }
 

@@ -19,6 +19,7 @@ import {
   type Drill,
   type DrillContext,
 } from './drill.js';
+import { isAtSea } from './place.js';
 
 // The guild raid on 🗿 Морський Голем, started by hand on each player that
 // should take part. Every player sails out; the main player also summons the
@@ -92,7 +93,7 @@ export const seaGolemDrill: Drill<SeaGolemMemory> = {
     const giveUpAt = new Date(run.startedAt.getTime() + SUMMONS_WAIT_MS);
     const over = raidOver(world, run.startedAt);
     const noRaid = !raid && (memory.refused || now >= giveUpAt);
-    const atSea = world.location?.value === CurrentLocation.Sea;
+    const atSea = isAtSea(world);
 
     if (over || noRaid) {
       const reason = over ? 'Back ashore after the raid' : 'No raid came';

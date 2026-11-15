@@ -1,7 +1,8 @@
 import { MILLISECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
-import { CurrentLocation, type PlayerWorld } from '../world/world.types.js';
+import type { PlayerWorld } from '../world/world.types.js';
 import { command, StepKind, wait, type Step } from './drill.js';
+import { isAshore, isAtSea } from './place.js';
 
 // The drill's own rule for work that cannot wait for a landing. Asked only
 // while the player is at sea.
@@ -24,14 +25,6 @@ export type ShoreErrand = {
 // that the work still goes out first, but nothing holds the player ashore.
 const HOLD_MINUTES = 3;
 const HOLD_MS = HOLD_MINUTES * MILLISECONDS_PER_MINUTE;
-
-// A trip to the mine or the meadow is a place of its own, so the shore alone
-// already means the player is free.
-const isAshore = (world: PlayerWorld): boolean =>
-  world.location?.value === CurrentLocation.Shore;
-
-const isAtSea = (world: PlayerWorld): boolean =>
-  world.location?.value === CurrentLocation.Sea;
 
 const holds = (world: PlayerWorld, now: Date): boolean =>
   world.location !== null &&

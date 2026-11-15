@@ -1,5 +1,4 @@
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
-import { CurrentLocation } from '../world/world.types.js';
 import {
   command,
   DrillKind,
@@ -7,6 +6,7 @@ import {
   type Drill,
   type NoMemory,
 } from './drill.js';
+import { isAshore } from './place.js';
 
 export const aggressiveFishingDrill: Drill<NoMemory> = {
   id: 'aggressive-fishing',
@@ -29,7 +29,7 @@ export const aggressiveFishingDrill: Drill<NoMemory> = {
       return wait('Location not observed yet');
     }
 
-    if (world.location.value === CurrentLocation.Shore) {
+    if (isAshore(world)) {
       return command(FishingCommands.SAIL, 'Go fishing');
     }
 

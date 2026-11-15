@@ -1,11 +1,11 @@
 import { SocialCommands } from '../../../shared/protocol/commands/social.js';
 import { ResultReason } from '../../command-slot/command-result.js';
 import {
-  CurrentLocation,
   type PlayerWorld,
   type ScoutCandidate,
 } from '../../world/world.types.js';
 import { command, DrillKind, wait, type Drill } from '../drill.js';
+import { isAtSea } from '../place.js';
 import { decideLocationMovement } from './relocation-policy.js';
 
 type ScoutingMemory = { relocatedTo?: string };
@@ -24,7 +24,7 @@ const relocationTarget = (
     !candidate ||
     candidate.id === memory.relocatedTo ||
     candidate.expiresAt <= now ||
-    world.location?.value !== CurrentLocation.Sea
+    !isAtSea(world)
   ) {
     return null;
   }
