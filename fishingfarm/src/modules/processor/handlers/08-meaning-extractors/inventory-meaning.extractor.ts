@@ -15,10 +15,11 @@ export type InventoryItem = {
 };
 
 export type InventoryState = {
+  // Null when the reply did not say; nothing guesses the free space then.
   capacity: {
     used: number;
     total: number;
-  };
+  } | null;
   items: InventoryItem[];
   malformedSegments: string[];
 };
@@ -30,7 +31,6 @@ export type ExtractInventoryMeaningOptions = {
 
 const LEGACY_INVENTORY_ITEM_REGEX = /^(?<name>.+)\sx(?<quantity>\d+)$/u;
 const COMPACT_INVENTORY_ITEM_REGEX = /^(?<name>.+?)(?<quantity>\d+)$/u;
-const INVENTORY_CAPACITY_TOTAL = 180;
 // The whole item list of an empty inventory: "🎒 @login (0/54): порожній".
 const EMPTY_INVENTORY_MARKER = 'порожній';
 
@@ -87,10 +87,6 @@ export const extractInventoryMeaning = (
   const summary = message.slice(0, detailsStart);
   const details = message.slice(detailsStart + 1);
   const capacityMatch = summary.match(/(?<used>\d+)\/(?<total>\d+)/u);
-  const used = Number(capacityMatch?.groups?.used ?? 0);
-  const total = Number(
-    capacityMatch?.groups?.total ?? INVENTORY_CAPACITY_TOTAL,
-  );
   const isEmpty = details.trim() === EMPTY_INVENTORY_MARKER;
   const isLegacyFormat = details.includes('|') || /\sx\d+/u.test(details);
   const itemRegex = isLegacyFormat
@@ -120,10 +116,12 @@ export const extractInventoryMeaning = (
   return {
     objectType: BotsMessageType.INVENTORY,
     state: {
-      capacity: {
-        used,
-        total,
-      },
+      capacity: capacityMatch?.groups
+        ? {
+            used: Number(capacityMatch.groups.used),
+            total: Number(capacityMatch.groups.total),
+          }
+        : null,
       items,
       malformedSegments,
     } satisfies InventoryState,

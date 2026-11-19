@@ -47,6 +47,11 @@ export enum CommandOutcome {
   DepositExists = 'deposit-exists',
   NoDeposit = 'no-deposit',
   BankCooldown = 'bank-cooldown',
+  Collected = 'collected',
+  NoExpedition = 'no-expedition',
+  NotBack = 'not-back',
+  ExpeditionCooldown = 'expedition-cooldown',
+  UnknownExpedition = 'unknown-expedition',
 }
 
 export type CommandReply = {

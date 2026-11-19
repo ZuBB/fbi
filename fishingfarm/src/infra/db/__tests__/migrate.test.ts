@@ -702,7 +702,7 @@ describe('runDatabaseMigrations', (): void => {
       `)
       .get();
 
-    expect(rowCount?.count).toBe(35);
+    expect(rowCount?.count).toBe(55);
     expect(candidateRowCount?.count).toBe(14);
     expect(candidate).toEqual({
       candidate_key: 'inventory|🪨|',
@@ -1206,7 +1206,7 @@ describe('goods catalog categories', (): void => {
       WHERE internal_name = 'coral_berry'`);
     db.$client
       .run(`INSERT INTO goods_catalog (internal_name, icon, external_name)
-      VALUES ('bat_wing', '🦇', 'Крило кажана')`);
+      VALUES ('odd_find', '❔', 'Дивна знахідка')`);
     const before = catalog(db);
 
     runDatabaseMigrations(db);
@@ -1224,7 +1224,7 @@ describe('goods catalog categories', (): void => {
       },
     );
     // Extended prestige goods and goods outside the list stay as they are.
-    for (const name of ['coral_berry', 'bat_wing']) {
+    for (const name of ['coral_berry', 'odd_find']) {
       expect(after.find((row): boolean => row.internal_name === name)).toEqual(
         before.find((row): boolean => row.internal_name === name),
       );

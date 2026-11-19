@@ -60,7 +60,10 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
   locationCooldownCap: 80,
   profile: null,
   inventory: null,
+  inventorySpace: null,
   haul: null,
+  expedition: null,
+  levelGoods: null,
   stale: { buffs: false },
   dailies: {
     doneAt: {

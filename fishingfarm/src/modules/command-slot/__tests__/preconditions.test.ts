@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { BankCommands } from '../../../shared/protocol/commands/bank.js';
 import type { Commands } from '../../../shared/protocol/commands/commands.js';
+import { ExpeditionCommands } from '../../../shared/protocol/commands/expedition.js';
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { ProfileCommands } from '../../../shared/protocol/commands/profile.js';
 import { at, world } from '../../drills/__tests__/world-fixture.js';
@@ -14,6 +15,7 @@ const SHORE_ONLY: Commands[] = [
   BankCommands.DEPOSIT,
   BankCommands.WITHDRAW,
   FishingCommands.BOAT_UPGRADE,
+  ExpeditionCommands.LAUNCH,
 ];
 const ELSEWHERE = [
   CurrentLocation.Sea,
@@ -50,4 +52,13 @@ describe('shore-only commands', () => {
   test('the balance is asked anywhere', () => {
     expect(allowedAt(ProfileCommands.BALANCE, CurrentLocation.Sea)).toBe(true);
   });
+
+  test.each([ExpeditionCommands.COLLECT, ExpeditionCommands.STATUS])(
+    '%s goes out anywhere, trips included',
+    (command) => {
+      for (const location of [CurrentLocation.Shore, ...ELSEWHERE]) {
+        expect(allowedAt(command, location)).toBe(true);
+      }
+    },
+  );
 });

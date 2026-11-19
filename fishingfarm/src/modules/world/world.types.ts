@@ -2,6 +2,7 @@ import type { LocationState } from '../../infra/db/repositories/location-state.j
 import type { Commands } from '../../shared/protocol/commands/commands.js';
 import type { TwoDayEventName } from '../../shared/protocol/current-buffs.js';
 import type { CurrentLocation } from '../../shared/protocol/current-location.js';
+import type { ExpeditionId } from '../../shared/protocol/expeditions.js';
 import type { GoodsCategory } from '../../shared/protocol/goods-catalog.js';
 import type { LocationBuff } from '../../shared/protocol/location-buffs.js';
 
@@ -73,6 +74,41 @@ export type InventoryItem = {
   category: GoodsCategory | null;
   // The extended prestige level that mints it; null for other goods.
   epLevel: number | null;
+};
+
+// Room in the inventory, counted in items, not kinds.
+export type InventorySpace = {
+  used: number;
+  total: number;
+};
+
+export enum ExpeditionStatus {
+  // None out: never launched, collected, or the game said so.
+  Idle = 'idle',
+  Out = 'out',
+  // Back, with the loot waiting for `експедиція забрати`.
+  Ready = 'ready',
+}
+
+export type ExpeditionState = {
+  status: ExpeditionStatus;
+  // The one out or back; null when idle or the title is unknown.
+  expedition: ExpeditionId | null;
+  // When the one out is back: the launch plus its duration, or a status
+  // reply's time left, plus a minute. Null unless out.
+  endsAt: Date | null;
+  // A launch is refused until then: 30 minutes after the latest harvest, or
+  // what a cooldown reply said, plus a minute. Null when neither is known.
+  cooldownUntil: Date | null;
+  // The latest harvest, and whether a full inventory lost its loot.
+  collectedAt: Date | null;
+  voided: boolean;
+};
+
+// What `!рівень` said the next level needs, by catalog id.
+export type LevelGoods = {
+  level: number;
+  need: Readonly<Record<string, number>>;
 };
 
 export enum FactName {
@@ -188,8 +224,14 @@ export type PlayerWorld = Readonly<{
   profile: Fact<ProfileFact> | null;
   // Only items the goods catalog knows.
   inventory: Fact<InventoryItem[]> | null;
+  // From the same reply as the inventory; null when it did not say.
+  inventorySpace: Fact<InventorySpace> | null;
   // What the latest mine or meadow trip brought back.
   haul: Fact<InventoryItem[]> | null;
+  // Null until the game has said anything about the player's expeditions.
+  expedition: Fact<ExpeditionState> | null;
+  // Only when someone typed `!рівень`; the game data covers the rest.
+  levelGoods: Fact<LevelGoods> | null;
   // A newer game event changed something the last answer described.
   stale: Readonly<{ buffs: boolean }>;
   dailies: Dailies;

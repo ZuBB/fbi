@@ -89,6 +89,21 @@ export enum BotsMessageType {
   BUFFS_DETAILS = 'buffs-details',
   PLAYER_LEVELED_UP = 'player-leveled-up',
   PRESTIGE_BUMP = 'prestige-bump',
+  // '📊 рівень 13 потребує: …', the goods `!рівень` still needs.
+  LEVEL_GOODS = 'level-goods',
+
+  // EXPEDITIONS
+  EXPEDITION_LIST = 'expedition-list',
+  EXPEDITION_STARTED = 'expedition-started',
+  EXPEDITION_IN_PROGRESS = 'expedition-in-progress',
+  // Back, with the loot waiting for `експедиція забрати`.
+  EXPEDITION_READY = 'expedition-ready',
+  // The loot collected, or lost to a full inventory.
+  EXPEDITION_LOOT = 'expedition-loot',
+  EXPEDITION_COOLDOWN = 'expedition-cooldown',
+  EXPEDITION_NONE = 'expedition-none',
+  EXPEDITION_UNKNOWN = 'expedition-unknown',
+  EXPEDITION_LEVEL_REQUIRED = 'expedition-level-required',
 
   // BUILDINGS
   BANK = 'bank',

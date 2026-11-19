@@ -282,6 +282,49 @@ test.each([
     '💰 @gazdazubb: 245201 хутро (зароблено: 55285746, витрачено: 61272054)',
     BotsMessageType.FUR_BALANCE,
   ],
+  // Expedition replies. The '🗺️' ones would otherwise be read as scouting.
+  [
+    '🗺️ @gazdazubb, доступні експедиції: 🌴Джунглі (рів.10, 2г) | 🦇Печери (рів.11, 2г30хв) — !експедиція <назва>',
+    BotsMessageType.EXPEDITION_LIST,
+  ],
+  [
+    '🗺️ @gazdazubb вирушив в експедицію: 🦇Печери! Тривалість: 2г 30хв | !експедиція статус',
+    BotsMessageType.EXPEDITION_STARTED,
+  ],
+  [
+    '🗺️ @gazdazubb, експедиція до Руїни... Залишилось: 0г 8хв',
+    BotsMessageType.EXPEDITION_IN_PROGRESS,
+  ],
+  [
+    '🗺️ @gazdazubb, експедиція до Руїни завершена! Напиши !експедиція забрати щоб отримати лут 🎒',
+    BotsMessageType.EXPEDITION_READY,
+  ],
+  [
+    '🗺️ @gazdazubb, експедиція до Печери завершена! Здобич: 💠Печерний діамантx1 🪨Сталактитx1 💧Підземна водаx1',
+    BotsMessageType.EXPEDITION_LOOT,
+  ],
+  [
+    '🗺️ @gazdazubb, експедиція до Руїни завершена! Здобич: нічого 😔 | 🎒 Інвентар повний!',
+    BotsMessageType.EXPEDITION_LOOT,
+  ],
+  [
+    '@gazdazubb, кулдаун на експедицію: 29хв 🗺️',
+    BotsMessageType.EXPEDITION_COOLDOWN,
+  ],
+  ['@gazdazubb, ти не на експедиції 🗺️', BotsMessageType.EXPEDITION_NONE],
+  [
+    '@gazdazubb, невідома локація! !експедиція щоб побачити список 🗺️',
+    BotsMessageType.EXPEDITION_UNKNOWN,
+  ],
+  [
+    '@neohomka, потрібен 10 рівень для експедицій! 🗺️',
+    BotsMessageType.EXPEDITION_LEVEL_REQUIRED,
+  ],
+  [
+    '📊 @gazdazubb, рівень 13 потребує: 🏺Артефакт руїн: 2/2✅ | 🪙Стародавня монета: 6/8❌',
+    BotsMessageType.LEVEL_GOODS,
+  ],
+  ['🗺️ @gazdazubb знайшов скарб: +121🪶!', BotsMessageType.INTELLIGENCE_RESULT],
 ] as const)('detects %s', async (raw, expected) => {
   expect(await detect(raw)).toBe(expected);
 });

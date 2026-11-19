@@ -38,6 +38,10 @@ import { detectDailyQuestStatusDetector } from './detect-daily-quest-status.dete
 import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js';
 import { detectEquipmentBoughtDetector } from './detect-equipment-bought.detector.js';
 import { detectEventTwoDayTournamentDetector } from './detect-event-two-day-tournament.detector.js';
+import {
+  EXPEDITION_MARKED_DETECTORS,
+  EXPEDITION_REPLY_DETECTORS,
+} from './detect-expedition.detector.js';
 import { detectFisherLevelRequiredDetector } from './detect-fisher-level-required.detector.js';
 import { detectFishingCooldownPenaltyDetector } from './detect-fishing-cooldown-penalty.detector.js';
 import { detectFurBalanceDetector } from './detect-fur-balance.detector.js';
@@ -124,6 +128,9 @@ export const MESSAGE_TYPE_DETECTORS = [
   // It must beat the 🎣💀 marker below, and it needs that exact marker plus
   // the cooldown wording, so no other line can match it.
   detectFishingCooldownPenaltyDetector,
+  // '🗺️' expedition replies would otherwise be read as intelligence by the
+  // marker table below; each is matched by its exact opening.
+  ...EXPEDITION_MARKED_DETECTORS,
   detectByOriginalTypeDetector,
   detectGoodsAvailabilityDetector,
   detectEquipmentBoughtDetector,
@@ -234,6 +241,7 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectBankNoDepositDetector,
   detectBankWithdrawalCooldownDetector,
   detectBankOnlyAshoreDetector,
+  ...EXPEDITION_REPLY_DETECTORS,
   // no new detectors should be added after this comment unless you 1000% sure about it
   detectUnknownOriginalTypeDetector,
   detectRequrryingQuestInDetector,

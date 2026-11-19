@@ -24,8 +24,10 @@ import {
   HAUL_TYPES,
   SHARED_FACTS,
 } from './evidence.js';
+import { readExpeditionFacts } from './expedition-reader.js';
 import { calculateLocationCooldownCap } from './fishing-cooldown.js';
 import { readGuildRaid } from './guild-raid-reader.js';
+import { readInventorySpace } from './inventory-space-reader.js';
 import {
   readLocation,
   readOccupation,
@@ -124,7 +126,9 @@ export class WorldReader {
       ),
       profile,
       inventory: this.readItems(playerId, [BotsMessageType.INVENTORY]),
+      inventorySpace: readInventorySpace(this.observations, playerId),
       haul: this.readItems(playerId, HAUL_TYPES),
+      ...readExpeditionFacts(this.observations, playerId),
       stale: Object.freeze({
         buffs: this.isNewer(playerId, BUFFS_CHANGED_TYPES, [
           BotsMessageType.BUFFS_SUMMARY,

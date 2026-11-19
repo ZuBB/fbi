@@ -14,6 +14,10 @@ import { extractCaughtFishMeaning } from './08-meaning-extractors/caught-fish-me
 import { extractCookedBuffMeaning } from './08-meaning-extractors/cooked-buff-meaning.extractor.js';
 import { extractDailyQuestOffersMeaning } from './08-meaning-extractors/daily-quest-offers-meaning.extractor.js';
 import { extractEquipmentBoughtMeaning } from './08-meaning-extractors/equipment-bought-meaning.extractor.js';
+import {
+  extractExpeditionLootMeaning,
+  extractLevelGoodsMeaning,
+} from './08-meaning-extractors/expedition-meaning.extractor.js';
 import { extractFishingCooldownPenaltyMeaning } from './08-meaning-extractors/fishing-cooldown-penalty-meaning.extractor.js';
 import { extractFishingMutePenaltyMeaning } from './08-meaning-extractors/fishing-mute-penalty-meaning.extractor.js';
 import {
@@ -57,6 +61,8 @@ const CATALOG_EXTRACTORS: Partial<Record<BotsMessageType, CatalogExtractor>> = {
   [BotsMessageType.GOODS_AVAILABILITY]: extractMarketMeaning,
   [BotsMessageType.MINING_RETURNED]: extractHaulMeaning,
   [BotsMessageType.GATHERING_RETURNED]: extractHaulMeaning,
+  [BotsMessageType.EXPEDITION_LOOT]: extractExpeditionLootMeaning,
+  [BotsMessageType.LEVEL_GOODS]: extractLevelGoodsMeaning,
 };
 
 const appendMeaning = (
