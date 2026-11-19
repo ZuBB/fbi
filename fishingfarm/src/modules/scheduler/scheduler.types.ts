@@ -1,7 +1,8 @@
 import type { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 
 export type SchedulerId = string;
-export type SchedulerLane = 'emergency' | 'urgent';
+// Probe rows are mute probes, the only sends that pass a mute pause.
+export type SchedulerLane = 'emergency' | 'urgent' | 'probe';
 
 export type SchedulerMessageInput =
   | string
@@ -13,6 +14,8 @@ export type SchedulerMessageInput =
       playerId?: string;
       executionId?: string;
       expiresAt?: Date;
+      // The earliest send time; unset sends as soon as the lane allows.
+      notBefore?: Date;
       deliveryMode?: DeliveryMode;
     };
 
@@ -24,6 +27,7 @@ export type ResolvedMessage = {
   playerId?: string;
   executionId?: string;
   expiresAt?: Date;
+  notBefore?: Date;
   deliveryMode?: DeliveryMode;
 };
 

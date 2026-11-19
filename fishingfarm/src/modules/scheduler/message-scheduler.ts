@@ -26,7 +26,11 @@ import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import type { Logger } from '../../shared/index.js';
 import { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import { selectFillerCommand } from '../../shared/protocol/commands/filler.js';
-import { DurableEmergencyQueue, DurableUrgentQueue } from './durable-queues.js';
+import {
+  DurableEmergencyQueue,
+  DurableProbeQueue,
+  DurableUrgentQueue,
+} from './durable-queues.js';
 import { createSchedulerInspection } from './scheduler-inspection.js';
 import { SchedulerPauses } from './scheduler-pauses.js';
 import type {
@@ -80,6 +84,7 @@ const RESEND_PAUSED_VALUE = 'resend held by a pause';
 const RESEND_YIELDED_VALUE = 'resend yielded to an earlier lane';
 const EMERGENCY_VALUE = 'emergency';
 const URGENT_VALUE = 'urgent';
+const PROBE_VALUE = 'probe';
 const NORMAL_PAUSE_SCOPE = 'normal';
 const EXPIRED_VALUE = 'expired';
 const RECOVERED_CLAIM_VALUE = 'claim recovered after restart';
@@ -113,7 +118,7 @@ const withinResendWindow = (row: OutgoingCommandRow, nowMs: number): boolean =>
 
 // Rows from the removed timed and ordinal lanes may still be in history.
 const toLane = (lane: OutgoingCommandRow['lane']): SchedulerLane =>
-  lane === EMERGENCY_VALUE ? EMERGENCY_VALUE : URGENT_VALUE;
+  lane === EMERGENCY_VALUE || lane === PROBE_VALUE ? lane : URGENT_VALUE;
 
 const toNewCommand = (
   message: ResolvedMessage,
@@ -129,6 +134,7 @@ const toNewCommand = (
   player_id: message.playerId ?? null,
   execution_id: message.executionId ?? null,
   expires_at: message.expiresAt?.toISOString() ?? null,
+  next_attempt_at: message.notBefore?.toISOString() ?? null,
   delivery_mode: message.deliveryMode ?? null,
   status: message.skipCommandSending ? SKIPPED_VALUE : PENDING_VALUE,
 });
@@ -138,6 +144,7 @@ export class MessageScheduler {
   private readonly sentListeners = new Set<SentListener>();
   readonly emergency = new DurableEmergencyQueue(this);
   readonly urgent = new DurableUrgentQueue(this);
+  readonly probe = new DurableProbeQueue(this);
   private readonly players: PlayersRepository;
   private readonly pauses: SchedulerPauses;
 
@@ -328,7 +335,10 @@ export class MessageScheduler {
     }
     const id = parseOutgoingId(message.id);
     if (!id) return;
-    const terminal = message.attemptCount >= MAXIMUM_DELIVERY_ATTEMPTS;
+    // A probe's first answer is the result; a retry would only test again.
+    const terminal =
+      message.source === PROBE_VALUE ||
+      message.attemptCount >= MAXIMUM_DELIVERY_ATTEMPTS;
     const retryDelayMs =
       message.attemptCount === 1
         ? MILLISECONDS_PER_SECOND
@@ -579,6 +589,17 @@ export class MessageScheduler {
     if (result.changes === 0) return null;
     this.setState(lastAttemptKey(playerId), attemptAt);
     this.recordAttempt(candidate.id, attempt, CLAIMED_VALUE);
+    if (candidate.lane === PROBE_VALUE) {
+      this.logger.info('Claimed a mute probe', {
+        id: commandId(candidate.id),
+        playerId,
+        message: candidate.message,
+        notBefore: candidate.next_attempt_at,
+        expiresAt: candidate.expires_at,
+        claimedAt: attemptAt,
+        pauses: this.pauses.list(playerId).map((pause) => pause.reason),
+      });
+    }
     return this.toClaimed(candidate, attempt);
   }
 

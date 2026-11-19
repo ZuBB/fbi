@@ -42,6 +42,7 @@ describe('Twitch refusals on a player connection', () => {
     connection.setClient(client);
     const refusals: string[] = [];
     const notices: string[] = [];
+    const timeouts: string[] = [];
     attachChatterClientListeners(client, {
       connection,
       expectedChannelLogin: 'homkasfishingbot',
@@ -54,6 +55,10 @@ describe('Twitch refusals on a player connection', () => {
       handleRefusal: (reason: string): void => {
         refusals.push(reason);
       },
+      handleTimeout: (message: string): void => {
+        timeouts.push(message);
+      },
+      handleModeration: (): void => {},
       reportNotice: (reason: string): void => {
         notices.push(reason);
       },
@@ -71,6 +76,10 @@ describe('Twitch refusals on a player connection', () => {
     emit('ircMessage', notice('msg_duplicate', 'Your message was not sent.'));
     emit(
       'ircMessage',
+      notice('msg_timedout', 'You are timed out for 287 more seconds.'),
+    );
+    emit(
+      'ircMessage',
       notice(
         'msg_rejected_mandatory',
         "Your message wasn't posted due to conflicts with the channel's moderation settings.",
@@ -80,5 +89,7 @@ describe('Twitch refusals on a player connection', () => {
 
     expect(refusals).toEqual(['msg_requires_verified_phone_number']);
     expect(notices).toEqual(['msg_duplicate', 'msg_rejected_mandatory']);
+    // A timeout ends by itself, so it never counts as a refusal.
+    expect(timeouts).toEqual(['You are timed out for 287 more seconds.']);
   });
 });

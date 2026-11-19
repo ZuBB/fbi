@@ -69,6 +69,8 @@ export const FISHING_COOLDOWN_TYPES = [
   BotsMessageType.CAUGHT_TRASH,
   BotsMessageType.FISH_ESCAPED,
   BotsMessageType.FISHING_SADNESS,
+  // Read as a plain cooldown start; the x2 is only tracked so far.
+  BotsMessageType.FISHING_ROD_PENALTY,
   BotsMessageType.FISHING_SAFETY,
   BotsMessageType.NEW_SPECIES_CAUGHT,
 ];

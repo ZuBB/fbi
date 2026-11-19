@@ -63,7 +63,7 @@ export function createHandlersDispatcher(
       scheduler,
     }),
     createPersistMessageHandler({ db, logger, now }),
-    createEnqueueingHandler({ findOwnPlayer, logger, scheduler }),
+    createEnqueueingHandler({ db, findOwnPlayer, logger, scheduler }),
   ];
 
   return new HandlersDispatcher({ handlers });

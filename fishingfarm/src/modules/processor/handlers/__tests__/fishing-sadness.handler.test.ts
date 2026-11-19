@@ -8,8 +8,12 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { createNoopLogger } from '../../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../../../scheduler/index.js';
+import { extractFishingRodPenaltyMeaning } from '../08-meaning-extractors/fishing-rod-penalty-meaning.extractor.js';
 import { extractFishingSadnessMeaning } from '../08-meaning-extractors/fishing-sadness-meaning.extractor.js';
-import { createPauseForFishingSadnessHandler } from '../91-enqueueing/pause-for-fishing-sadness.case.js';
+import {
+  createPauseForFishingSadnessHandler,
+  MUTE_END_MARGIN_MS,
+} from '../91-enqueueing/pause-for-fishing-sadness.case.js';
 
 const ourPlayer = (addressee: string | null): string | null =>
   addressee === '@gazdazubb' ? addressee : null;
@@ -21,32 +25,98 @@ afterEach(() => {
   databases.clear();
 });
 
-const messages = [
-  ['зачепив токсичну водорість! Мут 1 хв! ☣️🤢', 1],
-  ['спіймав медузу-електрика! Вдарило струмом — мут 5 хв! ⚡🪼', 5],
-  ['наступив на морського їжака! Мут 1.5 хв! 🦔😵', 1.5],
-  ['відкрив склянку зі злим духом! Дух розлютився — мут 10 хв! 😱', 10],
-  ['зачепив водорість! Мут 1,5 хв!', 1.5],
+// Messages as they reach the extractor: no marker, no addressee.
+const mutes = [
+  ['зачепив токсичну водорість! Мут 1 хв! ☣️🤢', 'toxic-algae', 1],
+  [
+    'спіймав медузу-електрика! Вдарило струмом — мут 5 хв! ⚡🪼',
+    'jellyfish',
+    5,
+  ],
+  ['наступив на морського їжака! Мут 1.5 хв! 🦔😵', 'urchin', 1.5],
+  [
+    'відкрив склянку зі злим духом! Дух розлютився — мут 10 хв! 😱',
+    'spirit',
+    10,
+  ],
+  ['знайшов скриню на дні... краще б не відкривав! Мут 3 хв! 📦😈', 'chest', 3],
+  ['з води вилізла рука водяника! Мут 2 хв! 🧟💀', 'water-hand', 2],
+  ['зачепив водорість! Мут 1,5 хв!', 'toxic-algae', 1.5],
 ] as const;
 
+const rodPenalties = [
+  [
+    'витягнув проклятий якір! Вудка зламалась — кулдаун рибалки x2! ⚓💀',
+    'anchor',
+  ],
+  [
+    'побачив прокляту русалку! Вона заколдувала вудку — кулдаун x2! 🧜‍♀️🔮',
+    'mermaid',
+  ],
+  [
+    'витягнув чийсь телефон... він задзвонив і злякав всю рибу! Кулдаун x2! 📱😱',
+    'phone',
+  ],
+] as const;
+
+const sadnessEvent = (
+  message: string,
+  addressee = '@gazdazubb',
+): MessageEventEnvelope => ({
+  messageId: 'mute-1',
+  occuredAt: '2026-07-19T22:25:21.471Z',
+  originalEvent: {} as MessageEventEnvelope['originalEvent'],
+  transformedEvent: {
+    author: 'homkasfishingbot',
+    addressee,
+    messageTypeString: '🎣💀',
+    messageType: BotsMessageType.FISHING_SADNESS,
+    message,
+    meaning: extractFishingSadnessMeaning(message),
+  },
+});
+
 describe('fishing sadness handling', () => {
-  test('extracts integer and decimal mute durations', () => {
-    for (const [message, durationMinutes] of messages) {
+  test('reads the variant and the mute minutes', () => {
+    for (const [message, variant, durationMinutes] of mutes) {
       expect(extractFishingSadnessMeaning(message)).toEqual({
         objectType: BotsMessageType.FISHING_SADNESS,
-        state: { durationMinutes },
+        state: { penalty: 'mute', variant, durationMinutes },
       });
     }
   });
 
-  test('rejects missing, zero, negative, and malformed durations', () => {
-    expect(extractFishingSadnessMeaning('Мут хв!')).toBeNull();
-    expect(extractFishingSadnessMeaning('Мут 0 хв!')).toBeNull();
-    expect(extractFishingSadnessMeaning('Мут -1 хв!')).toBeNull();
-    expect(extractFishingSadnessMeaning('Мут багато хв!')).toBeNull();
+  test('keeps a bad catch without a readable mute as unknown', () => {
+    for (const message of [
+      'Мут хв!',
+      'Мут 0 хв!',
+      'Мут -1 хв!',
+      'Мут багато хв!',
+    ]) {
+      expect(extractFishingSadnessMeaning(message)).toEqual({
+        objectType: BotsMessageType.FISHING_SADNESS,
+        state: { penalty: 'unknown', variant: 'unknown' },
+      });
+    }
   });
 
-  test('immediately hard-pauses only for the configured player and extends the deadline', async () => {
+  test('reads the rod slow-downs and their multiplier', () => {
+    for (const [message, variant] of rodPenalties) {
+      expect(extractFishingRodPenaltyMeaning(message)).toEqual({
+        objectType: BotsMessageType.FISHING_ROD_PENALTY,
+        state: { penalty: 'rod-cooldown', variant, cooldownMultiplier: 2 },
+      });
+    }
+    expect(
+      extractFishingRodPenaltyMeaning('витягнув щось! Кулдаун!').state,
+    ).toEqual({
+      penalty: 'rod-cooldown',
+      variant: 'unknown',
+      cooldownMultiplier: null,
+    });
+  });
+
+  test('hard-pauses only our player, a second past the mute, and extends it', async () => {
     const db = createInMemoryDatabase();
     databases.add(db);
     let nowMs = Date.parse('2026-07-30T10:00:00.000Z');
@@ -55,45 +125,38 @@ describe('fishing sadness handling', () => {
       findOwnPlayer: ourPlayer,
       scheduler,
     });
-    const event = {
-      messageId: 'mute-1',
-      occuredAt: '2026-07-19T22:25:21.471Z',
-      originalEvent: {} as MessageEventEnvelope['originalEvent'],
-      transformedEvent: {
-        author: 'homkasfishingbot',
-        addressee: '@gazdazubb',
-        messageTypeString: '🎣💀',
-        messageType: BotsMessageType.FISHING_SADNESS,
-        message: 'зачепив токсичну водорість! Мут 1 хв!',
-        meaning: extractFishingSadnessMeaning(
-          'зачепив токсичну водорість! Мут 1 хв!',
-        ),
-      },
-    } satisfies MessageEventEnvelope;
 
-    await handler.handle(event);
+    await handler.handle(sadnessEvent('зачепив токсичну водорість! Мут 1 хв!'));
     expect(scheduler.getPauseState()).toEqual([
       {
         reason: BotsMessageType.FISHING_SADNESS,
         playerId: '@gazdazubb',
         scope: 'all',
-        until: new Date(nowMs + 60_000),
+        until: new Date(nowMs + 60_000 + MUTE_END_MARGIN_MS),
       },
     ]);
 
+    // A shorter mute later never cuts the pause short.
     nowMs += 10_000;
-    event.transformedEvent.meaning =
-      extractFishingSadnessMeaning('Мут 0.5 хв!');
-    await handler.handle(event);
+    await handler.handle(sadnessEvent('Мут 0.5 хв!'));
     expect(scheduler.getPauseState()[0]?.until).toEqual(
-      new Date(Date.parse('2026-07-30T10:01:00.000Z')),
+      new Date(Date.parse('2026-07-30T10:01:00.000Z') + MUTE_END_MARGIN_MS),
     );
 
-    event.transformedEvent.addressee = '@another_player';
-    event.transformedEvent.meaning = extractFishingSadnessMeaning('Мут 10 хв!');
-    await handler.handle(event);
-    expect(scheduler.getPauseState()[0]?.until).toEqual(
-      new Date(Date.parse('2026-07-30T10:01:00.000Z')),
-    );
+    await handler.handle(sadnessEvent('Мут 10 хв!', '@another_player'));
+    expect(scheduler.getPauseState()).toHaveLength(1);
+  });
+
+  test('does not pause for a bad catch without a readable mute', async () => {
+    const db = createInMemoryDatabase();
+    databases.add(db);
+    const scheduler = new MessageScheduler(db, createNoopLogger(), () => 0);
+    const handler = createPauseForFishingSadnessHandler({
+      findOwnPlayer: ourPlayer,
+      scheduler,
+    });
+
+    await handler.handle(sadnessEvent('витягнув щось дивне! 👀'));
+    expect(scheduler.getPauseState()).toEqual([]);
   });
 });

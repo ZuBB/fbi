@@ -39,6 +39,7 @@ import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js'
 import { detectEquipmentBoughtDetector } from './detect-equipment-bought.detector.js';
 import { detectEventTwoDayTournamentDetector } from './detect-event-two-day-tournament.detector.js';
 import { detectFisherLevelRequiredDetector } from './detect-fisher-level-required.detector.js';
+import { detectFishingRodPenaltyDetector } from './detect-fishing-rod-penalty.detector.js';
 import { detectFurBalanceDetector } from './detect-fur-balance.detector.js';
 import { detectGardenImprovedDetector } from './detect-garden-improved.detector.js';
 // import { detectDailyQuestCompletedDetector } from './detect-daily-quest-completed.detector.js';
@@ -120,6 +121,9 @@ import {
 // NOTE & ATTENTION: new detectors should not be added at start of the list
 // unless you 1000% sure about it.
 export const MESSAGE_TYPE_DETECTORS = [
+  // It must beat the 🎣💀 marker below, and it needs that exact marker plus
+  // the cooldown wording, so no other line can match it.
+  detectFishingRodPenaltyDetector,
   detectByOriginalTypeDetector,
   detectGoodsAvailabilityDetector,
   detectEquipmentBoughtDetector,

@@ -14,6 +14,7 @@ import { extractCaughtFishMeaning } from './08-meaning-extractors/caught-fish-me
 import { extractCookedBuffMeaning } from './08-meaning-extractors/cooked-buff-meaning.extractor.js';
 import { extractDailyQuestOffersMeaning } from './08-meaning-extractors/daily-quest-offers-meaning.extractor.js';
 import { extractEquipmentBoughtMeaning } from './08-meaning-extractors/equipment-bought-meaning.extractor.js';
+import { extractFishingRodPenaltyMeaning } from './08-meaning-extractors/fishing-rod-penalty-meaning.extractor.js';
 import { extractFishingSadnessMeaning } from './08-meaning-extractors/fishing-sadness-meaning.extractor.js';
 import {
   createGoodsCandidateKey,
@@ -194,6 +195,9 @@ export function createExtractMessageMeaningHandler({
       if (!messageType) return data;
       if (messageType === BotsMessageType.FISHING_SADNESS) {
         return appendMeaning(data, extractFishingSadnessMeaning(message));
+      }
+      if (messageType === BotsMessageType.FISHING_ROD_PENALTY) {
+        return appendMeaning(data, extractFishingRodPenaltyMeaning(message));
       }
 
       const extractor = CATALOG_EXTRACTORS[messageType];

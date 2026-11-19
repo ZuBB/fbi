@@ -9,6 +9,17 @@ export type MessageEvent = {
   user: { login: string; display: string };
 };
 
+// The parts of tmi's moderation event (CLEARCHAT, CLEARMSG) that are read.
+export type ModerationEvent =
+  | {
+      type: 'timeout';
+      user: { id?: string; login: string };
+      duration: number;
+      timestamp: number;
+    }
+  | { type: 'ban'; user: { id?: string; login: string }; timestamp: number }
+  | { type: 'clearChat' | 'deleteMessage' };
+
 export type ChatterConnectionState =
   | 'disconnected'
   | 'connecting'
@@ -18,3 +29,13 @@ export type ChatterConnectionState =
   | 'degraded'
   | 'recovering'
   | 'stopping';
+
+// A Twitch timeout or ban in the channel, for any account.
+export type ChannelModeration = {
+  kind: 'timeout' | 'ban';
+  login: string;
+  userId: string | null;
+  // Null for a ban.
+  durationSeconds: number | null;
+  occurredAtMs: number;
+};

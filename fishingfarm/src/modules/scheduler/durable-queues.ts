@@ -4,6 +4,7 @@ import type { SchedulerMessageInput } from './scheduler.types.js';
 
 const EMERGENCY_VALUE = 'emergency';
 const URGENT_VALUE = 'urgent';
+const PROBE_VALUE = 'probe';
 
 export class DurableEmergencyQueue {
   constructor(private readonly scheduler: MessageScheduler) {}
@@ -22,5 +23,16 @@ export class DurableUrgentQueue {
   }
   list(): OutgoingCommandRow[] {
     return this.scheduler.listLane(URGENT_VALUE);
+  }
+}
+
+// Mute probes: test sends that pass a mute pause, and nothing else does.
+export class DurableProbeQueue {
+  constructor(private readonly scheduler: MessageScheduler) {}
+  appendMessage(input: SchedulerMessageInput): string {
+    return this.scheduler.enqueue(input, PROBE_VALUE);
+  }
+  list(): OutgoingCommandRow[] {
+    return this.scheduler.listLane(PROBE_VALUE);
   }
 }

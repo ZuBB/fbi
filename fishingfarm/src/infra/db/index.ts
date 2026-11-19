@@ -11,3 +11,6 @@ export * from './repositories/weather-repository.js';
 export * from './repositories/players-repository.js';
 export * from './repositories/observations-repository.js';
 export * from './repositories/fish-catches-repository.js';
+export * from './repositories/bad-catches-repository.js';
+export * from './repositories/mute-probes-repository.js';
+export * from './repositories/twitch-timeouts-repository.js';

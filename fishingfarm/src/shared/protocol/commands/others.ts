@@ -6,6 +6,9 @@ export enum OthersCommands {
   WEATHER = 'weather',
   TWO_DAY_EVENT = 'two-day-event',
   GUIDE = 'guide',
+  // Sent during a game mute to test it: Twitch refuses it while the player
+  // is muted. The game's guide reply is filtered out of the pipeline.
+  MUTE_PROBE = 'mute-probe',
   // Text typed in the overlay that matches no registered command.
   MANUAL = 'manual',
 }
@@ -32,6 +35,11 @@ export const commands: Record<OthersCommands, CommandDefinition> = {
   [OthersCommands.GUIDE]: {
     id: OthersCommands.GUIDE,
     text: 'гайд',
+    cooldownSeconds: 0,
+  },
+  [OthersCommands.MUTE_PROBE]: {
+    id: OthersCommands.MUTE_PROBE,
+    text: '!гайд',
     cooldownSeconds: 0,
   },
   [OthersCommands.MANUAL]: {

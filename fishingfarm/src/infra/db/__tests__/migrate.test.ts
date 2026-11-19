@@ -118,6 +118,46 @@ describe('runDatabaseMigrations', (): void => {
       'created_at',
       'updated_at',
     ]);
+    expect(getColumnNames(db.$client, 'bad_catches')).toEqual([
+      'id',
+      'message_id',
+      'player_login',
+      'player_id',
+      'penalty',
+      'variant',
+      'mute_seconds',
+      'cooldown_multiplier',
+      'text',
+      'occurred_at',
+      'created_at',
+    ]);
+    expect(getColumnNames(db.$client, 'mute_probes')).toEqual([
+      'id',
+      'bad_catch_id',
+      'player_id',
+      'stage',
+      'outgoing_command_id',
+      'scheduled_at',
+      'expires_at',
+      'outcome',
+      'attempted_at',
+      'remaining_seconds',
+      'measured_mute_seconds',
+      'twitch_message',
+      'resolved_at',
+      'created_at',
+    ]);
+    expect(getColumnNames(db.$client, 'twitch_timeouts')).toEqual([
+      'id',
+      'target_login',
+      'target_user_id',
+      'player_id',
+      'kind',
+      'duration_seconds',
+      'occurred_at',
+      'observed_by_player_id',
+      'recorded_at',
+    ]);
     expect(hasTable(db.$client, 'buff_history')).toBe(false);
     expect(hasTable(db.$client, 'scouted_spots_history')).toBe(true);
     expect(hasTable(db.$client, 'cooked_consumables_history')).toBe(true);

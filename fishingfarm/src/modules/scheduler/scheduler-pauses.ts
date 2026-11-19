@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../../infra/db/client.js';
 import { schedulerPauses } from '../../infra/db/schema.js';
 import type { Logger } from '../../shared/index.js';
+import { MUTE_PAUSE_REASONS } from './mute-pauses.js';
 import type {
   PauseScope,
   PauseState,
@@ -14,6 +15,7 @@ type PauseRow = typeof schedulerPauses.$inferSelect;
 
 const EMERGENCY_VALUE = 'emergency';
 const URGENT_VALUE = 'urgent';
+const PROBE_VALUE = 'probe';
 const ALL_PAUSE_SCOPE = 'all';
 const PLAYER_KEY_SEPARATOR = ':';
 
@@ -104,14 +106,23 @@ export class SchedulerPauses {
     return rows.map(toPauseState);
   }
 
+  // Probes go last, so they never hold up other work. Under a hard pause only
+  // a mute probe may pass, and only while every hard pause is a mute.
   claimableLanes(playerId: string): SchedulerLane[] {
     const pauses = this.list(playerId);
-    if (pauses.some((pause): boolean => pause.scope === ALL_PAUSE_SCOPE)) {
-      return [];
+    const hardPauses = pauses.filter(
+      (pause): boolean => pause.scope === ALL_PAUSE_SCOPE,
+    );
+    if (hardPauses.length > 0) {
+      return hardPauses.every((pause): boolean =>
+        MUTE_PAUSE_REASONS.has(pause.reason),
+      )
+        ? [PROBE_VALUE]
+        : [];
     }
     return pauses.length > 0
-      ? [EMERGENCY_VALUE]
-      : [EMERGENCY_VALUE, URGENT_VALUE];
+      ? [EMERGENCY_VALUE, PROBE_VALUE]
+      : [EMERGENCY_VALUE, URGENT_VALUE, PROBE_VALUE];
   }
 
   clearExpired(): void {

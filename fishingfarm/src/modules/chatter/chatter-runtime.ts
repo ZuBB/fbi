@@ -1,11 +1,15 @@
+import type { NewTwitchTimeout } from '../../infra/db/index.js';
 import {
   MILLISECONDS_PER_MINUTE,
   MINUTES_PER_HOUR,
 } from '../../shared/constants/time.js';
 import type { Logger } from '../../shared/index.js';
-import type { MessageScheduler } from '../scheduler/index.js';
+import {
+  TWITCH_TIMEOUT_PAUSE,
+  type MessageScheduler,
+} from '../scheduler/index.js';
 import { chatterConfig } from './chatter-config.js';
-import type { TmiClient } from './chatter-types.js';
+import type { ChannelModeration, TmiClient } from './chatter-types.js';
 import { attachChatterClientListeners } from './connection/chatter-client-listeners.js';
 import { createChatterConnectionController } from './connection/chatter-connection-controller.js';
 import {
@@ -14,6 +18,7 @@ import {
 } from './connection/chatter-credential-guard.js';
 import { createChatterRecoveryController } from './connection/chatter-recovery-controller.js';
 import { retireClient } from './connection/retire-client.js';
+import { toTimeoutPause } from './decisions/twitch-timeout.decision.js';
 import type { ChatTranscript } from './incoming/chat-transcript.js';
 import { createIncomingMessageHandler } from './incoming/incoming-message-handler.js';
 import { createEventLoopDriftMonitor } from './monitoring/event-loop-drift-monitor.js';
@@ -34,6 +39,11 @@ type RuntimeDependencies = {
   credentials: ChatterCredentials;
   queue: Parameters<typeof createIncomingMessageHandler>[0]['queue'];
   scheduler: MessageScheduler;
+  // Stores Twitch's timeout and ban events; false when another of our
+  // connections already stored the same one.
+  recordModeration?: (timeout: NewTwitchTimeout) => boolean;
+  // Our player for a Twitch login, if it is one of ours.
+  findPlayerId?: (login: string) => string | null;
   logger: Logger;
   connectionLogger: Logger;
   transcript: ChatTranscript;
@@ -122,6 +132,8 @@ export class ChatterRuntime {
         this.credentialGuard.handleAuthenticationError(error),
       armWatchdog: this.recovery.armWatchdog,
       handleRefusal: this.handleRefusal,
+      handleTimeout: this.handleTimeout,
+      handleModeration: this.handleModeration,
       reportNotice: this.reportNotice,
       markRecoveryReady: this.recovery.markReady,
       wakeSender: this.sender.wake,
@@ -145,6 +157,68 @@ export class ChatterRuntime {
       .catch((error: unknown): void =>
         logger.error('Failed to pause a refused player', { error }),
       );
+  };
+
+  // A timeout ends by itself, so the player waits only the seconds Twitch
+  // names. A refused mute probe lands here too, and so does a send that
+  // beats the end of a game mute by a moment.
+  private handleTimeout = (message: string): void => {
+    const { logger, playerId, scheduler } = this.dependencies;
+    const { fallback, seconds, until } = toTimeoutPause(
+      message,
+      this.dependencies.now(),
+    );
+    logger.warn(
+      `Twitch timed out ${playerId}; pausing it until ${until.toISOString()}`,
+      { playerId, notice: message, seconds, fallback },
+    );
+    void scheduler
+      .pauseAllUntil(TWITCH_TIMEOUT_PAUSE, until, playerId)
+      .catch((error: unknown): void =>
+        logger.error('Failed to pause a timed-out player', { error }),
+      );
+  };
+
+  // Every connection sees the same event; the first one stores it.
+  private handleModeration = (event: ChannelModeration): void => {
+    const { findPlayerId, logger, playerId, recordModeration } =
+      this.dependencies;
+    const occurredAtMs = Number.isFinite(event.occurredAtMs)
+      ? event.occurredAtMs
+      : this.dependencies.now();
+    const details = {
+      kind: event.kind,
+      login: event.login,
+      targetPlayerId: findPlayerId?.(event.login) ?? null,
+      durationSeconds: event.durationSeconds,
+      occurredAt: new Date(occurredAtMs).toISOString(),
+      observedBy: playerId,
+    };
+    let stored: boolean | null = null;
+    try {
+      stored =
+        recordModeration?.({
+          targetLogin: event.login,
+          targetUserId: event.userId,
+          playerId: details.targetPlayerId,
+          kind: event.kind,
+          durationSeconds: event.durationSeconds,
+          occurredAt: details.occurredAt,
+          observedByPlayerId: playerId,
+          recordedAt: new Date(this.dependencies.now()).toISOString(),
+        }) ?? null;
+    } catch (error) {
+      logger.error('Failed to record a Twitch moderation event', {
+        ...details,
+        error,
+      });
+      return;
+    }
+    if (stored === false) {
+      logger.debug('Twitch moderation event already recorded', details);
+      return;
+    }
+    logger.info(`Twitch ${event.kind} for ${event.login}`, details);
   };
 
   private reportNotice = (reason: string, message: string): void => {
