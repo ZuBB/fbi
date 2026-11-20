@@ -7,8 +7,11 @@ export enum OthersCommands {
   TWO_DAY_EVENT = 'two-day-event',
   GUIDE = 'guide',
   // Sent during a game mute to test it: Twitch refuses it while the player
-  // is muted. The game's guide reply is filtered out of the pipeline.
-  MUTE_PROBE = 'mute-probe',
+  // is muted. Each stage has its own text, so the two are told apart in chat
+  // and never count as a repeat. The game's guide reply is filtered out of
+  // the pipeline.
+  MUTE_PROBE_START = 'mute-probe-start',
+  MUTE_PROBE_END = 'mute-probe-end',
   // Text typed in the overlay that matches no registered command.
   MANUAL = 'manual',
 }
@@ -37,9 +40,14 @@ export const commands: Record<OthersCommands, CommandDefinition> = {
     text: 'гайд',
     cooldownSeconds: 0,
   },
-  [OthersCommands.MUTE_PROBE]: {
-    id: OthersCommands.MUTE_PROBE,
-    text: '!гайд',
+  [OthersCommands.MUTE_PROBE_START]: {
+    id: OthersCommands.MUTE_PROBE_START,
+    text: '!гайд test-at-start',
+    cooldownSeconds: 0,
+  },
+  [OthersCommands.MUTE_PROBE_END]: {
+    id: OthersCommands.MUTE_PROBE_END,
+    text: '!гайд test-at-end',
     cooldownSeconds: 0,
   },
   [OthersCommands.MANUAL]: {

@@ -27,7 +27,7 @@ describe('the mute probe lane', () => {
 
   const enqueueProbe = (notBeforeMs = T0): string =>
     scheduler.probe.appendMessage({
-      message: '!гайд',
+      message: '!гайд test-at-start',
       playerId: PLAYER,
       notBefore: new Date(notBeforeMs),
       expiresAt: new Date(notBeforeMs + 8_000),

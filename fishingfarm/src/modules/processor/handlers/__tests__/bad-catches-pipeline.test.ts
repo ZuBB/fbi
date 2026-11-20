@@ -85,14 +85,14 @@ describe('bad catch tracking and mute probes', () => {
       })),
     ).toEqual([
       {
-        message: '!гайд',
+        message: '!гайд test-at-start',
         notBefore: iso(10),
         expiresAt: iso(18),
         mode: DeliveryMode.BestEffort,
         origin: 'mute-probe:jelly:start',
       },
       {
-        message: '!гайд',
+        message: '!гайд test-at-end',
         notBefore: iso(290),
         expiresAt: iso(298),
         mode: DeliveryMode.BestEffort,
@@ -218,7 +218,10 @@ describe('bad catch tracking and mute probes', () => {
     nowMs = T0 + 10_000;
     const start = await scheduler.claimNext(PLAYER.id);
     expect(start).toEqual(
-      expect.objectContaining({ source: 'probe', message: '!гайд' }),
+      expect.objectContaining({
+        source: 'probe',
+        message: '!гайд test-at-start',
+      }),
     );
     if (!start) throw new Error('expected the start probe');
     scheduler.markFailed(
@@ -228,7 +231,12 @@ describe('bad catch tracking and mute probes', () => {
 
     nowMs = T0 + 290_000;
     const end = await scheduler.claimNext(PLAYER.id);
-    expect(end).toEqual(expect.objectContaining({ source: 'probe' }));
+    expect(end).toEqual(
+      expect.objectContaining({
+        source: 'probe',
+        message: '!гайд test-at-end',
+      }),
+    );
     if (!end) throw new Error('expected the end probe');
     scheduler.markSent(end);
 

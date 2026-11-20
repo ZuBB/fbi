@@ -56,12 +56,15 @@ const PROBE_WINDOW_MS = 8_000;
 // No probe may land after the mute should have ended.
 const MUTE_END_GUARD_MS = 1_000;
 const PROBE_ORIGIN_PREFIX = 'mute-probe';
-const PROBE_TEXT = othersCommands[OthersCommands.MUTE_PROBE].text;
+const PROBE_TEXT_BY_STAGE: Readonly<Record<MuteProbeStage, string>> = {
+  [START_STAGE]: othersCommands[OthersCommands.MUTE_PROBE_START].text,
+  [END_STAGE]: othersCommands[OthersCommands.MUTE_PROBE_END].text,
+};
 
 const toIso = (ms: number): string => new Date(ms).toISOString();
 
-// One probe 10 s into the mute and one 10 s before its end. For the shortest
-// mute (1 min) they are 40 s apart, past Twitch's 30 s duplicate window.
+// One probe 10 s into the mute and one 10 s before its end; for the shortest
+// mute (1 min) they are 40 s apart.
 const planProbes = (caughtAtMs: number, muteMs: number): ProbePlan[] => {
   const endMs = caughtAtMs + muteMs;
   const latestMs = endMs - MUTE_END_GUARD_MS;
@@ -116,7 +119,7 @@ const scheduleProbe = (
 ): void => {
   const { logger, muteProbes, scheduler } = options;
   const id = scheduler.probe.appendMessage({
-    message: PROBE_TEXT,
+    message: PROBE_TEXT_BY_STAGE[plan.stage],
     playerId: mute.playerId,
     originOccurrenceId: `${PROBE_ORIGIN_PREFIX}:${data.messageId}:${plan.stage}`,
     notBefore: new Date(plan.scheduledAtMs),
@@ -147,6 +150,7 @@ const scheduleProbe = (
       playerId: mute.playerId,
       variant: mute.state.variant,
       stage: plan.stage,
+      text: PROBE_TEXT_BY_STAGE[plan.stage],
       caughtAt: data.occuredAt,
       muteEndsAt: toIso(
         mute.caughtAtMs + mute.state.durationMinutes * MILLISECONDS_PER_MINUTE,
