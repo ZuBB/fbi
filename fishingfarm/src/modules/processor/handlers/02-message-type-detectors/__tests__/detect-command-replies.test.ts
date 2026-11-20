@@ -320,6 +320,7 @@ test.each([
     '@neohomka, потрібен 10 рівень для експедицій! 🗺️',
     BotsMessageType.EXPEDITION_LEVEL_REQUIRED,
   ],
+  ['@linenmornings, ти зараз зайнятий! 🗺️', BotsMessageType.EXPEDITION_BUSY],
   [
     '📊 @gazdazubb, рівень 13 потребує: 🏺Артефакт руїн: 2/2✅ | 🪙Стародавня монета: 6/8❌',
     BotsMessageType.LEVEL_GOODS,

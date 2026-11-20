@@ -25,6 +25,8 @@ const LOOT_PATTERN = /^експедиція до .+ завершена! Здоб
 const COOLDOWN_PREFIX = 'кулдаун на експедицію:';
 const NONE_MESSAGE = 'ти не на експедиції 🗺️';
 const UNKNOWN_MESSAGE = 'невідома локація! !експедиція щоб побачити список 🗺️';
+// A launch during a mine or meadow trip.
+const BUSY_MESSAGE = 'ти зараз зайнятий! 🗺️';
 // 'потрібен 10 рівень для експедицій! 🗺️'
 const LEVEL_REQUIRED_PATTERN = /^потрібен \d+ рівень для експедицій!/u;
 // '📊 @p, рівень 13 потребує: 🏺Артефакт руїн: 2/2✅ | 🪙Стародавня монета: 6/8❌'
@@ -79,6 +81,11 @@ export const detectExpeditionUnknownDetector: MessageTypeDetector = {
   type: BotsMessageType.EXPEDITION_UNKNOWN,
 };
 
+export const detectExpeditionBusyDetector: MessageTypeDetector = {
+  check: (message: string): boolean => message === BUSY_MESSAGE,
+  type: BotsMessageType.EXPEDITION_BUSY,
+};
+
 export const detectExpeditionLevelRequiredDetector: MessageTypeDetector = {
   check: (message: string): boolean => LEVEL_REQUIRED_PATTERN.test(message),
   type: BotsMessageType.EXPEDITION_LEVEL_REQUIRED,
@@ -104,6 +111,7 @@ export const EXPEDITION_REPLY_DETECTORS: readonly MessageTypeDetector[] = [
   detectExpeditionCooldownDetector,
   detectExpeditionNoneDetector,
   detectExpeditionUnknownDetector,
+  detectExpeditionBusyDetector,
   detectExpeditionLevelRequiredDetector,
   detectLevelGoodsDetector,
 ];

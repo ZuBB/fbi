@@ -12,7 +12,7 @@ const PLAYER = {
 };
 const DRILL = 'expeditioning';
 // What the drill sends, and what brings the player back for it.
-const EXPEDITION_TEXTS = /^(?:експедиція|продати|повернутись)/u;
+const EXPEDITION_TEXTS = /^(?:!експедиція|продати|повернутись)/u;
 const MINUTE_MS = 60_000;
 const COUNT_TWO = { expedition: null, until: { kind: 'count', count: 2 } };
 
@@ -58,15 +58,15 @@ test('launches, waits, collects, and launches again after the cooldown', async (
   await simulation.runFor(60);
 
   expect(expeditionTexts()).toEqual([
-    'експедиція статус',
-    'експедиція джунглі',
+    '!експедиція статус',
+    '!експедиція Джунглі',
   ]);
   expect(player.expedition?.title).toBe('Джунглі');
 
   simulation.clockMs = (player.expedition?.endsAt ?? 0) + 30_000;
   await simulation.runFor(60);
 
-  expect(expeditionTexts().slice(2)).toEqual(['експедиція забрати']);
+  expect(expeditionTexts().slice(2)).toEqual(['!експедиція забрати']);
   expect(player.goods.get('Кристал Джунглів')).toBe(1);
   expect(lastReason()).toStartWith('Cooldown, then Джунглі');
 
@@ -78,12 +78,12 @@ test('launches, waits, collects, and launches again after the cooldown', async (
 
   await simulation.runFor(30);
 
-  expect(expeditionTexts().slice(3)).toEqual(['експедиція джунглі']);
+  expect(expeditionTexts().slice(3)).toEqual(['!експедиція Джунглі']);
 
   simulation.clockMs = (player.expedition?.endsAt ?? 0) + 30_000;
   await simulation.runFor(60);
 
-  expect(expeditionTexts().slice(4)).toEqual(['експедиція забрати']);
+  expect(expeditionTexts().slice(4)).toEqual(['!експедиція забрати']);
   expect(player.harvests).toBe(2);
   expect(
     simulation.runs(PLAYER.id).find((run) => run.drillId === DRILL),
@@ -110,9 +110,9 @@ test('makes room before collecting, and never sells the finds', async () => {
 
   // 36 of 40 used: 4 free, 6 short of the 10 kept.
   expect(expeditionTexts().slice(0, 3)).toEqual([
-    'експедиція статус',
+    '!експедиція статус',
     'продати кремінь 6',
-    'експедиція забрати',
+    '!експедиція забрати',
   ]);
   expect(player.goods.get('Кремінь')).toBe(2);
   expect(player.goods.get('Кристал Джунглів')).toBe(2);
@@ -127,7 +127,7 @@ test('lets the loot wait when nothing may be sold', async () => {
   start();
   await simulation.runFor(60);
 
-  expect(expeditionTexts()).toEqual(['експедиція статус']);
+  expect(expeditionTexts()).toEqual(['!експедиція статус']);
   expect(player.expedition).not.toBeNull();
   expect(lastReason()).toBe(
     'Inventory 27/30 and nothing to sell; Джунглі waits (0 of 2 collected)',
@@ -138,7 +138,7 @@ test('lets the loot wait when nothing may be sold', async () => {
   simulation.clockMs += 31 * MINUTE_MS;
   await simulation.runFor(60);
 
-  expect(expeditionTexts().slice(1, 2)).toEqual(['експедиція забрати']);
+  expect(expeditionTexts().slice(1, 2)).toEqual(['!експедиція забрати']);
 });
 
 test('collects at sea, and brings the player back only to launch', async () => {
@@ -151,8 +151,8 @@ test('collects at sea, and brings the player back only to launch', async () => {
   await simulation.runFor(60);
 
   expect(expeditionTexts()).toEqual([
-    'експедиція статус',
-    'експедиція забрати',
+    '!експедиція статус',
+    '!експедиція забрати',
   ]);
   expect(player.location).toBe(GameLocation.Sea);
 
@@ -161,7 +161,7 @@ test('collects at sea, and brings the player back only to launch', async () => {
 
   expect(expeditionTexts().slice(2)).toEqual([
     'повернутись',
-    'експедиція джунглі',
+    '!експедиція Джунглі',
   ]);
   expect(player.location).toBe(GameLocation.Shore);
   // The one out when the run started is collected, not counted.

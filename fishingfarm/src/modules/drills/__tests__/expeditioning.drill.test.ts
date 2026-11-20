@@ -127,7 +127,7 @@ const claims = (
   input: { world?: PlayerWorld; memory?: ExpeditioningMemory } = {},
 ): boolean => expeditioningDrill.claimsAvatar?.(context(input)) ?? false;
 
-// 'експедиція джунглі' style: the command and its words.
+// 'expedition-launch Джунглі': the command and its words.
 const sent = (value: Step): string | null =>
   value.kind === StepKind.Command
     ? [value.request.command, ...(value.request.args ?? [])].join(' ')
@@ -311,12 +311,12 @@ describe('expeditioning picks', () => {
   test('the first expedition that brings what the next level lacks', () => {
     const value = step({ world: playerWorld({}, [CRYSTAL(1)]) });
 
-    expect(sent(value)).toBe(`${LAUNCH} джунглі`);
+    expect(sent(value)).toBe(`${LAUNCH} Джунглі`);
     expect(reasonOf(value)).toBe(
       'Launch Джунглі: the next level lacks 💎Кристал Джунглів ×2',
     );
     expect(sent(step({ world: playerWorld({ profile: profile(12) }) }))).toBe(
-      `${LAUNCH} руїни`,
+      `${LAUNCH} Руїни`,
     );
   });
 
@@ -332,7 +332,7 @@ describe('expeditioning picks', () => {
           memory: memoryWith({ until: { kind: ExpeditioningGoal.Stopped } }),
         }),
       ),
-    ).toBe(`${LAUNCH} печери`);
+    ).toBe(`${LAUNCH} Печери`);
     // Needs after an extended prestige are unknown, and the abyss is never
     // picked: its argument is a guess.
     expect(
@@ -342,7 +342,7 @@ describe('expeditioning picks', () => {
           memory: stopped,
         }),
       ),
-    ).toBe(`${LAUNCH} вулкан`);
+    ).toBe(`${LAUNCH} Вулкан`);
   });
 
   test('by what `!рівень` said over the guide', () => {
@@ -361,7 +361,7 @@ describe('expeditioning picks', () => {
           }),
         }),
       ),
-    ).toBe(`${LAUNCH} печери`);
+    ).toBe(`${LAUNCH} Печери`);
     // After an extended prestige only `!рівень` knows the needs.
     expect(
       sent(
@@ -372,7 +372,7 @@ describe('expeditioning picks', () => {
           }),
         }),
       ),
-    ).toBe(`${LAUNCH} джунглі`);
+    ).toBe(`${LAUNCH} Джунглі`);
   });
 
   test('a named one, even when it brings none of what is lacking', () => {
@@ -381,7 +381,7 @@ describe('expeditioning picks', () => {
       world: playerWorld({ profile: profile(11) }),
     });
 
-    expect(sent(value)).toBe(`${LAUNCH} джунглі`);
+    expect(sent(value)).toBe(`${LAUNCH} Джунглі`);
     expect(reasonOf(value)).toBe(
       'Launch Джунглі: it brings none of what the next level lacks (💠Печерний діамант ×2, 🪨Сталактит ×5); those must come from elsewhere',
     );
@@ -390,7 +390,7 @@ describe('expeditioning picks', () => {
 
 describe('expeditioning launches', () => {
   test('ashore, claiming the player', () => {
-    expect(sent(step())).toBe(`${LAUNCH} джунглі`);
+    expect(sent(step())).toBe(`${LAUNCH} Джунглі`);
     expect(claims()).toBe(true);
   });
 
@@ -590,7 +590,7 @@ describe('expeditioning stops', () => {
     ).toBe(StepKind.Done);
     expect(
       sent(step({ memory: memoryWith(count, { launched: 2, collected: 1 }) })),
-    ).toBe(`${LAUNCH} джунглі`);
+    ).toBe(`${LAUNCH} Джунглі`);
   });
 
   test('never when run until stopped', () => {
@@ -601,7 +601,7 @@ describe('expeditioning stops', () => {
           memory: memoryWith({ until: { kind: ExpeditioningGoal.Stopped } }),
         }),
       ),
-    ).toBe(`${LAUNCH} джунглі`);
+    ).toBe(`${LAUNCH} Джунглі`);
   });
 });
 
@@ -622,14 +622,14 @@ describe('expeditioning results', () => {
   test('a launch with no clear answer asks the status before another', () => {
     const missed = after(
       memoryWith(),
-      result(LAUNCH, null, { reason: ResultReason.Timeout, args: ['джунглі'] }),
+      result(LAUNCH, null, { reason: ResultReason.Timeout, args: ['Джунглі'] }),
     );
 
     expect(missed).toMatchObject({
       launched: 0,
       launchUnsure: true,
       misses: 1,
-      missed: 'expedition-launch джунглі',
+      missed: 'expedition-launch Джунглі',
       retryAt: shifted(MINUTE_MS).toISOString(),
     });
     expect(
@@ -644,6 +644,19 @@ describe('expeditioning results', () => {
       misses: 2,
       retryAt: shifted(2 * MINUTE_MS).toISOString(),
     });
+  });
+
+  test('a launch during a trip is a miss, not a failure', () => {
+    expect(
+      after(
+        memoryWith(),
+        result(LAUNCH, CommandOutcome.OnTrip, {
+          reason: ResultReason.Refused,
+          messageId: 'busy',
+          args: ['Джунглі'],
+        }),
+      ),
+    ).toMatchObject({ misses: 1, launchUnsure: true, launched: 0 });
   });
 
   test('a cooldown or one already out is news, not a miss', () => {
@@ -674,7 +687,7 @@ describe('expeditioning results', () => {
       memoryWith(),
       result(LAUNCH, CommandOutcome.UnknownExpedition, {
         reason: ResultReason.Refused,
-        args: ['безодня'],
+        args: ['Безодня'],
       }),
     );
 
@@ -682,7 +695,7 @@ describe('expeditioning results', () => {
     expect(value).toEqual({
       failed: true,
       reason:
-        'The game does not know the expedition: expedition-launch безодня',
+        'The game does not know the expedition: expedition-launch Безодня',
     });
   });
 

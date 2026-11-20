@@ -12,11 +12,12 @@ const COLLECT = 'забрати';
 const EXPEDITION_LEVEL = 10;
 const MINUTE_MS = 60_000;
 const COOLDOWN_MS = 30 * MINUTE_MS;
+// By the argument, which the game takes only in this letter case.
 const OFFERS = new Map<string, Offer>([
-  ['джунглі', { title: 'Джунглі', icon: '🌴', level: 10, minutes: 120 }],
-  ['печери', { title: 'Печери', icon: '🦇', level: 11, minutes: 150 }],
-  ['руїни', { title: 'Руїни', icon: '🏛️', level: 12, minutes: 180 }],
-  ['вулкан', { title: 'Вулкан', icon: '🌋', level: 13, minutes: 210 }],
+  ['Джунглі', { title: 'Джунглі', icon: '🌴', level: 10, minutes: 120 }],
+  ['Печери', { title: 'Печери', icon: '🦇', level: 11, minutes: 150 }],
+  ['Руїни', { title: 'Руїни', icon: '🏛️', level: 12, minutes: 180 }],
+  ['Вулкан', { title: 'Вулкан', icon: '🌋', level: 13, minutes: 210 }],
 ]);
 // The finds, with the icons the loot and the inventory show.
 export const EXPEDITION_GOODS = new Map([
@@ -116,7 +117,15 @@ const launch = (player: GamePlayer, arg: string, at: number): string => {
   const name = `@${player.login}`;
   const offer = OFFERS.get(arg);
 
-  // Assumed: the usual answer away from the shore.
+  // Seen on a meadow trip, 2026-11-19.
+  if (
+    player.location === GameLocation.Mine ||
+    player.location === GameLocation.Meadow
+  ) {
+    return `${name}, ти зараз зайнятий! 🗺️`;
+  }
+
+  // Assumed: the usual answer at sea.
   if (player.location !== GameLocation.Shore) {
     return `${name}, спочатку повернись на берег! 🚣`;
   }
@@ -147,8 +156,8 @@ const launch = (player: GamePlayer, arg: string, at: number): string => {
   return `🗺️ ${name} вирушив в експедицію: ${offer.icon}${offer.title}! Тривалість: ${duration(offer.minutes)} | !експедиція статус`;
 };
 
-// `експедиція`, `експедиція статус`, `експедиція забрати`, `експедиція <назва>`;
-// null for any other text.
+// `експедиція`, `експедиція статус`, `експедиція забрати`, `експедиція <Назва>`,
+// each with or without '!'; null for any other text.
 export const expeditionReply = (
   player: GamePlayer,
   text: string,

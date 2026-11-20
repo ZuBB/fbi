@@ -10,10 +10,12 @@ import {
 // One expedition at a time per player. Nothing moves the player: an unseen
 // teammate goes. Launching works only ashore; collecting works anywhere, the
 // mine and the meadow included. The game data is in `../expeditions.ts`.
+// Every expedition command goes out with '!', and a launch names the
+// expedition in the letter case the game lists it: '!експедиція Руїни'.
 // There is no list command: it would share its text with the launch, and a
 // launch typed by hand could be taken for it.
 export enum ExpeditionCommands {
-  // Takes the expedition's argument: 'експедиція руїни'. Without one the game
+  // Takes the expedition's argument: '!експедиція Руїни'. Without one the game
   // lists the open expeditions, or shows the one that is out.
   LAUNCH = 'expedition-launch',
   STATUS = 'expedition-status',
@@ -31,7 +33,7 @@ const STATUS_REPLIES: CommandReplies = {
 export const commands: Record<ExpeditionCommands, CommandDefinition> = {
   [ExpeditionCommands.LAUNCH]: {
     id: ExpeditionCommands.LAUNCH,
-    text: 'експедиція',
+    text: '!експедиція',
     cooldownSeconds: 0,
     replies: {
       [BotsMessageType.EXPEDITION_STARTED]: accepted(CommandOutcome.Started),
@@ -45,6 +47,8 @@ export const commands: Record<ExpeditionCommands, CommandDefinition> = {
       [BotsMessageType.EXPEDITION_LEVEL_REQUIRED]: refused(
         CommandOutcome.LevelTooLow,
       ),
+      // On a meadow trip, 2026-11-19: 'ти зараз зайнятий! 🗺️'.
+      [BotsMessageType.EXPEDITION_BUSY]: refused(CommandOutcome.OnTrip),
       // Not seen yet: assumed to be the usual answers at sea and while one
       // expedition is still out.
       [BotsMessageType.ACTION_REQUIRES_SHORE]: refused(
@@ -58,7 +62,7 @@ export const commands: Record<ExpeditionCommands, CommandDefinition> = {
   },
   [ExpeditionCommands.STATUS]: {
     id: ExpeditionCommands.STATUS,
-    text: 'експедиція статус',
+    text: '!експедиція статус',
     cooldownSeconds: 0,
     replies: {
       ...STATUS_REPLIES,
@@ -67,7 +71,7 @@ export const commands: Record<ExpeditionCommands, CommandDefinition> = {
   },
   [ExpeditionCommands.COLLECT]: {
     id: ExpeditionCommands.COLLECT,
-    text: 'експедиція забрати',
+    text: '!експедиція забрати',
     cooldownSeconds: 0,
     replies: {
       // Also when a full inventory voided the loot.

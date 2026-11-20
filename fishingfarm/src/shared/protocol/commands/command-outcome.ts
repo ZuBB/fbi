@@ -52,6 +52,8 @@ export enum CommandOutcome {
   NotBack = 'not-back',
   ExpeditionCooldown = 'expedition-cooldown',
   UnknownExpedition = 'unknown-expedition',
+  // On a mine or meadow trip; the game does not say which.
+  OnTrip = 'on-trip',
 }
 
 export type CommandReply = {

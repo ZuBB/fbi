@@ -31,11 +31,11 @@ Sources: the game's guide (screenshot, 2026-11-18) and the chat logs of June and
 
 | Expedition | Argument | Opens at | Takes | Loot seen in the logs |
 | --- | --- | --- | --- | --- |
-| 🌴 Джунглі | `джунглі` | level 10 | 2 h | 💎 Кристал Джунглів, 🌺 Екзотична квітка, 🪢 Ліанова мотузка, 🪶 Перо папуги, 🌰 Стародавнє насіння |
-| 🦇 Печери | `печери` | level 11 | 2 h 30 min | 💠 Печерний діамант, 🪨 Сталактит, 💫 Світний гриб, 🦇 Крило кажана, 💧 Підземна вода |
-| 🏛️ Руїни | `руїни` | level 12 | 3 h | 🏺 Артефакт руїн, 🪙 Стародавня монета, 📜 Містичний сувій, 🗿 Кам'яна табличка, ✨ Зачарований пил |
-| 🌋 Вулкан | `вулкан` | level 13 | 3 h 30 min | 💥 Вулканічне ядро, 🖤 Осколок обсидіану, 🔶 Есенція вогню, 🧱 Лавовий камінь, 🥀 Попіл фенікса |
-| 🕳️ Безодня | `безодня` (unverified) | level 14, extended prestige only | 4 h | guide: Кристали Безодні, Луска Левіафана; never seen |
+| 🌴 Джунглі | `Джунглі` | level 10 | 2 h | 💎 Кристал Джунглів, 🌺 Екзотична квітка, 🪢 Ліанова мотузка, 🪶 Перо папуги, 🌰 Стародавнє насіння |
+| 🦇 Печери | `Печери` | level 11 | 2 h 30 min | 💠 Печерний діамант, 🪨 Сталактит, 💫 Світний гриб, 🦇 Крило кажана, 💧 Підземна вода |
+| 🏛️ Руїни | `Руїни` | level 12 | 3 h | 🏺 Артефакт руїн, 🪙 Стародавня монета, 📜 Містичний сувій, 🗿 Кам'яна табличка, ✨ Зачарований пил |
+| 🌋 Вулкан | `Вулкан` | level 13 | 3 h 30 min | 💥 Вулканічне ядро, 🖤 Осколок обсидіану, 🔶 Есенція вогню, 🧱 Лавовий камінь, 🥀 Попіл фенікса |
+| 🕳️ Безодня | `Безодня` (unverified) | level 14, extended prestige only | 4 h | guide: Кристали Безодні, Луска Левіафана; never seen |
 
 ### What each level needs
 
@@ -57,10 +57,14 @@ From the guide; levels 12 to 15 also appear in the logs as
 
 | We send | The game answers |
 | --- | --- |
-| `експедиція` | `🗺️ @p, доступні експедиції: 🌴Джунглі (рів.10, 2г) \| 🦇Печери (рів.11, 2г30хв) — !експедиція <назва>`; below level 10 `@p, потрібен 10 рівень для експедицій! 🗺️`; while one is out, its status |
-| `експедиція руїни` | `🗺️ @p вирушив в експедицію: 🏛️Руїни! Тривалість: 3г \| !експедиція статус`; `@p, кулдаун на експедицію: 29хв 🗺️`; `@p, невідома локація! !експедиція щоб побачити список 🗺️` |
-| `експедиція статус` | `🗺️ @p, експедиція до Руїни... Залишилось: 0г 8хв`; `🗺️ @p, експедиція до Руїни завершена! Напиши !експедиція забрати щоб отримати лут 🎒`; `@p, ти не на експедиції 🗺️` |
-| `експедиція забрати` | `🗺️ @p, експедиція до Печери завершена! Здобич: 💠Печерний діамантx1 🪨Сталактитx1`; `…Здобич: нічого 😔`; `…Здобич: нічого 😔 \| 🎒 Інвентар повний!` |
+| `!експедиція` | `🗺️ @p, доступні експедиції: 🌴Джунглі (рів.10, 2г) \| 🦇Печери (рів.11, 2г30хв) — !експедиція <назва>`; below level 10 `@p, потрібен 10 рівень для експедицій! 🗺️`; while one is out, its status |
+| `!експедиція Руїни` | `🗺️ @p вирушив в експедицію: 🏛️Руїни! Тривалість: 3г \| !експедиція статус`; `@p, кулдаун на експедицію: 29хв 🗺️`; `@p, невідома локація! !експедиція щоб побачити список 🗺️`; on a mine or meadow trip `@p, ти зараз зайнятий! 🗺️` |
+| `!експедиція статус` | `🗺️ @p, експедиція до Руїни... Залишилось: 0г 8хв`; `🗺️ @p, експедиція до Руїни завершена! Напиши !експедиція забрати щоб отримати лут 🎒`; `@p, ти не на експедиції 🗺️` |
+| `!експедиція забрати` | `🗺️ @p, експедиція до Печери завершена! Здобич: 💠Печерний діамантx1 🪨Сталактитx1`; `…Здобич: нічого 😔`; `…Здобич: нічого 😔 \| 🎒 Інвентар повний!` |
+
+Every command goes out with `!`, and the argument in the letter case of the game's
+list (`Руїни`, not `руїни`): the game recognises nothing else (user, 2026-11-20).
+In July lowercase launches without `!` still worked, so this is newer.
 
 What the logs show:
 
@@ -163,11 +167,11 @@ extractors (`expedition-meaning.extractor.ts`):
 
 `ExpeditionCommands` (`shared/protocol/commands/expedition.ts`):
 
-- `LAUNCH` `експедиція <аргумент>`: started; list (no argument); cooldown, unknown
+- `LAUNCH` `!експедиція <Аргумент>`: started; list (no argument); cooldown, unknown
   location, level too low; assumed refusals ashore-only (`ACTION_REQUIRES_SHORE`) and
   one already out (in progress, ready). Ashore only in `preconditions.ts`; not `body`.
-- `STATUS` `експедиція статус`: in progress, ready, none; level too low.
-- `COLLECT` `експедиція забрати`: loot (also when voided); none; assumed "not back yet"
+- `STATUS` `!експедиція статус`: in progress, ready, none; level too low.
+- `COLLECT` `!експедиція забрати`: loot (also when voided); none; assumed "not back yet"
   (in progress). Goes out anywhere.
 
 There is no list command. It would share its text with the launch, and
@@ -361,7 +365,8 @@ step 2.
 
 To check live by hand:
 
-- The reply to a launch at sea; assumed `спочатку повернись на берег!`.
+- The reply to a launch at sea; assumed `спочатку повернись на берег!`. On a meadow
+  trip it is `ти зараз зайнятий! 🗺️` (2026-11-19), now a refusal of the launch.
 - The reply to a launch while one is out, and to `забрати` before the end.
 - What level 11 needs after an extended prestige: `!рівень` on gazdazubb shows it.
   Check its inventory and XP first: the command spends nothing only while a good or

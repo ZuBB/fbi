@@ -11,7 +11,8 @@ export type Expedition = {
   // What the replies call it: 'експедиція до Руїни завершена!'.
   title: string;
   icon: string;
-  // What a launch sends after the command: 'експедиція руїни'.
+  // What a launch sends after the command: '!експедиція Руїни'. The game
+  // recognises it only in the letter case its list shows.
   arg: string;
   // The level that opens it.
   level: number;
@@ -59,7 +60,7 @@ export const EXPEDITIONS: readonly Expedition[] = [
     id: ExpeditionId.Jungle,
     title: 'Джунглі',
     icon: '🌴',
-    arg: 'джунглі',
+    arg: 'Джунглі',
     level: 10,
     extendedPrestige: 0,
     minutes: 120,
@@ -75,7 +76,7 @@ export const EXPEDITIONS: readonly Expedition[] = [
     id: ExpeditionId.Caves,
     title: 'Печери',
     icon: '🦇',
-    arg: 'печери',
+    arg: 'Печери',
     level: 11,
     extendedPrestige: 0,
     minutes: 150,
@@ -91,7 +92,7 @@ export const EXPEDITIONS: readonly Expedition[] = [
     id: ExpeditionId.Ruins,
     title: 'Руїни',
     icon: '🏛️',
-    arg: 'руїни',
+    arg: 'Руїни',
     level: 12,
     extendedPrestige: 0,
     minutes: 180,
@@ -107,7 +108,7 @@ export const EXPEDITIONS: readonly Expedition[] = [
     id: ExpeditionId.Volcano,
     title: 'Вулкан',
     icon: '🌋',
-    arg: 'вулкан',
+    arg: 'Вулкан',
     level: 13,
     extendedPrestige: 0,
     minutes: 210,
@@ -123,7 +124,7 @@ export const EXPEDITIONS: readonly Expedition[] = [
     id: ExpeditionId.Abyss,
     title: 'Безодня',
     icon: '🕳️',
-    arg: 'безодня',
+    arg: 'Безодня',
     level: 14,
     extendedPrestige: 1,
     minutes: 240,

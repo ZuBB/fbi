@@ -104,6 +104,7 @@ export enum BotsMessageType {
   EXPEDITION_NONE = 'expedition-none',
   EXPEDITION_UNKNOWN = 'expedition-unknown',
   EXPEDITION_LEVEL_REQUIRED = 'expedition-level-required',
+  EXPEDITION_BUSY = 'expedition-busy',
 
   // BUILDINGS
   BANK = 'bank',

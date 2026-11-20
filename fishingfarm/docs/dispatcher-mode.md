@@ -151,7 +151,7 @@ The loop, first match wins:
    against (level 15, or an extended prestige without a `!рівень` typed by hand
    for the next level): fail with the reason.
 3. Nothing known about the expedition, or a launch that may have gone out:
-   `експедиція статус`.
+   `!експедиція статус`.
 4. Out: wait until it is back (launch plus duration, or the status's time left,
    plus a minute; the game sends no notice).
 5. Back: collect it wherever the player is, at sea and on a trip too. First `інв`
@@ -164,8 +164,13 @@ The loop, first match wins:
 6. `інв` after a harvest, so the goal and the choice see the loot.
 7. Goal reached: done.
 8. Cooldown (30 minutes from the harvest, plus a minute): wait.
-9. Launch `експедиція <назва>` as an urgent [shore errand](#shore-errands): at sea
+9. Launch `!експедиція <Назва>` as an urgent [shore errand](#shore-errands): at sea
    the player is brought back for it.
+
+Every expedition command goes out with `!`, and a launch names the expedition in
+the letter case the game lists it (`!експедиція Руїни`); the game does not
+recognise it otherwise. A launch during a mine or meadow trip gets
+`ти зараз зайнятий! 🗺️`, which counts as a miss.
 
 Every wait reason carries the progress ("2 of 5 collected") and any harvest lost to
 a full inventory ("1 haul lost to a full inventory"), which should never happen.
