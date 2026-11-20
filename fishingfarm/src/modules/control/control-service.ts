@@ -18,12 +18,15 @@ import {
   createDrillsSnapshotEvent,
   handleDrillsCommand,
 } from './drills-control.js';
+import type { OverlayLink } from './overlay-link.js';
 
 type LiveSocket = { send(message: ControlEvent): void };
 type ControlServiceOptions = {
   // Drill controls and manual commands go through it.
   drills: PlayerControl;
   logger: Logger;
+  // Bot services that ask the overlays for something go through it.
+  overlay?: OverlayLink;
   scheduler: MessageScheduler;
 };
 type ControlAppHandle = {
@@ -33,6 +36,7 @@ type ControlAppHandle = {
 
 const HEALTH_VALUE = '/health';
 const SCHEDULER_NEXT_COMMAND_VALUE = 'scheduler.next-command';
+const SCREENSHOT_RESULT_VALUE = 'screenshot.result';
 
 export const createNextCommandEvent = (
   scheduler: MessageScheduler,
@@ -64,8 +68,14 @@ export const createControlMessageHandler =
     broadcast(event: ControlEvent): void;
     drills: PlayerControl;
     engine: ControlEngine;
+    overlay?: OverlayLink;
   }) =>
   (socket: LiveSocket, message: ControlCommand): void => {
+    // An answer to a bot service's request; nothing to echo back.
+    if (message.type === SCREENSHOT_RESULT_VALUE) {
+      options.overlay?.receiveScreenshot(message);
+      return;
+    }
     if (
       handleDrillsCommand(options.drills, socket, message, (event): void =>
         options.broadcast(event),
@@ -83,6 +93,7 @@ const createControlApp = (options: {
   drills: PlayerControl;
   engine: ControlEngine;
   logger: Logger;
+  overlay?: OverlayLink;
   scheduler: MessageScheduler;
   sockets: Set<LiveSocket>;
 }): ControlAppHandle => {
@@ -107,6 +118,11 @@ const createControlApp = (options: {
         requestId: t.Optional(t.String()),
         drillId: t.Optional(t.String()),
         playerId: t.Optional(t.String()),
+        // screenshot.result
+        ok: t.Optional(t.Boolean()),
+        image: t.Optional(t.String()),
+        error: t.Optional(t.String()),
+        details: t.Optional(t.Record(t.String(), t.Unknown())),
       }),
       open(ws): void {
         options.sockets.add(ws as LiveSocket);
@@ -132,6 +148,7 @@ const createControlApp = (options: {
 export function createControlService({
   drills,
   logger,
+  overlay,
   scheduler,
 }: ControlServiceOptions): ServiceLifecycle {
   const engine = new ControlEngine();
@@ -140,6 +157,7 @@ export function createControlService({
   let app: ControlAppHandle | null = null;
   let tickTimer: ReturnType<typeof setInterval> | null = null;
   let unsubscribeScheduler: (() => boolean) | null = null;
+  let detachOverlay: (() => void) | null = null;
   return {
     async start(): Promise<void> {
       if (app) return;
@@ -148,6 +166,7 @@ export function createControlService({
         drills,
         engine,
         logger,
+        overlay,
         scheduler,
         sockets,
       });
@@ -156,6 +175,11 @@ export function createControlService({
         port: runtimeConfig.main.port,
       });
       app = nextApp;
+      detachOverlay =
+        overlay?.attach((event): number => {
+          broadcast(event);
+          return sockets.size;
+        }) ?? null;
       unsubscribeScheduler = scheduler.onChange((): void => {
         broadcast(createNextCommandEvent(scheduler));
       });
@@ -181,6 +205,8 @@ export function createControlService({
       tickTimer = null;
       unsubscribeScheduler?.();
       unsubscribeScheduler = null;
+      detachOverlay?.();
+      detachOverlay = null;
       sockets.clear();
       if (app) await app.stop();
       app = null;

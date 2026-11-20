@@ -1,0 +1,83 @@
+// The four sea bosses that show up on their own, as opposed to the guild
+// raid's 🗿 Морський Голем, which a guild summons.
+
+export type SeaBossKind = {
+  marker: string;
+  name: string;
+  // Stored as the boss's kind, and used in file names.
+  slug: string;
+};
+
+export type SeaBossAttacker = { login: string; damage: number };
+
+// 'Кракен АТАКУЄ! HP: 25000 | У вас 15 хвилин! Пишіть !атака ⚔️'
+export type SeaBossAppearedState = {
+  name: string;
+  hp: number | null;
+  minutes: number | null;
+};
+
+// 'атакує 🐙 на 370 шкоди! HP: 3130/3500 (89%)'
+export type SeaBossHitState = {
+  marker: string | null;
+  damage: number;
+  hpLeft: number;
+  hpMax: number;
+  percentLeft: number | null;
+};
+
+// 'Кракен ПЕРЕМОЖЕНИЙ! 🎉 Учасники (5) отримали по 12000💰! Топ: @a: 7818шк | @b: 4410шк'
+export type SeaBossDefeatedState = {
+  name: string;
+  participants: number | null;
+  rewardEach: number | null;
+  top: SeaBossAttacker[];
+};
+
+// 'Морський Змій ВТІК! 33% шкоди | Нагорода 1 бійцям (5+ ударів) | Штраф 1 ледарям (-1666💰) 💀'
+export type SeaBossFledState = {
+  name: string;
+  damagePercent: number | null;
+  rewardedFighters: number | null;
+  minHits: number | null;
+  penalizedIdlers: number | null;
+  idlerPenalty: number | null;
+};
+
+export const SEA_BOSS_KINDS: readonly SeaBossKind[] = [
+  { marker: '🐉', name: 'Морський Змій', slug: 'sea-serpent' },
+  { marker: '🦑', name: 'Кракен', slug: 'kraken' },
+  { marker: '🐙', name: 'Гігантський Восьминіг', slug: 'giant-octopus' },
+  { marker: '🦈', name: 'Акула-Мегалодон', slug: 'megalodon' },
+];
+
+// Active until a beaten or fled broadcast ends it; unknown when the next boss
+// came before any end was seen.
+export enum SeaBossOutcome {
+  Active = 'active',
+  Defeated = 'defeated',
+  Fled = 'fled',
+  Unknown = 'unknown',
+}
+
+// The database column takes them as a non-empty tuple.
+export const SEA_BOSS_OUTCOMES = Object.values(SeaBossOutcome) as [
+  SeaBossOutcome,
+  ...SeaBossOutcome[],
+];
+
+export const findSeaBossKindByName = (name: string): SeaBossKind | null =>
+  SEA_BOSS_KINDS.find((kind) => kind.name === name) ?? null;
+
+export const findSeaBossKindByMarker = (marker: string): SeaBossKind | null =>
+  SEA_BOSS_KINDS.find((kind) => kind.marker === marker) ?? null;
+
+export const findSeaBossKindBySlug = (slug: string): SeaBossKind | null =>
+  SEA_BOSS_KINDS.find((kind) => kind.slug === slug) ?? null;
+
+// '🐙 Гігантський Восьминіг', or the stored kind itself for an unknown boss.
+export const toSeaBossLabel = (slug: string): string => {
+  const kind = findSeaBossKindBySlug(slug);
+
+  return kind ? `${kind.marker} ${kind.name}` : slug;
+};

@@ -1,5 +1,8 @@
 import type { DrillsSnapshot } from './drills.js';
 
+// What the overlay reports about the page and its video with a stream frame.
+export type ScreenshotDetails = Record<string, unknown>;
+
 export type ControlCommand =
   | {
       type: 'chat.command';
@@ -25,7 +28,17 @@ export type ControlCommand =
   | { type: 'bot.stop' }
   | { type: 'bot.pause' }
   | { type: 'bot.resume' }
-  | { type: 'bot.action'; action: string; payload?: unknown };
+  | { type: 'bot.action'; action: string; payload?: unknown }
+  | {
+      // The overlay's answer to screenshot.capture.
+      type: 'screenshot.result';
+      requestId: string;
+      ok: boolean;
+      // A data URL, such as 'data:image/jpeg;base64,...'.
+      image?: string;
+      error?: string;
+      details?: ScreenshotDetails;
+    };
 
 export type ControlEvent =
   | {
@@ -46,4 +59,7 @@ export type ControlEvent =
       ok: boolean;
       runId?: string;
       error?: string;
-    };
+    }
+  // Asks every overlay for a frame of the stream; each answers with
+  // screenshot.result.
+  | { type: 'screenshot.capture'; requestId: string; label: string };
