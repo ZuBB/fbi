@@ -14,8 +14,6 @@ export type ControlCommand =
       requestId: string;
       drillId: string;
       playerId?: string;
-      // For a drill that takes start options, such as Expeditioning.
-      options?: unknown;
     }
   | {
       type: 'drills.stop';

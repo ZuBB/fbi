@@ -931,7 +931,6 @@ describe('catalog', () => {
     expect(findDrill('guild-xp-mining')).toBe(guildXpMiningDrill as never);
   });
 
-  // Expeditioning takes start options, so it is started by hand only.
   test('starts every implemented background drill by itself', () => {
     expect(AUTO_STARTED_DRILLS.map((drill) => drill.id)).toEqual([
       'scouting',
@@ -939,6 +938,7 @@ describe('catalog', () => {
       'dailies',
       'sea-boss',
       'banking',
+      'expeditioning',
     ]);
   });
 

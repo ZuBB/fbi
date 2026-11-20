@@ -4,10 +4,7 @@ import { ProfileCommands } from '../../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../../shared/protocol/commands/resources.js';
 import {
   EXPEDITION_LEVEL,
-  ExpeditioningGoal,
   expeditionById,
-  type Expedition,
-  type ExpeditioningOptions,
 } from '../../../shared/protocol/expeditions.js';
 import {
   ExpeditionStatus,
@@ -17,10 +14,7 @@ import {
 } from '../../world/world.types.js';
 import {
   command,
-  done,
   DrillKind,
-  fail,
-  isFailure,
   wait,
   type Drill,
   type DrillContext,
@@ -28,22 +22,21 @@ import {
 } from '../drill.js';
 import { shoreErrand, type ShoreErrand } from '../shore-errand.js';
 import {
-  describeLacking,
-  isOpen,
+  describeTarget,
   lacking,
   nextLevelNeeds,
   pickExpedition,
   saleFor,
+  TARGET_FACTOR,
   type Needs,
 } from './goods.js';
 import {
   dateOf,
+  INITIAL_MEMORY,
   later,
-  memoryFor,
-  progressNote,
+  voidedNote,
   type ExpeditioningMemory,
 } from './memory.js';
-import { DEFAULT_OPTIONS, parseOptions } from './options.js';
 import { afterResult } from './results.js';
 
 type Context = DrillContext<ExpeditioningMemory>;
@@ -51,14 +44,14 @@ type Context = DrillContext<ExpeditioningMemory>;
 // What the loop decided, and whether it is shore work.
 type Next = { step: Step; ashore: boolean };
 
-// What every decision past the profile works from.
+// What every decision past the level works from.
 type Situation = {
   world: PlayerWorld;
   memory: ExpeditioningMemory;
   now: Date;
   profile: ProfileFact;
   needs: Needs | null;
-  // Appended to every wait reason.
+  // Appended to every wait reason: the target and any lost haul.
   note: string;
 };
 
@@ -72,49 +65,24 @@ const NOTHING_TO_SELL_MINUTES = 30;
 const NOTHING_TO_SELL_MS = NOTHING_TO_SELL_MINUTES * MILLISECONDS_PER_MINUTE;
 const EXPEDITION = 'The expedition';
 
-// A launch cannot wait for the next landing: the player is brought back.
-const urgent = (): boolean => true;
-
 const anywhere = (step: Step): Next => ({ step, ashore: false });
 
 const titleOf = (state: ExpeditionState): string =>
   (state.expedition ? expeditionById(state.expedition)?.title : null) ??
   EXPEDITION;
 
-// Fails the run when it can never get anywhere.
-const blocked = (
-  profile: ProfileFact,
-  options: ExpeditioningOptions,
+// '; level 11 goods 3×: 💎Кристал Джунглів 4/9', and any lost haul.
+const noteOf = (
+  world: PlayerWorld,
+  memory: ExpeditioningMemory,
   needs: Needs | null,
-): Step | null => {
-  const named = options.expedition ? expeditionById(options.expedition) : null;
-  const next = profile.level + 1;
+  next: number,
+): string => {
+  const target = needs
+    ? `; level ${next} goods ${TARGET_FACTOR}×: ${describeTarget(needs, world.inventory?.value ?? [])}`
+    : '';
 
-  if (profile.level < EXPEDITION_LEVEL) {
-    return fail(
-      `Expeditions open at level ${EXPEDITION_LEVEL}; the player is level ${profile.level}`,
-    );
-  }
-
-  if (named && named.extendedPrestige > profile.extendedPrestigeLevel) {
-    return fail(`${named.title} needs an extended prestige`);
-  }
-
-  if (named && !isOpen(named, profile)) {
-    return fail(
-      `${named.title} opens at level ${named.level}; the player is level ${profile.level}`,
-    );
-  }
-
-  if (options.until.kind !== ExpeditioningGoal.NextLevel || needs) {
-    return null;
-  }
-
-  return profile.extendedPrestigeLevel > 0
-    ? fail(
-        `What level ${next} needs after an extended prestige is unknown: type !рівень by hand while a good is still missing, or pick another goal`,
-      )
-    : fail(`The guide lists no expedition goods for level ${next}`);
+  return `${target}${voidedNote(memory)}`;
 };
 
 // Harvests only with room for the most one has brought, selling first.
@@ -139,7 +107,7 @@ const collectStep = (situation: Situation, title: string): Step => {
   if (free >= KEEP_FREE) {
     return command(
       ExpeditionCommands.COLLECT,
-      `Collect ${title}: ${free} free${note}`,
+      `Collect ${title}: ${free} free`,
     );
   }
 
@@ -165,98 +133,63 @@ const collectStep = (situation: Situation, title: string): Step => {
   );
 };
 
-// What the choice says about the next level's goods.
-const purpose = (
-  expedition: Expedition,
-  missing: ReadonlyMap<string, number>,
-): string => {
-  if (missing.size === 0) {
-    return '';
-  }
-
-  return expedition.loot.some((id): boolean => missing.has(id))
-    ? `: the next level lacks ${describeLacking(missing)}`
-    : `: it brings none of what the next level lacks (${describeLacking(missing)}); those must come from elsewhere`;
-};
-
-const goalReached = (
-  memory: ExpeditioningMemory,
-  needs: Needs | null,
-  missing: ReadonlyMap<string, number>,
-): boolean => {
-  const { until } = memory.options;
-
-  switch (until.kind) {
-    case ExpeditioningGoal.NextLevel:
-      return needs !== null && missing.size === 0;
-    case ExpeditioningGoal.Count:
-      return memory.collected >= until.count;
-    default:
-      return false;
-  }
-};
-
-// The inventory is read after every harvest, so the goal and the choice see
-// the loot, and before the first choice that depends on it.
-const countStep = (
-  world: PlayerWorld,
-  state: ExpeditionState,
-  needs: Needs | null,
-): Step | null => {
+// The inventory is read after every harvest, so the target sees the loot,
+// and before the first count.
+const countStep = (world: PlayerWorld, state: ExpeditionState): Step | null => {
   const inventory = world.inventory;
 
-  if (inventory) {
-    return state.collectedAt !== null &&
-      inventory.observedAt < state.collectedAt
-      ? command(ResourcesCommands.Inventory, 'See what the expedition brought')
-      : null;
+  if (!inventory) {
+    return command(ResourcesCommands.Inventory, 'Count the goods');
   }
 
-  return needs
-    ? command(ResourcesCommands.Inventory, 'Count what the next level needs')
+  return state.collectedAt !== null && inventory.observedAt < state.collectedAt
+    ? command(ResourcesCommands.Inventory, 'See what the expedition brought')
     : null;
 };
 
-// None out: count the goods, check the goal, then launch once the cooldown
-// is over.
+// None out: count the goods, and launch while the target lacks anything,
+// once the cooldown is over.
 const idleStep = (situation: Situation, state: ExpeditionState): Next => {
-  const { world, memory, now, profile, needs, note } = situation;
-  const inventory = world.inventory;
-  const count = countStep(world, state, needs);
+  const { world, now, profile, needs, note } = situation;
+  const next = profile.level + 1;
+
+  if (!needs) {
+    return anywhere(
+      wait(
+        profile.extendedPrestigeLevel > 0
+          ? `What level ${next} needs after an extended prestige is unknown: type !рівень by hand while a good is still missing${note}`
+          : `No expedition goods are known for level ${next}${note}`,
+      ),
+    );
+  }
+
+  const count = countStep(world, state);
 
   if (count) {
     return anywhere(count);
   }
 
-  const missing = needs ? lacking(needs, inventory?.value ?? []) : new Map();
+  const missing = lacking(needs, world.inventory?.value ?? []);
+  const expedition = pickExpedition(profile, missing);
 
-  if (goalReached(memory, needs, missing)) {
-    return anywhere(done());
+  if (missing.size === 0) {
+    return anywhere(wait(`Enough for level ${next}${note}`));
   }
-
-  const expedition = memory.options.expedition
-    ? expeditionById(memory.options.expedition)
-    : pickExpedition(profile, missing);
 
   if (!expedition) {
-    return anywhere(fail('No expedition is open to the player'));
+    return anywhere(wait(`No open expedition brings what is lacking${note}`));
   }
-
-  const why = purpose(expedition, missing);
 
   if (state.cooldownUntil && state.cooldownUntil > now) {
     return anywhere(
-      wait(
-        `Cooldown, then ${expedition.title}${why}${note}`,
-        state.cooldownUntil,
-      ),
+      wait(`Cooldown, then ${expedition.title}${note}`, state.cooldownUntil),
     );
   }
 
   return {
     step: command(
       { command: ExpeditionCommands.LAUNCH, args: [expedition.arg] },
-      `Launch ${expedition.title}${why}`,
+      `Launch ${expedition.title}${note}`,
     ),
     ashore: true,
   };
@@ -286,7 +219,7 @@ const profileStep = (context: Context): Step | null => {
 
   if (retryAt && retryAt > now) {
     return wait(
-      `No usable answer to ${memory.missed}; asking again${progressNote(memory)}`,
+      `No usable answer to ${memory.missed}; asking again${voidedNote(memory)}`,
       retryAt,
     );
   }
@@ -298,7 +231,11 @@ const profileStep = (context: Context): Step | null => {
     );
   }
 
-  return null;
+  return profile.value.level < EXPEDITION_LEVEL
+    ? wait(
+        `Expeditions open at level ${EXPEDITION_LEVEL}; the player is level ${profile.value.level}`,
+      )
+    : null;
 };
 
 const nextOf = (context: Context): Next => {
@@ -308,13 +245,6 @@ const nextOf = (context: Context): Next => {
 
   if (asked || !profile) {
     return anywhere(asked ?? wait('Reading the level'));
-  }
-
-  const needs = nextLevelNeeds(world);
-  const stop = blocked(profile.value, memory.options, needs);
-
-  if (stop) {
-    return anywhere(stop);
   }
 
   // Whether one is out, also after a launch that may have gone out.
@@ -327,6 +257,8 @@ const nextOf = (context: Context): Next => {
     );
   }
 
+  const needs = nextLevelNeeds(world);
+
   return stateStep(
     {
       world,
@@ -334,40 +266,34 @@ const nextOf = (context: Context): Next => {
       now,
       profile: profile.value,
       needs,
-      note: progressNote(memory),
+      note: noteOf(world, memory, needs, profile.value.level + 1),
     },
     expedition.value,
   );
 };
 
-// Only the launch is shore work; it is urgent, so at sea the player is
-// brought back once the cooldown is over. Everything else goes out wherever
-// the player is: the game collects at sea and in the mine too.
+// Only the launch is shore work, and never urgent: it goes out ashore with no
+// trip under way, and at sea it waits for the next landing. Everything else
+// goes out wherever the player is: the game collects at sea and in the mine.
 const errand = (context: Context): ShoreErrand => {
   const { step, ashore } = nextOf(context);
 
   return ashore
-    ? shoreErrand(context.world, step, { now: context.now, urgent })
+    ? shoreErrand(context.world, step, { now: context.now })
     : { step, claims: false };
 };
 
-// Keeps an unseen teammate on expeditions from level 10: launches one ashore
-// as soon as the 30-minute cooldown allows, waits it out, and collects its
-// loot wherever the player is, with 10 items of room kept free first, since a
-// full inventory voids the harvest. Started by hand with the expedition (or
-// the drill's pick) and how long to go on; see ExpeditioningOptions.
+// From level 10, keeps an unseen teammate on expeditions until three times
+// what the next level needs is in the inventory, then rests until a level-up
+// sets a new target. Launches ashore once the 30-minute cooldown allows,
+// waits the trip out, and collects wherever the player is, with 10 items of
+// room kept free first, since a full inventory voids the harvest.
 export const expeditioningDrill: Drill<ExpeditioningMemory> = {
   id: 'expeditioning',
   name: 'Expeditioning',
   kind: DrillKind.Nonblocking,
   implemented: true,
-  initialMemory: memoryFor(DEFAULT_OPTIONS),
-
-  configure: (options: unknown) => {
-    const parsed = parseOptions(options);
-
-    return isFailure(parsed) ? parsed : memoryFor(parsed);
-  },
+  initialMemory: INITIAL_MEMORY,
 
   claimsAvatar: (context: Context) => errand(context).claims,
 

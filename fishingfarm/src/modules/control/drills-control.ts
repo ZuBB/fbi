@@ -36,12 +36,7 @@ export const handleDrillsCommand = (
   if (message.type === START_COMMAND || message.type === STOP_COMMAND) {
     const result =
       message.type === START_COMMAND
-        ? drills.start(
-            message.requestId,
-            message.drillId,
-            message.playerId,
-            message.options,
-          )
+        ? drills.start(message.requestId, message.drillId, message.playerId)
         : drills.stop(message.requestId, message.drillId, message.playerId);
 
     socket.send({

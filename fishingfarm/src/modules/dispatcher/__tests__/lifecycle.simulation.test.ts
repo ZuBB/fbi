@@ -364,40 +364,6 @@ describe('dispatcher lifecycle in the simulated game', () => {
     ).toEqual([]);
   });
 
-  test('starts a drill that takes options by hand only, and checks them', async () => {
-    simulation = await Simulation.create([
-      { ...PLAYER, game: { location: GameLocation.Shore } },
-    ]);
-    await simulation.runUntil(() => startupCompleted(simulation), 60);
-    await simulation.runFor(2);
-
-    const { control } = simulation.service;
-    const options = {
-      expedition: 'ruins',
-      until: { kind: 'count', count: 2 },
-    };
-
-    expect(simulation.activeRun(PLAYER.id, 'expeditioning')).toBeUndefined();
-    expect(
-      control.start('bad', 'expeditioning', undefined, { expedition: 'moon' }),
-    ).toEqual({ ok: false, error: 'Unknown expedition: "moon"' });
-    expect(
-      control.start('fish', 'aggressive-fishing', undefined, options),
-    ).toEqual({ ok: false, error: 'Aggressive fishing takes no options' });
-
-    const started = control.start('go', 'expeditioning', undefined, options);
-
-    expect(started).toMatchObject({ ok: true });
-    // The options are part of the request: a retry must carry the same ones.
-    expect(control.start('go', 'expeditioning', undefined, options)).toEqual(
-      started,
-    );
-    expect(control.start('go', 'expeditioning')).toMatchObject({ ok: false });
-    expect(
-      simulation.activeRun(PLAYER.id, 'expeditioning')?.memory,
-    ).toMatchObject({ options, launched: 0, collected: 0 });
-  });
-
   test('marks a reply ambiguous when the same account typed a command by hand', async () => {
     simulation = await Simulation.create([
       { ...PLAYER, game: { location: GameLocation.Shore } },

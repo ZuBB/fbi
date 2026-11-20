@@ -11,22 +11,17 @@ const PLAYER = {
   twitchUserId: '1100000001',
 };
 const DRILL = 'expeditioning';
-// What the drill sends, and what brings the player back for it.
-const EXPEDITION_TEXTS = /^(?:!експедиція|продати|повернутись)/u;
+// What the drill sends besides `інв` and `профіль`.
+const EXPEDITION_TEXTS = /^(?:!експедиція|продати)/u;
 const MINUTE_MS = 60_000;
-const COUNT_TWO = { expedition: null, until: { kind: 'count', count: 2 } };
+const BACK = { title: 'Джунглі', endsAt: START - MINUTE_MS };
 
 let simulation: Simulation;
-// How many texts went out before the drill started; Initial sends its own.
-let sentBefore = 0;
 
 afterEach(() => simulation.close());
 
 const expeditionTexts = (): string[] =>
-  simulation
-    .texts(PLAYER.id)
-    .slice(sentBefore)
-    .filter((text) => EXPEDITION_TEXTS.test(text));
+  simulation.texts(PLAYER.id).filter((text) => EXPEDITION_TEXTS.test(text));
 
 const started = (): boolean =>
   simulation.startupState(PLAYER.id) === StartupState.Completed;
@@ -40,35 +35,33 @@ const create = async (game: Partial<GamePlayer>): Promise<GamePlayer> => {
   return simulation.game.player(PLAYER.login);
 };
 
-const start = (options: unknown = COUNT_TWO): void => {
-  sentBefore = simulation.texts(PLAYER.id).length;
-  expect(
-    simulation.service.control.start('go', DRILL, PLAYER.id, options),
-  ).toMatchObject({ ok: true });
-};
-
 const lastReason = (): string | undefined =>
-  simulation.runs(PLAYER.id).find((run) => run.drillId === DRILL)?.lastStep
-    ?.reason;
+  simulation.activeRun(PLAYER.id, DRILL)?.lastStep?.reason;
 
-test('launches, waits, collects, and launches again after the cooldown', async () => {
-  const player = await create({});
+test('starts by itself, and goes on until three times the need is in', async () => {
+  const player = await create({
+    goods: new Map([['Кристал Джунглів', 3]]),
+    expeditionLoot: [['Кристал Джунглів', 3]],
+  });
 
-  start();
   await simulation.runFor(60);
 
+  // Started by itself once Initial was done.
+  expect(simulation.activeRun(PLAYER.id, DRILL)?.status).toBe(
+    RunStatus.Running,
+  );
   expect(expeditionTexts()).toEqual([
     '!експедиція статус',
     '!експедиція Джунглі',
   ]);
-  expect(player.expedition?.title).toBe('Джунглі');
 
   simulation.clockMs = (player.expedition?.endsAt ?? 0) + 30_000;
   await simulation.runFor(60);
 
   expect(expeditionTexts().slice(2)).toEqual(['!експедиція забрати']);
-  expect(player.goods.get('Кристал Джунглів')).toBe(1);
-  expect(lastReason()).toStartWith('Cooldown, then Джунглі');
+  expect(lastReason()).toBe(
+    'Cooldown, then Джунглі; level 11 goods 3×: 💎Кристал Джунглів 6/9',
+  );
 
   // The cooldown runs 30 minutes from the harvest; the drill adds a minute.
   simulation.clockMs = player.expeditionReadyAt + 50_000;
@@ -77,26 +70,25 @@ test('launches, waits, collects, and launches again after the cooldown', async (
   expect(expeditionTexts()).toHaveLength(3);
 
   await simulation.runFor(30);
-
-  expect(expeditionTexts().slice(3)).toEqual(['!експедиція Джунглі']);
-
   simulation.clockMs = (player.expedition?.endsAt ?? 0) + 30_000;
   await simulation.runFor(60);
+  simulation.clockMs = player.expeditionReadyAt + 5 * MINUTE_MS;
+  await simulation.runFor(60);
 
-  expect(expeditionTexts().slice(4)).toEqual(['!експедиція забрати']);
-  expect(player.harvests).toBe(2);
-  expect(
-    simulation.runs(PLAYER.id).find((run) => run.drillId === DRILL),
-  ).toMatchObject({
-    status: RunStatus.Completed,
-    memory: { launched: 2, collected: 2, voided: 0 },
-  });
+  expect(expeditionTexts().slice(3)).toEqual([
+    '!експедиція Джунглі',
+    '!експедиція забрати',
+  ]);
+  expect(player.goods.get('Кристал Джунглів')).toBe(9);
+  expect(lastReason()).toBe(
+    'Enough for level 11; level 11 goods 3×: 💎Кристал Джунглів 9/9',
+  );
 });
 
 test('makes room before collecting, and never sells the finds', async () => {
   const player = await create({
     inventoryTotal: 40,
-    expedition: { title: 'Джунглі', endsAt: START - MINUTE_MS },
+    expedition: BACK,
     goods: new Map([
       ['Морква', 9],
       ['Морська сіль', 18],
@@ -105,7 +97,6 @@ test('makes room before collecting, and never sells the finds', async () => {
     ]),
   });
 
-  start();
   await simulation.runFor(60);
 
   // 36 of 40 used: 4 free, 6 short of the 10 kept.
@@ -119,18 +110,14 @@ test('makes room before collecting, and never sells the finds', async () => {
 });
 
 test('lets the loot wait when nothing may be sold', async () => {
-  const player = await create({
-    inventoryTotal: 30,
-    expedition: { title: 'Джунглі', endsAt: START - MINUTE_MS },
-  });
+  const player = await create({ inventoryTotal: 30, expedition: BACK });
 
-  start();
   await simulation.runFor(60);
 
   expect(expeditionTexts()).toEqual(['!експедиція статус']);
   expect(player.expedition).not.toBeNull();
   expect(lastReason()).toBe(
-    'Inventory 27/30 and nothing to sell; Джунглі waits (0 of 2 collected)',
+    'Inventory 27/30 and nothing to sell; Джунглі waits; level 11 goods 3×: 💎Кристал Джунглів 0/9',
   );
 
   // Room made by hand shows on the next read, half an hour on.
@@ -141,49 +128,52 @@ test('lets the loot wait when nothing may be sold', async () => {
   expect(expeditionTexts().slice(1, 2)).toEqual(['!експедиція забрати']);
 });
 
-test('collects at sea, and brings the player back only to launch', async () => {
+test('collects at sea, and launches only after a landing', async () => {
   const player = await create({
     location: GameLocation.Sea,
-    expedition: { title: 'Джунглі', endsAt: START - MINUTE_MS },
+    expedition: BACK,
   });
 
-  start();
   await simulation.runFor(60);
 
   expect(expeditionTexts()).toEqual([
     '!експедиція статус',
     '!експедиція забрати',
   ]);
-  expect(player.location).toBe(GameLocation.Sea);
 
   simulation.clockMs = player.expeditionReadyAt + 50_000;
   await simulation.runFor(60);
 
-  expect(expeditionTexts().slice(2)).toEqual([
-    'повернутись',
-    '!експедиція Джунглі',
-  ]);
-  expect(player.location).toBe(GameLocation.Shore);
-  // The one out when the run started is collected, not counted.
-  expect(simulation.activeRun(PLAYER.id, DRILL)?.memory).toMatchObject({
-    launched: 1,
-    collected: 0,
-  });
+  expect(expeditionTexts()).toHaveLength(2);
+  expect(player.location).toBe(GameLocation.Sea);
+  expect(lastReason()).toContain('waiting for the shore');
+
+  await simulation.say(PLAYER.login, 'повернутись');
+  await simulation.runFor(30);
+
+  expect(expeditionTexts().slice(2)).toEqual(['!експедиція Джунглі']);
 });
 
-test('fails below level 10, and is never started by itself', async () => {
-  await create({ level: 9 });
+test('rests below level 10, and starts at the level-up', async () => {
+  const player = await create({ level: 9 });
 
-  expect(simulation.activeRun(PLAYER.id, DRILL)).toBeUndefined();
-
-  start();
   await simulation.runFor(30);
 
   expect(expeditionTexts()).toEqual([]);
-  expect(
-    simulation.runs(PLAYER.id).find((run) => run.drillId === DRILL),
-  ).toMatchObject({
-    status: RunStatus.Failed,
-    reason: 'Expeditions open at level 10; the player is level 9',
-  });
+  expect(lastReason()).toBe(
+    'Expeditions open at level 10; the player is level 9',
+  );
+
+  player.level = 10;
+  simulation.game.broadcast(
+    '⬆️ @linenmornings досяг рівня 10 — Бог рибалки! 🎉',
+    simulation.clockMs,
+  );
+  await simulation.runFor(60);
+
+  expect(simulation.texts(PLAYER.id)).toContain('профіль');
+  expect(expeditionTexts()).toEqual([
+    '!експедиція статус',
+    '!експедиція Джунглі',
+  ]);
 });

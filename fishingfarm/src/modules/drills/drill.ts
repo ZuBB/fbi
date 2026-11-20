@@ -54,9 +54,6 @@ export type Drill<Memory> = {
   kind: DrillKind;
   implemented: boolean;
   initialMemory: Memory;
-  // A drill that takes start options builds its first memory from them, or
-  // refuses the start with a reason. Such a drill is only started by hand.
-  configure?: (options: unknown) => Memory | Failure;
   // Blocking drills only; run once and in order by the dispatcher.
   preLoop?: Commands[];
   // Blocking drills only; run in order by the dispatcher when stopping,

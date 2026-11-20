@@ -24,6 +24,8 @@ const SELLABLE = new Set<GoodsCategory>([
   GoodsCategory.Seed,
 ]);
 
+// Each level's goods are gathered three times over before the drill rests.
+export const TARGET_FACTOR = 3;
 const LIST_SEPARATOR = ', ';
 const LABELS = new Map(
   CATALOG_GOODS.map((good): [string, string] => [
@@ -62,47 +64,48 @@ export const nextLevelNeeds = (world: PlayerWorld): Needs | null => {
     : null;
 };
 
-// What the next level still lacks after the inventory, by catalog id.
+// What the target still lacks after the inventory, by catalog id: three
+// times what the next level needs.
 export const lacking = (
   needs: Needs,
   items: readonly InventoryItem[],
 ): Map<string, number> =>
   new Map(
     Object.entries(needs)
-      .map(([id, need]): [string, number] => [id, need - owned(items, id)])
+      .map(([id, need]): [string, number] => [
+        id,
+        need * TARGET_FACTOR - owned(items, id),
+      ])
       .filter(([, short]): boolean => short > 0),
   );
 
-// '💎Кристал Джунглів ×1, 💠Печерний діамант ×2'
-export const describeLacking = (missing: ReadonlyMap<string, number>): string =>
-  [...missing]
-    .map(([id, short]): string => `${goodLabel(id)} ×${short}`)
+// '💎Кристал Джунглів 4/9, 💠Печерний діамант 0/6': held of the target.
+export const describeTarget = (
+  needs: Needs,
+  items: readonly InventoryItem[],
+): string =>
+  Object.entries(needs)
+    .map(
+      ([id, need]): string =>
+        `${goodLabel(id)} ${owned(items, id)}/${need * TARGET_FACTOR}`,
+    )
     .join(LIST_SEPARATOR);
 
 export const isOpen = (expedition: Expedition, profile: ProfileFact): boolean =>
   profile.level >= expedition.level &&
   profile.extendedPrestigeLevel >= expedition.extendedPrestige;
 
-// The first open expedition, in the order they open, that brings something the
-// next level lacks; else the highest open one. Never one whose loot nobody has
-// seen: the abyss's argument is a guess, so it runs only when named.
+// The first open expedition, in the order they open, that brings something
+// the target lacks. Never the abyss: nobody has seen its loot.
 export const pickExpedition = (
   profile: ProfileFact,
   missing: ReadonlyMap<string, number>,
-): Expedition | null => {
-  const open = EXPEDITIONS.filter(
+): Expedition | null =>
+  EXPEDITIONS.find(
     (expedition): boolean =>
-      isOpen(expedition, profile) && expedition.loot.length > 0,
-  );
-
-  return (
-    open.find((expedition): boolean =>
+      isOpen(expedition, profile) &&
       expedition.loot.some((id): boolean => missing.has(id)),
-    ) ??
-    open.at(-1) ??
-    null
-  );
-};
+  ) ?? null;
 
 // The biggest stack the drill may sell, as much of it as `room` asks for.
 // Never artifacts, vegetables, rare finds or manor goods, nothing the next

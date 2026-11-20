@@ -1,9 +1,10 @@
 # Expeditioning Plan
 
-Status: both steps are built on `feat/expeditioning`. Step 1 (seeing expeditions) is
-committed; step 2 (the drill, start options, overlay) is not, and has not run live.
+Status: both steps are built on `feat/expeditioning` (PR #34) and have not run live.
 An independent review of this plan against the code (2026-11-18) is folded in
-below; where step 2 departs from the plan, "Built differently" says so.
+below. On 2026-11-20 the drill was slimmed: no start options and no overlay block;
+it starts by itself and gathers three times each level's goods. "Slimmed" says what
+went and why.
 
 ## Task
 
@@ -13,13 +14,13 @@ collected, ashore or at sea. Levels 11 to 15 and the extended prestige need that
 
 The Expeditioning drill (`expeditioning`, background) must:
 
-- launch the next expedition as soon as the 30-minute cooldown allows;
+- start by itself, like the other background drills, and take no options;
+- run only from level 10, and for each level until the inventory holds **three
+  times** what the next level needs; then rest until a level-up;
+- launch only ashore with no trip under way, as soon as the 30-minute cooldown
+  allows, and never bring the player back from sea for it;
 - collect the loot when the expedition is back, and never lose it to a full
-  inventory: keep at least **10** items of space free, selling first if needed;
-- take two inputs when started by hand:
-  - **which expedition**: chosen by the drill, or one the user names;
-  - **how long**: until the next level's goods are in the inventory, a given number
-    of expeditions, or until stopped.
+  inventory: keep at least **10** items of space free, selling first if needed.
 
 ## Game facts
 
@@ -122,8 +123,7 @@ extended prestige 1, plainvale, thirdfile and dusk_rue level 9.
 `scripts/check-drill-imports.ts` so drills, the world and the processor share it:
 `ExpeditionId`, `EXPEDITIONS` (title, icon, argument, level, extended prestige,
 minutes, loot ids), `LEVEL_GOODS` for levels 11 to 15, `EXPEDITION_LEVEL`,
-`EXPEDITION_COOLDOWN_MINUTES`, `expeditionById`, `expeditionByTitle`. Step 2 puts
-`ExpeditioningOptions` here too, so the drill and the control protocol can both see it.
+`EXPEDITION_COOLDOWN_MINUTES`, `expeditionById`, `expeditionByTitle`.
 
 ### 2. The Artifact category (built)
 
@@ -134,10 +134,11 @@ minutes, loot ids), `LEVEL_GOODS` for levels 11 to 15, `EXPEDITION_LEVEL`,
   candidates once seen.
 - Names win over icons, so `🍄Світний гриб` is the glowing mushroom, not Гриб.
 - Active trips sell by category, so they never sell artifacts.
-- **Step 2 (built):** icon-only inventory replies (`(216/216): 🧅8 🥕8`, sent once
-  the list is long) resolved a shared icon to the first catalog entry, so a 💎
-  jungle crystal read as the titan shard. A shared icon with no name now stays
-  unknown. The cost: such an inventory does not count a 💎 or 🪨 find at all.
+- **Not solved:** icon-only inventory replies (`(216/216): 🧅8 🥕8`, sent once the
+  list is long) resolve a shared icon to the first catalog entry, so a 💎 jungle
+  crystal reads as the titan shard and is not counted. Such a player keeps launching
+  until a named inventory shows the target reached. Left for the game developer
+  question below.
 
 ### 3. Messages and commands (built)
 
@@ -191,130 +192,86 @@ be taken for it and hold the slot until the timeout.
   about the next level it wins over `LEVEL_GOODS`; this is how levels after an extended
   prestige get their real needs.
 
-### 5. Start options (step 2)
+### 5. The drill (step 2, built)
 
-- `drills.start` gains `options?: unknown`, on both sides:
-  - `fishingfarm`: `shared/protocol/control.ts`; the websocket body schema in
-    `control-service.ts` (Elysia `t.Object` drops unknown fields); `drills-control.ts`;
-    `PlayerControl.start`, which puts the options in the `runOnce` payload, so a retry
-    with other options is refused;
-  - `fisherman`: `shared/protocol/control.ts` and `drills.ts`, `overlay-actions.ts`,
-    `start-addon.ts`.
-- `Drill.configure?: (options: unknown) => Memory | Failure` checks the options and gives
-  the run its first memory. `Lifecycle.start` and `createRun` take that memory; bad
-  options reject the start with the reason.
-- A drill with `configure` is started by hand only: the filter in `registry.ts` skips it.
-  `DrillDefinitionView` gains `startedByHand`, set in `drills-snapshot.ts`.
-- `ExpeditioningOptions` in `shared/protocol/expeditions.ts`:
+`drills/expeditioning/`: `expeditioning.drill.ts` (the loop), `goods.ts` (needs,
+target, choice, sale), `results.ts`, `memory.ts`. The stub is gone. It is an
+implemented background drill, so it starts by itself after Initial.
 
-  ```ts
-  type ExpeditioningOptions = {
-    // Null: the drill picks.
-    expedition: ExpeditionId | null;
-    until:
-      | { kind: 'next-level' }
-      | { kind: 'count'; count: number }
-      | { kind: 'stopped' };
-  };
-  ```
-
-Active runs and their memory survive a restart (`run-store.ts`), so the options and the
-counts do too. Dates in memory are ISO strings, as banking keeps `retryAt`.
-
-### 6. The drill (step 2)
-
-New `drills/expeditioning/expeditioning.drill.ts`; the stub goes. Memory: the options,
-expeditions launched and collected, voided harvests, the last sale time, the sales the
-market refused, misses, the retry time, and the time of the last launch miss.
+Memory: harvests voided, sales the market refused, a recount flag after a sale,
+misses with the retry time and the last missed command, and an "unsure launch" flag.
+Flags, not times: comparing a reply's game time with the bot's clock could loop on
+clock skew; a flag is cleared by the reply itself.
 
 The loop, level-triggered, first match wins:
 
-1. **Unknown profile**, or a level-up (`PLAYER_LEVELED_UP`) newer than it: `профіль`.
-   Below level 10, or a named expedition not open yet: fail with the reason
-   ("Руїни open at level 12"). The level-up reply seen in July (`🎉 @p підвищив рівень
-   до 15! «Левіафан» | Витрачено: …`) is not detected today; its detector comes first.
-2. **After a miss**: wait for the retry time.
-3. **Unknown expedition state**, or a launch miss newer than the latest status reply:
-   `експедиція статус`. Status works anywhere, so a miss never brings the player
-   ashore again on its own.
+1. **After a miss**: wait for the retry time.
+2. **Profile unknown**, or older than a level-up or a prestige (`world.stale.profile`;
+   the `🎉 @p підвищив рівень до 15!` level-up is detected now): `профіль`. **Below
+   level 10**: rest, without failing.
+3. **Expedition state unknown**, or after an unclear launch: `!експедиція статус`.
+   Status works anywhere, so a miss never brings the player ashore.
 4. **Out, before `endsAt`**: wait until then.
 5. **Ready, or out past `endsAt`**: collect, wherever the player is:
-   - space unknown, older than 2 minutes, or older than the last sale: `інв`;
+   - space unknown, older than 2 minutes, or a sale since: `інв`;
    - fewer than 10 free: sell (below);
-   - otherwise `експедиція забрати`.
-6. **Inventory older than the latest harvest** (`collectedAt`): `інв`, so the goal and
-   the choice see the loot.
-7. **Goal reached**: done.
-   - Next level: the inventory holds the next level's goods. With nothing to compare
-     against (level 15, or unknown needs after an extended prestige) the run fails at
-     once instead.
-   - Count: that many expeditions launched by this run are collected. One already out
-     when the run starts is collected first and does not count.
-   - Until stopped: never.
-8. **Cooldown ahead**: wait until `cooldownUntil`.
-9. **Launch** `експедиція <аргумент>` through `shoreErrand`, urgent: at sea the player
-   is brought back once the cooldown is over. All the helper's limits apply (no pull
-   during a fight, trips not cut short, 3-minute hold ashore).
+   - otherwise `!експедиція забрати`.
+6. **Needs unknown** (past level 15, or after an extended prestige without a
+   `!рівень` typed by hand for the next level): rest.
+7. **Inventory unknown, or older than the latest harvest**: `інв`.
+8. **Three times the next level's need in the inventory**: rest until the level
+   changes.
+9. **Cooldown ahead**: wait until `cooldownUntil`.
+10. **Launch** `!експедиція <Назва>` through `shoreErrand`, never urgent: ashore with
+    no trip under way it goes out and claims the player for at most 3 minutes after
+    the landing; at sea or on a trip it waits for the next landing.
 
-**Which expedition**, when none is named: the first open one, in table order, whose
-loot holds a good the next level still lacks. With nothing lacking, or no needs known,
-the highest open expedition. A named expedition always runs, even when it finds none of
-the goods this player lacks: one player may collect artifacts for another. Next-level
-mode then ends only when the goods turn up in the inventory from elsewhere (another
-player, the market), and the wait reason says so.
+**Which expedition**: the first open one, in table order, whose loot holds a good
+the target still lacks. Never the abyss: nobody has seen its loot.
 
 **Making room**: sell the biggest stack among mine, meadow, seed and own-level extended
 prestige goods, as many as it takes to reach 10 free (`продати <назва> <кількість>`).
-Never artifacts, vegetables, rare finds, manor goods, goods the market refused before
-(as active trips keep `unsellable`), or anything the next level needs. With nothing to
-sell, wait 30 minutes and say so ("Inventory 265/270, nothing to sell"). The loot waits
-in the game, so nothing is lost by waiting.
+Never artifacts, vegetables, rare finds, manor goods, goods the market refused before,
+or anything the next level needs. With nothing to sell, wait 30 minutes and read the
+room again. The loot waits in the game, so nothing is lost by waiting.
 
 **Results** (`onResult`), modelled on banking:
 
 - an answer only counts when the world read it (banking's `progressed`): a reply the
   world cannot read, or one that changes nothing, is a miss, so nothing repeats at once;
-- a launch or a harvest moves the counts on;
 - a void harvest adds to a count shown in every wait reason ("1 haul lost to a full
-  inventory"); `onResult` has no other way to raise an alarm and keep the run;
-- a refused sale adds the good to the refused list;
+  inventory");
+- a refused sale adds the good to the refused list; any sale makes the inventory
+  read again;
 - `невідома локація` and `потрібен N рівень` fail the run;
-- `спочатку повернись на берег!` is a miss, not a failure, as for banking;
+- `спочатку повернись на берег!` and `ти зараз зайнятий! 🗺️` are misses;
 - results of `повернутись` are ignored, as banking does;
 - no answer is a miss with back-off: 1, 2, 4… minutes, at most 30.
 
-### 7. Overlay (step 2)
+### 6. Logging (step 2, built)
 
-The panel is one drill `<select>` and one Start/Stop button (`PlayerControls.tsx`), and
-`getActiveDrillId` assumes one blocking drill. Expeditioning gets a block of its own
-under it, not a row in that select: an Expedition picker (Auto, Джунглі … Безодня), an
-Until picker (Next level, N expeditions with a number, Until stopped), Start/Stop, and
-the run's status and reason. Defaults: Auto, Next level. The wait reasons carry the
-progress ("Руїни back at 14:32", "Cooldown until 15:02", "2 of 5 collected").
+Drills cannot log, so the dispatcher logs every new decision of a run and every
+result it is handed (`dispatcher/run-log.ts`), for all drills.
+
+### 7. Slimmed (2026-11-20)
+
+Cut from the first step 2, which the PR first carried:
+
+- **Start options** (`drills.start` options, `Drill.configure`, a named expedition,
+  "until next level / N expeditions / stopped") and the **overlay block** for them.
+  The drill takes no options and starts by itself.
+- **The urgent launch**: it brought the player back from sea. Launching now waits
+  for a landing.
+- **The shared-icon change** in the goods resolver: with either rule a 💎 jungle
+  crystal in an icon-only inventory goes uncounted, so it changed nothing here.
+- The goal "next level's goods once" became "three times", and resting replaces
+  finishing, so the run lives on to the next level.
 
 ### 8. Docs
 
 - `docs/dispatcher-mode.md`: an Expeditioning section; it leaves the placeholder lists.
 - `docs/shore-errands.plan.md`: status line.
 - AGENTS.md: the detector path.
-
-## Built differently (step 2)
-
-- **No `startedByHand`** in `DrillDefinitionView`: the overlay block is made for
-  Expeditioning and nothing else would read the flag.
-- **Flags, not times**, for "read the inventory again after a sale" (`recount`) and
-  "ask the status after an unclear launch" (`launchUnsure`). Comparing a reply's
-  game time with the bot's clock could loop on clock skew; a flag is cleared by the
-  reply itself.
-- **The level comes before the status**, so a player below level 10 fails with the
-  drill's reason instead of the game's refusal.
-- **Auto never picks the abyss**: its argument is a guess. Named, it runs.
-- **A prestige bump also makes the profile stale** (`world.stale.profile`), as a
-  level-up does. The new `🎉 @p підвищив рівень до 15!` detector is in.
-- **Refused sales are kept by the name sent**, and every refusal counts, not only
-  "unknown goods": "not owned" and "not enough" mean the inventory misread it.
-- **Logging**: drills cannot log, so the dispatcher logs every new decision of a run
-  and every result it is handed (`dispatcher/run-log.ts`), for all drills.
 
 ## Tests
 
@@ -334,32 +291,29 @@ Step 1 (built, `bun run check` passes with 950 tests):
 
 Step 2 (built):
 
-- `drills/__tests__/expeditioning.drill.test.ts`: options; profile, status and miss
-  questions; the failures; the choice (by the guide, by `!рівень`, named, never the
-  abyss); launching ashore, at sea, from the mine, after the cooldown; the collect
-  path (old room, recount, selling the biggest allowed stack, own extended prestige
-  goods only, nothing to sell); each goal; every kind of result.
+- `drills/__tests__/expeditioning.drill.test.ts`: profile, status and miss questions;
+  rest below level 10 and with unknown needs; the 3× target and resting at it; the
+  choice (by the guide, by `!рівень`, in table order); launching ashore only, never
+  from the sea or a trip, after the cooldown; the collect path (old room, recount,
+  selling the biggest allowed stack, own extended prestige goods only, nothing to
+  sell); every kind of result.
 - `dispatcher/__tests__/expeditioning.simulation.test.ts` against the fake game:
-  launch, wait, collect, cooldown, launch again until the count; selling before a
-  harvest; letting the loot wait; collecting at sea without a return, then
-  returning to launch; level 9 fails and nothing auto-starts.
-- `lifecycle.simulation.test.ts`: started by hand only, bad options refused, options
-  refused by a drill without them, options in the request hash.
+  started by itself, launch, collect, cooldown, launch again until 3× is in, then
+  rest; selling before a harvest; letting the loot wait; collecting at sea, then
+  launching only after a landing; resting at level 9 and starting at the level-up.
+- Startup and players simulations: Expeditioning is among the auto-started drills.
 - Fake game: expeditions in `support/fake-expeditions.ts`; a settable level and
   inventory size; artifact icons.
-- Detectors: both level-up shapes. Resolver: a shared icon stays unknown.
-- Overlay (`fisherman`): `__tests__/expeditioning.test.ts` for the block's view and
-  the options it sends. The block itself has not been looked at in a browser.
+- Detectors: both level-up shapes, and `ти зараз зайнятий! 🗺️`.
 
 ## Rollout
 
 1. **Seeing expeditions** (built): sections 1 to 4. Expeditions run by hand show up in
    the world, and expedition replies stop disturbing Scouting. No drill change.
-2. **Running expeditions** (built): sections 5 to 8. First live run on linenmornings
-   (level 10, close to 11): Auto, Next level.
+2. **Running expeditions** (built): sections 5 to 8. It starts by itself on every
+   player once merged; linenmornings (level 10) is the first to launch.
 
-Each step: `cd fishingfarm && bun run check`, and `cd fisherman && bun run compile` for
-step 2.
+Each step: `cd fishingfarm && bun run check`.
 
 ## Open questions
 
@@ -382,8 +336,8 @@ With the game developer:
   all-or-nothing; 10 free covers the 6 seen.
 - The permanent model for expedition goods.
 - Can expedition finds get icons of their own? A long inventory lists only icons,
-  and 💎 (jungle crystal, titan shard) and 🪨 (stalactite, stone) then stay unknown,
-  so next-level mode cannot see them there.
+  and 💎 (jungle crystal, titan shard) and 🪨 (stalactite, stone) then cannot be
+  told apart, so the drill does not count them there.
 
 ## Not covered
 

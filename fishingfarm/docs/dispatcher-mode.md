@@ -54,10 +54,8 @@ Only Initial uses `ensure` so far.
 
 The overlay panel picks a player, starts and stops its blocking drills, and sends
 chat commands as that player. Background drills start by themselves, so it does not
-list them; the Stage row still names one when no blocking drill is active.
-Expeditioning is the exception: it takes start options, so it starts only by hand,
-from a block of its own under the drill row (see [Expeditioning](#expeditioning)).
-The overlay speaks JSON over the control websocket
+list them; the Stage row still names one when no blocking drill is active. The
+overlay speaks JSON over the control websocket
 (`ws://<host>:<CONTROL_WS_PORT>/control`), which can also be used by hand, for
 example to stop or restart a background drill:
 
@@ -65,7 +63,6 @@ example to stop or restart a background drill:
 { "type": "drills.snapshot" }
 { "type": "drills.start", "requestId": "r-001", "drillId": "guild-xp-mining", "playerId": "@gazdazubb" }
 { "type": "drills.stop", "requestId": "r-002", "drillId": "scouting" }
-{ "type": "drills.start", "requestId": "r-003", "drillId": "expeditioning", "playerId": "@linenmornings", "options": { "expedition": null, "until": { "kind": "next-level" } } }
 { "type": "chat.command", "command": "інв", "playerId": "@gazdazubb" }
 ```
 
@@ -84,10 +81,7 @@ acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining`, `active-mining
 `active-gathering`, `sea-golem` (blocking); `scouting`, `intelligence`, `dailies`,
 `sea-boss`, `banking`, `gardening`, `expeditioning`, `equipment-bump`, `boat-bump`
 (background). Gardening, equipment bump and boat bump are placeholders: listed, but
-rejected. `options` goes only to a drill that takes them (`Drill.configure`), which
-checks them and refuses the start with the reason; any other drill refuses options.
-The options are part of the request, so a reused `requestId` with other options is
-refused.
+rejected.
 
 The dispatcher logs every new decision of a run (its step kind, reason, command and
 deadline, though not a new deadline for the same decision) and every result a run
@@ -130,26 +124,17 @@ answers "банк працює тільки на березі!", that counts as 
 ### Expeditioning
 
 From level 10 an unseen teammate can be sent on expeditions; levels 11 to 15 and
-the extended prestige need what it brings back. The `expeditioning` drill keeps it
-going. It is started by hand with two options:
-
-- **Expedition**: `null` (Auto) or an id: `jungle`, `caves`, `ruins`, `volcano`,
-  `abyss`. Auto takes the first open expedition, in the order they open, whose
-  loot holds a good the next level lacks; with nothing lacking, the highest open
-  one. Auto never picks the abyss: its argument is a guess. A named expedition
-  always runs, even when it brings none of what this player lacks, since one
-  player may collect for another.
-- **Until**: `next-level` (the next level's goods are in the inventory), `count`
-  with a `count` (that many expeditions this run launched are collected), or
-  `stopped`. Without options the drill runs Auto until the next level.
+the extended prestige need what it brings back. The `expeditioning` drill starts by
+itself, like the other background drills, and takes no options. Below level 10 it
+rests. From level 10 it runs until the inventory holds three times what the next
+level needs (`3 💎Кристал Джунглів` for level 11, so 9), then rests until a
+level-up sets the next target.
 
 The loop, first match wins:
 
 1. After a command brought no usable answer: wait 1, 2, 4… minutes, at most 30.
 2. Profile unknown, or older than a level-up or a prestige: `профіль`. Below level
-   10, a named expedition not open yet, or `next-level` with nothing to compare
-   against (level 15, or an extended prestige without a `!рівень` typed by hand
-   for the next level): fail with the reason.
+   10: rest.
 3. Nothing known about the expedition, or a launch that may have gone out:
    `!експедиція статус`.
 4. Out: wait until it is back (launch plus duration, or the status's time left,
@@ -161,24 +146,29 @@ The loop, first match wins:
    it takes. Never artifacts, vegetables, rare finds, manor goods, anything the
    next level needs, or anything the market refused before. With nothing to sell,
    wait half an hour and read the room again; the loot waits in the game.
-6. `інв` after a harvest, so the goal and the choice see the loot.
-7. Goal reached: done.
-8. Cooldown (30 minutes from the harvest, plus a minute): wait.
-9. Launch `!експедиція <Назва>` as an urgent [shore errand](#shore-errands): at sea
-   the player is brought back for it.
+6. The next level's needs unknown (past level 15, or after an extended prestige
+   without a `!рівень` typed by hand): rest.
+7. `інв` before the first count and after every harvest.
+8. Three times the need in the inventory: rest.
+9. Cooldown (30 minutes from the harvest, plus a minute): wait.
+10. Launch the first open expedition, in the order they open, that brings a good
+    still lacking: `!експедиція <Назва>`. It is a [shore errand](#shore-errands),
+    never urgent: it goes out only ashore with no trip under way, and at sea it
+    waits for the next landing.
 
 Every expedition command goes out with `!`, and a launch names the expedition in
 the letter case the game lists it (`!експедиція Руїни`); the game does not
 recognise it otherwise. A launch during a mine or meadow trip gets
 `ти зараз зайнятий! 🗺️`, which counts as a miss.
 
-Every wait reason carries the progress ("2 of 5 collected") and any harvest lost to
-a full inventory ("1 haul lost to a full inventory"), which should never happen.
-`невідома локація` and `потрібен N рівень` fail the run.
+Every wait reason carries the target ("level 11 goods 3×: 💎Кристал Джунглів 4/9")
+and any harvest lost to a full inventory ("1 haul lost to a full inventory"),
+which should never happen. `невідома локація` and `потрібен N рівень` fail the run.
 
-Inventories with many kinds come back as icons only (`💎2 🪨5`). An icon several
-goods share stays unknown there, so a `💎` jungle crystal is not counted until a
-named inventory shows it.
+Inventories with many kinds come back as icons only (`💎2 🪨5`), and an icon
+several goods share is read as the first of them in the catalog, so a `💎` jungle
+crystal is not counted there. Such a player keeps launching until a named
+inventory shows the target reached.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.
@@ -309,10 +299,10 @@ shows, so aggressive fishing sails out again by itself.
 The game's own rule for each command is in `preconditions.ts`: the bank commands
 and `човен покращити` go out only ashore.
 
-Banking uses it and is never urgent. [Expeditioning](#expeditioning) passes only
-its launch through it, always urgent; collecting works at sea too. Boat bump
-(urgent) and equipment bump (not urgent) are placeholders that will use it; see the
-[plan](shore-errands.plan.md).
+Banking and [Expeditioning](#expeditioning) use it, and neither is urgent.
+Expeditioning passes only its launch through it; collecting works at sea too. Boat
+bump (urgent) and equipment bump (not urgent) are placeholders that will use it;
+see the [plan](shore-errands.plan.md).
 
 ## Sea boss (temporary)
 

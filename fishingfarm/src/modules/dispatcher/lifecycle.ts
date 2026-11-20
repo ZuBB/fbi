@@ -1,5 +1,5 @@
 import type { CommandSlot } from '../command-slot/command-slot.js';
-import { DrillKind, DrillPhase, failure, isFailure } from '../drills/drill.js';
+import { DrillKind, DrillPhase } from '../drills/drill.js';
 import {
   AUTO_STARTED_DRILLS,
   findDrill,
@@ -31,18 +31,6 @@ const STARTUP_UNSTOPPABLE = 'The startup drill cannot be stopped';
 const rejected = (error: string): ControlOutcome => ({ ok: false, error });
 
 const isBlocking = (run: Run): boolean => run.kind === DrillKind.Blocking;
-
-// A drill that takes options builds its first memory from them; any other
-// takes none.
-const firstMemory = (drill: AnyDrill, options: unknown): unknown => {
-  if (drill.configure) {
-    return drill.configure(options);
-  }
-
-  return options === undefined
-    ? drill.initialMemory
-    : failure(`${drill.name} takes no options`);
-};
 
 const occupiesBlockingSlot = (run: Run): boolean =>
   isBlocking(run) &&
@@ -121,7 +109,7 @@ export class Lifecycle {
       : StartupState.Running;
   }
 
-  start(drillId: string, now: Date, options?: unknown): ControlOutcome {
+  start(drillId: string, now: Date): ControlOutcome {
     const drill = findDrill(drillId);
     const active = this.store.active(this.playerId);
 
@@ -142,18 +130,9 @@ export class Lifecycle {
       return rejected(`${drill.name} is already active`);
     }
 
-    const memory = firstMemory(drill, options);
-
-    if (isFailure(memory)) {
-      return rejected(memory.reason);
-    }
-
     return drill.kind === DrillKind.Blocking
-      ? this.startBlocking(drill, active, now, memory)
-      : {
-          ok: true,
-          runId: this.createRun(drill, RunStatus.Running, now, memory).id,
-        };
+      ? this.startBlocking(drill, active, now)
+      : { ok: true, runId: this.createRun(drill, RunStatus.Running, now).id };
   }
 
   // Once a boot, after Initial succeeds. One already active is left alone; one
@@ -261,7 +240,6 @@ export class Lifecycle {
     drill: AnyDrill,
     active: Run[],
     now: Date,
-    memory: unknown,
   ): ControlOutcome {
     const current = active.find(occupiesBlockingSlot);
 
@@ -277,7 +255,7 @@ export class Lifecycle {
     if (!current) {
       return {
         ok: true,
-        runId: this.createRun(drill, RunStatus.Starting, now, memory).id,
+        runId: this.createRun(drill, RunStatus.Starting, now).id,
       };
     }
 
@@ -285,10 +263,7 @@ export class Lifecycle {
       this.beginStop(current, now, SWITCHED_REASON);
     }
 
-    return {
-      ok: true,
-      runId: this.createRun(drill, RunStatus.Queued, now, memory).id,
-    };
+    return { ok: true, runId: this.createRun(drill, RunStatus.Queued, now).id };
   }
 
   // The blocking run this one took over, unless it was already being stopped
@@ -334,12 +309,7 @@ export class Lifecycle {
     }
   }
 
-  private createRun(
-    drill: AnyDrill,
-    status: RunStatus,
-    now: Date,
-    memory: unknown,
-  ): Run {
+  private createRun(drill: AnyDrill, status: RunStatus, now: Date): Run {
     return this.store.create({
       playerId: this.playerId,
       drillId: drill.id,
@@ -347,7 +317,7 @@ export class Lifecycle {
       status,
       phase:
         status === RunStatus.Running ? DrillPhase.Loop : DrillPhase.PreLoop,
-      memory,
+      memory: drill.initialMemory,
       now,
     });
   }

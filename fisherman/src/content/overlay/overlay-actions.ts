@@ -5,12 +5,6 @@ import type { OverlayPreferences } from '@/src/content/state/overlay-preferences
 export type OverlayActions = {
   // Without a player the bot uses its default one.
   sendCommand: (command: string, playerId?: string) => void;
-  // Options only when starting a drill that takes them, such as Expeditioning.
-  controlDrill: (
-    action: DrillAction,
-    playerId: string,
-    drillId: string,
-    options?: unknown,
-  ) => void;
+  controlDrill: (action: DrillAction, playerId: string, drillId: string) => void;
   updatePreferences: (patch: Partial<OverlayPreferences>) => void;
 };

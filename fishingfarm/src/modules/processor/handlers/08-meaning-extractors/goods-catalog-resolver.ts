@@ -84,12 +84,15 @@ export const resolveGoodsInternalName = (
     }
   }
 
-  // An icon several goods share names none of them: a long inventory lists
-  // only icons, and its 💎 can be the titan shard or the jungle crystal.
   if (icon) {
     const iconMatches = catalog.filter((entry): boolean => entry.icon === icon);
 
     if (iconMatches.length === 1) {
+      return iconMatches[0].internalName;
+    }
+
+    if (!externalName && iconMatches.length > 1) {
+      // Temporary v1 fallback until duplicate-icon goods get deeper handling.
       return iconMatches[0].internalName;
     }
   }

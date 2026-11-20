@@ -33,7 +33,7 @@ export function isActiveRun(run: DrillRunView) {
   return ACTIVE_STATUSES.includes(run.status);
 }
 
-export function getAction(run: DrillRunView | undefined): DrillAction | null {
+function getAction(run: DrillRunView | undefined): DrillAction | null {
   if (!run || !isActiveRun(run)) return 'start';
   return run.status === STOPPING_STATUS ? null : 'stop';
 }

@@ -1,16 +1,7 @@
 import { MILLISECONDS_PER_MINUTE } from '../../../shared/constants/time.js';
-import {
-  ExpeditioningGoal,
-  type ExpeditioningOptions,
-} from '../../../shared/protocol/expeditions.js';
 
 // Dates are ISO strings, so the memory survives a restart as it is.
 export type ExpeditioningMemory = {
-  options: ExpeditioningOptions;
-  // Expeditions this run launched, and how many of those it collected. One
-  // already out when the run started is collected but not counted.
-  launched: number;
-  collected: number;
   // Harvests a full inventory voided. The drill keeps room so this stays 0;
   // every wait reason shows it otherwise.
   voided: number;
@@ -36,14 +27,8 @@ const RETRY_MAX_MINUTES = 30;
 const RETRY_MAX_MS = RETRY_MAX_MINUTES * MILLISECONDS_PER_MINUTE;
 const HAUL = 'haul';
 const HAULS = 'hauls';
-const LIST_SEPARATOR = ', ';
 
-export const memoryFor = (
-  options: ExpeditioningOptions,
-): ExpeditioningMemory => ({
-  options,
-  launched: 0,
-  collected: 0,
+export const INITIAL_MEMORY: ExpeditioningMemory = {
   voided: 0,
   refusedSales: [],
   recount: false,
@@ -51,7 +36,7 @@ export const memoryFor = (
   missed: null,
   retryAt: null,
   launchUnsure: false,
-});
+};
 
 export const dateOf = (value: string | null): Date | null =>
   value ? new Date(value) : null;
@@ -86,22 +71,8 @@ export const missed = (
   };
 };
 
-// ' (2 of 5 collected, 1 haul lost to a full inventory)', or nothing.
-export const progressNote = (memory: ExpeditioningMemory): string => {
-  const { until } = memory.options;
-  const parts: string[] = [];
-
-  if (until.kind === ExpeditioningGoal.Count) {
-    parts.push(`${memory.collected} of ${until.count} collected`);
-  } else if (memory.launched > 0) {
-    parts.push(`${memory.collected} collected`);
-  }
-
-  if (memory.voided > 0) {
-    parts.push(
-      `${memory.voided} ${memory.voided === 1 ? HAUL : HAULS} lost to a full inventory`,
-    );
-  }
-
-  return parts.length > 0 ? ` (${parts.join(LIST_SEPARATOR)})` : '';
-};
+// ' (1 haul lost to a full inventory)', or nothing.
+export const voidedNote = (memory: ExpeditioningMemory): string =>
+  memory.voided > 0
+    ? ` (${memory.voided} ${memory.voided === 1 ? HAUL : HAULS} lost to a full inventory)`
+    : '';

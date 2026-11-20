@@ -29,9 +29,9 @@ const readAs = (result: CommandResult, fact: Fact<unknown> | null): boolean =>
 const sentText = (result: CommandResult): string =>
   [result.command, ...(result.request.args ?? [])].join(WORD_SEPARATOR);
 
-// A launch that started counts; a cooldown or one already out is news the
-// world now holds. Anything else may still have launched one, so the status
-// is asked before the next try.
+// A launch that started, a cooldown, or one already out is news the world
+// now holds. Anything else may still have launched one, so the status is
+// asked before the next try.
 const afterLaunch = (
   memory: Memory,
   result: CommandResult,
@@ -41,11 +41,7 @@ const afterLaunch = (
   const cooldownUntil = expedition?.value.cooldownUntil ?? null;
 
   if (result.outcome === CommandOutcome.Started && readAs(result, expedition)) {
-    return {
-      ...answered(memory),
-      launched: memory.launched + 1,
-      launchUnsure: false,
-    };
+    return { ...answered(memory), launchUnsure: false };
   }
 
   if (
@@ -64,7 +60,7 @@ const afterLaunch = (
   };
 };
 
-// A harvest counts against the goal only for an expedition this run sent.
+// A harvest the full inventory voided is counted, to be shown in every wait.
 const afterCollect = (
   memory: Memory,
   result: CommandResult,
@@ -82,10 +78,6 @@ const afterCollect = (
 
   return {
     ...answered(memory),
-    collected:
-      memory.launched > memory.collected
-        ? memory.collected + 1
-        : memory.collected,
     voided: memory.voided + (expedition?.value.voided ? 1 : 0),
   };
 };

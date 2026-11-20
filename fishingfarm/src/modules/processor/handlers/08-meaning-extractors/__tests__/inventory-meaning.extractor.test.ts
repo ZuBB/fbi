@@ -114,7 +114,7 @@ describe('extractInventoryMeaning', () => {
     expect(meaning?.state.malformedSegments).toEqual([]);
   });
 
-  test('leaves an icon several goods share unknown without a name', () => {
+  test('uses catalog order fallback for duplicate emoji without text', () => {
     const meaning = extractInventoryMeaning('(2/10): 🧪 x4', {
       goodsCatalog: [
         { internalName: 'alpha', icon: '🧪', externalName: 'Альфа' },
@@ -122,8 +122,10 @@ describe('extractInventoryMeaning', () => {
       ],
     });
 
-    expect(meaning?.state.items).toEqual([]);
-    expect(meaning?.state.malformedSegments).toEqual(['🧪 x4']);
+    expect(meaning?.state.items).toEqual([
+      { internalName: 'alpha', quantity: 4 },
+    ]);
+    expect(meaning?.state.malformedSegments).toEqual([]);
   });
 
   test('reports unknown catalog items as malformed and candidates', () => {

@@ -6,11 +6,7 @@ import { ExpeditionCommands } from '../../../shared/protocol/commands/expedition
 import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
 import { ProfileCommands } from '../../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../../shared/protocol/commands/resources.js';
-import {
-  ExpeditionId,
-  ExpeditioningGoal,
-  type ExpeditioningOptions,
-} from '../../../shared/protocol/expeditions.js';
+import { ExpeditionId } from '../../../shared/protocol/expeditions.js';
 import {
   ResultReason,
   type CommandResult,
@@ -34,13 +30,13 @@ import {
 } from '../drill.js';
 import { expeditioningDrill } from '../expeditioning/expeditioning.drill.js';
 import {
-  memoryFor,
+  INITIAL_MEMORY,
   type ExpeditioningMemory,
 } from '../expeditioning/memory.js';
-import { DEFAULT_OPTIONS } from '../expeditioning/options.js';
 import { at, NOW, world } from './world-fixture.js';
 
 const MINUTE_MS = 60_000;
+const LAUNCH = ExpeditionCommands.LAUNCH;
 const shifted = (ms: number): Date => new Date(NOW.getTime() + ms);
 
 const fact = <T>(value: T, observedAt = NOW, messageId = 'reply'): Fact<T> => ({
@@ -64,7 +60,7 @@ const good = (
   epLevel: number | null = null,
 ): InventoryItem => ({ id, name, quantity, category, epLevel });
 
-const CRYSTAL = (quantity: number): InventoryItem =>
+const crystals = (quantity: number): InventoryItem =>
   good('jungle_crystal', 'Кристал Джунглів', quantity, GoodsCategory.Artifact);
 
 const IDLE: ExpeditionState = {
@@ -102,12 +98,8 @@ const playerWorld = (
   });
 
 const memoryWith = (
-  options: Partial<ExpeditioningOptions> = {},
   rest: Partial<ExpeditioningMemory> = {},
-): ExpeditioningMemory => ({
-  ...memoryFor({ ...DEFAULT_OPTIONS, ...options }),
-  ...rest,
-});
+): ExpeditioningMemory => ({ ...INITIAL_MEMORY, ...rest });
 
 const context = (input: {
   world?: PlayerWorld;
@@ -170,59 +162,6 @@ const after = (
   return next;
 };
 
-const configure = (options: unknown): ExpeditioningMemory | Failure => {
-  const memory = expeditioningDrill.configure?.(options);
-
-  if (!memory) {
-    throw new Error('Expeditioning takes no options');
-  }
-
-  return memory;
-};
-
-const LAUNCH = ExpeditionCommands.LAUNCH;
-
-describe('expeditioning options', () => {
-  test('defaults to the drill picking, until the next level', () => {
-    expect(configure(undefined)).toEqual(memoryFor(DEFAULT_OPTIONS));
-    expect(DEFAULT_OPTIONS).toEqual({
-      expedition: null,
-      until: { kind: ExpeditioningGoal.NextLevel },
-    });
-  });
-
-  test('takes a named expedition and a count', () => {
-    expect(
-      configure({ expedition: 'ruins', until: { kind: 'count', count: 3 } }),
-    ).toMatchObject({
-      options: {
-        expedition: ExpeditionId.Ruins,
-        until: { kind: ExpeditioningGoal.Count, count: 3 },
-      },
-      launched: 0,
-      collected: 0,
-    });
-    expect(configure({ until: { kind: 'stopped' } })).toMatchObject({
-      options: { expedition: null, until: { kind: 'stopped' } },
-    });
-  });
-
-  test('refuses what it cannot run', () => {
-    expect(configure({ expedition: 'moon' })).toEqual({
-      failed: true,
-      reason: 'Unknown expedition: "moon"',
-    });
-    expect(configure({ until: { kind: 'count', count: 0 } })).toEqual({
-      failed: true,
-      reason: 'The count must be a whole number above 0: 0',
-    });
-    expect(configure({ until: { kind: 'forever' } })).toMatchObject({
-      failed: true,
-    });
-    expect(configure('ruins')).toMatchObject({ failed: true });
-  });
-});
-
 describe('expeditioning asks first', () => {
   test('reads the level, also after a level-up', () => {
     expect(sent(step({ world: playerWorld({ profile: null }) }))).toBe(
@@ -237,26 +176,37 @@ describe('expeditioning asks first', () => {
     ).toBe(ProfileCommands.PROFILE);
   });
 
+  test('rests below level 10, without failing', () => {
+    expect(step({ world: playerWorld({ profile: profile(9) }) })).toEqual({
+      kind: StepKind.Wait,
+      reason: 'Expeditions open at level 10; the player is level 9',
+      until: undefined,
+    });
+  });
+
   test('asks the status when unknown, or after an unclear launch', () => {
     expect(sent(step({ world: playerWorld({ expedition: null }) }))).toBe(
       ExpeditionCommands.STATUS,
     );
-    expect(sent(step({ memory: memoryWith({}, { launchUnsure: true }) }))).toBe(
+    expect(sent(step({ memory: memoryWith({ launchUnsure: true }) }))).toBe(
       ExpeditionCommands.STATUS,
+    );
+  });
+
+  test('counts the goods before the first launch', () => {
+    expect(sent(step({ world: playerWorld({ inventory: null }) }))).toBe(
+      ResourcesCommands.Inventory,
     );
   });
 
   test('waits after a miss', () => {
     const retryAt = shifted(2 * MINUTE_MS);
     const value = step({
-      memory: memoryWith(
-        {},
-        {
-          misses: 2,
-          missed: 'expedition-status',
-          retryAt: retryAt.toISOString(),
-        },
-      ),
+      memory: memoryWith({
+        misses: 2,
+        missed: 'expedition-status',
+        retryAt: retryAt.toISOString(),
+      }),
     });
 
     expect(value.kind).toBe(StepKind.Wait);
@@ -267,91 +217,44 @@ describe('expeditioning asks first', () => {
   });
 });
 
-describe('expeditioning refuses what can never work', () => {
-  test('below level 10', () => {
-    expect(step({ world: playerWorld({ profile: profile(9) }) })).toEqual({
-      kind: StepKind.Fail,
-      reason: 'Expeditions open at level 10; the player is level 9',
-    });
-  });
-
-  test('a named expedition not open yet', () => {
-    expect(
-      step({
-        world: playerWorld({ profile: profile(11) }),
-        memory: memoryWith({ expedition: ExpeditionId.Ruins }),
-      }),
-    ).toEqual({
-      kind: StepKind.Fail,
-      reason: 'Руїни opens at level 12; the player is level 11',
-    });
-    expect(
-      step({
-        world: playerWorld({ profile: profile(14) }),
-        memory: memoryWith({ expedition: ExpeditionId.Abyss }),
-      }),
-    ).toEqual({
-      kind: StepKind.Fail,
-      reason: 'Безодня needs an extended prestige',
-    });
-  });
-
-  test('the next level as the goal with nothing to compare against', () => {
-    expect(
-      reasonOf(step({ world: playerWorld({ profile: profile(10, 1) }) })),
-    ).toContain('What level 11 needs after an extended prestige is unknown');
-    expect(step({ world: playerWorld({ profile: profile(15) }) })).toEqual({
-      kind: StepKind.Fail,
-      reason: 'The guide lists no expedition goods for level 16',
-    });
-  });
-});
-
-describe('expeditioning picks', () => {
-  test('the first expedition that brings what the next level lacks', () => {
-    const value = step({ world: playerWorld({}, [CRYSTAL(1)]) });
+describe('expeditioning gathers three times what the next level needs', () => {
+  test('launches the expedition that brings what is lacking', () => {
+    const value = step({ world: playerWorld({}, [crystals(4)]) });
 
     expect(sent(value)).toBe(`${LAUNCH} Джунглі`);
     expect(reasonOf(value)).toBe(
-      'Launch Джунглі: the next level lacks 💎Кристал Джунглів ×2',
+      'Launch Джунглі; level 11 goods 3×: 💎Кристал Джунглів 4/9',
     );
     expect(sent(step({ world: playerWorld({ profile: profile(12) }) }))).toBe(
       `${LAUNCH} Руїни`,
     );
   });
 
-  test('the highest one with known loot when nothing is lacking', () => {
-    const stopped = memoryWith({
-      until: { kind: ExpeditioningGoal.Stopped },
-    });
+  test('takes the first open one in the order they open', () => {
+    // Level 15 needs one of each from four expeditions.
+    const items = [crystals(3)];
 
     expect(
-      sent(
-        step({
-          world: playerWorld({ profile: profile(11) }, [CRYSTAL(3)]),
-          memory: memoryWith({ until: { kind: ExpeditioningGoal.Stopped } }),
-        }),
-      ),
+      sent(step({ world: playerWorld({ profile: profile(14) }, items) })),
     ).toBe(`${LAUNCH} Печери`);
-    // Needs after an extended prestige are unknown, and the abyss is never
-    // picked: its argument is a guess.
-    expect(
-      sent(
-        step({
-          world: playerWorld({ profile: profile(14, 1) }),
-          memory: stopped,
-        }),
-      ),
-    ).toBe(`${LAUNCH} Вулкан`);
   });
 
-  test('by what `!рівень` said over the guide', () => {
+  test('rests once three times the need is in, until the level changes', () => {
+    const value = step({ world: playerWorld({}, [crystals(9)]) });
+
+    expect(value).toEqual({
+      kind: StepKind.Wait,
+      reason: 'Enough for level 11; level 11 goods 3×: 💎Кристал Джунглів 9/9',
+      until: undefined,
+    });
+  });
+
+  test('goes by what `!рівень` said over the guide', () => {
     const told = (
       level: number,
       need: Record<string, number>,
     ): PlayerWorld['levelGoods'] => fact({ level, need }, NOW, 'level-goods');
 
-    // The guide says level 13 needs the ruins' goods.
     expect(
       sent(
         step({
@@ -362,7 +265,6 @@ describe('expeditioning picks', () => {
         }),
       ),
     ).toBe(`${LAUNCH} Печери`);
-    // After an extended prestige only `!рівень` knows the needs.
     expect(
       sent(
         step({
@@ -375,16 +277,15 @@ describe('expeditioning picks', () => {
     ).toBe(`${LAUNCH} Джунглі`);
   });
 
-  test('a named one, even when it brings none of what is lacking', () => {
-    const value = step({
-      memory: memoryWith({ expedition: ExpeditionId.Jungle }),
-      world: playerWorld({ profile: profile(11) }),
-    });
-
-    expect(sent(value)).toBe(`${LAUNCH} Джунглі`);
-    expect(reasonOf(value)).toBe(
-      'Launch Джунглі: it brings none of what the next level lacks (💠Печерний діамант ×2, 🪨Сталактит ×5); those must come from elsewhere',
+  test('rests when the needs are unknown', () => {
+    expect(
+      reasonOf(step({ world: playerWorld({ profile: profile(10, 1) }) })),
+    ).toBe(
+      'What level 11 needs after an extended prestige is unknown: type !рівень by hand while a good is still missing',
     );
+    expect(
+      reasonOf(step({ world: playerWorld({ profile: profile(15) }) })),
+    ).toBe('No expedition goods are known for level 16');
   });
 });
 
@@ -394,36 +295,26 @@ describe('expeditioning launches', () => {
     expect(claims()).toBe(true);
   });
 
-  test('at sea, by bringing the player back', () => {
-    const sea = playerWorld({ location: at(CurrentLocation.Sea) });
+  test('never from the sea or a trip: it waits for a landing', () => {
+    for (const place of [CurrentLocation.Sea, CurrentLocation.Mine]) {
+      const away = playerWorld({ location: at(place) });
+      const value = step({ world: away });
 
-    expect(sent(step({ world: sea }))).toBe(FishingCommands.RETURN);
-    expect(claims({ world: sea })).toBe(true);
-  });
-
-  test('not from the mine: the trip ends first', () => {
-    const value = step({
-      world: playerWorld({ location: at(CurrentLocation.Mine) }),
-    });
-
-    expect(value.kind).toBe(StepKind.Wait);
-    expect(reasonOf(value)).toContain('waiting for the shore');
+      expect(value.kind).toBe(StepKind.Wait);
+      expect(reasonOf(value)).toContain('waiting for the shore');
+      expect(claims({ world: away })).toBe(false);
+    }
   });
 
   test('once the cooldown is over', () => {
     const cooldownUntil = shifted(20 * MINUTE_MS);
-    const value = step({
-      world: playerWorld({ expedition: expedition({ cooldownUntil }) }),
-    });
+    const cooling = playerWorld({ expedition: expedition({ cooldownUntil }) });
+    const value = step({ world: cooling });
 
     expect(value.kind).toBe(StepKind.Wait);
     expect(untilOf(value)).toEqual(cooldownUntil);
     expect(reasonOf(value)).toStartWith('Cooldown, then Джунглі');
-    expect(
-      claims({
-        world: playerWorld({ expedition: expedition({ cooldownUntil }) }),
-      }),
-    ).toBe(false);
+    expect(claims({ world: cooling })).toBe(false);
   });
 
   test('after counting what the last harvest brought', () => {
@@ -442,22 +333,24 @@ describe('expeditioning collects', () => {
   test('waits while the expedition is out', () => {
     const endsAt = shifted(90 * MINUTE_MS);
     const value = step({
-      world: playerWorld({
-        expedition: expedition({
-          status: ExpeditionStatus.Out,
-          expedition: ExpeditionId.Jungle,
-          endsAt,
-        }),
-      }),
-      memory: memoryWith(
-        { until: { kind: ExpeditioningGoal.Count, count: 5 } },
-        { launched: 3, collected: 2 },
+      world: playerWorld(
+        {
+          expedition: expedition({
+            status: ExpeditionStatus.Out,
+            expedition: ExpeditionId.Jungle,
+            endsAt,
+          }),
+        },
+        [crystals(2)],
       ),
+      memory: memoryWith({ voided: 1 }),
     });
 
     expect(value.kind).toBe(StepKind.Wait);
     expect(untilOf(value)).toEqual(endsAt);
-    expect(reasonOf(value)).toBe('Джунглі is out (2 of 5 collected)');
+    expect(reasonOf(value)).toBe(
+      'Джунглі is out; level 11 goods 3×: 💎Кристал Джунглів 2/9 (1 haul lost to a full inventory)',
+    );
   });
 
   test('wherever the player is, without claiming them', () => {
@@ -483,6 +376,12 @@ describe('expeditioning collects', () => {
     ).toBe(ExpeditionCommands.COLLECT);
   });
 
+  test('also once the target is in', () => {
+    expect(
+      sent(step({ world: playerWorld({ expedition: READY }, [crystals(9)]) })),
+    ).toBe(ExpeditionCommands.COLLECT);
+  });
+
   test('reads the room first when it is old or a sale changed it', () => {
     const old = fact({ used: 100, total: 270 }, shifted(-3 * MINUTE_MS));
 
@@ -497,7 +396,7 @@ describe('expeditioning collects', () => {
       sent(
         step({
           world: playerWorld({ expedition: READY }),
-          memory: memoryWith({}, { recount: true }),
+          memory: memoryWith({ recount: true }),
         }),
       ),
     ).toBe(ResourcesCommands.Inventory);
@@ -512,7 +411,7 @@ describe('expeditioning collects', () => {
 
   test('sells the biggest stack it may to keep 10 free', () => {
     const items = [
-      CRYSTAL(40),
+      crystals(40),
       good('carrot', 'Морква', 30, GoodsCategory.Vegetable),
       good('worm', "Черв'як", 20, GoodsCategory.Mine),
       good('flint', 'Кремінь', 12, GoodsCategory.Mine),
@@ -524,7 +423,7 @@ describe('expeditioning collects', () => {
         used: 265,
         total: 270,
       }),
-      memory: memoryWith({}, { refusedSales: ["черв'як"] }),
+      memory: memoryWith({ refusedSales: ["черв'як"] }),
     });
 
     expect(sent(value)).toBe(`${ResourcesCommands.Sell} кремінь 5`);
@@ -550,7 +449,6 @@ describe('expeditioning collects', () => {
         items,
         { used: 268, total: 270 },
       ),
-      memory: memoryWith({ until: { kind: ExpeditioningGoal.Stopped } }),
     });
 
     expect(sent(value)).toBe(`${ResourcesCommands.Sell} пальмова олія 8`);
@@ -558,50 +456,17 @@ describe('expeditioning collects', () => {
 
   test('waits for room when nothing may be sold; the loot waits too', () => {
     const value = step({
-      world: playerWorld({ expedition: READY }, [CRYSTAL(5)], {
+      world: playerWorld({ expedition: READY }, [crystals(5)], {
         used: 265,
         total: 270,
       }),
-      memory: memoryWith({}, { voided: 1 }),
     });
 
     expect(value.kind).toBe(StepKind.Wait);
     expect(untilOf(value)).toEqual(shifted(30 * MINUTE_MS));
     expect(reasonOf(value)).toBe(
-      'Inventory 265/270 and nothing to sell; Джунглі waits (1 haul lost to a full inventory)',
+      'Inventory 265/270 and nothing to sell; Джунглі waits; level 11 goods 3×: 💎Кристал Джунглів 5/9',
     );
-  });
-});
-
-describe('expeditioning stops', () => {
-  test('once the next level has its goods', () => {
-    expect(step({ world: playerWorld({}, [CRYSTAL(3)]) }).kind).toBe(
-      StepKind.Done,
-    );
-  });
-
-  test('after the count, not before', () => {
-    const count = {
-      until: { kind: ExpeditioningGoal.Count, count: 2 },
-    } as const;
-
-    expect(
-      step({ memory: memoryWith(count, { launched: 2, collected: 2 }) }).kind,
-    ).toBe(StepKind.Done);
-    expect(
-      sent(step({ memory: memoryWith(count, { launched: 2, collected: 1 }) })),
-    ).toBe(`${LAUNCH} Джунглі`);
-  });
-
-  test('never when run until stopped', () => {
-    expect(
-      sent(
-        step({
-          world: playerWorld({}, [CRYSTAL(3)]),
-          memory: memoryWith({ until: { kind: ExpeditioningGoal.Stopped } }),
-        }),
-      ),
-    ).toBe(`${LAUNCH} Джунглі`);
   });
 });
 
@@ -609,24 +474,23 @@ describe('expeditioning results', () => {
   const read = (state: Partial<ExpeditionState>): PlayerWorld =>
     playerWorld({ expedition: expedition(state, 'reply') });
 
-  test('counts a launch the world read', () => {
+  test('a launch the world read settles it', () => {
     expect(
       after(
-        memoryWith({}, { launchUnsure: true }),
+        memoryWith({ launchUnsure: true, misses: 1 }),
         result(LAUNCH, CommandOutcome.Started, { messageId: 'reply' }),
         read({ status: ExpeditionStatus.Out }),
       ),
-    ).toMatchObject({ launched: 1, launchUnsure: false, misses: 0 });
+    ).toMatchObject({ launchUnsure: false, misses: 0 });
   });
 
   test('a launch with no clear answer asks the status before another', () => {
-    const missed = after(
+    const first = after(
       memoryWith(),
       result(LAUNCH, null, { reason: ResultReason.Timeout, args: ['Джунглі'] }),
     );
 
-    expect(missed).toMatchObject({
-      launched: 0,
+    expect(first).toMatchObject({
       launchUnsure: true,
       misses: 1,
       missed: 'expedition-launch Джунглі',
@@ -634,7 +498,7 @@ describe('expeditioning results', () => {
     });
     expect(
       after(
-        missed as ExpeditioningMemory,
+        first as ExpeditioningMemory,
         result(LAUNCH, CommandOutcome.NotAtShore, {
           reason: ResultReason.Refused,
           messageId: 'other',
@@ -656,7 +520,7 @@ describe('expeditioning results', () => {
           args: ['Джунглі'],
         }),
       ),
-    ).toMatchObject({ misses: 1, launchUnsure: true, launched: 0 });
+    ).toMatchObject({ misses: 1, launchUnsure: true });
   });
 
   test('a cooldown or one already out is news, not a miss', () => {
@@ -679,7 +543,7 @@ describe('expeditioning results', () => {
         }),
         read({ status: ExpeditionStatus.Out }),
       ),
-    ).toMatchObject({ misses: 0, launched: 0 });
+    ).toMatchObject({ misses: 0 });
   });
 
   test('fails on an unknown expedition or too low a level', () => {
@@ -699,24 +563,17 @@ describe('expeditioning results', () => {
     });
   });
 
-  test('counts a harvest only for an expedition this run sent', () => {
+  test('counts a harvest lost to a full inventory', () => {
     const loot = result(ExpeditionCommands.COLLECT, CommandOutcome.Collected, {
       messageId: 'reply',
     });
-    const collected = read({ collectedAt: NOW });
 
-    expect(
-      after(memoryWith({}, { launched: 1 }), loot, collected),
-    ).toMatchObject({
-      collected: 1,
-      voided: 0,
+    expect(after(memoryWith(), loot, read({ collectedAt: NOW }))).toMatchObject(
+      { voided: 0 },
+    );
+    expect(after(memoryWith(), loot, read({ voided: true }))).toMatchObject({
+      voided: 1,
     });
-    expect(after(memoryWith(), loot, collected)).toMatchObject({
-      collected: 0,
-    });
-    expect(
-      after(memoryWith({}, { launched: 1 }), loot, read({ voided: true })),
-    ).toMatchObject({ collected: 1, voided: 1 });
   });
 
   test('reads the inventory again after any sale, and drops a refused good', () => {
@@ -739,7 +596,7 @@ describe('expeditioning results', () => {
     ).toMatchObject({ recount: true, refusedSales: ['кремінь'], misses: 0 });
     expect(
       after(
-        memoryWith({}, { recount: true }),
+        memoryWith({ recount: true }),
         result(ResourcesCommands.Inventory, CommandOutcome.Answered, {
           messageId: 'inventory',
         }),
