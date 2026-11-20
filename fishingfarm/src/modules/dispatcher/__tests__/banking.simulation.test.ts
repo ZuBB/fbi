@@ -5,10 +5,11 @@ import { RunStatus } from '../run.types.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation, START } from './support/simulation.js';
 
+// TEMPORARY: not @gazdazubb, whose banking is switched off in banking.drill.ts.
 const PLAYER = {
-  id: '@gazdazubb',
-  login: 'gazdazubb',
-  twitchUserId: '1392174604',
+  id: '@teammate_one',
+  login: 'teammate_one',
+  twitchUserId: '9000000001',
 };
 const BANK_TEXTS = /^(?:вклад|баланс)/u;
 const MINUTE_MS = 60_000;

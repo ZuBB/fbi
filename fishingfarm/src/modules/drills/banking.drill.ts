@@ -50,6 +50,14 @@ const RETRY_BASE_MS = MILLISECONDS_PER_MINUTE;
 const RETRY_FACTOR = 2;
 
 const INITIAL_MEMORY: BankingMemory = { misses: 0, retryAt: null };
+// TEMPORARY: banking is switched off for this player. Its run stays active but
+// only waits: it sends nothing and never claims the avatar. Delete this and
+// bankingOff to bring it back.
+const BANKING_OFF_PLAYER = '@gazdazubb';
+const BANKING_OFF_REASON = `Banking is switched off for ${BANKING_OFF_PLAYER}`;
+
+const bankingOff = (world: PlayerWorld): boolean =>
+  world.player === BANKING_OFF_PLAYER;
 
 const later = (time: Date, ms: number): Date => new Date(time.getTime() + ms);
 
@@ -187,9 +195,10 @@ export const bankingDrill: Drill<BankingMemory> = {
   initialMemory: INITIAL_MEMORY,
 
   claimsAvatar: (context: DrillContext<BankingMemory>) =>
-    errand(context).claims,
+    !bankingOff(context.world) && errand(context).claims,
 
-  loop: (context: DrillContext<BankingMemory>) => errand(context).step,
+  loop: (context: DrillContext<BankingMemory>) =>
+    bankingOff(context.world) ? wait(BANKING_OFF_REASON) : errand(context).step,
 
   onResult: (memory, result, world) => {
     // A return ashore is not the bank's answer.
