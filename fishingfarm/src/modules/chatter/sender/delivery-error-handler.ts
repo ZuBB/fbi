@@ -18,6 +18,7 @@ import type {
 } from '../connection/chatter-connection-controller.js';
 import { isDuplicateDrop } from '../decisions/duplicate-drop.decision.js';
 import { shouldRecoverAfterSendFailure } from '../decisions/send-failure-recovery.decision.js';
+import { describeSendError } from '../decisions/twitch-timeout.decision.js';
 
 type Options = {
   scheduler: MessageScheduler;
@@ -78,7 +79,7 @@ export const handleDeliveryError = (
     error instanceof CommandTimeoutError ||
     error instanceof ConnectionClosedError;
   if (connectionFailure) handleConnectionFailure(error, target, options);
-  const errorMessage = getErrorMessage(error);
+  const errorMessage = describeSendError(error);
   if (connectionFailure) {
     options.scheduler.markUnconfirmed(message, errorMessage);
   } else {
@@ -86,6 +87,9 @@ export const handleDeliveryError = (
   }
   options.logger.error('Failed to send scheduled outgoing message', {
     messageId: message.id,
+    lane: message.source,
+    text: message.message,
+    reason: errorMessage,
     error,
   });
   return connectionFailure ? DELIVERY_UNKNOWN_VALUE : FAILED_VALUE;

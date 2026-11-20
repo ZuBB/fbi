@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { FishingPoliceQuestionsRepository } from '../../../../infra/db/index.js';
+import type {
+  AppDatabase,
+  FishingPoliceQuestionsRepository,
+} from '../../../../infra/db/index.js';
 import {
   closeInMemoryDatabase,
   createInMemoryDatabase,
@@ -69,6 +72,7 @@ describe('80/90/91 processor tail coordinators', () => {
   test('enqueueing coordinator passes unmatched messages through unchanged', async () => {
     const event = createEvent();
     const handler = createEnqueueingHandler({
+      db: {} as AppDatabase,
       findOwnPlayer: ourPlayer,
       scheduler: {} as MessageScheduler,
     });

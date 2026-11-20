@@ -10,7 +10,10 @@ export enum BotsMessageType {
   POLICE_CHECK_MISSED = 'police-check-missed',
   POLICE_CHECK_WAITING = 'police-check-waiting',
   FISHING_SAFETY = 'fishing-safety',
-  FISHING_SADNESS = 'fishing-sadness',
+  // A bad catch that mutes the player: '🎣💀 … мут 5 хв!'.
+  FISHING_MUTE_PENALTY = 'fishing-mute-penalty',
+  // A bad catch that only slows the rod: '🎣💀 … кулдаун рибалки x2!'.
+  FISHING_COOLDOWN_PENALTY = 'fishing-cooldown-penalty',
   CAUGHT_FISH_REGULAR = 'caught-fish-regular',
   CAUGHT_FISH_RARE = 'caught-fish-rare',
   CAUGHT_FISH_EPIC = 'caught-fish-epic',

@@ -5,6 +5,7 @@ import { waitForChatterIncomingDrain } from '../infra/queue/chat-queues.js';
 import { createControlService } from '../modules/control/control-service.js';
 import { DispatcherService } from '../modules/dispatcher/dispatcher-service.js';
 import { createFishingPoliceService } from '../modules/fishing-police/fishing-police-service.js';
+import { createMuteProbeResolverService } from '../modules/mute-probes/mute-probe-resolver.js';
 import { createBuffProjectionService } from '../modules/processor/buff-projection-rebuild.js';
 import { createObservationRetentionService } from '../modules/processor/observation-retention.js';
 import { createProcessorService } from '../modules/processor/processor-service.js';
@@ -33,6 +34,7 @@ const SCHEDULER_VALUE = 'scheduler';
 const OBSERVATION_RETENTION_VALUE = 'observation retention';
 const OUTBOX_RETENTION_VALUE = 'outbox retention';
 const DELIVERY_OUTCOMES_VALUE = 'delivery outcomes';
+const MUTE_PROBES_VALUE = 'mute probes';
 const CONTROL_WEBSOCKET_VALUE = 'control websocket';
 const BOT_VALUE = 'bot';
 // How long the dispatcher waits for queued chat before its first decision.
@@ -107,6 +109,14 @@ const createServiceDefinitions = (
   {
     name: DELIVERY_OUTCOMES_VALUE,
     create: (): ServiceLifecycle => createDeliveryOutcomeService(scheduler, db),
+  },
+  {
+    name: MUTE_PROBES_VALUE,
+    create: (): ServiceLifecycle =>
+      createMuteProbeResolverService({
+        db,
+        logger: scopedLogger(MUTE_PROBES_VALUE),
+      }),
   },
   {
     name: OBSERVATION_RETENTION_VALUE,

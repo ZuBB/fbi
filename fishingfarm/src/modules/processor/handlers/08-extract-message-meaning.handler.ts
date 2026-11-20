@@ -14,7 +14,8 @@ import { extractCaughtFishMeaning } from './08-meaning-extractors/caught-fish-me
 import { extractCookedBuffMeaning } from './08-meaning-extractors/cooked-buff-meaning.extractor.js';
 import { extractDailyQuestOffersMeaning } from './08-meaning-extractors/daily-quest-offers-meaning.extractor.js';
 import { extractEquipmentBoughtMeaning } from './08-meaning-extractors/equipment-bought-meaning.extractor.js';
-import { extractFishingSadnessMeaning } from './08-meaning-extractors/fishing-sadness-meaning.extractor.js';
+import { extractFishingCooldownPenaltyMeaning } from './08-meaning-extractors/fishing-cooldown-penalty-meaning.extractor.js';
+import { extractFishingMutePenaltyMeaning } from './08-meaning-extractors/fishing-mute-penalty-meaning.extractor.js';
 import {
   createGoodsCandidateKey,
   type GoodsCatalogEntry,
@@ -192,8 +193,14 @@ export function createExtractMessageMeaningHandler({
 
       if (!isFishingBotName(author)) return data;
       if (!messageType) return data;
-      if (messageType === BotsMessageType.FISHING_SADNESS) {
-        return appendMeaning(data, extractFishingSadnessMeaning(message));
+      if (messageType === BotsMessageType.FISHING_MUTE_PENALTY) {
+        return appendMeaning(data, extractFishingMutePenaltyMeaning(message));
+      }
+      if (messageType === BotsMessageType.FISHING_COOLDOWN_PENALTY) {
+        return appendMeaning(
+          data,
+          extractFishingCooldownPenaltyMeaning(message),
+        );
       }
 
       const extractor = CATALOG_EXTRACTORS[messageType];

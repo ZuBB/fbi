@@ -1,6 +1,10 @@
 import { Client } from '@tmi.js/chat';
 
-import type { Player } from '../../infra/db/index.js';
+import {
+  PlayersRepository,
+  TwitchTimeoutsRepository,
+  type Player,
+} from '../../infra/db/index.js';
 import { createChatterIncomingQueue } from '../../infra/queue/chat-queues.js';
 import { runtimeConfig, type ServiceDependencies } from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
@@ -83,6 +87,8 @@ export function createChatterService(
 ): { start(): Promise<void>; stop(): Promise<void> } {
   const { logger, player, scheduler, tokens } = options;
   const dependencies = { ...productionDependencies(), ...overrides };
+  const twitchTimeouts = new TwitchTimeoutsRepository(scheduler.db);
+  const players = new PlayersRepository(scheduler.db);
 
   return new ChatterRuntime({
     login: player.login,
@@ -98,6 +104,9 @@ export function createChatterService(
     queue: player.isMain ? dependencies.createIncomingQueue() : unusedQueue,
     now: dependencies.now,
     scheduler,
+    recordModeration: (timeout): boolean => twitchTimeouts.record(timeout),
+    findPlayerId: (login): string | null =>
+      players.findByLogin(login)?.id ?? null,
     logger,
     connectionLogger: logger,
     transcript: dependencies.createTranscript(),

@@ -152,6 +152,8 @@ export const runtimeConfig = {
       DEFAULT_DISPATCHER_REPLY_TIMEOUT_MS,
       intervalOptions,
     ),
+    // Two test sends per game mute that check Twitch really mutes the player.
+    muteProbes: readOptionalBoolean('MUTE_PROBES_ENABLED', true),
   },
   ollama: {
     host: readOptionalString('OLLAMA_HOST', 'http://127.0.0.1:11434'),

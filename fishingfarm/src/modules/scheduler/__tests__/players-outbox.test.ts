@@ -93,17 +93,17 @@ describe('outbox with several players', () => {
 
   test('the same reason can hold two players separately', async () => {
     await scheduler.pauseAllUntil(
-      'fishing-sadness',
+      'fishing-mute-penalty',
       new Date(clock + 60_000),
       MAIN,
     );
     await scheduler.pauseAllUntil(
-      'fishing-sadness',
+      'fishing-mute-penalty',
       new Date(clock + 120_000),
       BOT,
     );
 
-    await scheduler.resume('fishing-sadness', MAIN);
+    await scheduler.resume('fishing-mute-penalty', MAIN);
 
     expect(scheduler.getPauseState(MAIN)).toEqual([]);
     expect(scheduler.getPauseState(BOT)).toHaveLength(1);

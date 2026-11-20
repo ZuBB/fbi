@@ -1,4 +1,5 @@
 import {
+  BadCatchesRepository,
   BuffsRepository,
   FishCatchesRepository,
   GoodsRepository,
@@ -16,6 +17,7 @@ import { createCountCaughtFishCase } from './count-caught-fish.case.js';
 import { createHandleLocationBuffsPersistenceCase } from './handle-location-buffs.case.js';
 import { createHandleWeatherHandler } from './handle-weather.case.js';
 import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.js';
+import { createRecordBadCatchCase } from './record-bad-catch.case.js';
 import { createRecordObservationCase } from './record-observation.case.js';
 import { createSaveInventoryGoodsHandler } from './save-inventory-goods.case.js';
 import { createSaveMarketGoodsHandler } from './save-market-goods.case.js';
@@ -50,6 +52,12 @@ export function createPersistenceCases({
     createProjectCurrentBuffsHandler(buffsRepository, findOwnPlayer),
     createSaveStateHandler({ statesRepository }),
     createCountCaughtFishCase({ fishCatches, findOwnPlayer }),
+    createRecordBadCatchCase({
+      badCatches: new BadCatchesRepository(db),
+      findOwnPlayer,
+      logger,
+      now,
+    }),
     createApplyAquariumCase({
       fishCatches,
       findOwnPlayer,

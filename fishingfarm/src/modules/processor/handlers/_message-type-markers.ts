@@ -16,8 +16,9 @@ export const MESSAGE_TYPE_BY_MARKER = {
 
   '🚔🐟': BotsMessageType.FISHING_POLICE,
   '✅': BotsMessageType.POLICE_CHECK_PASSED,
-  // TODO subcases
-  '🎣💀': BotsMessageType.FISHING_SADNESS,
+  // Cooldown penalties share this marker and have their own detector; a bad
+  // catch of a new kind lands here and is logged as unknown.
+  '🎣💀': BotsMessageType.FISHING_MUTE_PENALTY,
   '🎣👖': BotsMessageType.FISHING_SAFETY,
   '🐟💥': BotsMessageType.FISH_ESCAPED,
   '🎣 🌙': BotsMessageType.PROBABLE_FISH_DURING_NIGHT,

@@ -46,6 +46,7 @@ export const resolveMessage = (
     playerId: input.playerId,
     executionId: input.executionId,
     expiresAt: input.expiresAt,
+    notBefore: input.notBefore,
     deliveryMode: input.deliveryMode,
   };
 };

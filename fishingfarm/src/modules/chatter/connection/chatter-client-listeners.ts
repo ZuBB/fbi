@@ -1,10 +1,15 @@
 import { AuthenticationError, type Channel } from '@tmi.js/chat';
 
 import type { Logger } from '../../../shared/index.js';
-import type { MessageEvent, TmiClient } from '../chatter-types.js';
+import type {
+  ChannelModeration,
+  MessageEvent,
+  TmiClient,
+} from '../chatter-types.js';
 import { toChatterConnectionState } from '../decisions/connection-state.decision.js';
 import type { ChatterConnectionController } from './chatter-connection-controller.js';
 import { getSocketErrorMetadata } from './connection-diagnostics.js';
+import { registerModeration } from './moderation-listener.js';
 
 type Disposer = () => void;
 // The parts of a raw IRC line a refusal check reads.
@@ -25,6 +30,10 @@ type Handlers = {
   armWatchdog(reason: string): void;
   // Twitch refused to let this account send; the reason is the NOTICE msg-id.
   handleRefusal(reason: string, message: string): void;
+  // Twitch timed this account out; the text names the seconds left.
+  handleTimeout(message: string): void;
+  // A timeout or ban of any account in the channel.
+  handleModeration(event: ChannelModeration): void;
   // Any other NOTICE, such as a refused message, which otherwise only shows
   // as a missing USERSTATE.
   reportNotice(reason: string, message: string): void;
@@ -48,6 +57,8 @@ const ERROR_VALUE = 'error';
 const PONG_VALUE = 'pong';
 const IRC_MESSAGE_VALUE = 'ircMessage';
 const NOTICE_COMMAND = 'NOTICE';
+// A timeout ends by itself, such as a game mute, so it is not a refusal.
+const TIMED_OUT_NOTICE = 'msg_timedout';
 
 // NOTICE msg-ids that mean this account cannot send until something changes,
 // such as phone verification. Duplicates and slow mode are not refusals.
@@ -57,7 +68,6 @@ const ACCOUNT_REFUSALS = new Set([
   'msg_channel_suspended',
   'msg_requires_verified_phone_number',
   'msg_suspended',
-  'msg_timedout',
   'msg_verified_email',
   'msg_warned',
 ]);
@@ -267,8 +277,10 @@ const registerRefusals = (client: TmiClient, handlers: Handlers): Disposer => {
     if (!msgId) return;
     const [text] = ircMessage.params;
     const message = typeof text === 'string' ? text : '';
-    if (ACCOUNT_REFUSALS.has(msgId)) handlers.handleRefusal(msgId, message);
-    else handlers.reportNotice(msgId, message);
+    if (msgId === TIMED_OUT_NOTICE) handlers.handleTimeout(message);
+    else if (ACCOUNT_REFUSALS.has(msgId)) {
+      handlers.handleRefusal(msgId, message);
+    } else handlers.reportNotice(msgId, message);
   };
 
   client.on(IRC_MESSAGE_VALUE, listener);
@@ -312,6 +324,7 @@ export const attachChatterClientListeners = (
     registerError(client, handlers),
     registerPong(client, handlers),
     registerRefusals(client, handlers),
+    registerModeration(client, handlers),
   ];
 
   return (): void => {

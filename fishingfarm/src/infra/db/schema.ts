@@ -4,12 +4,17 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   sqliteView,
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+import {
+  BAD_CATCH_PENALTIES,
+  type BadCatchVariant,
+} from '../../shared/protocol/bad-catch.js';
 import type { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import type {
   BuffEffectType,
@@ -72,11 +77,13 @@ const outgoingCommandStatuses = [
   'expired',
 ] as const;
 
-// Only emergency and urgent are sent; timed and ordinal rows are history from
-// the removed legacy automation.
+// Emergency, urgent and probe are sent; timed and ordinal rows are history
+// from the removed legacy automation. Probe rows are mute probes, the only
+// sends that pass a mute pause.
 const outgoingCommandLanes = [
   'emergency',
   'urgent',
+  'probe',
   'timed',
   'ordinal',
 ] as const;
@@ -699,6 +706,122 @@ export const fishCatches = sqliteTable(
     check('fish_catches_count_check', sql`${table.count} >= 0`),
   ],
 );
+
+const muteProbeStages = ['start', 'end'] as const;
+const muteProbeOutcomes = [
+  'pending',
+  'muted',
+  'not-muted',
+  'unknown',
+  'not-sent',
+  'error',
+] as const;
+const twitchModerationKinds = ['timeout', 'ban'] as const;
+
+// Every 🎣💀 line, for any player: mutes and rod slow-downs alike.
+export const badCatches = sqliteTable(
+  'bad_catches',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    message_id: text('message_id').notNull(),
+    // Without the '@'.
+    player_login: text('player_login').notNull(),
+    // Set only for our own players.
+    player_id: text('player_id'),
+    penalty: text('penalty', { enum: BAD_CATCH_PENALTIES }).notNull(),
+    variant: text('variant').$type<BadCatchVariant>().notNull(),
+    mute_seconds: integer('mute_seconds'),
+    cooldown_multiplier: real('cooldown_multiplier'),
+    text: text('text').notNull(),
+    occurred_at: text('occurred_at').notNull(),
+    created_at: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('bad_catches_message_id_unique').on(table.message_id),
+    index('bad_catches_player_occurred_idx').on(
+      table.player_login,
+      table.occurred_at,
+    ),
+    check(
+      'bad_catches_penalty_check',
+      sql`${table.penalty} IN ('mute', 'cooldown', 'unknown')`,
+    ),
+  ],
+);
+
+// Test sends during a mute: Twitch refuses them while the player is muted.
+// Kept while the mutes are being measured; drop once that is settled.
+export const muteProbes = sqliteTable(
+  'mute_probes',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    bad_catch_id: integer('bad_catch_id')
+      .notNull()
+      .references(() => badCatches.id),
+    player_id: text('player_id').notNull(),
+    stage: text('stage', { enum: muteProbeStages }).notNull(),
+    outgoing_command_id: integer('outgoing_command_id').notNull(),
+    scheduled_at: text('scheduled_at').notNull(),
+    expires_at: text('expires_at').notNull(),
+    outcome: text('outcome', { enum: muteProbeOutcomes })
+      .notNull()
+      .default('pending'),
+    attempted_at: text('attempted_at'),
+    // Twitch's "You are timed out for N more seconds".
+    remaining_seconds: integer('remaining_seconds'),
+    // From the catch to the end Twitch named.
+    measured_mute_seconds: real('measured_mute_seconds'),
+    twitch_message: text('twitch_message'),
+    resolved_at: text('resolved_at'),
+    created_at: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('mute_probes_bad_catch_stage_unique').on(
+      table.bad_catch_id,
+      table.stage,
+    ),
+    index('mute_probes_outcome_idx').on(table.outcome, table.scheduled_at),
+    check('mute_probes_stage_check', sql`${table.stage} IN ('start', 'end')`),
+    check(
+      'mute_probes_outcome_check',
+      sql`${table.outcome} IN ('pending', 'muted', 'not-muted', 'unknown', 'not-sent', 'error')`,
+    ),
+  ],
+);
+
+// Twitch's own timeout and ban events in the channel, for any account.
+export const twitchTimeouts = sqliteTable(
+  'twitch_timeouts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    target_login: text('target_login').notNull(),
+    target_user_id: text('target_user_id'),
+    // Set only for our own players.
+    player_id: text('player_id'),
+    kind: text('kind', { enum: twitchModerationKinds }).notNull(),
+    // Null for a ban.
+    duration_seconds: integer('duration_seconds'),
+    // Twitch's own send time.
+    occurred_at: text('occurred_at').notNull(),
+    // The first of our connections to see it; the others are duplicates.
+    observed_by_player_id: text('observed_by_player_id').notNull(),
+    recorded_at: text('recorded_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('twitch_timeouts_target_occurred_unique').on(
+      table.target_login,
+      table.occurred_at,
+    ),
+    check(
+      'twitch_timeouts_kind_check',
+      sql`${table.kind} IN ('timeout', 'ban')`,
+    ),
+  ],
+);
+
+export type BadCatchRow = typeof badCatches.$inferSelect;
+export type MuteProbeRow = typeof muteProbes.$inferSelect;
+export type TwitchTimeoutRow = typeof twitchTimeouts.$inferSelect;
 
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
 export type ScoutedSpotHistoryRow = typeof scoutedSpotsHistory.$inferSelect;
