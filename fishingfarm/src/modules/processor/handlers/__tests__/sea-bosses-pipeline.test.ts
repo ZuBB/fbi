@@ -12,6 +12,7 @@ import {
   createInMemoryDatabase,
 } from '../../../../infra/db/test-utils.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
+import { SeaBossOutcome } from '../../../../shared/protocol/sea-boss.js';
 import { createNoopLogger } from '../../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../../../scheduler/index.js';
 import { createRawMessageProcessor } from '../../testing/raw-message-processor.js';
@@ -97,7 +98,7 @@ describe('sea boss tracking', () => {
         appeared_at: iso(0),
         stated_seconds: 900,
         lived_seconds: 47,
-        outcome: 'defeated',
+        outcome: SeaBossOutcome.Defeated,
       },
     ]);
     expect(statsRows()).toEqual([
@@ -141,7 +142,10 @@ describe('sea boss tracking', () => {
     });
 
     expect(bossRows()).toEqual([
-      expect.objectContaining({ outcome: 'active', lived_seconds: null }),
+      expect.objectContaining({
+        outcome: SeaBossOutcome.Active,
+        lived_seconds: null,
+      }),
     ]);
     expect(hitRows()).toEqual([
       {
@@ -176,7 +180,7 @@ describe('sea boss tracking', () => {
         hp: 12500,
         stated_seconds: 900,
         lived_seconds: 900,
-        outcome: 'fled',
+        outcome: SeaBossOutcome.Fled,
       }),
     ]);
     expect(statsRows()).toEqual([
@@ -213,8 +217,16 @@ describe('sea boss tracking', () => {
         lived_seconds,
       })),
     ).toEqual([
-      { message_id: 'serpent', outcome: 'unknown', lived_seconds: null },
-      { message_id: 'octopus', outcome: 'active', lived_seconds: null },
+      {
+        message_id: 'serpent',
+        outcome: SeaBossOutcome.Unknown,
+        lived_seconds: null,
+      },
+      {
+        message_id: 'octopus',
+        outcome: SeaBossOutcome.Active,
+        lived_seconds: null,
+      },
     ]);
     expect(statsRows()).toEqual([
       expect.objectContaining({ player: 'gazdazubb', total_damage: 383 }),
@@ -228,7 +240,10 @@ describe('sea boss tracking', () => {
     await processRaw({ text: SERPENT_FLED, at: at(900) });
 
     expect(bossRows()).toEqual([
-      expect.objectContaining({ outcome: 'active', lived_seconds: null }),
+      expect.objectContaining({
+        outcome: SeaBossOutcome.Active,
+        lived_seconds: null,
+      }),
     ]);
     expect(hitRows()).toHaveLength(1);
   });

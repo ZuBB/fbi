@@ -1,6 +1,6 @@
 import type { SeaBossRow } from '../../infra/db/index.js';
 import {
-  ACTIVE_OUTCOME,
+  SeaBossOutcome,
   findSeaBossKindBySlug,
   toSeaBossLabel,
   type SeaBossHitState,
@@ -52,7 +52,7 @@ const findHitBoss = (
     return null;
   }
   // Its hits were summed and deleted already; this one would never be.
-  if (boss.outcome !== ACTIVE_OUTCOME) {
+  if (boss.outcome !== SeaBossOutcome.Active) {
     logger?.warn('Sea boss hit after its end is left out', {
       ...describeBoss(boss),
       outcome: boss.outcome,

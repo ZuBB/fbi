@@ -21,7 +21,10 @@ import type {
   BuffOperation,
 } from '../../shared/protocol/current-buffs.js';
 import { FISH_RARITIES } from '../../shared/protocol/fish.js';
-import { SEA_BOSS_OUTCOMES } from '../../shared/protocol/sea-boss.js';
+import {
+  SEA_BOSS_OUTCOMES,
+  SeaBossOutcome,
+} from '../../shared/protocol/sea-boss.js';
 import {
   BUFFS_PROJECTION_VIEW_SQL,
   SHARED_BUFFS_PLAYER,
@@ -838,7 +841,7 @@ export const seaBosses = sqliteTable(
     lived_seconds: integer('lived_seconds'),
     outcome: text('outcome', { enum: SEA_BOSS_OUTCOMES })
       .notNull()
-      .default('active'),
+      .default(SeaBossOutcome.Active),
   },
   (table) => [
     uniqueIndex('sea_bosses_message_id_unique').on(table.message_id),

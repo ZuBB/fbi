@@ -1,9 +1,7 @@
 import type { SeaBossClosing, SeaBossRow } from '../../infra/db/index.js';
 import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import {
-  ACTIVE_OUTCOME,
-  DEFEATED_OUTCOME,
-  FLED_OUTCOME,
+  SeaBossOutcome,
   findSeaBossKindByName,
   toSeaBossLabel,
   type SeaBossAttacker,
@@ -20,7 +18,7 @@ import {
   type SeaBossHit,
 } from './sea-boss-stats.js';
 
-type SeaBossEndOutcome = typeof DEFEATED_OUTCOME | typeof FLED_OUTCOME;
+type SeaBossEndOutcome = SeaBossOutcome.Defeated | SeaBossOutcome.Fled;
 
 // Every boss so far fled exactly on time, give or take a few seconds.
 const FLEE_TOLERANCE_SECONDS = 30;
@@ -131,7 +129,7 @@ export const recordSeaBossEnd = (
     return;
   }
   // A retried message, or a second end broadcast as on 2026-07-09.
-  if (boss.outcome !== ACTIVE_OUTCOME) {
+  if (boss.outcome !== SeaBossOutcome.Active) {
     logger?.info('Sea boss had ended already; this end is left out', {
       ...describeBoss(boss),
       firstOutcome: boss.outcome,
@@ -143,9 +141,10 @@ export const recordSeaBossEnd = (
   const livedSeconds = secondsBetween(boss.appeared_at, event.occurredAt);
 
   closeSeaBoss(context, boss, { outcome, livedSeconds }, (hits) =>
-    outcome === DEFEATED_OUTCOME
+    outcome === SeaBossOutcome.Defeated
       ? withKillingBlow(context, boss, hits, top)
       : hits,
   );
-  if (outcome === FLED_OUTCOME) checkFleeTime(context, boss, livedSeconds);
+  if (outcome === SeaBossOutcome.Fled)
+    checkFleeTime(context, boss, livedSeconds);
 };

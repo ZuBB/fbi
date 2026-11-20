@@ -1,9 +1,6 @@
 import { and, asc, count, desc, eq, gte, lt, lte } from 'drizzle-orm';
 
-import {
-  ACTIVE_OUTCOME,
-  type SeaBossOutcome,
-} from '../../../shared/protocol/sea-boss.js';
+import { SeaBossOutcome } from '../../../shared/protocol/sea-boss.js';
 import type { AppDatabase } from '../client.js';
 import {
   seaBosses,
@@ -30,7 +27,7 @@ export type NewSeaBossHit = {
 };
 
 export type SeaBossClosing = {
-  outcome: Exclude<SeaBossOutcome, 'active'>;
+  outcome: Exclude<SeaBossOutcome, SeaBossOutcome.Active>;
   livedSeconds: number | null;
 };
 
@@ -79,7 +76,7 @@ export class SeaBossesRepository {
       .from(seaBosses)
       .where(
         and(
-          eq(seaBosses.outcome, ACTIVE_OUTCOME),
+          eq(seaBosses.outcome, SeaBossOutcome.Active),
           lt(seaBosses.appeared_at, appearedAt),
         ),
       )
@@ -153,7 +150,12 @@ export class SeaBossesRepository {
       const ended = tx
         .update(seaBosses)
         .set({ outcome: closing.outcome, lived_seconds: closing.livedSeconds })
-        .where(and(eq(seaBosses.id, id), eq(seaBosses.outcome, ACTIVE_OUTCOME)))
+        .where(
+          and(
+            eq(seaBosses.id, id),
+            eq(seaBosses.outcome, SeaBossOutcome.Active),
+          ),
+        )
         .run();
 
       if (ended.changes === 0) return false;

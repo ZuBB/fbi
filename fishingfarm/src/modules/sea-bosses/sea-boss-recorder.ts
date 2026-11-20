@@ -2,10 +2,8 @@ import { SeaBossesRepository, type AppDatabase } from '../../infra/db/index.js';
 import { SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
 import {
-  DEFEATED_OUTCOME,
+  SeaBossOutcome,
   findSeaBossKindByName,
-  FLED_OUTCOME,
-  UNKNOWN_OUTCOME,
   type SeaBossAppearedState,
   type SeaBossDefeatedState,
   type SeaBossFledState,
@@ -49,7 +47,7 @@ const closeStaleBosses = (
       replacedAt: event.occurredAt,
     });
     closeSeaBoss(context, stale, {
-      outcome: UNKNOWN_OUTCOME,
+      outcome: SeaBossOutcome.Unknown,
       livedSeconds: null,
     });
   }
@@ -114,14 +112,14 @@ const dispatch = (
         context,
         event,
         defeated.name,
-        DEFEATED_OUTCOME,
+        SeaBossOutcome.Defeated,
         defeated.top,
       );
       return;
     }
     case BotsMessageType.SEA_MONSTER_FLED: {
       const fled = state as SeaBossFledState;
-      recordSeaBossEnd(context, event, fled.name, FLED_OUTCOME, NO_TOP);
+      recordSeaBossEnd(context, event, fled.name, SeaBossOutcome.Fled, NO_TOP);
       return;
     }
     default:

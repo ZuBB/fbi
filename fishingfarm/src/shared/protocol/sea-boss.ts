@@ -53,17 +53,18 @@ export const SEA_BOSS_KINDS: readonly SeaBossKind[] = [
 
 // Active until a beaten or fled broadcast ends it; unknown when the next boss
 // came before any end was seen.
-export const ACTIVE_OUTCOME = 'active';
-export const DEFEATED_OUTCOME = 'defeated';
-export const FLED_OUTCOME = 'fled';
-export const UNKNOWN_OUTCOME = 'unknown';
-export const SEA_BOSS_OUTCOMES = [
-  ACTIVE_OUTCOME,
-  DEFEATED_OUTCOME,
-  FLED_OUTCOME,
-  UNKNOWN_OUTCOME,
-] as const;
-export type SeaBossOutcome = (typeof SEA_BOSS_OUTCOMES)[number];
+export enum SeaBossOutcome {
+  Active = 'active',
+  Defeated = 'defeated',
+  Fled = 'fled',
+  Unknown = 'unknown',
+}
+
+// The database column takes them as a non-empty tuple.
+export const SEA_BOSS_OUTCOMES = Object.values(SeaBossOutcome) as [
+  SeaBossOutcome,
+  ...SeaBossOutcome[],
+];
 
 export const findSeaBossKindByName = (name: string): SeaBossKind | null =>
   SEA_BOSS_KINDS.find((kind) => kind.name === name) ?? null;

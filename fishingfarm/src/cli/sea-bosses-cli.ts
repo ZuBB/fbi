@@ -13,7 +13,7 @@ import { findFrameFile } from '../modules/sea-bosses/sea-boss-frame-file.js';
 import { prepareRuntimeDatabase } from '../runtime/lifecycle.js';
 import { runtimeConfig } from '../shared/config/runtime.js';
 import { SECONDS_PER_MINUTE } from '../shared/constants/time.js';
-import { ACTIVE_OUTCOME, toSeaBossLabel } from '../shared/protocol/sea-boss.js';
+import { SeaBossOutcome, toSeaBossLabel } from '../shared/protocol/sea-boss.js';
 import { formatWarsawTimestamp } from '../shared/utils/local-time.js';
 import {
   parseCliArguments,
@@ -76,7 +76,7 @@ const describeFight = (
   boss: SeaBossRow,
   isOurs: (player: string) => boolean,
 ): string[] => {
-  if (boss.outcome === ACTIVE_OUTCOME) {
+  if (boss.outcome === SeaBossOutcome.Active) {
     return [`  fight on: ${repository.countHits(boss.id)} hits so far`];
   }
 
