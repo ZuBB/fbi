@@ -398,6 +398,19 @@ const addGoodsPriceColumnIfMissing = (sqlite: Database): void => {
   }
 };
 
+// profile_reconciliations first shipped without the suspects list; a DB that
+// ran that version of its migration gets the column here.
+const addProfileReconciliationSuspectsIfMissing = (sqlite: Database): void => {
+  if (
+    hasTable(sqlite, 'profile_reconciliations') &&
+    !getTableColumns(sqlite, 'profile_reconciliations').includes('suspects')
+  ) {
+    sqlite.run(
+      "ALTER TABLE profile_reconciliations ADD suspects text DEFAULT '[]' NOT NULL",
+    );
+  }
+};
+
 const knownGoodsInternalNameMappings = [
   ['Ягоди', 'berries'],
   ['Морква', 'carrot'],
@@ -1027,6 +1040,7 @@ export function runDatabaseMigrations(db: AppDatabase): void {
   repairPerPlayerBuffs(db.$client);
   repairFishCatchesByKind(db.$client);
   repairTrashCatches(db.$client);
+  addProfileReconciliationSuspectsIfMissing(db.$client);
 }
 
 export function getPendingDatabaseMigrationNames(db: AppDatabase): string[] {

@@ -847,12 +847,16 @@ export const profileReconciliations = sqliteTable(
     xp_gap: integer('xp_gap'),
     // The XP the chat named between the two replies.
     shown_xp: integer('shown_xp').notNull(),
-    // The story's 📖x2 XP buff was on at some point between the two replies.
+    // The 📖x2 XP buff, from a story or an achievement, was on at some point
+    // between the two replies.
     xp_book_active: integer('xp_book_active', { mode: 'boolean' }).notNull(),
     // JSON: how many of each message type the player got between the two
     // replies, with channel-wide ones under a 'shared:' prefix.
     events: text('events').notNull(),
     created_at: text('created_at').notNull(),
+    // JSON: [{ type, at, text }] for each message between the two replies
+    // that may have paid XP the chat never named, oldest first.
+    suspects: text('suspects').notNull().default('[]'),
   },
   (table) => [
     uniqueIndex('profile_reconciliations_message_id_unique').on(

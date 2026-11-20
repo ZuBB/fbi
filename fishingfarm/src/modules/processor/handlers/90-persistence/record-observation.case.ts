@@ -17,6 +17,7 @@ const GAME_KIND = 'game';
 // one named plays.
 const CHANNEL_BROADCASTS = new Set<string>([
   BotsMessageType.SEA_MONSTER_DEFEATED,
+  BotsMessageType.DAILY_CUP_RESULTS,
   BotsMessageType.WEEKLY_CUP_RESULTS,
 ]);
 

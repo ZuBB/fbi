@@ -87,6 +87,8 @@ export const XP_AWARD_TYPES = [
   BotsMessageType.BOTTLE_QUEST_COMPLETED,
   BotsMessageType.DAILY_QUEST_COMPLETED,
   BotsMessageType.FISH_COUNT_MILESTONE,
+  // No tier in the logs names XP, but one that does counts.
+  BotsMessageType.ACHIEVEMENTS,
   // Tutorial steps.
   BotsMessageType.LEARNING,
 ];
@@ -102,7 +104,10 @@ export const PROFILE_PROGRESS_TYPES = [
 
 // After these the profile is asked again: their XP is missing from the
 // message or not known to be complete, or they change the prestige. A sea
-// boss win counts too, but only for its fighters; see readSeaBossWinTakenPart.
+// boss or guild raid win counts too, but only for its fighters; see
+// readSeaBossWinTakenPart and readGuildRaidWinTakenPart. Each reply's
+// reconciliation lists the ones before it, so what pays unseen XP can be told
+// apart later.
 export const PROFILE_CHECK_TYPES = [
   BotsMessageType.BOTTLE_QUEST_COMPLETED,
   BotsMessageType.DAILY_QUEST_COMPLETED,
@@ -110,19 +115,26 @@ export const PROFILE_CHECK_TYPES = [
   BotsMessageType.WEEKLY_QUEST_REWARD_CLAIMED,
   BotsMessageType.ACHIEVEMENTS,
   BotsMessageType.FISH_COUNT_MILESTONE,
-  // In the logs every profile spanning a daily bonus gained 25-54 XP more
+  // In the logs every profile spanning a daily bonus gained 25-55 XP more
   // than the chat showed.
   BotsMessageType.DAILY_BONUS,
   // Missing police checks in a row is said to cost XP.
   BotsMessageType.POLICE_CHECK_MISSED,
   BotsMessageType.PRESTIGE_BUMP,
   BotsMessageType.EXTENDED_PRESTIGE_BUMP,
+  // Not known to pay XP; checked so the replies after them tell. Several
+  // unexplained 100 XP gaps in the logs had new aquarium species in them.
+  BotsMessageType.WISH_MADE,
+  BotsMessageType.NEW_SPECIES_CAUGHT,
 ];
 
 // Channel results that pay the players they name: the profile of each named
-// player is asked again. The guide lists only fur for the cup, so this checks
+// player is asked again. The guide lists only fur for the cups, so this checks
 // that no XP comes with it.
-export const PAYOUT_BROADCAST_TYPES = [BotsMessageType.WEEKLY_CUP_RESULTS];
+export const PAYOUT_BROADCAST_TYPES = [
+  BotsMessageType.DAILY_CUP_RESULTS,
+  BotsMessageType.WEEKLY_CUP_RESULTS,
+];
 
 export const BUFFS_CHANGED_TYPES = [
   BotsMessageType.REPOSITION,

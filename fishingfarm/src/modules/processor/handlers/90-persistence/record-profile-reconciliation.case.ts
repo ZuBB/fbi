@@ -3,6 +3,7 @@ import type {
   ObservationRow,
   ObservationsRepository,
   ProfileReconciliationsRepository,
+  ProfileSuspect,
 } from '../../../../infra/db/index.js';
 import { isFishingBotName } from '../../../../shared/constants/chat.js';
 import {
@@ -12,6 +13,7 @@ import {
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import type { Logger } from '../../../../shared/services/logger.js';
+import { PROFILE_CHECK_TYPES } from '../../../world/evidence.js';
 import {
   estimateProfile,
   readProfileMeaning,
@@ -34,18 +36,27 @@ type RecordProfileReconciliationOptions = {
 const HANDLER_NAME = 'record-profile-reconciliation';
 // '… | 📖x2 XP (23г58хв)' in a `бафивсе` summary: the time left.
 const XP_BOOK_LEFT_PATTERN = /📖x2 XP \((?:(\d+)г)?\s*(?:(\d+)хв)?\)/u;
-// '… історія завершена … | Бонус: 2x XP на 24г + значок ⚡': it starts now.
+// '… історія завершена … | Бонус: 2x XP на 24г + значок ⚡' or
+// '… отримав досягнення 🌿Мудрець! +12000💰 🎉 | 2x XP на 24г': it starts now.
 const XP_BOOK_GRANTED_PATTERN = /2x XP на (\d+)г/u;
-// Stories this long before the previous reply can still have the buff on.
+// Grants this long before the previous reply can still have the buff on.
 const XP_BOOK_LOOKBACK_HOURS = 24;
+// A story and a top achievement tier both grant the buff.
+const XP_BOOK_GRANT_TYPES = [
+  BotsMessageType.BOTTLE_QUEST_COMPLETED,
+  BotsMessageType.ACHIEVEMENTS,
+];
 const SHARED_PREFIX = 'shared:';
 const UNTYPED = 'untyped';
 // Channel-wide news that can pay a player without naming them.
 const SHARED_EVENT_TYPES = [
   BotsMessageType.SEA_MONSTER_DEFEATED,
   BotsMessageType.GUILD_RAID_WON,
+  BotsMessageType.DAILY_CUP_RESULTS,
   BotsMessageType.WEEKLY_CUP_RESULTS,
 ];
+// The player's own messages that ask the profile again.
+const SUSPECT_TYPES = new Set<string>(PROFILE_CHECK_TYPES);
 
 const countEvents = (
   own: ObservationRow[],
@@ -62,6 +73,25 @@ const countEvents = (
   return counts;
 };
 
+const toSuspect = (row: ObservationRow, prefix = ''): ProfileSuspect => ({
+  type: `${prefix}${row.type ?? UNTYPED}`,
+  at: row.occurred_at,
+  text: row.text,
+});
+
+// Every message between the two replies that may have paid XP the chat never
+// named, oldest first, so a gap can later be matched to what came before it.
+const listSuspects = (
+  own: ObservationRow[],
+  shared: ObservationRow[],
+): ProfileSuspect[] =>
+  [
+    ...own
+      .filter((row) => row.type !== null && SUSPECT_TYPES.has(row.type))
+      .map((row) => toSuspect(row)),
+    ...shared.map((row) => toSuspect(row, SHARED_PREFIX)),
+  ].sort((left, right) => left.at.localeCompare(right.at));
+
 const minutesToMs = (hours: number, minutes: number): number =>
   (hours * MINUTES_PER_HOUR + minutes) * MILLISECONDS_PER_MINUTE;
 
@@ -75,8 +105,9 @@ const summaryXpBookEndsAt = (row: ObservationRow | null): number => {
     : 0;
 };
 
-// When the 📖x2 XP buff a finished story grants runs out; 0 without one.
-const storyXpBookEndsAt = (row: ObservationRow): number => {
+// When the 📖x2 XP buff a story or an achievement grants runs out; 0 without
+// one.
+const grantedXpBookEndsAt = (row: ObservationRow): number => {
   const match = row.text.match(XP_BOOK_GRANTED_PATTERN);
 
   return match
@@ -84,8 +115,8 @@ const storyXpBookEndsAt = (row: ObservationRow): number => {
     : 0;
 };
 
-// Whether the latest buff summary, or a story bonus from the day before, puts
-// the 📖x2 XP buff past the previous reply.
+// Whether the latest buff summary, or a story or achievement bonus from the day
+// before, puts the 📖x2 XP buff past the previous reply.
 const wasXpBookActive = (
   observations: ObservationsRepository,
   playerId: string,
@@ -97,17 +128,17 @@ const wasXpBookActive = (
     [BotsMessageType.BUFFS_SUMMARY],
     before,
   );
-  const stories = observations.playerEvidenceBetween({
+  const grants = observations.playerEvidenceBetween({
     playerId,
     occurredAfter: new Date(
       Date.parse(since) - minutesToMs(XP_BOOK_LOOKBACK_HOURS, 0),
     ).toISOString(),
     occurredBefore: before,
-    types: [BotsMessageType.BOTTLE_QUEST_COMPLETED],
+    types: XP_BOOK_GRANT_TYPES,
   });
   const endsAt = Math.max(
     summaryXpBookEndsAt(summary),
-    ...stories.map(storyXpBookEndsAt),
+    ...grants.map(grantedXpBookEndsAt),
   );
 
   return endsAt > Date.parse(since);
@@ -136,6 +167,7 @@ const logRecorded = (
     estimatedPrestige: `${estimated.prestigeLevel}/${estimated.extendedPrestigeLevel}`,
     since: reconciliation.previousRepliedAt,
     events: reconciliation.events,
+    suspects: reconciliation.suspects,
   };
 
   if (!recorded) {
@@ -198,6 +230,16 @@ export function createRecordProfileReconciliationCase(
       }
 
       const since = estimate.reply.occurred_at;
+      const own = observations.playerEvidenceBetween({
+        playerId,
+        occurredAfter: since,
+        occurredBefore: data.occuredAt,
+      });
+      const shared = observations.sharedEvidenceBetween(
+        SHARED_EVENT_TYPES,
+        since,
+        data.occuredAt,
+      );
       const reconciliation: NewProfileReconciliation = {
         messageId: data.messageId,
         playerId,
@@ -214,18 +256,8 @@ export function createRecordProfileReconciliationCase(
           since,
           data.occuredAt,
         ),
-        events: countEvents(
-          observations.playerEvidenceBetween({
-            playerId,
-            occurredAfter: since,
-            occurredBefore: data.occuredAt,
-          }),
-          observations.sharedEvidenceBetween(
-            SHARED_EVENT_TYPES,
-            since,
-            data.occuredAt,
-          ),
-        ),
+        events: countEvents(own, shared),
+        suspects: listSuspects(own, shared),
         createdAt: now().toISOString(),
       };
 

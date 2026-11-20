@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS `profile_reconciliations` (
   `shown_xp` integer NOT NULL,
   `xp_book_active` integer NOT NULL,
   `events` text NOT NULL,
-  `created_at` text NOT NULL
+  `created_at` text NOT NULL,
+  `suspects` text DEFAULT '[]' NOT NULL
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS `profile_reconciliations_message_id_unique` ON `profile_reconciliations` (`message_id`);

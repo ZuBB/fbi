@@ -98,7 +98,11 @@ without the chat naming the XP:
 
 - a bottle quest or story, a `дейлі` quest, the player's share of the weekly quest
   or its reward;
-- an achievement or a fish-count milestone (`🏆 … 1,000 риб!`);
+- a new tier in any category of `досягнення` (🎣 💎 ⛵ ⛏️ 🌿 🧪 🦑 📜 ⭐ 💰, each on its
+  own: `🏆 … отримав досягнення ⛏️Геолог!`, `… earned achievement ⛵Sailor!`), or a
+  fish-count milestone (`🏆 … 1,000 риб! ТИСЯЧНИК! +10000💰 +2000xp`). A tier pays
+  fur, some a rarity buff, and the top ones (`🌿Мудрець`, `⛏️Титан`) the 📖x2 XP
+  buff for 24 hours. In the logs no tier paid XP of its own;
 - the daily bonus (`🎁 … щоденний бонус`): every profile in the logs that spanned
   one had gained 25-55 XP more than the chat showed. The streak multiplier
   (`Серія: 🔥 N/30 (x1.9)`) did not change it: gazdazubb got 49-50 XP on days
@@ -108,9 +112,16 @@ without the chat naming the XP:
   `… проігнорував інспектора!`), since missing several is said to cost XP;
 - a sea boss win the player hit the boss for (the win broadcast names only the top
   three, so a hit in the 15 minutes before it counts);
-- a weekly cup result that names the player (`🏆🏆 Кубок тижня 🐟 Рибалка: 🥇 @… —
-  4383 (+100000💰) | …`, one per category, Monday 00:03 Kyiv time). The guide lists
+- a guild raid win the player hit the boss for (`🏆 ⚔️ … перемогли боса!`, which
+  names nobody, so a hit in the 15 minutes before it counts). In the logs some
+  wins came with 170-490 XP the chat never named, and others with none;
+- a cup result that names the player: the day's (`🏆 🐟 Рибалка: 🥇 @… — 157
+  (+50000💰) | …`, one per category, 22:00 UTC) or the week's (`🏆🏆 Кубок тижня 🐟
+  Рибалка: 🥇 @… — 4383 (+100000💰) | …`, Monday 00:03 Kyiv time). The guide lists
   only fur as the prize; this checks that no XP comes with it;
+- a moon wish (`🌙 … загадав бажання місяцю…`) or a new aquarium species
+  (`🐠 … НОВИЙ ВИД для акваріуму: …`). Neither is known to pay XP, but several
+  unexplained 100 XP gaps in the logs had new species in them;
 - a prestige or an extended prestige.
 
 On the main player it also asks for the hourly weather and the two-day event. A
@@ -129,12 +140,13 @@ sets ✦N and takes one ★. The overlay can lag behind the game until the next
 `профіль` reply. The rod's details (`Lv.9 … | Вудка Посейдона | +30% улов | …`)
 carry no prestige marks and are not read as a profile.
 
-The story's 📖x2 XP buff (shown by `бафивсе`) doubles catch XP, and the catch line
-names the doubled amount: gazdazubb's Сом paid `+24xp` before the 2026-11-18 story
-and `+50xp` a minute after it. Quest XP is not doubled: completions name the XP the
-bottle offered (all 334 in the logs), and the profile replies during that buff grew
-by exactly the XP the chat named, two quests included. So the estimate needs no
-rule for the buff.
+The 📖x2 XP buff (shown by `бафивсе`), from a story or a top achievement tier,
+doubles catch XP, and the catch line names the doubled amount: gazdazubb's Сом paid
+`+24xp` before the 2026-11-18 story and `+50xp` a minute after it, and Налим paid
+`+21xp` before `🌿Мудрець` and `+42xp` after. Quest XP is not doubled: completions
+name the XP the bottle offered (all 334 in the logs), and the profile replies during
+that buff grew by exactly the XP the chat named, two quests included. So the
+estimate needs no rule for the buff.
 
 A story (`історія`) runs 6-8 steps for as long as the player takes, and the next
 one starts on the player's `історія` once 48 hours have passed since the last
@@ -157,16 +169,32 @@ Once, gazdazubb got `+6500XP (x1.3)` and `Бонус престижу: +25,000 �
 Every `профіль` reply of our players is also written to `profile_reconciliations`,
 beside what the world estimated just before it: the levels and XP of both, the gap
 (`xp_gap`, reply minus estimate), the XP the chat named since the previous reply,
-whether the 📖x2 XP buff was on at some point in between (`xp_book_active`), and
-how many of each message type the player got in between (`events`, with
-channel-wide news under `shared:`). The processor logs each one, as a warning when
-a level or prestige changed unseen. To see what pays unseen XP:
+whether the 📖x2 XP buff was on at some point in between (`xp_book_active`), how
+many of each message type the player got in between (`events`, with channel-wide
+news under `shared:`), and every message in between that asks `профіль` again,
+plus the channel's boss wins and cup results (`suspects`: `[{ type, at, text }]`,
+oldest first). The processor logs each one with its suspects, as a warning when a
+level or prestige changed unseen.
+
+Each of those messages asks `профіль` again, so a row with suspects usually holds
+just one, and its gap is what that message paid. To see what pays unseen XP:
 
 ```sql
-SELECT player_id, replied_at, xp_gap, shown_xp, xp_book_active, events
+SELECT player_id, replied_at, xp_gap, shown_xp, xp_book_active, suspects
 FROM profile_reconciliations
-WHERE xp_gap <> 0
+WHERE xp_gap <> 0 OR suspects <> '[]'
 ORDER BY replied_at DESC;
+```
+
+And the gap after each kind of suspect, from rows that hold just one:
+
+```sql
+SELECT json_extract(suspects, '$[0].type') AS suspect,
+  count(*) AS replies, min(xp_gap), max(xp_gap), avg(xp_gap)
+FROM profile_reconciliations
+WHERE json_array_length(suspects) = 1
+GROUP BY suspect
+ORDER BY suspect;
 ```
 
 **Banking** keeps one locked deposit (`вклад <сума> лок`, 5% for 10 hours) working

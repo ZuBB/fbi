@@ -61,6 +61,22 @@ test.each([
     BotsMessageType.ACHIEVEMENTS,
   ],
   [
+    '🏆 @linenmornings отримав досягнення ⛏️Геолог! +2000💰 🎉 | +10% рідкісних на 2г',
+    BotsMessageType.ACHIEVEMENTS,
+  ],
+  [
+    '🏆 @gazdazubb отримав досягнення 🌿Мудрець! +12000💰 🎉 | 2x XP на 24г',
+    BotsMessageType.ACHIEVEMENTS,
+  ],
+  [
+    '🏆 @andrew_ochych earned achievement ⛵Sailor! +50💰 🎉',
+    BotsMessageType.ACHIEVEMENTS,
+  ],
+  [
+    '🏆 @dusk_rue: 🎣Майстер(500🐟) 💎Цінитель(150💎) ⛵Капітан(50⛵) ⛏️Бурильник(75⛏️) 🌿Друїд(75🌿) 🧪Зіллєвар(10🧪) 🦑Воїн(5💀) 📜Оповідач(1📜) 💰Магнат(500k💰)',
+    BotsMessageType.ACHIEVEMENTS_LIST,
+  ],
+  [
     '🌟 @dusk_rue виконав свою частку тижневого квесту! !тиждень щоб забрати',
     BotsMessageType.WEEKLY_QUEST_SHARE_DONE,
   ],
@@ -83,6 +99,22 @@ test.each([
   [
     '🏆 Кубок тижня: 🐟 🥇gazdazubb(4383) 🥈ortusss(2100) Ти:#1 | ⛏️ 🥇ortusss(2778) Ти:#2',
     BotsMessageType.WEEKLY_CUP_STATUS,
+  ],
+  [
+    '🏆 🐟 Рибалка: 🥇 @thirdfile — 157 (+50000💰) | 🥈 @linenmornings — 142 (+25000💰) | 🥉 @gazdazubb — 138 (+10000💰)',
+    BotsMessageType.DAILY_CUP_RESULTS,
+  ],
+  [
+    '🏆 ⛏️ Робота: 🥇 @plainvale — 343 (+50000💰) | 🥈 @linenmornings — 339 (+25000💰)',
+    BotsMessageType.DAILY_CUP_RESULTS,
+  ],
+  [
+    '🏆 Турнір дня: 🐟 🥇gazdazubb(53) Ти:#1 | ⛏️ 🥇gazdazubb(161) Ти:#1 | x2: 🐟 Звичайна риба x2, ⚔️ Удар по босу x2',
+    BotsMessageType.DAILY_CUP_MANUAL_STATUS,
+  ],
+  [
+    '🏆 ⚔️ РибоАгроРейх перемогли боса! Кожен отримав 3000 хутра + лут! Гільдія +500 XP.',
+    BotsMessageType.GUILD_RAID_WON,
   ],
   [
     '🌟⭐ @gazdazubb ПОКРАЩЕНИЙ ПРЕСТИЖ 1! ⭐ | -1★ звичайного престижу | Бонуси: +6% хутро, +6% XP, +2% рідкісність | Відкрито: 🕳️ Безодня, нові зілля 🎉',

@@ -4,10 +4,12 @@ import type {
 } from '../../infra/db/index.js';
 import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
 import { PAYOUT_BROADCAST_TYPES, PROFILE_CHECK_TYPES } from './evidence.js';
+import { readGuildRaidWinTakenPart } from './guild-raid-reader.js';
 import { readSeaBossWinTakenPart } from './sea-boss-reader.js';
 
-// A week has one result per cup category.
-const PAYOUT_BROADCASTS_READ = 4;
+// Each cup has a line per category: two a day, and two more at the end of the
+// week, right after the day's.
+const PAYOUT_BROADCASTS_READ = 6;
 const MENTION_PATTERN = /@([a-z0-9_]+)/giu;
 
 const isNamedInPayoutSince = (
@@ -26,9 +28,13 @@ const isNamedInPayoutSince = (
         ),
     );
 
+const isAfter = (time: Date | null, since: number): boolean =>
+  time !== null && time.getTime() > since;
+
 // Whether the profile should be asked again: a quest, an achievement or the
-// like since the latest profile reply, a sea boss win the player fought for,
-// or a cup result naming the player. Each can pay XP the chat never shows.
+// like since the latest profile reply, a sea boss or guild raid win the player
+// fought for, or a cup result naming the player. Each can pay XP the chat never
+// shows.
 export const isProfileStale = (
   observations: ObservationsRepository,
   players: PlayersRepository,
@@ -42,11 +48,11 @@ export const isProfileStale = (
   }
 
   const repliedAt = profile ? Date.parse(profile.occurred_at) : 0;
-  const wonAt = readSeaBossWinTakenPart(observations, playerId);
   const login = players.findById(playerId)?.login.toLowerCase();
 
   return (
-    (wonAt !== null && wonAt.getTime() > repliedAt) ||
+    isAfter(readSeaBossWinTakenPart(observations, playerId), repliedAt) ||
+    isAfter(readGuildRaidWinTakenPart(observations, playerId), repliedAt) ||
     isNamedInPayoutSince(observations, login, repliedAt)
   );
 };

@@ -13,6 +13,14 @@ export type ProfileLevels = {
   xp: number | null;
 };
 
+// A message that may have paid XP the chat never named; a channel-wide one has
+// its type under a 'shared:' prefix.
+export type ProfileSuspect = {
+  type: string;
+  at: string;
+  text: string;
+};
+
 export type NewProfileReconciliation = {
   messageId: string;
   playerId: string;
@@ -25,6 +33,7 @@ export type NewProfileReconciliation = {
   shownXp: number;
   xpBookActive: boolean;
   events: Record<string, number>;
+  suspects: ProfileSuspect[];
   createdAt: string;
 };
 
@@ -54,6 +63,7 @@ export class ProfileReconciliationsRepository {
         shown_xp: reconciliation.shownXp,
         xp_book_active: reconciliation.xpBookActive,
         events: JSON.stringify(reconciliation.events),
+        suspects: JSON.stringify(reconciliation.suspects),
         created_at: reconciliation.createdAt,
       })
       .onConflictDoNothing()

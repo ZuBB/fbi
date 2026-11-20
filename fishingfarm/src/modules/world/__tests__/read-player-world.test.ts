@@ -330,7 +330,7 @@ describe('readPlayerWorld', () => {
       });
     });
 
-    test('is stale after a daily bonus and a missed police check', async () => {
+    test('is stale after a daily bonus, a missed police check, a wish or a new species', async () => {
       for (const [offset, text] of [
         [
           10,
@@ -339,6 +339,11 @@ describe('readPlayerWorld', () => {
         [20, "🚨 @gazdazubb не пред'явив документи! Попередження! 🚫🎣"],
         [30, "🚨 @gazdazubb не пройшов перевірку! Інспектор запам'ятав 🚫🎣"],
         [40, '🚨 @gazdazubb проігнорував інспектора! Записано в протокол 📋🎣'],
+        [50, '🌙 @gazdazubb загадав бажання місяцю… +107💰!'],
+        [
+          60,
+          '🐠 @gazdazubb НОВИЙ ВИД для акваріуму: ✨ Золота рибка! (28/45) 🏛️',
+        ],
       ] as const) {
         await processRaw({ text: PROFILE_REPLY, at: at(offset - 5) });
         await processRaw({ text, at: at(offset) });
@@ -347,6 +352,44 @@ describe('readPlayerWorld', () => {
           readPlayerWorld(db, PLAYER.id, at(offset + 1)).stale.profile,
         ).toBe(true);
       }
+    });
+
+    test('is stale after a daily cup result that names the player', async () => {
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      await processRaw({
+        text: '🏆 🐟 Рибалка: 🥇 @thirdfile — 157 (+50000💰) | 🥈 @linenmornings — 142 (+25000💰)',
+        at: at(10),
+      });
+      expect(readPlayerWorld(db, PLAYER.id, at(11)).stale.profile).toBe(false);
+
+      await processRaw({
+        text: '🏆 ⛏️ Робота: 🥇 @plainvale — 343 (+50000💰) | 🥈 @linenmornings — 339 (+25000💰) | 🥉 @gazdazubb — 274 (+10000💰)',
+        at: at(20),
+      });
+      expect(readPlayerWorld(db, PLAYER.id, at(21)).stale.profile).toBe(true);
+    });
+
+    test('is stale after a guild raid win only for its fighters', async () => {
+      const won =
+        '🏆 ⚔️ РибоАгроРейх перемогли боса! Кожен отримав 3000 хутра + лут! Гільдія +500 XP.';
+
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      await processRaw({ text: won, at: at(60) });
+      expect(readPlayerWorld(db, PLAYER.id, at(61)).stale.profile).toBe(false);
+
+      await processRaw({
+        text: '@gazdazubb завдає 100 шкоди! 🗿 HP: 11577/15000',
+        at: at(1_000),
+      });
+      await processRaw({ text: won, at: at(1_100) });
+      expect(readPlayerWorld(db, PLAYER.id, at(1_101)).stale.profile).toBe(
+        true,
+      );
+
+      await processRaw({ text: PROFILE_REPLY, at: at(1_200) });
+      expect(readPlayerWorld(db, PLAYER.id, at(1_201)).stale.profile).toBe(
+        false,
+      );
     });
 
     test('is stale after a weekly cup result that names the player', async () => {

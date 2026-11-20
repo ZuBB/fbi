@@ -83,6 +83,44 @@ describe('profile reconciliations', () => {
       'sea monster-took-hit': 1,
       'shared:sea monster-defeated': 1,
     });
+    expect(JSON.parse(row.suspects)).toEqual([
+      {
+        type: 'daily-bonus',
+        at: at(20).toISOString(),
+        text: expect.stringContaining('щоденний бонус: +121 хутро!'),
+      },
+      {
+        type: 'shared:sea monster-defeated',
+        at: at(40).toISOString(),
+        text: expect.stringContaining('Морський Змій ПЕРЕМОЖЕНИЙ!'),
+      },
+    ]);
+  });
+
+  test('lists wishes, new species and cup results among the suspects', async () => {
+    await processRaw({ text: reply(49000), at: at(0) });
+    await processRaw({
+      text: '🌙 @gazdazubb загадав бажання місяцю… +107💰!',
+      at: at(10),
+    });
+    await processRaw({
+      text: '🐠 @gazdazubb НОВИЙ ВИД для акваріуму: ✨ Золота рибка! (28/45) 🏛️',
+      at: at(20),
+    });
+    await processRaw({
+      text: '🏆 🐟 Рибалка: 🥇 @gazdazubb — 1320 (+50000💰) | 🥈 @dusk_rue — 800 (+25000💰)',
+      at: at(30),
+    });
+    await processRaw({ text: reply(49100), at: at(40) });
+
+    const [row] = reconciliations.findByPlayer(PLAYER.id);
+
+    expect(
+      JSON.parse(row?.suspects ?? '[]').map(
+        ({ type }: { type: string }) => type,
+      ),
+    ).toEqual(['wish-made', 'new-species-caught', 'shared:daily-cup-results']);
+    expect(row?.xp_gap).toBe(100);
   });
 
   test('needs an earlier reply and keeps a retried reply once', async () => {
@@ -127,6 +165,33 @@ describe('profile reconciliations', () => {
       [at(86_500).toISOString(), true],
       [at(90_010).toISOString(), false],
       [at(90_030).toISOString(), true],
+    ]);
+  });
+
+  test('notes a 📖x2 XP buff from an achievement tier', async () => {
+    await processRaw({ text: reply(52000), at: at(0) });
+    await processRaw({
+      text: '🏆 @gazdazubb отримав досягнення 🌿Мудрець! +12000💰 🎉 | 2x XP на 24г',
+      at: at(10),
+    });
+    await processRaw({ text: reply(52000), at: at(20) });
+    await processRaw({
+      text: '🏆 @gazdazubb отримав досягнення 💎Цінитель! +3000💰 🎉',
+      at: at(86_500),
+    });
+    await processRaw({ text: reply(52000), at: at(86_510) });
+    await processRaw({ text: reply(52000), at: at(86_520) });
+
+    expect(
+      reconciliations
+        .findByPlayer(PLAYER.id)
+        .map((row) => [row.replied_at, row.xp_book_active]),
+    ).toEqual([
+      [at(20).toISOString(), true],
+      // The buff ran until 86 410 s, after the previous reply.
+      [at(86_510).toISOString(), true],
+      // A tier without the bonus grants nothing.
+      [at(86_520).toISOString(), false],
     ]);
   });
 
