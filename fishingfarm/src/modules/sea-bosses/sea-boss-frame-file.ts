@@ -1,0 +1,92 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import type { SeaBossRow } from '../../infra/db/index.js';
+import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
+import type { ScreenshotDetails } from '../../shared/protocol/control.js';
+import { findSeaBossKindByName } from '../../shared/protocol/sea-boss.js';
+
+export type DecodedImage = { bytes: Uint8Array; extension: string };
+
+// 12 MiB; a 1080p JPEG is about 0.3 MiB.
+const MAX_IMAGE_BYTES = 12_582_912;
+const DATA_URL_PATTERN =
+  /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/u;
+const BASE64_ENCODING = 'base64';
+const EXTENSIONS: Record<string, string> = {
+  jpeg: 'jpg',
+  png: 'png',
+  webp: 'webp',
+};
+const UNSAFE_FILE_CHARACTERS = /[:.]/gu;
+const FILE_CHARACTER_REPLACEMENT = '-';
+const UNKNOWN_SLUG = 'sea-boss';
+const UNKNOWN_VALUE = '?';
+
+export const saveFrameFile = async (
+  filePath: string,
+  bytes: Uint8Array,
+): Promise<void> => {
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, bytes);
+};
+
+// Null for anything but a base64 JPEG, PNG or WebP data URL of sane size.
+export const decodeImage = (image: string | undefined): DecodedImage | null => {
+  const match = image?.match(DATA_URL_PATTERN);
+  const format = match?.[1];
+  const data = match?.[2];
+
+  if (!format || !data) return null;
+
+  const bytes = Buffer.from(data, BASE64_ENCODING);
+
+  if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return null;
+
+  return { bytes, extension: EXTENSIONS[format] ?? format };
+};
+
+export const readDetailNumber = (
+  details: ScreenshotDetails | undefined,
+  key: string,
+): number | null => {
+  const value = details?.[key];
+
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+};
+
+export const readDetailIso = (
+  details: ScreenshotDetails | undefined,
+  key: string,
+): string | null => {
+  const value = details?.[key];
+
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
+    ? new Date(value).toISOString()
+    : null;
+};
+
+export const secondsSince = (from: string, at: number): number =>
+  (at - Date.parse(from)) / MILLISECONDS_PER_SECOND;
+
+// What the overlay shows in its log for the request.
+export const toFrameLabel = (boss: SeaBossRow): string => {
+  const hp = boss.announced_hp ?? UNKNOWN_VALUE;
+  const minutes = boss.announced_minutes ?? UNKNOWN_VALUE;
+
+  return `${boss.marker ?? ''} ${boss.name} HP ${hp} | ${minutes} min`.trim();
+};
+
+// '2026-11-20T10-10-20-415Z-giant-octopus-12.jpg'
+export const toFrameFileName = (
+  boss: SeaBossRow,
+  extension: string,
+): string => {
+  const slug = findSeaBossKindByName(boss.name)?.slug ?? UNKNOWN_SLUG;
+  const time = boss.appeared_at.replace(
+    UNSAFE_FILE_CHARACTERS,
+    FILE_CHARACTER_REPLACEMENT,
+  );
+
+  return `${time}-${slug}-${boss.id}.${extension}`;
+};

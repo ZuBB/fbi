@@ -14,3 +14,5 @@ export * from './repositories/fish-catches-repository.js';
 export * from './repositories/bad-catches-repository.js';
 export * from './repositories/mute-probes-repository.js';
 export * from './repositories/twitch-timeouts-repository.js';
+export * from './repositories/sea-bosses-repository.js';
+export * from './repositories/sea-boss-screenshots-repository.js';

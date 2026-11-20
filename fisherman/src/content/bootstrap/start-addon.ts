@@ -1,6 +1,10 @@
 import type { ContentScriptContext } from '#imports';
 
 import {
+  captureStreamFrame,
+  type StreamFrame,
+} from '@/src/content/capture/stream-frame';
+import {
   describeDrillRequest,
   getPlayerLogin,
 } from '@/src/content/overlay/drill-controls';
@@ -21,6 +25,21 @@ export async function startAddon(ctx: ContentScriptContext) {
   // Labels of drill requests still waiting for their drills.result.
   const drillRequests = new Map<string, string>();
   const controlSocket = new ControlSocket();
+  // The bot asks for a frame of the stream, say 20 s after a sea boss appears.
+  const sendStreamFrame = (requestId: string, label: string) => {
+    let frame: StreamFrame;
+    try {
+      frame = captureStreamFrame();
+    } catch (error) {
+      frame = { ok: false, error: String(error), details: {} };
+    }
+    controlSocket.sendCommand({ type: 'screenshot.result', requestId, ...frame });
+    if (frame.ok) {
+      store.pushLog('info', `Frame taken: ${label} (${frame.details.width}×${frame.details.height})`);
+    } else {
+      store.pushLog('warn', `Frame failed: ${label}: ${frame.error}`);
+    }
+  };
   controlSocket.onConnectionStateChange((controlConnection) => {
     store.patch({ controlConnection });
   });
@@ -28,6 +47,7 @@ export async function startAddon(ctx: ContentScriptContext) {
     if (event.type === 'bot.state') store.patch({ botState: event.state });
     if (event.type === 'bot.log') store.pushLog(event.level, event.message);
     if (event.type === 'drills.snapshot') store.patch({ drills: event.snapshot });
+    if (event.type === 'screenshot.capture') sendStreamFrame(event.requestId, event.label);
     if (event.type === 'drills.result') {
       // Manual chat commands also answer with drills.result; their bot.log covers them.
       const label = drillRequests.get(event.requestId);

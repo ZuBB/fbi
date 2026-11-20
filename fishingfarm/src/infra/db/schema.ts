@@ -22,6 +22,10 @@ import type {
 } from '../../shared/protocol/current-buffs.js';
 import { FISH_RARITIES } from '../../shared/protocol/fish.js';
 import {
+  SEA_BOSS_OUTCOMES,
+  SEA_BOSS_SCREENSHOT_STATUSES,
+} from '../../shared/protocol/sea-boss.js';
+import {
   BUFFS_PROJECTION_VIEW_SQL,
   SHARED_BUFFS_PLAYER,
 } from './buffs-projection-view.js';
@@ -819,9 +823,129 @@ export const twitchTimeouts = sqliteTable(
   ],
 );
 
+// Every appearance of a sea boss (not the guild raid's golem) and how it ended.
+export const seaBosses = sqliteTable(
+  'sea_bosses',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    // The announcement.
+    message_id: text('message_id').notNull(),
+    name: text('name').notNull(),
+    // Null for a boss missing from SEA_BOSS_KINDS.
+    marker: text('marker'),
+    // What the announcement states.
+    announced_hp: integer('announced_hp'),
+    announced_minutes: integer('announced_minutes'),
+    appeared_at: text('appeared_at').notNull(),
+    // The full health the first hit reply shows.
+    observed_hp: integer('observed_hp'),
+    outcome: text('outcome', { enum: SEA_BOSS_OUTCOMES })
+      .notNull()
+      .default('active'),
+    ended_at: text('ended_at'),
+    end_message_id: text('end_message_id'),
+    end_text: text('end_text'),
+    // Beaten: everyone who hit it, and what each got.
+    participants: integer('participants'),
+    reward_each: integer('reward_each'),
+    // JSON [{ login, damage }], as the beaten broadcast lists them.
+    top_attackers: text('top_attackers'),
+    // Fled: the share of its health taken, and who was paid or fined.
+    damage_percent: integer('damage_percent'),
+    rewarded_fighters: integer('rewarded_fighters'),
+    min_hits_for_reward: integer('min_hits_for_reward'),
+    penalized_idlers: integer('penalized_idlers'),
+    idler_penalty: integer('idler_penalty'),
+    created_at: text('created_at').notNull(),
+    updated_at: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('sea_bosses_message_id_unique').on(table.message_id),
+    index('sea_bosses_appeared_idx').on(table.appeared_at),
+    check(
+      'sea_bosses_outcome_check',
+      sql`${table.outcome} IN ('active', 'defeated', 'fled', 'unknown')`,
+    ),
+  ],
+);
+
+// Every hit reply during a sea boss fight, for any player.
+export const seaBossHits = sqliteTable(
+  'sea_boss_hits',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sea_boss_id: integer('sea_boss_id')
+      .notNull()
+      .references(() => seaBosses.id),
+    message_id: text('message_id').notNull(),
+    // Without the '@'.
+    player_login: text('player_login').notNull(),
+    // Set only for our own players.
+    player_id: text('player_id'),
+    marker: text('marker'),
+    damage: integer('damage').notNull(),
+    hp_left: integer('hp_left').notNull(),
+    hp_max: integer('hp_max').notNull(),
+    occurred_at: text('occurred_at').notNull(),
+    created_at: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('sea_boss_hits_message_id_unique').on(table.message_id),
+    index('sea_boss_hits_boss_occurred_idx').on(
+      table.sea_boss_id,
+      table.occurred_at,
+    ),
+  ],
+);
+
+// One stream frame per sea boss, asked of the overlay a set time after the
+// announcement, to compare what the stream shows with what chat says.
+export const seaBossScreenshots = sqliteTable(
+  'sea_boss_screenshots',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sea_boss_id: integer('sea_boss_id')
+      .notNull()
+      .references(() => seaBosses.id),
+    request_id: text('request_id').notNull(),
+    delay_seconds: integer('delay_seconds').notNull(),
+    status: text('status', { enum: SEA_BOSS_SCREENSHOT_STATUSES })
+      .notNull()
+      .default('requested'),
+    requested_at: text('requested_at').notNull(),
+    // Overlays connected when it was asked.
+    overlays: integer('overlays').notNull(),
+    captured_at: text('captured_at'),
+    // Relative to the fishingfarm working directory.
+    file_path: text('file_path'),
+    width: integer('width'),
+    height: integer('height'),
+    error: text('error'),
+    // JSON the overlay sends about the page and its video.
+    details: text('details'),
+    resolved_at: text('resolved_at'),
+    created_at: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('sea_boss_screenshots_boss_unique').on(table.sea_boss_id),
+    uniqueIndex('sea_boss_screenshots_request_unique').on(table.request_id),
+    index('sea_boss_screenshots_status_idx').on(
+      table.status,
+      table.requested_at,
+    ),
+    check(
+      'sea_boss_screenshots_status_check',
+      sql`${table.status} IN ('requested', 'captured', 'failed', 'no-overlay', 'expired')`,
+    ),
+  ],
+);
+
 export type BadCatchRow = typeof badCatches.$inferSelect;
 export type MuteProbeRow = typeof muteProbes.$inferSelect;
 export type TwitchTimeoutRow = typeof twitchTimeouts.$inferSelect;
+export type SeaBossRow = typeof seaBosses.$inferSelect;
+export type SeaBossHitRow = typeof seaBossHits.$inferSelect;
+export type SeaBossScreenshotRow = typeof seaBossScreenshots.$inferSelect;
 
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
 export type ScoutedSpotHistoryRow = typeof scoutedSpotsHistory.$inferSelect;
