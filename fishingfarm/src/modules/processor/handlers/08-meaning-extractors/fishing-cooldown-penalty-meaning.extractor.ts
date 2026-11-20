@@ -1,5 +1,5 @@
 import {
-  ROD_COOLDOWN_PENALTY,
+  COOLDOWN_PENALTY,
   toBadCatchVariant,
 } from '../../../../shared/protocol/bad-catch.js';
 import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.js';
@@ -17,12 +17,12 @@ const toCooldownMultiplier = (message: string): number | null => {
   return Number.isFinite(multiplier) && multiplier > 0 ? multiplier : null;
 };
 
-export const extractFishingRodPenaltyMeaning = (
+export const extractFishingCooldownPenaltyMeaning = (
   message: string,
 ): StateMeaning => ({
-  objectType: BotsMessageType.FISHING_ROD_PENALTY,
+  objectType: BotsMessageType.FISHING_COOLDOWN_PENALTY,
   state: {
-    penalty: ROD_COOLDOWN_PENALTY,
+    penalty: COOLDOWN_PENALTY,
     variant: toBadCatchVariant(message),
     cooldownMultiplier: toCooldownMultiplier(message),
   },

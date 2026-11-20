@@ -48,7 +48,7 @@ const ACTIVITY_REFUSALS: CommandReplies = {
   [BotsMessageType.ACTION_REQUIRES_SHORE]: refused(CommandOutcome.NotAtShore),
   [BotsMessageType.STILL_BUSY_WITH_MINING]: refused(CommandOutcome.InMine),
   [BotsMessageType.STILL_BUSY_WITH_GATHERING]: refused(CommandOutcome.InMeadow),
-  [BotsMessageType.FISHING_SADNESS]: refused(CommandOutcome.Muted),
+  [BotsMessageType.FISHING_MUTE_PENALTY]: refused(CommandOutcome.Muted),
 };
 
 export const commands: Record<ResourcesCommands, CommandDefinition> = {

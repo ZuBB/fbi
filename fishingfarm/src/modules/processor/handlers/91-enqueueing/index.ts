@@ -9,7 +9,7 @@ import type { MessageScheduler } from '../../../scheduler/index.js';
 import type { MessageHandler } from '../_handler.interface.js';
 import type { PlayerLookup } from '../_own-players.js';
 import { createControlMessageSchedulerHandler } from './control-message-scheduler.case.js';
-import { createPauseForFishingSadnessHandler } from './pause-for-fishing-sadness.case.js';
+import { createPauseForFishingMuteHandler } from './pause-for-fishing-mute.case.js';
 import { createProbeMuteCase } from './probe-mute.case.js';
 
 export function createEnqueueingCases(options: {
@@ -22,7 +22,7 @@ export function createEnqueueingCases(options: {
 }): MessageHandler[] {
   const { db, findOwnPlayer, logger, scheduler } = options;
   return [
-    createPauseForFishingSadnessHandler(options),
+    createPauseForFishingMuteHandler(options),
     createProbeMuteCase({
       badCatches: new BadCatchesRepository(db),
       enabled: options.muteProbesEnabled ?? runtimeConfig.automation.muteProbes,

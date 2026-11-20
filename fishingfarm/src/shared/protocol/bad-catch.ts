@@ -1,11 +1,11 @@
 // A bad catch is a game line that opens with 🎣💀. Some mute the player on
 // Twitch for the stated minutes; the rest only slow the rod.
 export const MUTE_PENALTY = 'mute';
-export const ROD_COOLDOWN_PENALTY = 'rod-cooldown';
+export const COOLDOWN_PENALTY = 'cooldown';
 export const UNKNOWN_PENALTY = 'unknown';
 export const BAD_CATCH_PENALTIES = [
   MUTE_PENALTY,
-  ROD_COOLDOWN_PENALTY,
+  COOLDOWN_PENALTY,
   UNKNOWN_PENALTY,
 ] as const;
 export type BadCatchPenalty = (typeof BAD_CATCH_PENALTIES)[number];
@@ -31,8 +31,8 @@ export type MuteMeaningState = {
   durationMinutes: number;
 };
 
-export type RodPenaltyMeaningState = {
-  penalty: 'rod-cooldown';
+export type CooldownPenaltyMeaningState = {
+  penalty: 'cooldown';
   variant: BadCatchVariant;
   // Null when the line names no multiplier.
   cooldownMultiplier: number | null;
@@ -45,7 +45,7 @@ export type UnknownBadCatchMeaningState = {
 
 export type BadCatchMeaningState =
   | MuteMeaningState
-  | RodPenaltyMeaningState
+  | CooldownPenaltyMeaningState
   | UnknownBadCatchMeaningState;
 
 // Words that tell the variants apart, as the game writes them.

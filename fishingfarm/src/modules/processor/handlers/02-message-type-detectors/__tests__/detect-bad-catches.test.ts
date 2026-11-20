@@ -6,7 +6,7 @@ import type { MessageEventEnvelope } from '../../../../../shared/protocol/chat.j
 import {
   badCatchLine,
   MUTE_VARIANTS,
-  ROD_PENALTY_VARIANTS,
+  COOLDOWN_PENALTY_VARIANTS,
 } from '../../../testing/bad-catch-lines.js';
 import { filterOutMessageHandler } from '../../00-filter-out-message.handler.js';
 import { extractMessageTypeSourceStringHandler } from '../../01-extract-message-type-source-string.handler.js';
@@ -49,27 +49,27 @@ const detect = async (raw: string): Promise<BotsMessageType | null> => {
 
 test.each(MUTE_VARIANTS)('a %s catch is a mute', async (variant) => {
   expect(await detect(badCatchLine(variant, 'gazdazubb'))).toBe(
-    BotsMessageType.FISHING_SADNESS,
+    BotsMessageType.FISHING_MUTE_PENALTY,
   );
 });
 
-test.each(ROD_PENALTY_VARIANTS)(
+test.each(COOLDOWN_PENALTY_VARIANTS)(
   'a %s catch only slows the rod',
   async (variant) => {
     expect(await detect(badCatchLine(variant, 'gazdazubb'))).toBe(
-      BotsMessageType.FISHING_ROD_PENALTY,
+      BotsMessageType.FISHING_COOLDOWN_PENALTY,
     );
   },
 );
 
-test('a bad catch of a new kind stays a sadness', async () => {
+test('a bad catch of a new kind stays a mute penalty', async () => {
   expect(await detect('🎣💀 @gazdazubb витягнув щось дивне! 👀')).toBe(
-    BotsMessageType.FISHING_SADNESS,
+    BotsMessageType.FISHING_MUTE_PENALTY,
   );
 });
 
-test('cooldown words without the bad-catch marker are not a rod penalty', async () => {
+test('cooldown words without the bad-catch marker are not a cooldown penalty', async () => {
   expect(
     await detect('🎣 @gazdazubb вудка ще сохне! Зачекай 59с, кулдаун 🎣'),
-  ).not.toBe(BotsMessageType.FISHING_ROD_PENALTY);
+  ).not.toBe(BotsMessageType.FISHING_COOLDOWN_PENALTY);
 });

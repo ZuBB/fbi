@@ -744,7 +744,7 @@ export const badCatches = sqliteTable(
     ),
     check(
       'bad_catches_penalty_check',
-      sql`${table.penalty} IN ('mute', 'rod-cooldown', 'unknown')`,
+      sql`${table.penalty} IN ('mute', 'cooldown', 'unknown')`,
     ),
   ],
 );

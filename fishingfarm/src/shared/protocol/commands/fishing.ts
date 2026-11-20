@@ -44,9 +44,9 @@ export const commands: Record<FishingCommands, CommandDefinition> = {
       [BotsMessageType.FISHING_SAFETY]: NOTHING_CAUGHT_REPLY,
       [BotsMessageType.GULL_STEAL_FISH]: NOTHING_CAUGHT_REPLY,
       [BotsMessageType.FISHING_POLICE]: accepted(CommandOutcome.PoliceCheck),
-      [BotsMessageType.FISHING_SADNESS]: refused(CommandOutcome.Muted),
+      [BotsMessageType.FISHING_MUTE_PENALTY]: refused(CommandOutcome.Muted),
       // The cast happened and caught nothing; only the rod rests longer.
-      [BotsMessageType.FISHING_ROD_PENALTY]: NOTHING_CAUGHT_REPLY,
+      [BotsMessageType.FISHING_COOLDOWN_PENALTY]: NOTHING_CAUGHT_REPLY,
       [BotsMessageType.ROD_NOT_READY]: refused(CommandOutcome.RodNotReady),
       [BotsMessageType.ACTION_REQUIRES_SAILING]: refused(
         CommandOutcome.NotAtSea,
@@ -67,7 +67,7 @@ export const commands: Record<FishingCommands, CommandDefinition> = {
       [BotsMessageType.STILL_BUSY_WITH_GATHERING]: accepted(
         CommandOutcome.InMeadow,
       ),
-      [BotsMessageType.FISHING_SADNESS]: refused(CommandOutcome.Muted),
+      [BotsMessageType.FISHING_MUTE_PENALTY]: refused(CommandOutcome.Muted),
     },
   },
   [FishingCommands.RETURN]: {

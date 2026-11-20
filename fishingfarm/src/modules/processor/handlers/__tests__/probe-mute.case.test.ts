@@ -13,7 +13,7 @@ import { BotsMessageType } from '../../../../shared/protocol/bots-message-type.j
 import type { MessageEventEnvelope } from '../../../../shared/protocol/chat.js';
 import { createNoopLogger } from '../../../../shared/testing/noop-logger.js';
 import { MessageScheduler } from '../../../scheduler/index.js';
-import { extractFishingSadnessMeaning } from '../08-meaning-extractors/fishing-sadness-meaning.extractor.js';
+import { extractFishingMutePenaltyMeaning } from '../08-meaning-extractors/fishing-mute-penalty-meaning.extractor.js';
 import { createProbeMuteCase } from '../91-enqueueing/probe-mute.case.js';
 
 const CAUGHT_AT = '2026-11-18T10:00:00.000Z';
@@ -34,9 +34,9 @@ const event: MessageEventEnvelope = {
     author: 'homkasfishingbot',
     addressee: '@gazdazubb',
     messageTypeString: '🎣💀',
-    messageType: BotsMessageType.FISHING_SADNESS,
+    messageType: BotsMessageType.FISHING_MUTE_PENALTY,
     message: MESSAGE,
-    meaning: extractFishingSadnessMeaning(MESSAGE),
+    meaning: extractFishingMutePenaltyMeaning(MESSAGE),
   },
 };
 

@@ -32,7 +32,7 @@ export const MUTE_VARIANTS: KnownVariant[] = [
   'urchin',
   'toxic-algae',
 ];
-export const ROD_PENALTY_VARIANTS: KnownVariant[] = [
+export const COOLDOWN_PENALTY_VARIANTS: KnownVariant[] = [
   'anchor',
   'mermaid',
   'phone',

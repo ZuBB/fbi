@@ -19,12 +19,14 @@ const toDurationMinutes = (message: string): number | null => {
 };
 
 // A bad catch without a readable mute stays 'unknown', so it is still recorded.
-export const extractFishingSadnessMeaning = (message: string): StateMeaning => {
+export const extractFishingMutePenaltyMeaning = (
+  message: string,
+): StateMeaning => {
   const variant = toBadCatchVariant(message);
   const durationMinutes = toDurationMinutes(message);
 
   return {
-    objectType: BotsMessageType.FISHING_SADNESS,
+    objectType: BotsMessageType.FISHING_MUTE_PENALTY,
     state:
       durationMinutes === null
         ? { penalty: UNKNOWN_PENALTY, variant }

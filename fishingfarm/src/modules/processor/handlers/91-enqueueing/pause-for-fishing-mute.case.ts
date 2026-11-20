@@ -13,13 +13,13 @@ import type {
 } from '../_handler.interface.js';
 import type { PlayerLookup } from '../_own-players.js';
 
-const HANDLER_NAME = 'pause-for-fishing-sadness';
-const PAUSE_REASON = BotsMessageType.FISHING_SADNESS;
+const HANDLER_NAME = 'pause-for-fishing-mute';
+const PAUSE_REASON = BotsMessageType.FISHING_MUTE_PENALTY;
 // TODO: maybe useless once twitch-timeout pauses cover the end race; check
 // the logs. Twitch lifted a mute up to 0.7 s after a pause of the stated length.
 export const MUTE_END_MARGIN_MS = 1_000;
 
-export function createPauseForFishingSadnessHandler(options: {
+export function createPauseForFishingMuteHandler(options: {
   findOwnPlayer: PlayerLookup;
   logger?: Logger;
   scheduler: MessageScheduler;
@@ -32,7 +32,7 @@ export function createPauseForFishingSadnessHandler(options: {
       const { addressee, meaning, message, messageType } =
         data.transformedEvent;
       const playerId =
-        messageType === BotsMessageType.FISHING_SADNESS
+        messageType === BotsMessageType.FISHING_MUTE_PENALTY
           ? findOwnPlayer(addressee)
           : null;
       if (!playerId) {
@@ -40,7 +40,7 @@ export function createPauseForFishingSadnessHandler(options: {
       }
 
       const state =
-        meaning?.objectType === BotsMessageType.FISHING_SADNESS
+        meaning?.objectType === BotsMessageType.FISHING_MUTE_PENALTY
           ? (meaning.state as BadCatchMeaningState)
           : null;
       if (state?.penalty !== MUTE_PENALTY) {

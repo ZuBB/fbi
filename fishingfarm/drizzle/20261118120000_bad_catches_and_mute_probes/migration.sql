@@ -1,6 +1,7 @@
 -- Bad catches (🎣💀) are tracked for every player. The ones that mute get
 -- probe sends that test the mute, and Twitch's own timeout events are kept
--- beside them. Rod slow-downs get their own observation type.
+-- beside them. The one bad-catch type splits into a mute penalty and a
+-- cooldown penalty.
 CREATE TABLE IF NOT EXISTS `bad_catches` (
   `id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
   `message_id` text NOT NULL,
@@ -13,7 +14,7 @@ CREATE TABLE IF NOT EXISTS `bad_catches` (
   `text` text NOT NULL,
   `occurred_at` text NOT NULL,
   `created_at` text NOT NULL,
-  CONSTRAINT `bad_catches_penalty_check` CHECK (`penalty` IN ('mute', 'rod-cooldown', 'unknown'))
+  CONSTRAINT `bad_catches_penalty_check` CHECK (`penalty` IN ('mute', 'cooldown', 'unknown'))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS `bad_catches_message_id_unique` ON `bad_catches` (`message_id`);
@@ -59,9 +60,17 @@ CREATE TABLE IF NOT EXISTS `twitch_timeouts` (
 CREATE UNIQUE INDEX IF NOT EXISTS `twitch_timeouts_target_occurred_unique` ON `twitch_timeouts` (`target_login`, `occurred_at`);
 --> statement-breakpoint
 UPDATE `observations`
-SET `type` = 'fishing-rod-penalty'
+SET `type` = 'fishing-cooldown-penalty'
 WHERE `type` = 'fishing-sadness'
   AND (`text` LIKE '%кулдаун%' OR `text` LIKE '%Кулдаун%');
+--> statement-breakpoint
+UPDATE `observations`
+SET `type` = 'fishing-mute-penalty'
+WHERE `type` = 'fishing-sadness';
+--> statement-breakpoint
+UPDATE OR IGNORE `scheduler_pauses`
+SET `reason` = 'fishing-mute-penalty' || substr(`reason`, length('fishing-sadness') + 1)
+WHERE `reason` LIKE 'fishing-sadness%';
 --> statement-breakpoint
 INSERT OR IGNORE INTO `bad_catches` (
   `message_id`, `player_login`, `player_id`, `penalty`, `variant`,
@@ -72,7 +81,7 @@ SELECT
   substr(`player_id`, 2),
   `player_id`,
   CASE
-    WHEN `type` = 'fishing-rod-penalty' THEN 'rod-cooldown'
+    WHEN `type` = 'fishing-cooldown-penalty' THEN 'cooldown'
     WHEN json_valid(`meaning`) AND json_extract(`meaning`, '$.durationMinutes') > 0 THEN 'mute'
     ELSE 'unknown'
   END,
@@ -89,14 +98,14 @@ SELECT
     ELSE 'unknown'
   END,
   CASE
-    WHEN `type` = 'fishing-sadness' AND json_valid(`meaning`) AND json_extract(`meaning`, '$.durationMinutes') > 0
+    WHEN `type` = 'fishing-mute-penalty' AND json_valid(`meaning`) AND json_extract(`meaning`, '$.durationMinutes') > 0
       THEN CAST(round(json_extract(`meaning`, '$.durationMinutes') * 60) AS integer)
   END,
-  CASE WHEN `type` = 'fishing-rod-penalty' AND `text` LIKE '%x2%' THEN 2.0 END,
+  CASE WHEN `type` = 'fishing-cooldown-penalty' AND `text` LIKE '%x2%' THEN 2.0 END,
   `text`,
   `occurred_at`,
   strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM `observations`
 WHERE `kind` = 'game'
-  AND `type` IN ('fishing-sadness', 'fishing-rod-penalty')
+  AND `type` IN ('fishing-mute-penalty', 'fishing-cooldown-penalty')
   AND `player_id` IS NOT NULL;

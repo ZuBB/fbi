@@ -84,7 +84,7 @@ const findMute = (
   options: ProbeMuteOptions,
 ): Mute | null => {
   const { addressee, meaning, messageType } = data.transformedEvent;
-  if (messageType !== BotsMessageType.FISHING_SADNESS) return null;
+  if (messageType !== BotsMessageType.FISHING_MUTE_PENALTY) return null;
   const playerId = options.findOwnPlayer(addressee);
   const state = meaning?.state as MuteMeaningState | undefined;
   if (!playerId || state?.penalty !== MUTE_PENALTY) return null;

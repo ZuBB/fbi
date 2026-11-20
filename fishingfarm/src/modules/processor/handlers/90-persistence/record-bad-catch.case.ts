@@ -6,7 +6,7 @@ import { isFishingBotName } from '../../../../shared/constants/chat.js';
 import { SECONDS_PER_MINUTE } from '../../../../shared/constants/time.js';
 import {
   MUTE_PENALTY,
-  ROD_COOLDOWN_PENALTY,
+  COOLDOWN_PENALTY,
   UNKNOWN_PENALTY,
   UNKNOWN_VARIANT,
   type BadCatchMeaningState,
@@ -29,8 +29,8 @@ type RecordBadCatchOptions = {
 
 const HANDLER_NAME = 'record-bad-catch';
 const BAD_CATCH_TYPES = new Set<string>([
-  BotsMessageType.FISHING_SADNESS,
-  BotsMessageType.FISHING_ROD_PENALTY,
+  BotsMessageType.FISHING_MUTE_PENALTY,
+  BotsMessageType.FISHING_COOLDOWN_PENALTY,
 ]);
 const LOGIN_PREFIX_PATTERN = /^@/u;
 
@@ -50,7 +50,7 @@ const toNewBadCatch = (
       ? Math.round(state.durationMinutes * SECONDS_PER_MINUTE)
       : null,
   cooldownMultiplier:
-    state.penalty === ROD_COOLDOWN_PENALTY ? state.cooldownMultiplier : null,
+    state.penalty === COOLDOWN_PENALTY ? state.cooldownMultiplier : null,
   text: data.transformedEvent.message,
   occurredAt: data.occuredAt,
   createdAt: options.now().toISOString(),

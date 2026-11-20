@@ -38,7 +38,7 @@ describe('the mute probe lane', () => {
     scheduler.urgent.appendMessage({ message: 'р', playerId: PLAYER });
     const probe = enqueueProbe();
     await scheduler.pauseAllUntil(
-      BotsMessageType.FISHING_SADNESS,
+      BotsMessageType.FISHING_MUTE_PENALTY,
       new Date(T0 + 60_000),
       PLAYER,
     );
@@ -55,7 +55,7 @@ describe('the mute probe lane', () => {
   test('stays behind any other hard pause', async () => {
     enqueueProbe();
     await scheduler.pauseAllUntil(
-      BotsMessageType.FISHING_SADNESS,
+      BotsMessageType.FISHING_MUTE_PENALTY,
       new Date(T0 + 60_000),
       PLAYER,
     );

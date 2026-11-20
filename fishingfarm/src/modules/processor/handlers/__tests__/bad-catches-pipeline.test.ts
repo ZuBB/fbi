@@ -18,7 +18,7 @@ import { createMuteProbeResolverService } from '../../../mute-probes/mute-probe-
 import { MessageScheduler } from '../../../scheduler/index.js';
 import { badCatchLine } from '../../testing/bad-catch-lines.js';
 import { createRawMessageProcessor } from '../../testing/raw-message-processor.js';
-import { MUTE_END_MARGIN_MS } from '../91-enqueueing/pause-for-fishing-sadness.case.js';
+import { MUTE_END_MARGIN_MS } from '../91-enqueueing/pause-for-fishing-mute.case.js';
 
 const PLAYER = {
   id: '@gazdazubb',
@@ -71,7 +71,7 @@ describe('bad catch tracking and mute probes', () => {
     ]);
     expect(scheduler.getPauseState('@gazdazubb')).toEqual([
       expect.objectContaining({
-        reason: BotsMessageType.FISHING_SADNESS,
+        reason: BotsMessageType.FISHING_MUTE_PENALTY,
         until: new Date(T0 + 300_000 + MUTE_END_MARGIN_MS),
       }),
     ]);
@@ -182,7 +182,7 @@ describe('bad catch tracking and mute probes', () => {
       },
       {
         player_id: '@gazdazubb',
-        penalty: 'rod-cooldown',
+        penalty: 'cooldown',
         variant: 'anchor',
         mute_seconds: null,
         cooldown_multiplier: 2,
@@ -196,7 +196,7 @@ describe('bad catch tracking and mute probes', () => {
         .from(observations)
         .all()
         .map(({ type }) => type),
-    ).toEqual([BotsMessageType.FISHING_ROD_PENALTY]);
+    ).toEqual([BotsMessageType.FISHING_COOLDOWN_PENALTY]);
   });
 
   test('resolves a refused probe as muted and an accepted one as not muted', async () => {
