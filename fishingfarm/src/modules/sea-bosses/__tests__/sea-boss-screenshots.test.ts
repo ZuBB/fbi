@@ -88,12 +88,10 @@ describe('sea boss screenshots', () => {
     });
     new SeaBossesRepository(db).recordAppearance({
       messageId: 'octopus',
-      name: 'Гігантський Восьминіг',
-      marker: '🐙',
-      announcedHp: 2500,
-      announcedMinutes: 15,
+      kind: 'giant-octopus',
+      hp: 2500,
       appearedAt: new Date(T0).toISOString(),
-      createdAt: new Date(T0).toISOString(),
+      statedSeconds: 900,
     });
   });
 
@@ -147,7 +145,7 @@ describe('sea boss screenshots', () => {
     expect(sent).toEqual([]);
     expect(logs).toContainEqual({
       level: 'info',
-      message: 'Frame of Гігантський Восьминіг is already saved',
+      message: 'Frame of 🐙 Гігантський Восьминіг is already saved',
     });
   });
 
@@ -162,7 +160,7 @@ describe('sea boss screenshots', () => {
     ]);
     expect(logs).toContainEqual({
       level: 'info',
-      message: `Saved a frame of Гігантський Восьминіг: ${path.basename(directory)}/${FRAME_NAME}.png`,
+      message: `Saved a frame of 🐙 Гігантський Восьминіг: ${path.basename(directory)}/${FRAME_NAME}.png`,
     });
     expect(warnings()).toEqual([
       'Screenshot answer came too late, twice or unasked',
@@ -180,7 +178,7 @@ describe('sea boss screenshots', () => {
 
     expect(saved).toEqual([]);
     expect(warnings()).toEqual([
-      'Could not get a frame of Гігантський Восьминіг',
+      'Could not get a frame of 🐙 Гігантський Восьминіг',
     ]);
   });
 
@@ -191,7 +189,7 @@ describe('sea boss screenshots', () => {
 
     expect(saved).toEqual([]);
     expect(warnings()).toEqual([
-      'Could not get a frame of Гігантський Восьминіг',
+      'Could not get a frame of 🐙 Гігантський Восьминіг',
     ]);
   });
 

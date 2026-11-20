@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   observations,
   PlayersRepository,
-  SeaBossesRepository,
-  seaBossHits,
   seaBosses,
+  seaBossHits,
+  seaBossHitsStats,
 } from '../../../../infra/db/index.js';
 import {
   closeInMemoryDatabase,
@@ -20,16 +20,29 @@ const T0 = Date.parse('2026-11-20T10:10:20.000Z');
 const at = (seconds: number): Date => new Date(T0 + seconds * 1_000);
 const iso = (seconds: number): string => at(seconds).toISOString();
 
-// Raw lines from production chat on 2026-11-14 and 2026-11-20.
-const OCTOPUS = '🐙 Гігантський Восьминіг';
-const OCTOPUS_APPEARS = `${OCTOPUS} АТАКУЄ! HP: 3500 | У вас 15 хвилин! Пишіть !атака ⚔️`;
-const OCTOPUS_BEATEN = `${OCTOPUS} ПЕРЕМОЖЕНИЙ! 🎉 Учасники (3) отримали по 800💰! Топ: @gazdazubb: 1673шк | @plainvale: 562шк | @stranger: 546шк`;
+// Shaped like production chat on 2026-11-14 and 2026-11-20.
+const OCTOPUS_APPEARS =
+  '🐙 Гігантський Восьминіг АТАКУЄ! HP: 2500 | У вас 15 хвилин! Пишіть !атака ⚔️';
+// plainvale's last hit, for 320, killed it and got no hit reply.
+const OCTOPUS_BEATEN =
+  '🐙 Гігантський Восьминіг ПЕРЕМОЖЕНИЙ! 🎉 Учасники (3) отримали по 800💰! Топ: @gazdazubb: 1670шк | @plainvale: 775шк | @stranger: 100шк';
 const SERPENT_APPEARS =
   '🐉 Морський Змій АТАКУЄ! HP: 12500 | У вас 15 хвилин! Пишіть !атака ⚔️';
 const SERPENT_FLED =
   '🐉 Морський Змій ВТІК! 33% шкоди | Нагорода 1 бійцям (5+ ударів) | Штраф 1 ледарям (-1666💰) 💀';
-const hitLine = (login: string, damage: number, left: number): string =>
-  `⚔️ @${login} атакує 🐙 на ${damage} шкоди! HP: ${left}/3500 (${Math.round((left / 3500) * 100)}%)`;
+
+const hitLine = (
+  marker: string,
+  login: string,
+  damage: number,
+  left: number,
+  full: number,
+): string =>
+  `⚔️ @${login} атакує ${marker} на ${damage} шкоди! HP: ${left}/${full} (${Math.round((left / full) * 100)}%)`;
+const octopusHit = (login: string, damage: number, left: number): string =>
+  hitLine('🐙', login, damage, left, 2500);
+const serpentHit = (login: string, damage: number, left: number): string =>
+  hitLine('🐉', login, damage, left, 12500);
 
 describe('sea boss tracking', () => {
   let db: ReturnType<typeof createInMemoryDatabase>;
@@ -51,116 +64,106 @@ describe('sea boss tracking', () => {
 
   const bossRows = (): (typeof seaBosses.$inferSelect)[] =>
     db.select().from(seaBosses).orderBy(seaBosses.id).all();
+  const hitRows = (): (typeof seaBossHits.$inferSelect)[] =>
+    db.select().from(seaBossHits).orderBy(seaBossHits.id).all();
+  const statsRows = (): Omit<typeof seaBossHitsStats.$inferSelect, 'id'>[] =>
+    db
+      .select()
+      .from(seaBossHitsStats)
+      .orderBy(seaBossHitsStats.id)
+      .all()
+      .map(({ id: _id, ...row }) => row);
 
-  test('records an appearance, every hit and the win, once each', async () => {
+  test('sums a won fight into stats once, with the killing blow', async () => {
     const lines = [
       { text: OCTOPUS_APPEARS, at: at(0), id: 'appears' },
-      { text: hitLine('gazdazubb', 370, 3130), at: at(5), id: 'hit-1' },
-      { text: hitLine('plainvale', 155, 2975), at: at(5), id: 'hit-2' },
-      { text: hitLine('stranger', 100, 2875), at: at(6), id: 'hit-3' },
-      { text: hitLine('gazdazubb', 400, 2475), at: at(26), id: 'hit-4' },
+      { text: octopusHit('gazdazubb', 370, 2130), at: at(5), id: 'hit-1' },
+      { text: octopusHit('plainvale', 155, 1975), at: at(5), id: 'hit-2' },
+      { text: octopusHit('stranger', 100, 1875), at: at(6), id: 'hit-3' },
+      { text: octopusHit('gazdazubb', 400, 1475), at: at(20), id: 'hit-4' },
+      { text: octopusHit('plainvale', 300, 1175), at: at(30), id: 'hit-5' },
+      { text: octopusHit('gazdazubb', 900, 275), at: at(40), id: 'hit-6' },
       { text: OCTOPUS_BEATEN, at: at(47), id: 'beaten' },
     ];
+    // The second pass is a replay: nothing may change.
     for (const line of [...lines, ...lines]) await processRaw(line);
 
     expect(bossRows()).toEqual([
-      expect.objectContaining({
+      {
+        id: 1,
         message_id: 'appears',
-        name: 'Гігантський Восьминіг',
-        marker: '🐙',
-        announced_hp: 3500,
-        announced_minutes: 15,
+        kind: 'giant-octopus',
+        hp: 2500,
         appeared_at: iso(0),
-        observed_hp: 3500,
+        stated_seconds: 900,
+        lived_seconds: 47,
         outcome: 'defeated',
-        ended_at: iso(47),
-        end_message_id: 'beaten',
-        participants: 3,
-        reward_each: 800,
-        top_attackers: JSON.stringify([
-          { login: 'gazdazubb', damage: 1673 },
-          { login: 'plainvale', damage: 562 },
-          { login: 'stranger', damage: 546 },
-        ]),
-        damage_percent: null,
-      }),
-    ]);
-    expect(
-      db
-        .select()
-        .from(seaBossHits)
-        .orderBy(seaBossHits.id)
-        .all()
-        .map(({ message_id, player_login, player_id, damage, hp_left }) => ({
-          message_id,
-          player_login,
-          player_id,
-          damage,
-          hp_left,
-        })),
-    ).toEqual([
-      {
-        message_id: 'hit-1',
-        player_login: 'gazdazubb',
-        player_id: '@gazdazubb',
-        damage: 370,
-        hp_left: 3130,
-      },
-      {
-        message_id: 'hit-2',
-        player_login: 'plainvale',
-        player_id: '@plainvale',
-        damage: 155,
-        hp_left: 2975,
-      },
-      {
-        message_id: 'hit-3',
-        player_login: 'stranger',
-        player_id: null,
-        damage: 100,
-        hp_left: 2875,
-      },
-      {
-        message_id: 'hit-4',
-        player_login: 'gazdazubb',
-        player_id: '@gazdazubb',
-        damage: 400,
-        hp_left: 2475,
       },
     ]);
-    expect(new SeaBossesRepository(db).listFighters(1)).toEqual([
+    expect(statsRows()).toEqual([
       {
-        playerLogin: 'gazdazubb',
-        playerId: '@gazdazubb',
-        hits: 2,
-        damage: 770,
+        sea_boss_id: 1,
+        player: 'gazdazubb',
+        total_hits: 3,
+        total_damage: 1670,
+        avg_damage: 556.7,
+        min_damage: 370,
+        max_damage: 900,
       },
       {
-        playerLogin: 'plainvale',
-        playerId: '@plainvale',
-        hits: 1,
-        damage: 155,
+        sea_boss_id: 1,
+        player: 'plainvale',
+        total_hits: 3,
+        total_damage: 775,
+        avg_damage: 258.3,
+        min_damage: 155,
+        max_damage: 320,
       },
-      { playerLogin: 'stranger', playerId: null, hits: 1, damage: 100 },
+      {
+        sea_boss_id: 1,
+        player: 'stranger',
+        total_hits: 1,
+        total_damage: 100,
+        avg_damage: 100,
+        min_damage: 100,
+        max_damage: 100,
+      },
     ]);
+    expect(hitRows()).toEqual([]);
   });
 
-  test('keeps the full health hits show apart from the announced one', async () => {
+  test('keeps the hits of a fight still going on', async () => {
+    await processRaw({ text: OCTOPUS_APPEARS, at: at(0), id: 'appears' });
     await processRaw({
-      text: OCTOPUS_APPEARS.replace('HP: 3500', 'HP: 2500'),
-      at: at(0),
+      text: octopusHit('stranger', 100, 2400),
+      at: at(5),
+      id: 'hit-1',
     });
-    await processRaw({ text: hitLine('gazdazubb', 370, 3130), at: at(5) });
 
     expect(bossRows()).toEqual([
-      expect.objectContaining({ announced_hp: 2500, observed_hp: 3500 }),
+      expect.objectContaining({ outcome: 'active', lived_seconds: null }),
     ]);
+    expect(hitRows()).toEqual([
+      {
+        id: 1,
+        sea_boss_id: 1,
+        message_id: 'hit-1',
+        player: 'stranger',
+        damage: 100,
+      },
+    ]);
+    expect(statsRows()).toEqual([]);
   });
 
-  test('records a flight with its rewards and fines', async () => {
+  test('records a flight with how long it lived against its claim', async () => {
     await processRaw({ text: SERPENT_APPEARS, at: at(0), id: 'appears' });
+    await processRaw({
+      text: serpentHit('gazdazubb', 383, 12117),
+      at: at(60),
+      id: 'hit-1',
+    });
     await processRaw({ text: SERPENT_FLED, at: at(900), id: 'fled' });
-    // A second flight broadcast, as on 2026-07-09, keeps the first.
+    // A second flight broadcast, as on 2026-07-09, changes nothing.
     await processRaw({
       text: SERPENT_FLED.replace('33%', '0%'),
       at: at(900),
@@ -169,24 +172,34 @@ describe('sea boss tracking', () => {
 
     expect(bossRows()).toEqual([
       expect.objectContaining({
-        name: 'Морський Змій',
-        marker: '🐉',
+        kind: 'sea-serpent',
+        hp: 12500,
+        stated_seconds: 900,
+        lived_seconds: 900,
         outcome: 'fled',
-        ended_at: iso(900),
-        end_message_id: 'fled',
-        damage_percent: 33,
-        rewarded_fighters: 1,
-        min_hits_for_reward: 5,
-        penalized_idlers: 1,
-        idler_penalty: 1666,
-        participants: null,
-        top_attackers: null,
       }),
     ]);
+    expect(statsRows()).toEqual([
+      {
+        sea_boss_id: 1,
+        player: 'gazdazubb',
+        total_hits: 1,
+        total_damage: 383,
+        avg_damage: 383,
+        min_damage: 383,
+        max_damage: 383,
+      },
+    ]);
+    expect(hitRows()).toEqual([]);
   });
 
-  test('marks a boss whose end was never seen once the next one comes', async () => {
+  test('sums a boss whose end was never seen once the next one comes', async () => {
     await processRaw({ text: SERPENT_APPEARS, at: at(0), id: 'serpent' });
+    await processRaw({
+      text: serpentHit('gazdazubb', 383, 12117),
+      at: at(60),
+      id: 'hit-1',
+    });
     await processRaw({
       text: OCTOPUS_APPEARS,
       at: at(4 * 3600),
@@ -194,20 +207,30 @@ describe('sea boss tracking', () => {
     });
 
     expect(
-      bossRows().map(({ message_id, outcome }) => ({ message_id, outcome })),
+      bossRows().map(({ message_id, outcome, lived_seconds }) => ({
+        message_id,
+        outcome,
+        lived_seconds,
+      })),
     ).toEqual([
-      { message_id: 'serpent', outcome: 'unknown' },
-      { message_id: 'octopus', outcome: 'active' },
+      { message_id: 'serpent', outcome: 'unknown', lived_seconds: null },
+      { message_id: 'octopus', outcome: 'active', lived_seconds: null },
     ]);
+    expect(statsRows()).toEqual([
+      expect.objectContaining({ player: 'gazdazubb', total_damage: 383 }),
+    ]);
+    expect(hitRows()).toEqual([]);
   });
 
   test('leaves the boss alone when an end names another one', async () => {
     await processRaw({ text: OCTOPUS_APPEARS, at: at(0) });
+    await processRaw({ text: octopusHit('stranger', 100, 2400), at: at(5) });
     await processRaw({ text: SERPENT_FLED, at: at(900) });
 
     expect(bossRows()).toEqual([
-      expect.objectContaining({ outcome: 'active', ended_at: null }),
+      expect.objectContaining({ outcome: 'active', lived_seconds: null }),
     ]);
+    expect(hitRows()).toHaveLength(1);
   });
 
   test('stores what each sea boss line means in its observation', async () => {
@@ -225,7 +248,7 @@ describe('sea boss tracking', () => {
     ).toEqual([
       {
         type: BotsMessageType.SEA_MONSTER,
-        meaning: { name: 'Гігантський Восьминіг', hp: 3500, minutes: 15 },
+        meaning: { name: 'Гігантський Восьминіг', hp: 2500, minutes: 15 },
       },
     ]);
   });

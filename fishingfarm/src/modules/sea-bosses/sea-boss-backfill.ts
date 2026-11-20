@@ -12,7 +12,6 @@ import {
   extractSeaBossFledMeaning,
   extractSeaBossHitMeaning,
 } from '../processor/handlers/08-meaning-extractors/sea-boss-meaning.extractor.js';
-import { createOwnPlayerLookup } from '../processor/handlers/_own-players.js';
 import {
   createSeaBossRecorder,
   SEA_BOSS_MESSAGE_TYPES,
@@ -46,13 +45,10 @@ const readState = (row: ObservationRow): Record<string, unknown> | null => {
 export const backfillSeaBosses = (options: {
   db: AppDatabase;
   logger?: Logger;
-  now?: () => Date;
 }): number => {
   const recorder = createSeaBossRecorder({
     db: options.db,
-    findOwnPlayer: createOwnPlayerLookup(options.db),
     logger: options.logger,
-    now: options.now ?? ((): Date => new Date()),
   });
   const rows = new ObservationsRepository(options.db).since(
     [...SEA_BOSS_MESSAGE_TYPES],

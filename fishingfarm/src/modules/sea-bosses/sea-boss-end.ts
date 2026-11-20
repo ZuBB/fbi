@@ -1,107 +1,103 @@
-import type { SeaBossEnd, SeaBossRow } from '../../infra/db/index.js';
+import type { SeaBossClosing, SeaBossRow } from '../../infra/db/index.js';
+import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
 import {
-  MILLISECONDS_PER_SECOND,
-  SECONDS_PER_MINUTE,
-} from '../../shared/constants/time.js';
-import {
+  ACTIVE_OUTCOME,
   DEFEATED_OUTCOME,
   FLED_OUTCOME,
-  type SeaBossDefeatedState,
-  type SeaBossFledState,
+  findSeaBossKindByName,
+  toSeaBossLabel,
+  type SeaBossAttacker,
 } from '../../shared/protocol/sea-boss.js';
 import {
   describeBoss,
   type SeaBossContext,
   type SeaBossEvent,
 } from './sea-boss-context.js';
+import {
+  compareWithTop,
+  findKillingBlow,
+  summarizeHits,
+  type SeaBossHit,
+} from './sea-boss-stats.js';
 
-// What the broadcast itself says; the rest comes from the event.
-export type SeaBossEndFacts = Omit<
-  SeaBossEnd,
-  'endedAt' | 'endMessageId' | 'endText' | 'updatedAt'
->;
+type SeaBossEndOutcome = typeof DEFEATED_OUTCOME | typeof FLED_OUTCOME;
 
-// Every boss so far fled exactly on time, give or take a few hundred ms.
+// Every boss so far fled exactly on time, give or take a few seconds.
 const FLEE_TOLERANCE_SECONDS = 30;
 
 const secondsBetween = (from: string, to: string): number =>
-  (Date.parse(to) - Date.parse(from)) / MILLISECONDS_PER_SECOND;
-
-export const toDefeatedEnd = (
-  state: SeaBossDefeatedState,
-): SeaBossEndFacts => ({
-  outcome: DEFEATED_OUTCOME,
-  participants: state.participants,
-  rewardEach: state.rewardEach,
-  topAttackers: state.top,
-  damagePercent: null,
-  rewardedFighters: null,
-  minHitsForReward: null,
-  penalizedIdlers: null,
-  idlerPenalty: null,
-});
-
-export const toFledEnd = (state: SeaBossFledState): SeaBossEndFacts => ({
-  outcome: FLED_OUTCOME,
-  participants: null,
-  rewardEach: null,
-  topAttackers: null,
-  damagePercent: state.damagePercent,
-  rewardedFighters: state.rewardedFighters,
-  minHitsForReward: state.minHits,
-  penalizedIdlers: state.penalizedIdlers,
-  idlerPenalty: state.idlerPenalty,
-});
+  Math.round((Date.parse(to) - Date.parse(from)) / MILLISECONDS_PER_SECOND);
 
 // A fled boss should have stayed as long as its announcement said.
 const checkFleeTime = (
   context: SeaBossContext,
   boss: SeaBossRow,
-  lastedSeconds: number,
+  livedSeconds: number,
 ): void => {
-  if (boss.announced_minutes === null) return;
+  if (boss.stated_seconds === null) return;
 
-  const statedSeconds = boss.announced_minutes * SECONDS_PER_MINUTE;
-
-  if (Math.abs(lastedSeconds - statedSeconds) > FLEE_TOLERANCE_SECONDS) {
+  if (Math.abs(livedSeconds - boss.stated_seconds) > FLEE_TOLERANCE_SECONDS) {
     context.logger?.warn('Sea boss fled at another time than it announced', {
       ...describeBoss(boss),
-      lastedSeconds,
-      statedSeconds,
+      livedSeconds,
     });
   }
 };
 
-const logEnd = (
+// The victory lists the top players with what the game counted; the killing
+// hit gets no hit reply, so its damage is the one shortfall.
+const withKillingBlow = (
   context: SeaBossContext,
   boss: SeaBossRow,
-  event: SeaBossEvent,
-): void => {
-  const fighters = context.bosses.listFighters(boss.id);
-  const ours = fighters.filter((fighter) => fighter.playerId !== null);
-  const lastedSeconds = secondsBetween(boss.appeared_at, event.occurredAt);
-  const ended = context.bosses.findById(boss.id) ?? boss;
+  hits: SeaBossHit[],
+  top: SeaBossAttacker[],
+): SeaBossHit[] => {
+  const differences = compareWithTop(hits, top);
+  const blow = findKillingBlow(differences);
+  const details = { ...describeBoss(boss), differences };
 
-  context.logger?.info(`Sea boss ${ended.outcome}: ${boss.name}`, {
-    ...describeBoss(boss),
-    observedHp: ended.observed_hp,
-    endedAt: event.occurredAt,
-    lastedSeconds,
-    participants: ended.participants,
-    rewardEach: ended.reward_each,
-    damagePercent: ended.damage_percent,
-    rewardedFighters: ended.rewarded_fighters,
-    penalizedIdlers: ended.penalized_idlers,
-    idlerPenalty: ended.idler_penalty,
-    hits: fighters.reduce((total, fighter) => total + fighter.hits, 0),
-    damage: fighters.reduce((total, fighter) => total + fighter.damage, 0),
-    ourPlayers: ours.length,
-    ourDamage: ours.reduce((total, fighter) => total + fighter.damage, 0),
-  });
-
-  if (ended.outcome === FLED_OUTCOME) {
-    checkFleeTime(context, boss, lastedSeconds);
+  if (blow) {
+    context.logger?.info(
+      `Added the killing blow: ${blow.player} for ${blow.damage}`,
+      details,
+    );
+    return [...hits, blow];
   }
+  if (differences.length > 0) {
+    context.logger?.warn(
+      'Sea boss hits seen differ from the victory beyond one killing blow',
+      details,
+    );
+  }
+
+  return hits;
+};
+
+// Ends an active boss: its hits become each player's stats and are deleted.
+export const closeSeaBoss = (
+  context: SeaBossContext,
+  boss: SeaBossRow,
+  closing: SeaBossClosing,
+  extraHits: (hits: SeaBossHit[]) => SeaBossHit[] = (hits) => hits,
+): boolean => {
+  const { bosses, logger } = context;
+  const hits = extraHits(
+    bosses.listHits(boss.id).map(({ player, damage }) => ({ player, damage })),
+  );
+  const stats = summarizeHits(hits);
+  const closed = bosses.close(boss.id, closing, stats);
+
+  if (closed) {
+    logger?.info(`Sea boss ${closing.outcome}: ${toSeaBossLabel(boss.kind)}`, {
+      ...describeBoss(boss),
+      ...closing,
+      hits: hits.length,
+      damage: hits.reduce((total, hit) => total + hit.damage, 0),
+      players: stats,
+    });
+  }
+
+  return closed;
 };
 
 // A beaten or fled broadcast ends the latest boss, if it names that boss.
@@ -109,52 +105,47 @@ export const recordSeaBossEnd = (
   context: SeaBossContext,
   event: SeaBossEvent,
   name: string,
-  facts: SeaBossEndFacts,
+  outcome: SeaBossEndOutcome,
+  top: SeaBossAttacker[],
 ): void => {
   const { bosses, logger } = context;
   const boss = bosses.latestAppearedBy(event.occurredAt);
   const details = {
     messageId: event.messageId,
     name,
-    outcome: facts.outcome,
+    outcome,
     endedAt: event.occurredAt,
+    message: event.text,
   };
+  const kind = findSeaBossKindByName(name)?.slug ?? name;
 
   if (!boss) {
-    logger?.warn('Sea boss end before any recorded boss', {
-      ...details,
-      message: event.text,
-    });
+    logger?.warn('Sea boss end before any recorded boss', details);
     return;
   }
-  if (boss.name !== name) {
+  if (boss.kind !== kind) {
     logger?.warn('Sea boss end names another boss', {
       ...describeBoss(boss),
       ...details,
-      message: event.text,
+    });
+    return;
+  }
+  // A retried message, or a second end broadcast as on 2026-07-09.
+  if (boss.outcome !== ACTIVE_OUTCOME) {
+    logger?.info('Sea boss had ended already; this end is left out', {
+      ...describeBoss(boss),
+      firstOutcome: boss.outcome,
+      ...details,
     });
     return;
   }
 
-  const stored = bosses.end(boss.id, {
-    ...facts,
-    endedAt: event.occurredAt,
-    endMessageId: event.messageId,
-    endText: event.text,
-    updatedAt: context.now().toISOString(),
-  });
+  const livedSeconds = secondsBetween(boss.appeared_at, event.occurredAt);
 
-  if (stored) {
-    logEnd(context, boss, event);
-  } else if (boss.end_message_id === event.messageId) {
-    logger?.debug('Sea boss end already recorded', details);
-  } else {
-    logger?.warn('Sea boss ended again', {
-      ...describeBoss(boss),
-      ...details,
-      firstOutcome: boss.outcome,
-      firstEnd: boss.end_text,
-      message: event.text,
-    });
-  }
+  closeSeaBoss(context, boss, { outcome, livedSeconds }, (hits) =>
+    outcome === DEFEATED_OUTCOME
+      ? withKillingBlow(context, boss, hits, top)
+      : hits,
+  );
+  if (outcome === FLED_OUTCOME) checkFleeTime(context, boss, livedSeconds);
 };

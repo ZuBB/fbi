@@ -4,17 +4,16 @@ import {
   closeDatabase,
   SeaBossesRepository,
   type AppDatabase,
+  type SeaBossHitsStatsRow,
   type SeaBossRow,
 } from '../infra/db/index.js';
+import { createOwnPlayerLookup } from '../modules/processor/handlers/_own-players.js';
 import { backfillSeaBosses } from '../modules/sea-bosses/sea-boss-backfill.js';
 import { findFrameFile } from '../modules/sea-bosses/sea-boss-frame-file.js';
 import { prepareRuntimeDatabase } from '../runtime/lifecycle.js';
 import { runtimeConfig } from '../shared/config/runtime.js';
-import {
-  MILLISECONDS_PER_SECOND,
-  SECONDS_PER_MINUTE,
-} from '../shared/constants/time.js';
-import { DEFEATED_OUTCOME, FLED_OUTCOME } from '../shared/protocol/sea-boss.js';
+import { SECONDS_PER_MINUTE } from '../shared/constants/time.js';
+import { ACTIVE_OUTCOME, toSeaBossLabel } from '../shared/protocol/sea-boss.js';
 import { formatWarsawTimestamp } from '../shared/utils/local-time.js';
 import {
   parseCliArguments,
@@ -23,7 +22,7 @@ import {
 } from './cli-arguments.js';
 
 const USAGE = `Usage:
-  bun run sea-bosses:list [--limit 20]   recent sea bosses: chat's numbers, the fight, the stream frame
+  bun run sea-bosses:list [--limit 20]   recent sea bosses: HP, how long each lived, each player's hits, the stream frame
   bun run sea-bosses:backfill            fill the sea boss tables from the observations still kept`;
 // `bun` and the script path come first in `process.argv`.
 const FIRST_ARGUMENT_INDEX = 2;
@@ -33,17 +32,16 @@ const LIMIT_FLAG = 'limit';
 const DEFAULT_LIMIT = 20;
 const UNKNOWN_VALUE = '?';
 const SECONDS_PADDING = 2;
-const NO_END_TEXT = 'no end seen';
+const PLAYER_PADDING = 22;
+const OURS_TEXT = ' (ours)';
+const NO_HITS_TEXT = '  no hits';
 const NO_FRAME_TEXT = 'frame: none';
 const LINE_BREAK = '\n';
 const BOSS_SEPARATOR = '\n\n';
 
-const formatDuration = (from: string, to: string | null): string => {
-  if (!to) return UNKNOWN_VALUE;
+const formatSeconds = (seconds: number | null): string => {
+  if (seconds === null) return UNKNOWN_VALUE;
 
-  const seconds = Math.round(
-    (Date.parse(to) - Date.parse(from)) / MILLISECONDS_PER_SECOND,
-  );
   const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
   const rest = String(seconds % SECONDS_PER_MINUTE).padStart(
     SECONDS_PADDING,
@@ -53,29 +51,13 @@ const formatDuration = (from: string, to: string | null): string => {
   return `${minutes}:${rest}`;
 };
 
-const describeHealth = (boss: SeaBossRow): string => {
-  const announced = `announced HP ${boss.announced_hp ?? UNKNOWN_VALUE}, ${boss.announced_minutes ?? UNKNOWN_VALUE} min`;
+const describePlayer = (
+  stats: SeaBossHitsStatsRow,
+  isOurs: (player: string) => boolean,
+): string => {
+  const name = `${stats.player}${isOurs(stats.player) ? OURS_TEXT : ''}`;
 
-  if (boss.observed_hp === null) return `${announced} | no hits seen`;
-
-  const verdict = boss.observed_hp === boss.announced_hp ? 'same' : 'DIFFERENT';
-  return `${announced} | hits show HP ${boss.observed_hp} (${verdict})`;
-};
-
-const describeResult = (boss: SeaBossRow): string => {
-  if (boss.outcome === DEFEATED_OUTCOME) {
-    return `${boss.participants ?? UNKNOWN_VALUE} got ${boss.reward_each ?? UNKNOWN_VALUE}💰 each`;
-  }
-  if (boss.outcome === FLED_OUTCOME) {
-    const rewarded = boss.rewarded_fighters
-      ? `, ${boss.rewarded_fighters} paid (${boss.min_hits_for_reward ?? UNKNOWN_VALUE}+ hits)`
-      : '';
-    const fined = boss.penalized_idlers
-      ? `, ${boss.penalized_idlers} fined -${boss.idler_penalty ?? UNKNOWN_VALUE}💰`
-      : '';
-    return `${boss.damage_percent ?? UNKNOWN_VALUE}% damage${rewarded}${fined}`;
-  }
-  return NO_END_TEXT;
+  return `  ${name.padEnd(PLAYER_PADDING)} ${stats.total_hits} hits, ${stats.total_damage} damage (avg ${stats.avg_damage}, min ${stats.min_damage}, max ${stats.max_damage})`;
 };
 
 const describeFrame = (boss: SeaBossRow): string => {
@@ -89,21 +71,32 @@ const describeFrame = (boss: SeaBossRow): string => {
     : NO_FRAME_TEXT;
 };
 
+const describeFight = (
+  repository: SeaBossesRepository,
+  boss: SeaBossRow,
+  isOurs: (player: string) => boolean,
+): string[] => {
+  if (boss.outcome === ACTIVE_OUTCOME) {
+    return [`  fight on: ${repository.countHits(boss.id)} hits so far`];
+  }
+
+  const stats = repository.listStats(boss.id);
+
+  return stats.length > 0
+    ? stats.map((player) => describePlayer(player, isOurs))
+    : [NO_HITS_TEXT];
+};
+
 const describeBoss = (
   repository: SeaBossesRepository,
   boss: SeaBossRow,
+  isOurs: (player: string) => boolean,
 ): string => {
-  const fighters = repository.listFighters(boss.id);
-  const ours = fighters.filter((fighter) => fighter.playerId !== null);
-  const hits = fighters.reduce((total, fighter) => total + fighter.hits, 0);
-  const damage = fighters.reduce((total, fighter) => total + fighter.damage, 0);
-  const ourDamage = ours.reduce((total, fighter) => total + fighter.damage, 0);
   const appearedAt = formatWarsawTimestamp(new Date(boss.appeared_at));
 
   return [
-    `${appearedAt}  ${boss.marker ?? ''} ${boss.name}  ${boss.outcome} after ${formatDuration(boss.appeared_at, boss.ended_at)}`,
-    `  ${describeHealth(boss)}`,
-    `  ${fighters.length} hit it ${hits} times for ${damage} | ours: ${ours.length} for ${ourDamage} | ${describeResult(boss)}`,
+    `${appearedAt}  ${toSeaBossLabel(boss.kind)}  HP ${boss.hp ?? UNKNOWN_VALUE}  ${boss.outcome}, lived ${formatSeconds(boss.lived_seconds)} of a stated ${formatSeconds(boss.stated_seconds)}`,
+    ...describeFight(repository, boss, isOurs),
     `  ${describeFrame(boss)}`,
   ].join(LINE_BREAK);
 };
@@ -122,8 +115,13 @@ const listBosses = (db: AppDatabase, args: CliArguments): void => {
     return;
   }
 
+  const findOwnPlayer = createOwnPlayerLookup(db);
+  const isOurs = (player: string): boolean => findOwnPlayer(player) !== null;
+
   console.log(
-    bosses.map((boss) => describeBoss(repository, boss)).join(BOSS_SEPARATOR),
+    bosses
+      .map((boss) => describeBoss(repository, boss, isOurs))
+      .join(BOSS_SEPARATOR),
   );
 };
 

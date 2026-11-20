@@ -3,9 +3,15 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { SeaBossRow } from '../../infra/db/index.js';
-import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
+import {
+  MILLISECONDS_PER_SECOND,
+  SECONDS_PER_MINUTE,
+} from '../../shared/constants/time.js';
 import type { ScreenshotDetails } from '../../shared/protocol/control.js';
-import { findSeaBossKindByName } from '../../shared/protocol/sea-boss.js';
+import {
+  findSeaBossKindBySlug,
+  toSeaBossLabel,
+} from '../../shared/protocol/sea-boss.js';
 
 export type DecodedImage = { bytes: Uint8Array; extension: string };
 
@@ -63,10 +69,13 @@ export const secondsSince = (from: string, at: number): number =>
 
 // What the overlay shows in its log for the request.
 export const toFrameLabel = (boss: SeaBossRow): string => {
-  const hp = boss.announced_hp ?? UNKNOWN_VALUE;
-  const minutes = boss.announced_minutes ?? UNKNOWN_VALUE;
+  const hp = boss.hp ?? UNKNOWN_VALUE;
+  const minutes =
+    boss.stated_seconds === null
+      ? UNKNOWN_VALUE
+      : boss.stated_seconds / SECONDS_PER_MINUTE;
 
-  return `${boss.marker ?? ''} ${boss.name} HP ${hp} | ${minutes} min`.trim();
+  return `${toSeaBossLabel(boss.kind)} HP ${hp} | ${minutes} min`;
 };
 
 // '2026-11-20T10-10-20-415Z-giant-octopus-12.jpg'
@@ -74,7 +83,7 @@ export const toFrameFileName = (
   boss: SeaBossRow,
   extension: string,
 ): string => {
-  const slug = findSeaBossKindByName(boss.name)?.slug ?? UNKNOWN_SLUG;
+  const slug = findSeaBossKindBySlug(boss.kind)?.slug ?? UNKNOWN_SLUG;
   const time = boss.appeared_at.replace(
     UNSAFE_FILE_CHARACTERS,
     FILE_CHARACTER_REPLACEMENT,

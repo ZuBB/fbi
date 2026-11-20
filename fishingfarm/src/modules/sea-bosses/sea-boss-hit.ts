@@ -1,6 +1,8 @@
 import type { SeaBossRow } from '../../infra/db/index.js';
 import {
   ACTIVE_OUTCOME,
+  findSeaBossKindBySlug,
+  toSeaBossLabel,
   type SeaBossHitState,
 } from '../../shared/protocol/sea-boss.js';
 import { normalizeLogin } from '../../shared/utils/twitch-login.js';
@@ -10,60 +12,75 @@ import {
   type SeaBossEvent,
 } from './sea-boss-context.js';
 
-// The first hit names the boss's full health; later ones should agree.
-const checkObservedHp = (
+// The first hit names the boss's full health; it should be the announced one.
+const checkFullHealth = (
   context: SeaBossContext,
   boss: SeaBossRow,
   hpMax: number,
 ): void => {
-  const { bosses, logger, now } = context;
+  const details = { ...describeBoss(boss), hitHpMax: hpMax };
 
-  if (boss.observed_hp === null) {
-    bosses.setObservedHp(boss.id, hpMax, now().toISOString());
-    const details = { ...describeBoss(boss), observedHp: hpMax };
-
-    if (boss.announced_hp === hpMax) {
-      logger?.info('Sea boss health matches its announcement', details);
-    } else {
-      logger?.warn('Sea boss health differs from its announcement', details);
-    }
-    return;
-  }
-
-  if (boss.observed_hp !== hpMax) {
-    logger?.warn('Sea boss full health changed during the fight', {
-      ...describeBoss(boss),
-      observedHp: boss.observed_hp,
-      hitHpMax: hpMax,
-    });
+  if (boss.hp === hpMax) {
+    context.logger?.info('Sea boss health matches its announcement', details);
+  } else {
+    context.logger?.warn(
+      'Sea boss health differs from its announcement',
+      details,
+    );
   }
 };
 
-// A hit should name the boss it lands on and come while that boss is up.
-const warnAboutOddHit = (
+// The boss a hit lands on: the latest one that had appeared by then, while it
+// is still up. Null, with a warning, when there is none.
+const findHitBoss = (
+  context: SeaBossContext,
+  event: SeaBossEvent,
+  details: Record<string, unknown>,
+): SeaBossRow | null => {
+  const { bosses, logger } = context;
+  const boss = bosses.latestAppearedBy(event.occurredAt);
+
+  if (!event.addressee) {
+    logger?.warn('Sea boss hit without a player', {
+      ...details,
+      message: event.text,
+    });
+    return null;
+  }
+  if (!boss) {
+    logger?.warn('Sea boss hit before any recorded boss', details);
+    return null;
+  }
+  // Its hits were summed and deleted already; this one would never be.
+  if (boss.outcome !== ACTIVE_OUTCOME) {
+    logger?.warn('Sea boss hit after its end is left out', {
+      ...describeBoss(boss),
+      outcome: boss.outcome,
+      ...details,
+    });
+    return null;
+  }
+
+  return boss;
+};
+
+const warnAboutOtherBoss = (
   context: SeaBossContext,
   boss: SeaBossRow,
   state: SeaBossHitState,
   details: Record<string, unknown>,
 ): void => {
-  if (boss.marker && state.marker && boss.marker !== state.marker) {
+  const marker = findSeaBossKindBySlug(boss.kind)?.marker;
+
+  if (marker && state.marker && marker !== state.marker) {
     context.logger?.warn('Sea boss hit names another boss', {
       ...describeBoss(boss),
       ...details,
     });
   }
-
-  if (boss.outcome !== ACTIVE_OUTCOME) {
-    context.logger?.warn('Sea boss hit after its end', {
-      ...describeBoss(boss),
-      outcome: boss.outcome,
-      endedAt: boss.ended_at,
-      ...details,
-    });
-  }
 };
 
-// Every player's hit goes on the latest boss that had appeared by then.
+// Every player's hit waits in sea_boss_hits until its boss ends.
 export const recordSeaBossHit = (
   context: SeaBossContext,
   event: SeaBossEvent,
@@ -79,33 +96,19 @@ export const recordSeaBossHit = (
     hpMax: state.hpMax,
     hitAt: event.occurredAt,
   };
-  const boss = bosses.latestAppearedBy(event.occurredAt);
+  const boss = findHitBoss(context, event, details);
 
-  if (!event.addressee) {
-    logger?.warn('Sea boss hit without a player', {
-      ...details,
-      message: event.text,
-    });
-    return;
-  }
-  if (!boss) {
-    logger?.warn('Sea boss hit before any recorded boss', details);
-    return;
-  }
+  if (!boss || !event.addressee) return;
 
-  warnAboutOddHit(context, boss, state, details);
+  warnAboutOtherBoss(context, boss, state, details);
 
+  const first = bosses.countHits(boss.id) === 0;
+  const player = normalizeLogin(event.addressee);
   const recorded = bosses.recordHit({
     seaBossId: boss.id,
     messageId: event.messageId,
-    playerLogin: normalizeLogin(event.addressee),
-    playerId: context.findOwnPlayer(event.addressee),
-    marker: state.marker,
+    player,
     damage: state.damage,
-    hpLeft: state.hpLeft,
-    hpMax: state.hpMax,
-    occurredAt: event.occurredAt,
-    createdAt: context.now().toISOString(),
   });
 
   if (!recorded) {
@@ -113,6 +116,9 @@ export const recordSeaBossHit = (
     return;
   }
 
-  logger?.debug('Recorded a sea boss hit', { seaBossId: boss.id, ...details });
-  checkObservedHp(context, boss, state.hpMax);
+  logger?.info(
+    `${player} hit ${toSeaBossLabel(boss.kind)} for ${state.damage}: HP ${state.hpLeft}/${state.hpMax}`,
+    { seaBossId: boss.id, ...details },
+  );
+  if (first) checkFullHealth(context, boss, state.hpMax);
 };

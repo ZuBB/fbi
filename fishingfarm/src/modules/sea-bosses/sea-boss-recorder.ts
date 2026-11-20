@@ -1,7 +1,11 @@
 import { SeaBossesRepository, type AppDatabase } from '../../infra/db/index.js';
+import { SECONDS_PER_MINUTE } from '../../shared/constants/time.js';
 import { BotsMessageType } from '../../shared/protocol/bots-message-type.js';
 import {
+  DEFEATED_OUTCOME,
   findSeaBossKindByName,
+  FLED_OUTCOME,
+  UNKNOWN_OUTCOME,
   type SeaBossAppearedState,
   type SeaBossDefeatedState,
   type SeaBossFledState,
@@ -13,7 +17,7 @@ import {
   type SeaBossContext,
   type SeaBossEvent,
 } from './sea-boss-context.js';
-import { recordSeaBossEnd, toDefeatedEnd, toFledEnd } from './sea-boss-end.js';
+import { closeSeaBoss, recordSeaBossEnd } from './sea-boss-end.js';
 import { recordSeaBossHit } from './sea-boss-hit.js';
 
 export type { SeaBossEvent } from './sea-boss-context.js';
@@ -29,18 +33,24 @@ export const SEA_BOSS_MESSAGE_TYPES: ReadonlySet<string> = new Set([
   BotsMessageType.SEA_MONSTER_FLED,
 ]);
 
-// A boss still marked active when a later one appears never had its end seen.
+const NO_TOP: [] = [];
+
+// A boss still active when a later one appears never had its end seen. Its
+// hits so far still become stats, so none are left behind.
 const closeStaleBosses = (
   context: SeaBossContext,
   event: SeaBossEvent,
   name: string,
 ): void => {
   for (const stale of context.bosses.listActiveBefore(event.occurredAt)) {
-    context.bosses.markUnknown(stale.id, context.now().toISOString());
     context.logger?.warn('Sea boss replaced before its end was seen', {
       ...describeBoss(stale),
       replacedBy: name,
       replacedAt: event.occurredAt,
+    });
+    closeSeaBoss(context, stale, {
+      outcome: UNKNOWN_OUTCOME,
+      livedSeconds: null,
     });
   }
 };
@@ -64,12 +74,11 @@ const recordAppearance = (
 
   const { row, created } = bosses.recordAppearance({
     messageId: event.messageId,
-    name: state.name,
-    marker: kind?.marker ?? null,
-    announcedHp: state.hp,
-    announcedMinutes: state.minutes,
+    kind: kind?.slug ?? state.name,
+    hp: state.hp,
     appearedAt: event.occurredAt,
-    createdAt: context.now().toISOString(),
+    statedSeconds:
+      state.minutes === null ? null : state.minutes * SECONDS_PER_MINUTE,
   });
 
   if (!created) {
@@ -101,12 +110,18 @@ const dispatch = (
       return;
     case BotsMessageType.SEA_MONSTER_DEFEATED: {
       const defeated = state as SeaBossDefeatedState;
-      recordSeaBossEnd(context, event, defeated.name, toDefeatedEnd(defeated));
+      recordSeaBossEnd(
+        context,
+        event,
+        defeated.name,
+        DEFEATED_OUTCOME,
+        defeated.top,
+      );
       return;
     }
     case BotsMessageType.SEA_MONSTER_FLED: {
       const fled = state as SeaBossFledState;
-      recordSeaBossEnd(context, event, fled.name, toFledEnd(fled));
+      recordSeaBossEnd(context, event, fled.name, FLED_OUTCOME, NO_TOP);
       return;
     }
     default:
@@ -114,20 +129,17 @@ const dispatch = (
   }
 };
 
-// Keeps sea bosses from announcement to end in sea_bosses and their hits in
-// sea_boss_hits. Every step is idempotent by message ID, so a retried or
-// replayed message changes nothing.
+// Keeps sea bosses from announcement to end in sea_bosses. A fight's hits
+// wait in sea_boss_hits and become each player's sea_boss_hits_stats when it
+// ends. Every step is keyed by message ID or checks the boss is still active,
+// so a retried or replayed message changes nothing.
 export const createSeaBossRecorder = (options: {
   db: AppDatabase;
-  findOwnPlayer: (addressee: string | null) => string | null;
   logger?: Logger;
-  now: () => Date;
 }): SeaBossRecorder => {
   const context: SeaBossContext = {
     bosses: new SeaBossesRepository(options.db),
-    findOwnPlayer: options.findOwnPlayer,
     logger: options.logger,
-    now: options.now,
   };
 
   return {

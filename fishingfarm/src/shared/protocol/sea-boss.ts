@@ -4,7 +4,7 @@
 export type SeaBossKind = {
   marker: string;
   name: string;
-  // For file names.
+  // Stored as the boss's kind, and used in file names.
   slug: string;
 };
 
@@ -70,3 +70,13 @@ export const findSeaBossKindByName = (name: string): SeaBossKind | null =>
 
 export const findSeaBossKindByMarker = (marker: string): SeaBossKind | null =>
   SEA_BOSS_KINDS.find((kind) => kind.marker === marker) ?? null;
+
+export const findSeaBossKindBySlug = (slug: string): SeaBossKind | null =>
+  SEA_BOSS_KINDS.find((kind) => kind.slug === slug) ?? null;
+
+// '🐙 Гігантський Восьминіг', or the stored kind itself for an unknown boss.
+export const toSeaBossLabel = (slug: string): string => {
+  const kind = findSeaBossKindBySlug(slug);
+
+  return kind ? `${kind.marker} ${kind.name}` : slug;
+};

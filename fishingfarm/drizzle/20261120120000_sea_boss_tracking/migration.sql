@@ -1,30 +1,17 @@
--- Sea bosses (not the guild raid's golem) are tracked from their announcement
--- to their end, with every hit reply, and one stream frame the overlay takes
--- shortly after each appears. `bun run sea-bosses:backfill` fills them from
--- the observations still kept.
+-- Sea bosses (not the guild raid's golem): each appearance with its HP, how
+-- long it says it stays, how long it lived and how it ended. Hits of a fight
+-- still going on wait in sea_boss_hits; when the boss ends they are summed
+-- per player into sea_boss_hits_stats and deleted. `bun run
+-- sea-bosses:backfill` fills them from the observations still kept.
 CREATE TABLE IF NOT EXISTS `sea_bosses` (
   `id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
   `message_id` text NOT NULL,
-  `name` text NOT NULL,
-  `marker` text,
-  `announced_hp` integer,
-  `announced_minutes` integer,
+  `kind` text NOT NULL,
+  `hp` integer,
   `appeared_at` text NOT NULL,
-  `observed_hp` integer,
+  `stated_seconds` integer,
+  `lived_seconds` integer,
   `outcome` text DEFAULT 'active' NOT NULL,
-  `ended_at` text,
-  `end_message_id` text,
-  `end_text` text,
-  `participants` integer,
-  `reward_each` integer,
-  `top_attackers` text,
-  `damage_percent` integer,
-  `rewarded_fighters` integer,
-  `min_hits_for_reward` integer,
-  `penalized_idlers` integer,
-  `idler_penalty` integer,
-  `created_at` text NOT NULL,
-  `updated_at` text NOT NULL,
   CONSTRAINT `sea_bosses_outcome_check` CHECK (`outcome` IN ('active', 'defeated', 'fled', 'unknown'))
 );
 --> statement-breakpoint
@@ -36,16 +23,23 @@ CREATE TABLE IF NOT EXISTS `sea_boss_hits` (
   `id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
   `sea_boss_id` integer NOT NULL REFERENCES `sea_bosses`(`id`),
   `message_id` text NOT NULL,
-  `player_login` text NOT NULL,
-  `player_id` text,
-  `marker` text,
-  `damage` integer NOT NULL,
-  `hp_left` integer NOT NULL,
-  `hp_max` integer NOT NULL,
-  `occurred_at` text NOT NULL,
-  `created_at` text NOT NULL
+  `player` text NOT NULL,
+  `damage` integer NOT NULL
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS `sea_boss_hits_message_id_unique` ON `sea_boss_hits` (`message_id`);
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS `sea_boss_hits_boss_occurred_idx` ON `sea_boss_hits` (`sea_boss_id`, `occurred_at`);
+CREATE INDEX IF NOT EXISTS `sea_boss_hits_boss_idx` ON `sea_boss_hits` (`sea_boss_id`);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS `sea_boss_hits_stats` (
+  `id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+  `sea_boss_id` integer NOT NULL REFERENCES `sea_bosses`(`id`),
+  `player` text NOT NULL,
+  `total_hits` integer NOT NULL,
+  `total_damage` integer NOT NULL,
+  `avg_damage` real NOT NULL,
+  `min_damage` integer NOT NULL,
+  `max_damage` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS `sea_boss_hits_stats_boss_player_unique` ON `sea_boss_hits_stats` (`sea_boss_id`, `player`);

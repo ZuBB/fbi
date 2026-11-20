@@ -6,6 +6,7 @@ import {
   type SeaBossRow,
 } from '../../infra/db/index.js';
 import { MILLISECONDS_PER_SECOND } from '../../shared/constants/time.js';
+import { toSeaBossLabel } from '../../shared/protocol/sea-boss.js';
 import type { Logger } from '../../shared/services/logger.js';
 import type { ServiceLifecycle } from '../../shared/types/service-lifecycle.js';
 import type { OverlayLink, ScreenshotResult } from '../control/overlay-link.js';
@@ -53,6 +54,15 @@ const CAPTURED_AT_DETAIL = 'capturedAt';
 const TICK_TASK = 'ask for sea boss frames';
 const STORE_TASK = 'store a sea boss frame';
 
+const describe = (boss: SeaBossRow, atMs: number): Record<string, unknown> => ({
+  seaBossId: boss.id,
+  boss: toSeaBossLabel(boss.kind),
+  appearedAt: boss.appeared_at,
+  hp: boss.hp,
+  statedSeconds: boss.stated_seconds,
+  secondsAfterAppearance: secondsSince(boss.appeared_at, atMs),
+});
+
 // A set time after each sea boss appears, asks the overlays for a frame of the
 // stream and saves the first one that comes back as a file, so what the stream
 // showed can be compared with what the announcement said. Nothing goes to the
@@ -77,25 +87,13 @@ export const createSeaBossScreenshotService = (
   let timer: ReturnType<typeof setInterval> | null = null;
   let unsubscribe: (() => void) | null = null;
 
-  const describe = (
-    boss: SeaBossRow,
-    atMs: number,
-  ): Record<string, unknown> => ({
-    seaBossId: boss.id,
-    name: boss.name,
-    appearedAt: boss.appeared_at,
-    announcedHp: boss.announced_hp,
-    announcedMinutes: boss.announced_minutes,
-    secondsAfterAppearance: secondsSince(boss.appeared_at, atMs),
-  });
-
   const request = (boss: SeaBossRow, nowMs: number): void => {
     handled.add(boss.id);
 
     const existing = findFrameFile(directory, boss);
 
     if (existing) {
-      logger.info(`Frame of ${boss.name} is already saved`, {
+      logger.info(`Frame of ${toSeaBossLabel(boss.kind)} is already saved`, {
         ...describe(boss, nowMs),
         filePath: path.relative(workingDirectory, existing),
       });
@@ -116,7 +114,10 @@ export const createSeaBossScreenshotService = (
     }
 
     open.set(requestId, { boss, requestedAt: nowMs, overlays });
-    logger.info(`Asked the overlay for a frame of ${boss.name}`, details);
+    logger.info(
+      `Asked the overlay for a frame of ${toSeaBossLabel(boss.kind)}`,
+      details,
+    );
   };
 
   const tick = (): void => {
@@ -151,7 +152,7 @@ export const createSeaBossScreenshotService = (
     result: ScreenshotResult,
     error: string,
   ): void => {
-    logger.warn(`Could not get a frame of ${entry.boss.name}`, {
+    logger.warn(`Could not get a frame of ${toSeaBossLabel(entry.boss.kind)}`, {
       ...describe(entry.boss, now()),
       requestId: result.requestId,
       error,
@@ -186,13 +187,16 @@ export const createSeaBossScreenshotService = (
 
     const capturedAt = readDetailIso(result.details, CAPTURED_AT_DETAIL);
 
-    logger.info(`Saved a frame of ${boss.name}: ${relativePath}`, {
-      ...describe(boss, capturedAt ? Date.parse(capturedAt) : now()),
-      requestId: result.requestId,
-      capturedAt,
-      bytes: image.bytes.length,
-      details: result.details ?? null,
-    });
+    logger.info(
+      `Saved a frame of ${toSeaBossLabel(boss.kind)}: ${relativePath}`,
+      {
+        ...describe(boss, capturedAt ? Date.parse(capturedAt) : now()),
+        requestId: result.requestId,
+        capturedAt,
+        bytes: image.bytes.length,
+        details: result.details ?? null,
+      },
+    );
   };
 
   const handleResult = async (result: ScreenshotResult): Promise<void> => {

@@ -60,9 +60,7 @@ export function createPersistenceCases({
       logger,
       now,
     }),
-    createRecordSeaBossCase(
-      createSeaBossRecorder({ db, findOwnPlayer, logger, now }),
-    ),
+    createRecordSeaBossCase(createSeaBossRecorder({ db, logger })),
     createApplyAquariumCase({
       fishCatches,
       findOwnPlayer,

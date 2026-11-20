@@ -825,36 +825,20 @@ export const seaBosses = sqliteTable(
   'sea_bosses',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    // The announcement.
+    // The announcement, so a replay adds no second boss.
     message_id: text('message_id').notNull(),
-    name: text('name').notNull(),
-    // Null for a boss missing from SEA_BOSS_KINDS.
-    marker: text('marker'),
-    // What the announcement states.
-    announced_hp: integer('announced_hp'),
-    announced_minutes: integer('announced_minutes'),
+    // The SEA_BOSS_KINDS slug, or the announced name for an unknown boss.
+    kind: text('kind').notNull(),
+    // As announced.
+    hp: integer('hp'),
     appeared_at: text('appeared_at').notNull(),
-    // The full health the first hit reply shows.
-    observed_hp: integer('observed_hp'),
+    // How long the announcement says it stays.
+    stated_seconds: integer('stated_seconds'),
+    // From the announcement to the end; null until an end is seen.
+    lived_seconds: integer('lived_seconds'),
     outcome: text('outcome', { enum: SEA_BOSS_OUTCOMES })
       .notNull()
       .default('active'),
-    ended_at: text('ended_at'),
-    end_message_id: text('end_message_id'),
-    end_text: text('end_text'),
-    // Beaten: everyone who hit it, and what each got.
-    participants: integer('participants'),
-    reward_each: integer('reward_each'),
-    // JSON [{ login, damage }], as the beaten broadcast lists them.
-    top_attackers: text('top_attackers'),
-    // Fled: the share of its health taken, and who was paid or fined.
-    damage_percent: integer('damage_percent'),
-    rewarded_fighters: integer('rewarded_fighters'),
-    min_hits_for_reward: integer('min_hits_for_reward'),
-    penalized_idlers: integer('penalized_idlers'),
-    idler_penalty: integer('idler_penalty'),
-    created_at: text('created_at').notNull(),
-    updated_at: text('updated_at').notNull(),
   },
   (table) => [
     uniqueIndex('sea_bosses_message_id_unique').on(table.message_id),
@@ -866,7 +850,8 @@ export const seaBosses = sqliteTable(
   ],
 );
 
-// Every hit reply during a sea boss fight, for any player.
+// The hits of fights still going on. A boss's rows are summed into
+// sea_boss_hits_stats and deleted when it ends.
 export const seaBossHits = sqliteTable(
   'sea_boss_hits',
   {
@@ -874,23 +859,38 @@ export const seaBossHits = sqliteTable(
     sea_boss_id: integer('sea_boss_id')
       .notNull()
       .references(() => seaBosses.id),
+    // The hit reply, so a retried message is not counted twice.
     message_id: text('message_id').notNull(),
-    // Without the '@'.
-    player_login: text('player_login').notNull(),
-    // Set only for our own players.
-    player_id: text('player_id'),
-    marker: text('marker'),
+    // Login without the '@', ours or anyone's.
+    player: text('player').notNull(),
     damage: integer('damage').notNull(),
-    hp_left: integer('hp_left').notNull(),
-    hp_max: integer('hp_max').notNull(),
-    occurred_at: text('occurred_at').notNull(),
-    created_at: text('created_at').notNull(),
   },
   (table) => [
     uniqueIndex('sea_boss_hits_message_id_unique').on(table.message_id),
-    index('sea_boss_hits_boss_occurred_idx').on(
+    index('sea_boss_hits_boss_idx').on(table.sea_boss_id),
+  ],
+);
+
+// Each player's hits on a boss, written once when the boss ends.
+export const seaBossHitsStats = sqliteTable(
+  'sea_boss_hits_stats',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sea_boss_id: integer('sea_boss_id')
+      .notNull()
+      .references(() => seaBosses.id),
+    // Login without the '@', ours or anyone's.
+    player: text('player').notNull(),
+    total_hits: integer('total_hits').notNull(),
+    total_damage: integer('total_damage').notNull(),
+    avg_damage: real('avg_damage').notNull(),
+    min_damage: integer('min_damage').notNull(),
+    max_damage: integer('max_damage').notNull(),
+  },
+  (table) => [
+    uniqueIndex('sea_boss_hits_stats_boss_player_unique').on(
       table.sea_boss_id,
-      table.occurred_at,
+      table.player,
     ),
   ],
 );
@@ -900,6 +900,7 @@ export type MuteProbeRow = typeof muteProbes.$inferSelect;
 export type TwitchTimeoutRow = typeof twitchTimeouts.$inferSelect;
 export type SeaBossRow = typeof seaBosses.$inferSelect;
 export type SeaBossHitRow = typeof seaBossHits.$inferSelect;
+export type SeaBossHitsStatsRow = typeof seaBossHitsStats.$inferSelect;
 
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
 export type ScoutedSpotHistoryRow = typeof scoutedSpotsHistory.$inferSelect;

@@ -1,62 +1,46 @@
-import { and, asc, count, desc, eq, gte, lt, lte, sql, sum } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, lt, lte } from 'drizzle-orm';
 
 import {
   ACTIVE_OUTCOME,
-  UNKNOWN_OUTCOME,
-  type SeaBossAttacker,
+  type SeaBossOutcome,
 } from '../../../shared/protocol/sea-boss.js';
 import type { AppDatabase } from '../client.js';
 import {
-  seaBossHits,
   seaBosses,
+  seaBossHits,
+  seaBossHitsStats,
   type SeaBossHitRow,
+  type SeaBossHitsStatsRow,
   type SeaBossRow,
 } from '../schema.js';
 
 export type NewSeaBoss = {
   messageId: string;
-  name: string;
-  marker: string | null;
-  announcedHp: number | null;
-  announcedMinutes: number | null;
+  kind: string;
+  hp: number | null;
   appearedAt: string;
-  createdAt: string;
+  statedSeconds: number | null;
 };
 
 export type NewSeaBossHit = {
   seaBossId: number;
   messageId: string;
-  playerLogin: string;
-  playerId: string | null;
-  marker: string | null;
+  player: string;
   damage: number;
-  hpLeft: number;
-  hpMax: number;
-  occurredAt: string;
-  createdAt: string;
 };
 
-export type SeaBossEnd = {
-  outcome: 'defeated' | 'fled';
-  endedAt: string;
-  endMessageId: string;
-  endText: string;
-  participants: number | null;
-  rewardEach: number | null;
-  topAttackers: SeaBossAttacker[] | null;
-  damagePercent: number | null;
-  rewardedFighters: number | null;
-  minHitsForReward: number | null;
-  penalizedIdlers: number | null;
-  idlerPenalty: number | null;
-  updatedAt: string;
+export type SeaBossClosing = {
+  outcome: Exclude<SeaBossOutcome, 'active'>;
+  livedSeconds: number | null;
 };
 
-export type SeaBossFighter = {
-  playerLogin: string;
-  playerId: string | null;
-  hits: number;
-  damage: number;
+export type SeaBossPlayerStats = {
+  player: string;
+  totalHits: number;
+  totalDamage: number;
+  avgDamage: number;
+  minDamage: number;
+  maxDamage: number;
 };
 
 export class SeaBossesRepository {
@@ -68,13 +52,10 @@ export class SeaBossesRepository {
       .insert(seaBosses)
       .values({
         message_id: boss.messageId,
-        name: boss.name,
-        marker: boss.marker,
-        announced_hp: boss.announcedHp,
-        announced_minutes: boss.announcedMinutes,
+        kind: boss.kind,
+        hp: boss.hp,
         appeared_at: boss.appearedAt,
-        created_at: boss.createdAt,
-        updated_at: boss.createdAt,
+        stated_seconds: boss.statedSeconds,
       })
       .onConflictDoNothing()
       .run();
@@ -106,14 +87,6 @@ export class SeaBossesRepository {
       .all();
   }
 
-  markUnknown(id: number, updatedAt: string): void {
-    this.db
-      .update(seaBosses)
-      .set({ outcome: UNKNOWN_OUTCOME, updated_at: updatedAt })
-      .where(and(eq(seaBosses.id, id), eq(seaBosses.outcome, ACTIVE_OUTCOME)))
-      .run();
-  }
-
   // The boss a hit or an end broadcast at this time belongs to.
   latestAppearedBy(at: string): SeaBossRow | null {
     return (
@@ -139,14 +112,8 @@ export class SeaBossesRepository {
       .values({
         sea_boss_id: hit.seaBossId,
         message_id: hit.messageId,
-        player_login: hit.playerLogin,
-        player_id: hit.playerId,
-        marker: hit.marker,
+        player: hit.player,
         damage: hit.damage,
-        hp_left: hit.hpLeft,
-        hp_max: hit.hpMax,
-        occurred_at: hit.occurredAt,
-        created_at: hit.createdAt,
       })
       .onConflictDoNothing()
       .run();
@@ -154,67 +121,75 @@ export class SeaBossesRepository {
     return result.changes > 0;
   }
 
-  setObservedHp(id: number, hp: number, updatedAt: string): void {
-    this.db
-      .update(seaBosses)
-      .set({ observed_hp: hp, updated_at: updatedAt })
-      .where(eq(seaBosses.id, id))
-      .run();
-  }
-
-  // Only an active boss ends; false means it had ended already.
-  end(id: number, end: SeaBossEnd): boolean {
-    const result = this.db
-      .update(seaBosses)
-      .set({
-        outcome: end.outcome,
-        ended_at: end.endedAt,
-        end_message_id: end.endMessageId,
-        end_text: end.endText,
-        participants: end.participants,
-        reward_each: end.rewardEach,
-        top_attackers: end.topAttackers
-          ? JSON.stringify(end.topAttackers)
-          : null,
-        damage_percent: end.damagePercent,
-        rewarded_fighters: end.rewardedFighters,
-        min_hits_for_reward: end.minHitsForReward,
-        penalized_idlers: end.penalizedIdlers,
-        idler_penalty: end.idlerPenalty,
-        updated_at: end.updatedAt,
-      })
-      .where(and(eq(seaBosses.id, id), eq(seaBosses.outcome, ACTIVE_OUTCOME)))
-      .run();
-
-    return result.changes > 0;
-  }
-
-  // Each player's hits on one boss, the hardest hitter first.
-  listFighters(seaBossId: number): SeaBossFighter[] {
-    const damage = sql<number>`coalesce(${sum(seaBossHits.damage)}, 0)`.mapWith(
-      Number,
+  countHits(seaBossId: number): number {
+    return (
+      this.db
+        .select({ hits: count() })
+        .from(seaBossHits)
+        .where(eq(seaBossHits.sea_boss_id, seaBossId))
+        .get()?.hits ?? 0
     );
-
-    return this.db
-      .select({
-        playerLogin: seaBossHits.player_login,
-        playerId: sql<string | null>`max(${seaBossHits.player_id})`,
-        hits: count(),
-        damage,
-      })
-      .from(seaBossHits)
-      .where(eq(seaBossHits.sea_boss_id, seaBossId))
-      .groupBy(seaBossHits.player_login)
-      .orderBy(desc(damage), asc(seaBossHits.player_login))
-      .all();
   }
 
+  // The hits of a fight still going on, in the order they came.
   listHits(seaBossId: number): SeaBossHitRow[] {
     return this.db
       .select()
       .from(seaBossHits)
       .where(eq(seaBossHits.sea_boss_id, seaBossId))
-      .orderBy(asc(seaBossHits.occurred_at), asc(seaBossHits.id))
+      .orderBy(asc(seaBossHits.id))
+      .all();
+  }
+
+  // Ends an active boss, stores each player's stats and deletes the boss's
+  // hits, all at once. False means the boss had ended already, and nothing
+  // changed.
+  close(
+    id: number,
+    closing: SeaBossClosing,
+    stats: SeaBossPlayerStats[],
+  ): boolean {
+    return this.db.transaction((tx): boolean => {
+      const ended = tx
+        .update(seaBosses)
+        .set({ outcome: closing.outcome, lived_seconds: closing.livedSeconds })
+        .where(and(eq(seaBosses.id, id), eq(seaBosses.outcome, ACTIVE_OUTCOME)))
+        .run();
+
+      if (ended.changes === 0) return false;
+
+      if (stats.length > 0) {
+        tx.insert(seaBossHitsStats)
+          .values(
+            stats.map((player) => ({
+              sea_boss_id: id,
+              player: player.player,
+              total_hits: player.totalHits,
+              total_damage: player.totalDamage,
+              avg_damage: player.avgDamage,
+              min_damage: player.minDamage,
+              max_damage: player.maxDamage,
+            })),
+          )
+          .onConflictDoNothing()
+          .run();
+      }
+      tx.delete(seaBossHits).where(eq(seaBossHits.sea_boss_id, id)).run();
+
+      return true;
+    });
+  }
+
+  // Each player's stats on an ended boss, the hardest hitter first.
+  listStats(seaBossId: number): SeaBossHitsStatsRow[] {
+    return this.db
+      .select()
+      .from(seaBossHitsStats)
+      .where(eq(seaBossHitsStats.sea_boss_id, seaBossId))
+      .orderBy(
+        desc(seaBossHitsStats.total_damage),
+        asc(seaBossHitsStats.player),
+      )
       .all();
   }
 
