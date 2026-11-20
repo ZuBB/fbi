@@ -65,21 +65,6 @@ export const SEA_BOSS_OUTCOMES = [
 ] as const;
 export type SeaBossOutcome = (typeof SEA_BOSS_OUTCOMES)[number];
 
-export const REQUESTED_SCREENSHOT = 'requested';
-export const CAPTURED_SCREENSHOT = 'captured';
-export const FAILED_SCREENSHOT = 'failed';
-export const NO_OVERLAY_SCREENSHOT = 'no-overlay';
-export const EXPIRED_SCREENSHOT = 'expired';
-export const SEA_BOSS_SCREENSHOT_STATUSES = [
-  REQUESTED_SCREENSHOT,
-  CAPTURED_SCREENSHOT,
-  FAILED_SCREENSHOT,
-  NO_OVERLAY_SCREENSHOT,
-  EXPIRED_SCREENSHOT,
-] as const;
-export type SeaBossScreenshotStatus =
-  (typeof SEA_BOSS_SCREENSHOT_STATUSES)[number];
-
 export const findSeaBossKindByName = (name: string): SeaBossKind | null =>
   SEA_BOSS_KINDS.find((kind) => kind.name === name) ?? null;
 

@@ -1,22 +1,20 @@
+import path from 'node:path';
+
 import {
   closeDatabase,
   SeaBossesRepository,
-  SeaBossScreenshotsRepository,
   type AppDatabase,
   type SeaBossRow,
-  type SeaBossScreenshotRow,
 } from '../infra/db/index.js';
 import { backfillSeaBosses } from '../modules/sea-bosses/sea-boss-backfill.js';
+import { findFrameFile } from '../modules/sea-bosses/sea-boss-frame-file.js';
 import { prepareRuntimeDatabase } from '../runtime/lifecycle.js';
+import { runtimeConfig } from '../shared/config/runtime.js';
 import {
   MILLISECONDS_PER_SECOND,
   SECONDS_PER_MINUTE,
 } from '../shared/constants/time.js';
-import {
-  CAPTURED_SCREENSHOT,
-  DEFEATED_OUTCOME,
-  FLED_OUTCOME,
-} from '../shared/protocol/sea-boss.js';
+import { DEFEATED_OUTCOME, FLED_OUTCOME } from '../shared/protocol/sea-boss.js';
 import { formatWarsawTimestamp } from '../shared/utils/local-time.js';
 import {
   parseCliArguments,
@@ -80,32 +78,20 @@ const describeResult = (boss: SeaBossRow): string => {
   return NO_END_TEXT;
 };
 
-const describeScreenshot = (
-  boss: SeaBossRow,
-  screenshot: SeaBossScreenshotRow | undefined,
-): string => {
-  if (!screenshot) return NO_FRAME_TEXT;
-  if (screenshot.status !== CAPTURED_SCREENSHOT) {
-    return `frame: ${screenshot.status}${screenshot.error ? ` (${screenshot.error})` : ''}`;
-  }
+const describeFrame = (boss: SeaBossRow): string => {
+  const filePath = findFrameFile(
+    runtimeConfig.seaBossScreenshots.directory,
+    boss,
+  );
 
-  const after = screenshot.captured_at
-    ? (
-        (Date.parse(screenshot.captured_at) - Date.parse(boss.appeared_at)) /
-        MILLISECONDS_PER_SECOND
-      ).toFixed(1)
-    : UNKNOWN_VALUE;
-  const size =
-    screenshot.width && screenshot.height
-      ? `${screenshot.width}×${screenshot.height}, `
-      : '';
-  return `frame: ${after} s after, ${size}${screenshot.file_path ?? UNKNOWN_VALUE}`;
+  return filePath
+    ? `frame: ${path.relative(process.cwd(), filePath)}`
+    : NO_FRAME_TEXT;
 };
 
 const describeBoss = (
   repository: SeaBossesRepository,
   boss: SeaBossRow,
-  screenshot: SeaBossScreenshotRow | undefined,
 ): string => {
   const fighters = repository.listFighters(boss.id);
   const ours = fighters.filter((fighter) => fighter.playerId !== null);
@@ -118,7 +104,7 @@ const describeBoss = (
     `${appearedAt}  ${boss.marker ?? ''} ${boss.name}  ${boss.outcome} after ${formatDuration(boss.appeared_at, boss.ended_at)}`,
     `  ${describeHealth(boss)}`,
     `  ${fighters.length} hit it ${hits} times for ${damage} | ours: ${ours.length} for ${ourDamage} | ${describeResult(boss)}`,
-    `  ${describeScreenshot(boss, screenshot)}`,
+    `  ${describeFrame(boss)}`,
   ].join(LINE_BREAK);
 };
 
@@ -136,15 +122,8 @@ const listBosses = (db: AppDatabase, args: CliArguments): void => {
     return;
   }
 
-  const screenshots = new Map(
-    new SeaBossScreenshotsRepository(db)
-      .listBySeaBossIds(bosses.map((boss) => boss.id))
-      .map((row) => [row.sea_boss_id, row]),
-  );
   console.log(
-    bosses
-      .map((boss) => describeBoss(repository, boss, screenshots.get(boss.id)))
-      .join(BOSS_SEPARATOR),
+    bosses.map((boss) => describeBoss(repository, boss)).join(BOSS_SEPARATOR),
   );
 };
 

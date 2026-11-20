@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, lt, lte, sql, sum } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, lt, lte, sql, sum } from 'drizzle-orm';
 
 import {
   ACTIVE_OUTCOME,
@@ -215,6 +215,18 @@ export class SeaBossesRepository {
       .from(seaBossHits)
       .where(eq(seaBossHits.sea_boss_id, seaBossId))
       .orderBy(asc(seaBossHits.occurred_at), asc(seaBossHits.id))
+      .all();
+  }
+
+  // Oldest first.
+  listAppearedBetween(from: string, to: string): SeaBossRow[] {
+    return this.db
+      .select()
+      .from(seaBosses)
+      .where(
+        and(gte(seaBosses.appeared_at, from), lte(seaBosses.appeared_at, to)),
+      )
+      .orderBy(asc(seaBosses.appeared_at), asc(seaBosses.id))
       .all();
   }
 

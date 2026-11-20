@@ -21,10 +21,7 @@ import type {
   BuffOperation,
 } from '../../shared/protocol/current-buffs.js';
 import { FISH_RARITIES } from '../../shared/protocol/fish.js';
-import {
-  SEA_BOSS_OUTCOMES,
-  SEA_BOSS_SCREENSHOT_STATUSES,
-} from '../../shared/protocol/sea-boss.js';
+import { SEA_BOSS_OUTCOMES } from '../../shared/protocol/sea-boss.js';
 import {
   BUFFS_PROJECTION_VIEW_SQL,
   SHARED_BUFFS_PLAYER,
@@ -898,54 +895,11 @@ export const seaBossHits = sqliteTable(
   ],
 );
 
-// One stream frame per sea boss, asked of the overlay a set time after the
-// announcement, to compare what the stream shows with what chat says.
-export const seaBossScreenshots = sqliteTable(
-  'sea_boss_screenshots',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    sea_boss_id: integer('sea_boss_id')
-      .notNull()
-      .references(() => seaBosses.id),
-    request_id: text('request_id').notNull(),
-    delay_seconds: integer('delay_seconds').notNull(),
-    status: text('status', { enum: SEA_BOSS_SCREENSHOT_STATUSES })
-      .notNull()
-      .default('requested'),
-    requested_at: text('requested_at').notNull(),
-    // Overlays connected when it was asked.
-    overlays: integer('overlays').notNull(),
-    captured_at: text('captured_at'),
-    // Relative to the fishingfarm working directory.
-    file_path: text('file_path'),
-    width: integer('width'),
-    height: integer('height'),
-    error: text('error'),
-    // JSON the overlay sends about the page and its video.
-    details: text('details'),
-    resolved_at: text('resolved_at'),
-    created_at: text('created_at').notNull(),
-  },
-  (table) => [
-    uniqueIndex('sea_boss_screenshots_boss_unique').on(table.sea_boss_id),
-    uniqueIndex('sea_boss_screenshots_request_unique').on(table.request_id),
-    index('sea_boss_screenshots_status_idx').on(
-      table.status,
-      table.requested_at,
-    ),
-    check(
-      'sea_boss_screenshots_status_check',
-      sql`${table.status} IN ('requested', 'captured', 'failed', 'no-overlay', 'expired')`,
-    ),
-  ],
-);
-
 export type BadCatchRow = typeof badCatches.$inferSelect;
 export type MuteProbeRow = typeof muteProbes.$inferSelect;
 export type TwitchTimeoutRow = typeof twitchTimeouts.$inferSelect;
 export type SeaBossRow = typeof seaBosses.$inferSelect;
 export type SeaBossHitRow = typeof seaBossHits.$inferSelect;
-export type SeaBossScreenshotRow = typeof seaBossScreenshots.$inferSelect;
 
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
 export type ScoutedSpotHistoryRow = typeof scoutedSpotsHistory.$inferSelect;

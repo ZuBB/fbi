@@ -49,28 +49,3 @@ CREATE TABLE IF NOT EXISTS `sea_boss_hits` (
 CREATE UNIQUE INDEX IF NOT EXISTS `sea_boss_hits_message_id_unique` ON `sea_boss_hits` (`message_id`);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `sea_boss_hits_boss_occurred_idx` ON `sea_boss_hits` (`sea_boss_id`, `occurred_at`);
---> statement-breakpoint
-CREATE TABLE IF NOT EXISTS `sea_boss_screenshots` (
-  `id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-  `sea_boss_id` integer NOT NULL REFERENCES `sea_bosses`(`id`),
-  `request_id` text NOT NULL,
-  `delay_seconds` integer NOT NULL,
-  `status` text DEFAULT 'requested' NOT NULL,
-  `requested_at` text NOT NULL,
-  `overlays` integer NOT NULL,
-  `captured_at` text,
-  `file_path` text,
-  `width` integer,
-  `height` integer,
-  `error` text,
-  `details` text,
-  `resolved_at` text,
-  `created_at` text NOT NULL,
-  CONSTRAINT `sea_boss_screenshots_status_check` CHECK (`status` IN ('requested', 'captured', 'failed', 'no-overlay', 'expired'))
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS `sea_boss_screenshots_boss_unique` ON `sea_boss_screenshots` (`sea_boss_id`);
---> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS `sea_boss_screenshots_request_unique` ON `sea_boss_screenshots` (`request_id`);
---> statement-breakpoint
-CREATE INDEX IF NOT EXISTS `sea_boss_screenshots_status_idx` ON `sea_boss_screenshots` (`status`, `requested_at`);

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -46,15 +47,6 @@ export const decodeImage = (image: string | undefined): DecodedImage | null => {
   return { bytes, extension: EXTENSIONS[format] ?? format };
 };
 
-export const readDetailNumber = (
-  details: ScreenshotDetails | undefined,
-  key: string,
-): number | null => {
-  const value = details?.[key];
-
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-};
-
 export const readDetailIso = (
   details: ScreenshotDetails | undefined,
   key: string,
@@ -89,4 +81,18 @@ export const toFrameFileName = (
   );
 
   return `${time}-${slug}-${boss.id}.${extension}`;
+};
+
+// The boss's frame already saved in the directory, if any.
+export const findFrameFile = (
+  directory: string,
+  boss: SeaBossRow,
+): string | null => {
+  for (const extension of new Set(Object.values(EXTENSIONS))) {
+    const filePath = path.join(directory, toFrameFileName(boss, extension));
+
+    if (existsSync(filePath)) return filePath;
+  }
+
+  return null;
 };
