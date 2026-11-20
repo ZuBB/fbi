@@ -59,7 +59,9 @@ export type ProfileFact = {
   prestigeLevel: number;
   // 0 below extended prestige.
   extendedPrestigeLevel: number;
-  // XP within the level; null in profiles recorded before it was read.
+  // The running XP total, which a level-up does not reset: the latest reply's
+  // plus every award since. Null when that reply was recorded before XP was
+  // read.
   xp: number | null;
 };
 
@@ -190,8 +192,9 @@ export type PlayerWorld = Readonly<{
   inventory: Fact<InventoryItem[]> | null;
   // What the latest mine or meadow trip brought back.
   haul: Fact<InventoryItem[]> | null;
-  // A newer game event changed something the last answer described.
-  stale: Readonly<{ buffs: boolean }>;
+  // A newer game event changed something the last answer described. The
+  // profile is stale after a quest, an achievement or a prestige.
+  stale: Readonly<{ buffs: boolean; profile: boolean }>;
   dailies: Dailies;
   bank: Bank;
   shared: SharedWorld;

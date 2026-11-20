@@ -156,6 +156,281 @@ describe('readPlayerWorld', () => {
     });
   });
 
+  describe('the profile between replies', () => {
+    const PROFILE_REPLY =
+      '@gazdazubb: ★23 ✦1 Lv.9 Легенда (49000/50000xp) | 👑Герцог | 🎣 Вудка Посейдона';
+
+    test('adds every XP award since the reply, levels included', async () => {
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      for (const [offset, text] of [
+        [
+          10,
+          '🎣 @gazdazubb зловив 🐟 Сом! +225 хутро (+34xp) 🚣5/110 🪱 ⏳17:38',
+        ],
+        [
+          20,
+          '🎣 @gazdazubb витягнув... 👢 старий чобіт! +15 хутро 😅 (+2xp) ⏳00:04',
+        ],
+        [
+          30,
+          '🧓 Старий рибак підійшов до @gazdazubb: «Синку, тримай вудку під кутом 45°!» +18xp 📚',
+        ],
+        [40, '🧓 Дід-рибалка показав @gazdazubb секретний вузол! +24xp 🪢'],
+        [
+          50,
+          '🧓 Місцевий рибак розповів @gazdazubb де клює найкраще! +32xp 🗺️',
+        ],
+        [60, '📜✅ @gazdazubb виконав квест: Спіймай 3 Щуки! +350💰 +120xp 🎉'],
+        [
+          70,
+          '📋✅ @gazdazubb виконав дейлі квест: Завершити сесію на галявині! +240💰 +36xp 🎉',
+        ],
+        [80, '🏆 @gazdazubb, 1,000 риб! ТИСЯЧНИК! +10000💰 +2000xp'],
+        [
+          90,
+          '📜✅ @gazdazubb, історія завершена [⭐⭐Середня]! +10,400🪶 +2600XP (x1.3)',
+        ],
+      ] as const) {
+        await processRaw({ text, at: at(offset) });
+      }
+
+      expect(readPlayerWorld(db, PLAYER.id, at(91)).profile).toEqual({
+        value: {
+          // 53866 XP is past Lv.10's 50000, which no message announced.
+          level: 10,
+          prestigeLevel: 23,
+          extendedPrestigeLevel: 1,
+          xp: 49000 + 34 + 2 + 18 + 24 + 32 + 120 + 36 + 2000 + 2600,
+        },
+        observedAt: at(90),
+        messageId: expect.any(String),
+      });
+    });
+
+    test('skips offers, awards before the reply, and other players', async () => {
+      await processRaw({
+        text: '🎣 @gazdazubb зловив 🐟 Сом! +225 хутро (+34xp) 🚣5/110 🪱 ⏳17:38',
+        at: at(0),
+      });
+      await processRaw({ text: PROFILE_REPLY, at: at(10) });
+      await processRaw({
+        text: '🍾 @gazdazubb знайшов пляшку з посланням! Квест: Спіймай 3 Щуки. Нагорода: 350💰 +120xp',
+        at: at(20),
+      });
+      await processRaw({
+        text: '🎣 @ortusss зловив 🐟 Сом! +225 хутро (+34xp) 🚣5/110 🪱 ⏳17:38',
+        at: at(30),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(31)).profile?.value.xp).toBe(
+        49000,
+      );
+    });
+
+    test('keeps the XP total across a level-up', async () => {
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      await processRaw({
+        text: '🎣✨ @gazdazubb ЗЛОВИВ 🦑 Кракен!!! +18483 хутро! ЛЕГЕНДАРНИЙ УЛОВ! 🏆 (+1670xp) 🚣14/110 ⏳23:47',
+        at: at(10),
+      });
+      await processRaw({
+        text: '⬆️ @gazdazubb досяг рівня 10 — Бог рибалки! 🎉',
+        at: at(11),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(12)).profile?.value).toEqual({
+        level: 10,
+        prestigeLevel: 23,
+        extendedPrestigeLevel: 1,
+        xp: 50670,
+      });
+    });
+
+    test('starts again from the first level after a prestige', async () => {
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      await processRaw({
+        text: '🌟 @gazdazubb ПРЕСТИЖ 24! ★24 💸 Податок: -271,570🪶, залишилось 105,000🪶. Постійні бонуси: +96% хутро, +96% XP, +20% рідкісність, -88% кулдаун 🎉',
+        at: at(10),
+      });
+      await processRaw({
+        text: '🎣 @gazdazubb зловив 🐟 Сом! +225 хутро (+24xp) 🚣5/110 🪱 ⏳17:38',
+        at: at(20),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(21)).profile?.value).toEqual({
+        level: 1,
+        prestigeLevel: 24,
+        extendedPrestigeLevel: 1,
+        xp: 24,
+      });
+    });
+
+    // Recorded on 2026-07-29: the reset, the daily bonus's unseen 32 XP, then
+    // a story that jumps six levels without a level-up message.
+    test('starts again after an extended prestige and levels up by XP', async () => {
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      await processRaw({
+        text: '🌟⭐ @gazdazubb ПОКРАЩЕНИЙ ПРЕСТИЖ 2! ⭐ | -1★ звичайного престижу | Бонуси: +6% хутро, +6% XP, +2% рідкісність | Відкрито: 🕳️ Безодня, нові зілля 🎉',
+        at: at(10),
+      });
+
+      const reset = readPlayerWorld(db, PLAYER.id, at(11));
+      expect(reset.profile?.value).toEqual({
+        level: 1,
+        prestigeLevel: 22,
+        extendedPrestigeLevel: 2,
+        xp: 0,
+      });
+      expect(reset.stale.profile).toBe(true);
+
+      await processRaw({
+        text: '@gazdazubb: ★22 ✦2 Lv.1 Новачок (32/100xp) | 👑Герцог | 🎣 Базова вудка',
+        at: at(20),
+      });
+      await processRaw({
+        text: '📜✅ @gazdazubb, історія завершена [⭐⭐⭐⭐Екстрім]! +37,500🪶 +7500XP (x2.5) | Бонус: 2x XP на 24г + значок 🌈',
+        at: at(30),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(31)).profile?.value).toEqual({
+        level: 7,
+        prestigeLevel: 22,
+        extendedPrestigeLevel: 2,
+        xp: 7532,
+      });
+    });
+
+    test('keeps a bought level past Lv.10 whatever the XP', async () => {
+      await processRaw({
+        text: '@gazdazubb: Lv.12 Бог рибалки (112397/80000xp) | 🎣 Вудка Посейдона',
+        at: at(0),
+      });
+      await processRaw({
+        text: '🎣 @gazdazubb зловив 🐟 Сом! +225 хутро (+34xp) 🚣5/110 🪱 ⏳17:38',
+        at: at(10),
+      });
+
+      expect(
+        readPlayerWorld(db, PLAYER.id, at(11)).profile?.value,
+      ).toMatchObject({ level: 12, xp: 112431 });
+    });
+
+    test('ignores the rod details, which have no prestige marks', async () => {
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      await processRaw({
+        text: '@gazdazubb: Lv.9 Легенда (49100/50000xp) | Вудка Посейдона | +30% улов | +13% рідкість | 🐉 !вудка крафт — Вудка Левіафана (EP)',
+        at: at(10),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(11)).profile?.value).toEqual({
+        level: 9,
+        prestigeLevel: 23,
+        extendedPrestigeLevel: 1,
+        xp: 49000,
+      });
+    });
+
+    test('is stale after a daily bonus and a missed police check', async () => {
+      for (const [offset, text] of [
+        [
+          10,
+          '🎁 @gazdazubb отримав щоденний бонус: +121 хутро! Серія: 🔥🔥🔥 3/30 (x1.2)',
+        ],
+        [20, "🚨 @gazdazubb не пред'явив документи! Попередження! 🚫🎣"],
+        [30, "🚨 @gazdazubb не пройшов перевірку! Інспектор запам'ятав 🚫🎣"],
+        [40, '🚨 @gazdazubb проігнорував інспектора! Записано в протокол 📋🎣'],
+      ] as const) {
+        await processRaw({ text: PROFILE_REPLY, at: at(offset - 5) });
+        await processRaw({ text, at: at(offset) });
+
+        expect(
+          readPlayerWorld(db, PLAYER.id, at(offset + 1)).stale.profile,
+        ).toBe(true);
+      }
+    });
+
+    test('is stale after a weekly cup result that names the player', async () => {
+      new PlayersRepository(db).ensure({
+        login: 'ortusss',
+        twitchUserId: '9000000002',
+      });
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      await processRaw({
+        text: '@ortusss: Lv.9 Легенда (100/50000xp) | 🎣 Вудка Посейдона',
+        at: at(0),
+      });
+      await processRaw({
+        text: '🏆🏆 Кубок тижня ⛏️ Робота: 🥇 @linenmornings — 2778 (+100000💰) | 🥈 @gazdazubb — 2059 (+50000💰)',
+        at: at(10),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(11)).stale.profile).toBe(true);
+      expect(readPlayerWorld(db, '@ortusss', at(11)).stale.profile).toBe(false);
+
+      await processRaw({ text: PROFILE_REPLY, at: at(20) });
+      expect(readPlayerWorld(db, PLAYER.id, at(21)).stale.profile).toBe(false);
+    });
+
+    test('is stale after a sea boss win only for its fighters', async () => {
+      const won =
+        '🐉 Морський Змій ПЕРЕМОЖЕНИЙ! 🎉 Учасники (5) отримали по 5000💰! Топ: @gazdazubb: 5252шк | @linenmornings: 2072шк | @thirdfile: 1934шк';
+
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      await processRaw({ text: won, at: at(60) });
+      expect(readPlayerWorld(db, PLAYER.id, at(61)).stale.profile).toBe(false);
+
+      await processRaw({
+        text: '⚔️ @gazdazubb атакує 🐉 на 101 шкоди! HP: 14203/17500 (81%)',
+        at: at(1_000),
+      });
+      await processRaw({ text: won, at: at(1_100) });
+      expect(readPlayerWorld(db, PLAYER.id, at(1_101)).stale.profile).toBe(
+        true,
+      );
+
+      await processRaw({ text: PROFILE_REPLY, at: at(1_200) });
+      expect(readPlayerWorld(db, PLAYER.id, at(1_201)).stale.profile).toBe(
+        false,
+      );
+    });
+
+    test('is stale after a quest or an achievement until the next reply', async () => {
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      expect(readPlayerWorld(db, PLAYER.id, at(1)).stale.profile).toBe(false);
+
+      await processRaw({
+        text: '🎣 @gazdazubb зловив 🐟 Сом! +225 хутро (+34xp) 🚣5/110 🪱 ⏳17:38',
+        at: at(5),
+      });
+      expect(readPlayerWorld(db, PLAYER.id, at(6)).stale.profile).toBe(false);
+
+      for (const [offset, text] of [
+        [10, '📜✅ @gazdazubb виконав квест: Спіймай 3 Щуки! +350💰 +120xp 🎉'],
+        [
+          20,
+          '📋✅ @gazdazubb виконав дейлі квест: Завершити сесію на галявині! +240💰 +36xp 🎉',
+        ],
+        [
+          30,
+          '🌟 @gazdazubb виконав свою частку тижневого квесту! !тиждень щоб забрати',
+        ],
+        [40, '🌍🎁 @gazdazubb забрав нагороду тижневого квесту: +11286💰!'],
+        [50, '🏆 @gazdazubb отримав досягнення ⛵Капітан! +600💰 🎉'],
+        [60, '🏆 @gazdazubb, 100 риб! Сотня! +2000💰 +500xp'],
+      ] as const) {
+        await processRaw({ text: PROFILE_REPLY, at: at(offset - 5) });
+        await processRaw({ text, at: at(offset) });
+
+        expect(
+          readPlayerWorld(db, PLAYER.id, at(offset + 1)).stale.profile,
+        ).toBe(true);
+      }
+
+      await processRaw({ text: PROFILE_REPLY, at: at(70) });
+      expect(readPlayerWorld(db, PLAYER.id, at(71)).stale.profile).toBe(false);
+    });
+  });
+
   test('uses remaining time from an already-busy reply', async () => {
     await processRaw({
       text: '@gazdazubb, ти вже на галявині! ~47 хв залишилось 🌿',

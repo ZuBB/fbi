@@ -13,9 +13,11 @@ import type {
 const HANDLER_NAME = 'record-observation';
 const GAME_KIND = 'game';
 // Channel broadcasts that name players only in passing, such as a beaten
-// boss's top attackers. They belong to nobody, even when no one named plays.
+// boss's top attackers or a cup's winners. They belong to nobody, even when no
+// one named plays.
 const CHANNEL_BROADCASTS = new Set<string>([
   BotsMessageType.SEA_MONSTER_DEFEATED,
+  BotsMessageType.WEEKLY_CUP_RESULTS,
 ]);
 
 // Runs after every other persistence case so a recorded observation implies

@@ -5,6 +5,7 @@ import {
   GoodsRepository,
   ObservationsRepository,
   PlayersRepository,
+  ProfileReconciliationsRepository,
   StatesRepository,
   WeatherRepository,
   type AppDatabase,
@@ -19,6 +20,7 @@ import { createHandleWeatherHandler } from './handle-weather.case.js';
 import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.js';
 import { createRecordBadCatchCase } from './record-bad-catch.case.js';
 import { createRecordObservationCase } from './record-observation.case.js';
+import { createRecordProfileReconciliationCase } from './record-profile-reconciliation.case.js';
 import { createSaveInventoryGoodsHandler } from './save-inventory-goods.case.js';
 import { createSaveMarketGoodsHandler } from './save-market-goods.case.js';
 import { createSaveStateHandler } from './save-state.case.js';
@@ -63,6 +65,14 @@ export function createPersistenceCases({
       findOwnPlayer,
       observations,
       now,
+    }),
+    // Before the reply is recorded, though it only reads earlier evidence.
+    createRecordProfileReconciliationCase({
+      findOwnPlayer,
+      logger,
+      now,
+      observations,
+      reconciliations: new ProfileReconciliationsRepository(db),
     }),
     createRecordObservationCase({
       now,

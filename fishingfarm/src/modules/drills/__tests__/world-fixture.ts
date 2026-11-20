@@ -61,7 +61,7 @@ export const world = (overrides: Partial<PlayerWorld> = {}): PlayerWorld => ({
   profile: null,
   inventory: null,
   haul: null,
-  stale: { buffs: false },
+  stale: { buffs: false, profile: false },
   dailies: {
     doneAt: {
       [DailyTask.Bonus]: null,
