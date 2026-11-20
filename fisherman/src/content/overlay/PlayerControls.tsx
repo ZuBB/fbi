@@ -8,6 +8,8 @@ import {
   getPlayerNote,
   selectDrillRow,
 } from '@/src/content/overlay/drill-controls';
+import { getExpeditioningView } from '@/src/content/overlay/expeditioning';
+import { ExpeditioningControls } from '@/src/content/overlay/ExpeditioningControls';
 import type { OverlayActions } from '@/src/content/overlay/overlay-actions';
 import { getPlayerOptionLabel } from '@/src/content/overlay/player-label';
 import { getStage, type StageDisplay } from '@/src/content/overlay/stage';
@@ -67,6 +69,7 @@ export function PlayerControls({
   const rows = getDrillControlRows(snapshot, player);
   const drill = selectDrillRow(rows, drillId);
   const note = getPlayerNote(player);
+  const expeditioning = getExpeditioningView(snapshot, player);
 
   return (
     <>
@@ -123,6 +126,17 @@ export function PlayerControls({
             {DRILL_ACTION_LABELS[drill.action ?? 'stop']}
           </button>
         </div>
+      )}
+
+      {expeditioning && (
+        <ExpeditioningControls
+          // A fresh block per player, so one player's picks are not sent for another.
+          key={player.playerId}
+          view={expeditioning}
+          playerId={player.playerId}
+          connected={connected}
+          actions={actions}
+        />
       )}
 
       <StageRow snapshot={snapshot} player={player} />

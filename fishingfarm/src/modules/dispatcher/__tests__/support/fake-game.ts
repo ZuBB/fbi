@@ -1,5 +1,10 @@
 // A small model of the game for dispatcher simulations. Replies use texts
 // recorded from production chat so they run through the real detectors.
+import {
+  EXPEDITION_GOODS,
+  expeditionReply,
+  type GameExpedition,
+} from './fake-expeditions.js';
 
 export enum GameLocation {
   Sea = 'sea',
@@ -31,6 +36,19 @@ export type GamePlayer = {
   meadowLoot: [string, number][];
   // 0 below extended prestige; the profile then shows neither ★ nor ✦.
   extendedPrestige: number;
+  // Lv. in the profile: 7 by default, 10 with an extended prestige.
+  level: number;
+  // The inventory's room, counted in items.
+  inventoryTotal: number;
+  // The expedition out, or back with its loot waiting; null when none.
+  expedition: GameExpedition | null;
+  // No launch before this time: 30 minutes after the latest harvest.
+  expeditionReadyAt: number;
+  // What every harvest brings.
+  expeditionLoot: [string, number][];
+  // Expeditions launched and harvested so far.
+  launches: number;
+  harvests: number;
   scouted: boolean;
   // Lost replies: the game hears the command but its answer never arrives.
   silent: boolean;
@@ -145,7 +163,7 @@ const MEADOW_LOOT: [string, number][] = [
 ];
 
 const label = (name: string, quantity: number): string =>
-  `${MARKET_GOODS.get(name) ?? ''}${name} x${quantity}`;
+  `${MARKET_GOODS.get(name) ?? EXPEDITION_GOODS.get(name) ?? ''}${name} x${quantity}`;
 
 const waitText = (ms: number): string => {
   const seconds = Math.ceil(ms / 1_000);
@@ -246,6 +264,13 @@ export class FakeGame {
       mineLoot: MINE_LOOT,
       meadowLoot: MEADOW_LOOT,
       extendedPrestige: 0,
+      level: (state.extendedPrestige ?? 0) > 0 ? 10 : 7,
+      inventoryTotal: 270,
+      expedition: null,
+      expeditionReadyAt: 0,
+      expeditionLoot: [['Кристал Джунглів', 1]],
+      launches: 0,
+      harvests: 0,
       scouted: false,
       silent: false,
       goods: new Map([
@@ -334,6 +359,12 @@ export class FakeGame {
 
     if (text.startsWith(SELL_PREFIX)) {
       return [this.sell(player, text.slice(SELL_PREFIX.length))];
+    }
+
+    const expedition = expeditionReply(player, text, at);
+
+    if (expedition) {
+      return [expedition];
     }
 
     if (text.startsWith(QUEST_PREFIX)) {
@@ -463,8 +494,8 @@ export class FakeGame {
       case 'профіль':
         return [
           player.extendedPrestige > 0
-            ? `${name}: ★23 ✦${player.extendedPrestige} Lv.10 Бог рибалки (60677/58000xp) | 👑Герцог | 🎣 Вудка Посейдона`
-            : `${name}: Lv.7 Ветеран (8245/10000xp) | 👑Герцог | 🎣 Вудка Посейдона`,
+            ? `${name}: ★23 ✦${player.extendedPrestige} Lv.${player.level} Бог рибалки (60677/58000xp) | 👑Герцог | 🎣 Вудка Посейдона`
+            : `${name}: Lv.${player.level} Ветеран (8245/10000xp) | 👑Герцог | 🎣 Вудка Посейдона`,
         ];
       case 'бонус':
         if (player.bonusClaimed) {
@@ -494,7 +525,9 @@ export class FakeGame {
           .map(([item, quantity]) => label(item, quantity));
         const used = [...player.goods.values()].reduce((sum, n) => sum + n, 0);
 
-        return [`🎒 ${name} (${used}/270): ${items.join(' | ')}`];
+        return [
+          `🎒 ${name} (${used}/${player.inventoryTotal}): ${items.join(' | ')}`,
+        ];
       }
       default:
         return [];

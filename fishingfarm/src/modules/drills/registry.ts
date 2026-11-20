@@ -7,9 +7,9 @@ import { DrillKind, type Drill } from './drill.js';
 import {
   boatBumpDrill,
   equipmentBumpDrill,
-  expeditioningDrill,
   gardeningDrill,
 } from './empty.drills.js';
+import { expeditioningDrill } from './expeditioning/expeditioning.drill.js';
 import { guildXpMiningDrill } from './guild-xp-mining.drill.js';
 import { initialDrill } from './initial.drill.js';
 import { intelligenceDrill } from './intelligence.drill.js';
@@ -45,8 +45,11 @@ export const findDrill = (id: string): AnyDrill | null => BY_ID.get(id) ?? null;
 
 export const STARTUP_DRILL: AnyDrill = initialDrill as AnyDrill;
 
-// Every implemented background drill starts by itself once Initial succeeds;
-// blocking drills are only ever started by hand.
+// Every implemented background drill starts by itself once Initial succeeds,
+// unless it takes start options; blocking drills are only ever started by hand.
 export const AUTO_STARTED_DRILLS: readonly AnyDrill[] = DRILLS.filter(
-  (drill): boolean => drill.kind === DrillKind.Nonblocking && drill.implemented,
+  (drill): boolean =>
+    drill.kind === DrillKind.Nonblocking &&
+    drill.implemented &&
+    drill.configure === undefined,
 );

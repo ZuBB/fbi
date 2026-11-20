@@ -61,7 +61,7 @@ export async function startAddon(ctx: ContentScriptContext) {
             : `Socket unavailable; queued${target}: ${command}`,
         );
       },
-      controlDrill: (action, playerId, drillId) => {
+      controlDrill: (action, playerId, drillId, options) => {
         const requestId = crypto.randomUUID();
         const label = describeDrillRequest(
           store.getSnapshot().drills,
@@ -75,6 +75,7 @@ export async function startAddon(ctx: ContentScriptContext) {
           requestId,
           drillId,
           playerId,
+          ...(action === 'start' && options !== undefined ? { options } : {}),
         });
         if (result === 'queued') store.pushLog('warn', `Socket unavailable; queued: ${label}`);
       },

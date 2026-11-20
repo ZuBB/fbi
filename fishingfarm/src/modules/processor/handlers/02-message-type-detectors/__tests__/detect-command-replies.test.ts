@@ -325,6 +325,14 @@ test.each([
     BotsMessageType.LEVEL_GOODS,
   ],
   ['🗺️ @gazdazubb знайшов скарб: +121🪶!', BotsMessageType.INTELLIGENCE_RESULT],
+  [
+    '⬆️ @dusk_rue досяг рівня 2 — Рибалка! 🎉',
+    BotsMessageType.PLAYER_LEVELED_UP,
+  ],
+  [
+    '🎉 @gazdazubb підвищив рівень до 12! «Дослідник» | Витрачено: 💠Печерний діамантx2, 🪨Сталактитx5',
+    BotsMessageType.PLAYER_LEVELED_UP,
+  ],
 ] as const)('detects %s', async (raw, expected) => {
   expect(await detect(raw)).toBe(expected);
 });

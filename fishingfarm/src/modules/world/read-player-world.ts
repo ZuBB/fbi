@@ -17,7 +17,6 @@ import { readBank } from './bank-reader.js';
 import { readCooldowns } from './cooldown-reader.js';
 import {
   BOAT_EMPTIED_TYPES,
-  BUFFS_CHANGED_TYPES,
   CATCH_WITH_LOAD_TYPES,
   DAILY_DONE_TYPES,
   FACT_TYPES,
@@ -35,6 +34,7 @@ import {
 } from './location-reader.js';
 import { isRecord, parseMeaning, toFact } from './observed-fact.js';
 import { readSeaBoss } from './sea-boss-reader.js';
+import { readStale } from './stale-reader.js';
 import {
   DailyTask,
   FactName,
@@ -129,11 +129,7 @@ export class WorldReader {
       inventorySpace: readInventorySpace(this.observations, playerId),
       haul: this.readItems(playerId, HAUL_TYPES),
       ...readExpeditionFacts(this.observations, playerId),
-      stale: Object.freeze({
-        buffs: this.isNewer(playerId, BUFFS_CHANGED_TYPES, [
-          BotsMessageType.BUFFS_SUMMARY,
-        ]),
-      }),
+      stale: readStale(this.observations, playerId),
       dailies: this.readDailies(playerId),
       bank: readBank(this.observations, playerId),
       shared: Object.freeze({
@@ -327,19 +323,6 @@ export class WorldReader {
     });
 
     return toFact(row, items);
-  }
-
-  private isNewer(
-    playerId: string,
-    changedTypes: BotsMessageType[],
-    answerTypes: BotsMessageType[],
-  ): boolean {
-    const changed = this.observations.latest(playerId, changedTypes);
-    const answer = this.observations.latest(playerId, answerTypes);
-
-    return (
-      changed !== null && (!answer || changed.occurred_at > answer.occurred_at)
-    );
   }
 }
 

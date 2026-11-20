@@ -32,6 +32,18 @@ type ControlAppHandle = {
 };
 
 const HEALTH_VALUE = '/health';
+// What a control message may carry; Elysia drops any other field.
+const CONTROL_MESSAGE = t.Object({
+  type: t.String(),
+  command: t.Optional(t.String()),
+  action: t.Optional(t.String()),
+  payload: t.Optional(t.Any()),
+  requestId: t.Optional(t.String()),
+  drillId: t.Optional(t.String()),
+  playerId: t.Optional(t.String()),
+  // Start options; the drill checks them.
+  options: t.Optional(t.Any()),
+});
 const SCHEDULER_NEXT_COMMAND_VALUE = 'scheduler.next-command';
 
 export const createNextCommandEvent = (
@@ -99,15 +111,7 @@ const createControlApp = (options: {
       service: runtimeConfig.main.name,
     }))
     .ws(runtimeConfig.main.websocketPath, {
-      body: t.Object({
-        type: t.String(),
-        command: t.Optional(t.String()),
-        action: t.Optional(t.String()),
-        payload: t.Optional(t.Any()),
-        requestId: t.Optional(t.String()),
-        drillId: t.Optional(t.String()),
-        playerId: t.Optional(t.String()),
-      }),
+      body: CONTROL_MESSAGE,
       open(ws): void {
         options.sockets.add(ws as LiveSocket);
         ws.send(options.engine.currentState());

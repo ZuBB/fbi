@@ -45,6 +45,17 @@ export type PlayerDrillsView = {
   runs: DrillRunView[];
 };
 
+// Start options of the Expeditioning drill; fishingfarm's
+// shared/protocol/expeditions.ts holds the same shape.
+export type ExpeditioningOptions = {
+  // An expedition id such as 'ruins'; null lets the drill pick.
+  expedition: string | null;
+  until:
+    | { kind: 'next-level' }
+    | { kind: 'count'; count: number }
+    | { kind: 'stopped' };
+};
+
 export type DrillsSnapshot = {
   drills: DrillDefinitionView[];
   players: PlayerDrillsView[];

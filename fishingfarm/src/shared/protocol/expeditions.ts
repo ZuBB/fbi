@@ -22,6 +22,28 @@ export type Expedition = {
   loot: readonly string[];
 };
 
+// When a run of the Expeditioning drill is over.
+export enum ExpeditioningGoal {
+  // The next level's goods are in the inventory.
+  NextLevel = 'next-level',
+  // This many expeditions the run launched are collected.
+  Count = 'count',
+  // Never: until stopped by hand.
+  Stopped = 'stopped',
+}
+
+export type ExpeditioningUntil =
+  | { kind: ExpeditioningGoal.NextLevel }
+  | { kind: ExpeditioningGoal.Count; count: number }
+  | { kind: ExpeditioningGoal.Stopped };
+
+// What a run of the Expeditioning drill is started with.
+export type ExpeditioningOptions = {
+  // Null: the drill picks the one that brings what the next level lacks.
+  expedition: ExpeditionId | null;
+  until: ExpeditioningUntil;
+};
+
 // Below this level the game lists no expeditions.
 export const EXPEDITION_LEVEL = 10;
 // A new expedition can start this long after the last one is collected, even

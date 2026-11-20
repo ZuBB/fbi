@@ -169,6 +169,16 @@
   cursor: pointer;
 }
 
+.fisherman-row select:disabled,
+.fisherman-row input:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.fisherman-row input.fisherman-count {
+  flex: 0 0 64px;
+}
+
 .fisherman-row option {
   background: #06140d;
   color: #f3fff6;

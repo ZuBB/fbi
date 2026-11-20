@@ -232,8 +232,9 @@ export type PlayerWorld = Readonly<{
   expedition: Fact<ExpeditionState> | null;
   // Only when someone typed `!рівень`; the game data covers the rest.
   levelGoods: Fact<LevelGoods> | null;
-  // A newer game event changed something the last answer described.
-  stale: Readonly<{ buffs: boolean }>;
+  // A newer game event changed something the last answer described: the
+  // buffs, or the level, which a level-up raised after the latest profile.
+  stale: Readonly<{ buffs: boolean; profile: boolean }>;
   dailies: Dailies;
   bank: Bank;
   shared: SharedWorld;

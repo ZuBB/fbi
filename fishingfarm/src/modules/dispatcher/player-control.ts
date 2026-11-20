@@ -25,8 +25,14 @@ export class PlayerControl {
     return this.options.snapshot();
   }
 
-  start(requestId: string, drillId: string, playerId?: string): ControlOutcome {
-    return this.change(requestId, START_ACTION, drillId, playerId);
+  // Options only for a drill that takes them; see Drill.configure.
+  start(
+    requestId: string,
+    drillId: string,
+    playerId?: string,
+    options?: unknown,
+  ): ControlOutcome {
+    return this.change(requestId, START_ACTION, drillId, playerId, options);
   }
 
   stop(requestId: string, drillId: string, playerId?: string): ControlOutcome {
@@ -52,6 +58,7 @@ export class PlayerControl {
     action: typeof START_ACTION | typeof STOP_ACTION,
     drillId: string,
     playerId?: string,
+    options?: unknown,
   ): ControlOutcome {
     const dispatcher = this.options.resolve(playerId);
 
@@ -60,12 +67,14 @@ export class PlayerControl {
     }
 
     const now = this.options.now();
-    const payload = { action, drillId, playerId: dispatcher.playerId };
+    // The options are part of the request: a retry with other options is
+    // refused as another action.
+    const payload = { action, drillId, playerId: dispatcher.playerId, options };
 
     try {
       return runOnce(this.options.db, requestId, payload, now, () =>
         action === START_ACTION
-          ? dispatcher.lifecycle.start(drillId, now)
+          ? dispatcher.lifecycle.start(drillId, now, options)
           : dispatcher.lifecycle.stop(drillId, now),
       );
     } catch (error) {

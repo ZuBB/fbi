@@ -85,6 +85,12 @@ export const BUFFS_CHANGED_TYPES = [
   BotsMessageType.BOAT_IMPROVED,
 ];
 
+// News that changes what the latest profile says.
+export const PROFILE_CHANGED_TYPES = [
+  BotsMessageType.PLAYER_LEVELED_UP,
+  BotsMessageType.PRESTIGE_BUMP,
+];
+
 export const FACT_TYPES: Record<FactName, readonly BotsMessageType[]> = {
   [FactName.Location]: LOCATION_TYPES,
   [FactName.Weather]: [BotsMessageType.WEATHER],

@@ -54,8 +54,10 @@ Only Initial uses `ensure` so far.
 
 The overlay panel picks a player, starts and stops its blocking drills, and sends
 chat commands as that player. Background drills start by themselves, so it does not
-list them; the Stage row still names one when no blocking drill is active. The
-overlay speaks JSON over the control websocket
+list them; the Stage row still names one when no blocking drill is active.
+Expeditioning is the exception: it takes start options, so it starts only by hand,
+from a block of its own under the drill row (see [Expeditioning](#expeditioning)).
+The overlay speaks JSON over the control websocket
 (`ws://<host>:<CONTROL_WS_PORT>/control`), which can also be used by hand, for
 example to stop or restart a background drill:
 
@@ -63,6 +65,7 @@ example to stop or restart a background drill:
 { "type": "drills.snapshot" }
 { "type": "drills.start", "requestId": "r-001", "drillId": "guild-xp-mining", "playerId": "@gazdazubb" }
 { "type": "drills.stop", "requestId": "r-002", "drillId": "scouting" }
+{ "type": "drills.start", "requestId": "r-003", "drillId": "expeditioning", "playerId": "@linenmornings", "options": { "expedition": null, "until": { "kind": "next-level" } } }
 { "type": "chat.command", "command": "інв", "playerId": "@gazdazubb" }
 ```
 
@@ -80,8 +83,15 @@ whenever the state changes. Reusing a `requestId` returns the first result inste
 acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining`, `active-mining`,
 `active-gathering`, `sea-golem` (blocking); `scouting`, `intelligence`, `dailies`,
 `sea-boss`, `banking`, `gardening`, `expeditioning`, `equipment-bump`, `boat-bump`
-(background). Gardening, expeditioning, equipment bump and boat bump are
-placeholders: listed, but rejected.
+(background). Gardening, equipment bump and boat bump are placeholders: listed, but
+rejected. `options` goes only to a drill that takes them (`Drill.configure`), which
+checks them and refuses the start with the reason; any other drill refuses options.
+The options are part of the request, so a reused `requestId` with other options is
+refused.
+
+The dispatcher logs every new decision of a run (its step kind, reason, command and
+deadline, though not a new deadline for the same decision) and every result a run
+is handed (`dispatcher/run-log.ts`). Drills cannot log; this is their log.
 
 **Dailies** claims `бонус`, makes a `!бажання`, and takes the `дейлі` quest that
 pays least, once per game day. The game day starts at midnight in Kyiv (23:00 in
@@ -116,6 +126,54 @@ or on a trip, it sends nothing, not even `баланс`, and shows "waiting for 
 shore". At any landing it does its bank work before the blocking drill takes the
 player away again. It never brings the player back by itself. If the game still
 answers "банк працює тільки на березі!", that counts as a miss, not a failure.
+
+### Expeditioning
+
+From level 10 an unseen teammate can be sent on expeditions; levels 11 to 15 and
+the extended prestige need what it brings back. The `expeditioning` drill keeps it
+going. It is started by hand with two options:
+
+- **Expedition**: `null` (Auto) or an id: `jungle`, `caves`, `ruins`, `volcano`,
+  `abyss`. Auto takes the first open expedition, in the order they open, whose
+  loot holds a good the next level lacks; with nothing lacking, the highest open
+  one. Auto never picks the abyss: its argument is a guess. A named expedition
+  always runs, even when it brings none of what this player lacks, since one
+  player may collect for another.
+- **Until**: `next-level` (the next level's goods are in the inventory), `count`
+  with a `count` (that many expeditions this run launched are collected), or
+  `stopped`. Without options the drill runs Auto until the next level.
+
+The loop, first match wins:
+
+1. After a command brought no usable answer: wait 1, 2, 4… minutes, at most 30.
+2. Profile unknown, or older than a level-up or a prestige: `профіль`. Below level
+   10, a named expedition not open yet, or `next-level` with nothing to compare
+   against (level 15, or an extended prestige without a `!рівень` typed by hand
+   for the next level): fail with the reason.
+3. Nothing known about the expedition, or a launch that may have gone out:
+   `експедиція статус`.
+4. Out: wait until it is back (launch plus duration, or the status's time left,
+   plus a minute; the game sends no notice).
+5. Back: collect it wherever the player is, at sea and on a trip too. First `інв`
+   unless the room was read in the last 2 minutes and nothing was sold since. With
+   fewer than 10 free, sell the biggest stack of mine, meadow or seed goods, or the
+   player's own extended prestige goods (`продати <назва> <кількість>`), as many as
+   it takes. Never artifacts, vegetables, rare finds, manor goods, anything the
+   next level needs, or anything the market refused before. With nothing to sell,
+   wait half an hour and read the room again; the loot waits in the game.
+6. `інв` after a harvest, so the goal and the choice see the loot.
+7. Goal reached: done.
+8. Cooldown (30 minutes from the harvest, plus a minute): wait.
+9. Launch `експедиція <назва>` as an urgent [shore errand](#shore-errands): at sea
+   the player is brought back for it.
+
+Every wait reason carries the progress ("2 of 5 collected") and any harvest lost to
+a full inventory ("1 haul lost to a full inventory"), which should never happen.
+`невідома локація` and `потрібен N рівень` fail the run.
+
+Inventories with many kinds come back as icons only (`💎2 🪨5`). An icon several
+goods share stays unknown there, so a `💎` jungle crystal is not counted until a
+named inventory shows it.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.
@@ -246,9 +304,10 @@ shows, so aggressive fishing sails out again by itself.
 The game's own rule for each command is in `preconditions.ts`: the bank commands
 and `човен покращити` go out only ashore.
 
-Banking is the first user and never urgent. Expeditioning (urgent launch;
-completion works at sea too), boat bump (urgent) and equipment bump (not urgent)
-are placeholders that will use it; see the [plan](shore-errands.plan.md).
+Banking uses it and is never urgent. [Expeditioning](#expeditioning) passes only
+its launch through it, always urgent; collecting works at sea too. Boat bump
+(urgent) and equipment bump (not urgent) are placeholders that will use it; see the
+[plan](shore-errands.plan.md).
 
 ## Sea boss (temporary)
 

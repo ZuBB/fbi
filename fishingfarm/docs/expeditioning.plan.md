@@ -1,8 +1,9 @@
 # Expeditioning Plan
 
-Status: step 1 (seeing expeditions) is built on `feat/expeditioning`, not committed.
-Step 2 (the drill, start options, overlay) is not started. An independent review of
-this plan against the code (2026-11-18) is folded in below.
+Status: both steps are built on `feat/expeditioning`. Step 1 (seeing expeditions) is
+committed; step 2 (the drill, start options, overlay) is not, and has not run live.
+An independent review of this plan against the code (2026-11-18) is folded in
+below; where step 2 departs from the plan, "Built differently" says so.
 
 ## Task
 
@@ -129,10 +130,10 @@ minutes, loot ids), `LEVEL_GOODS` for levels 11 to 15, `EXPEDITION_LEVEL`,
   candidates once seen.
 - Names win over icons, so `🍄Світний гриб` is the glowing mushroom, not Гриб.
 - Active trips sell by category, so they never sell artifacts.
-- **Step 2:** icon-only inventory replies (`(216/216): 🧅8 🥕8`) resolve a shared icon
-  to the first catalog entry. 💎 is now the titan shard or the jungle crystal, 🪨 the
-  stone or a stalactite. Before the drill counts or sells by them, a shared icon with
-  no name must stay unknown.
+- **Step 2 (built):** icon-only inventory replies (`(216/216): 🧅8 🥕8`, sent once
+  the list is long) resolved a shared icon to the first catalog entry, so a 💎
+  jungle crystal read as the titan shard. A shared icon with no name now stays
+  unknown. The cost: such an inventory does not count a 💎 or 🪨 find at all.
 
 ### 3. Messages and commands (built)
 
@@ -293,6 +294,24 @@ progress ("Руїни back at 14:32", "Cooldown until 15:02", "2 of 5 collected"
 - `docs/shore-errands.plan.md`: status line.
 - AGENTS.md: the detector path.
 
+## Built differently (step 2)
+
+- **No `startedByHand`** in `DrillDefinitionView`: the overlay block is made for
+  Expeditioning and nothing else would read the flag.
+- **Flags, not times**, for "read the inventory again after a sale" (`recount`) and
+  "ask the status after an unclear launch" (`launchUnsure`). Comparing a reply's
+  game time with the bot's clock could loop on clock skew; a flag is cleared by the
+  reply itself.
+- **The level comes before the status**, so a player below level 10 fails with the
+  drill's reason instead of the game's refusal.
+- **Auto never picks the abyss**: its argument is a guess. Named, it runs.
+- **A prestige bump also makes the profile stale** (`world.stale.profile`), as a
+  level-up does. The new `🎉 @p підвищив рівень до 15!` detector is in.
+- **Refused sales are kept by the name sent**, and every refusal counts, not only
+  "unknown goods": "not owned" and "not enough" mean the inventory misread it.
+- **Logging**: drills cannot log, so the dispatcher logs every new decision of a run
+  and every result it is handed (`dispatcher/run-log.ts`), for all drills.
+
 ## Tests
 
 Step 1 (built, `bun run check` passes with 950 tests):
@@ -309,32 +328,31 @@ Step 1 (built, `bun run check` passes with 950 tests):
 - `preconditions.test.ts`: launch ashore only; status and collect anywhere.
 - `migrate.test.ts`: 55 catalog rows; the "good outside the list" example changed.
 
-Step 2:
+Step 2 (built):
 
-- Drill: the expedition choice; the collect path (stale space asks `інв`, too little
-  space sells the biggest allowed stack, artifacts never sold, a refused good never
-  again, nothing to sell waits); `інв` after a harvest; the launch goes through
-  `shoreErrand`; after a launch miss, status before another launch; each goal; level
-  below 10 and a locked named expedition fail; a named expedition that finds none of
-  the lacking goods still runs.
-- Lifecycle: start with options, bad options rejected, no auto-start, the options in
-  the request hash. Update the placeholder asserts in `drills.test.ts` and
-  `lifecycle.simulation.test.ts`.
-- Fake game (`dispatcher/__tests__/support/fake-game.ts`): the expedition commands,
-  timers, loot and voiding; a profile level above 10 (it is fixed at 7 without an
-  extended prestige); a settable inventory capacity (fixed at 270); market goods for
-  the sale path; artifact icons in `label()`.
-- Simulation: launch, wait, collect, cooldown, launch again; a full inventory sells and
-  then collects; collecting at sea does not bring the player back; a launch due at sea
-  does.
-- Overlay: the expeditioning block and the options it sends.
+- `drills/__tests__/expeditioning.drill.test.ts`: options; profile, status and miss
+  questions; the failures; the choice (by the guide, by `!рівень`, named, never the
+  abyss); launching ashore, at sea, from the mine, after the cooldown; the collect
+  path (old room, recount, selling the biggest allowed stack, own extended prestige
+  goods only, nothing to sell); each goal; every kind of result.
+- `dispatcher/__tests__/expeditioning.simulation.test.ts` against the fake game:
+  launch, wait, collect, cooldown, launch again until the count; selling before a
+  harvest; letting the loot wait; collecting at sea without a return, then
+  returning to launch; level 9 fails and nothing auto-starts.
+- `lifecycle.simulation.test.ts`: started by hand only, bad options refused, options
+  refused by a drill without them, options in the request hash.
+- Fake game: expeditions in `support/fake-expeditions.ts`; a settable level and
+  inventory size; artifact icons.
+- Detectors: both level-up shapes. Resolver: a shared icon stays unknown.
+- Overlay (`fisherman`): `__tests__/expeditioning.test.ts` for the block's view and
+  the options it sends. The block itself has not been looked at in a browser.
 
 ## Rollout
 
 1. **Seeing expeditions** (built): sections 1 to 4. Expeditions run by hand show up in
    the world, and expedition replies stop disturbing Scouting. No drill change.
-2. **Running expeditions**: sections 5 to 8. First live run on linenmornings (level 10,
-   close to 11): Auto, Next level.
+2. **Running expeditions** (built): sections 5 to 8. First live run on linenmornings
+   (level 10, close to 11): Auto, Next level.
 
 Each step: `cd fishingfarm && bun run check`, and `cd fisherman && bun run compile` for
 step 2.
@@ -358,6 +376,9 @@ With the game developer:
 - Does an inventory with some room keep part of the loot, or lose all of it? Assumed
   all-or-nothing; 10 free covers the 6 seen.
 - The permanent model for expedition goods.
+- Can expedition finds get icons of their own? A long inventory lists only icons,
+  and 💎 (jungle crystal, titan shard) and 🪨 (stalactite, stone) then stay unknown,
+  so next-level mode cannot see them there.
 
 ## Not covered
 
