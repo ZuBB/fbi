@@ -15,3 +15,4 @@ export * from './repositories/bad-catches-repository.js';
 export * from './repositories/mute-probes-repository.js';
 export * from './repositories/twitch-timeouts-repository.js';
 export * from './repositories/profile-reconciliations-repository.js';
+export * from './repositories/sea-bosses-repository.js';

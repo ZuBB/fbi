@@ -31,6 +31,12 @@ import { extractLocationBuffMeaning } from './08-meaning-extractors/location-buf
 import { extractMarketMeaning } from './08-meaning-extractors/market-meaning.extractor.js';
 import { extractNewSpeciesMeaning } from './08-meaning-extractors/new-species-meaning.extractor.js';
 import { extractProfileMeaning } from './08-meaning-extractors/profile-meaning.extractor.js';
+import {
+  extractSeaBossAppearedMeaning,
+  extractSeaBossDefeatedMeaning,
+  extractSeaBossFledMeaning,
+  extractSeaBossHitMeaning,
+} from './08-meaning-extractors/sea-boss-meaning.extractor.js';
 import { extractTwoDayEventMeaning } from './08-meaning-extractors/two-day-event-meaning.extractor.js';
 import { extractWeatherMeaning } from './08-meaning-extractors/weather-meaning.extractor.js';
 import type {
@@ -167,6 +173,14 @@ const extractSimpleMeaning = (
       return extractWeatherMeaning(message);
     case BotsMessageType.DAILY_QUEST_OPTIONS:
       return extractDailyQuestOffersMeaning(message);
+    case BotsMessageType.SEA_MONSTER:
+      return extractSeaBossAppearedMeaning(message);
+    case BotsMessageType.SEA_MONSTER_TOOK_HIT:
+      return extractSeaBossHitMeaning(message);
+    case BotsMessageType.SEA_MONSTER_DEFEATED:
+      return extractSeaBossDefeatedMeaning(message);
+    case BotsMessageType.SEA_MONSTER_FLED:
+      return extractSeaBossFledMeaning(message);
     default:
       return null;
   }

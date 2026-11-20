@@ -22,6 +22,10 @@ import type {
 } from '../../shared/protocol/current-buffs.js';
 import { FISH_RARITIES } from '../../shared/protocol/fish.js';
 import {
+  SEA_BOSS_OUTCOMES,
+  SeaBossOutcome,
+} from '../../shared/protocol/sea-boss.js';
+import {
   BUFFS_PROJECTION_VIEW_SQL,
   SHARED_BUFFS_PLAYER,
 } from './buffs-projection-view.js';
@@ -869,11 +873,89 @@ export const profileReconciliations = sqliteTable(
   ],
 );
 
+// Every appearance of a sea boss (not the guild raid's golem) and how it ended.
+export const seaBosses = sqliteTable(
+  'sea_bosses',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    // The announcement, so a replay adds no second boss.
+    message_id: text('message_id').notNull(),
+    // The SEA_BOSS_KINDS slug, or the announced name for an unknown boss.
+    kind: text('kind').notNull(),
+    // As announced.
+    hp: integer('hp'),
+    appeared_at: text('appeared_at').notNull(),
+    // How long the announcement says it stays.
+    stated_seconds: integer('stated_seconds'),
+    // From the announcement to the end; null until an end is seen.
+    lived_seconds: integer('lived_seconds'),
+    outcome: text('outcome', { enum: SEA_BOSS_OUTCOMES })
+      .notNull()
+      .default(SeaBossOutcome.Active),
+  },
+  (table) => [
+    uniqueIndex('sea_bosses_message_id_unique').on(table.message_id),
+    index('sea_bosses_appeared_idx').on(table.appeared_at),
+    check(
+      'sea_bosses_outcome_check',
+      sql`${table.outcome} IN ('active', 'defeated', 'fled', 'unknown')`,
+    ),
+  ],
+);
+
+// The hits of fights still going on. A boss's rows are summed into
+// sea_boss_hits_stats and deleted when it ends.
+export const seaBossHits = sqliteTable(
+  'sea_boss_hits',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sea_boss_id: integer('sea_boss_id')
+      .notNull()
+      .references(() => seaBosses.id),
+    // The hit reply, so a retried message is not counted twice.
+    message_id: text('message_id').notNull(),
+    // Login without the '@', ours or anyone's.
+    player: text('player').notNull(),
+    damage: integer('damage').notNull(),
+  },
+  (table) => [
+    uniqueIndex('sea_boss_hits_message_id_unique').on(table.message_id),
+    index('sea_boss_hits_boss_idx').on(table.sea_boss_id),
+  ],
+);
+
+// Each player's hits on a boss, written once when the boss ends.
+export const seaBossHitsStats = sqliteTable(
+  'sea_boss_hits_stats',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sea_boss_id: integer('sea_boss_id')
+      .notNull()
+      .references(() => seaBosses.id),
+    // Login without the '@', ours or anyone's.
+    player: text('player').notNull(),
+    total_hits: integer('total_hits').notNull(),
+    total_damage: integer('total_damage').notNull(),
+    avg_damage: real('avg_damage').notNull(),
+    min_damage: integer('min_damage').notNull(),
+    max_damage: integer('max_damage').notNull(),
+  },
+  (table) => [
+    uniqueIndex('sea_boss_hits_stats_boss_player_unique').on(
+      table.sea_boss_id,
+      table.player,
+    ),
+  ],
+);
+
 export type BadCatchRow = typeof badCatches.$inferSelect;
 export type ProfileReconciliationRow =
   typeof profileReconciliations.$inferSelect;
 export type MuteProbeRow = typeof muteProbes.$inferSelect;
 export type TwitchTimeoutRow = typeof twitchTimeouts.$inferSelect;
+export type SeaBossRow = typeof seaBosses.$inferSelect;
+export type SeaBossHitRow = typeof seaBossHits.$inferSelect;
+export type SeaBossHitsStatsRow = typeof seaBossHitsStats.$inferSelect;
 
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
 export type ScoutedSpotHistoryRow = typeof scoutedSpotsHistory.$inferSelect;

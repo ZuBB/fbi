@@ -11,6 +11,7 @@ import {
   type AppDatabase,
 } from '../../../../infra/db/index.js';
 import type { Logger } from '../../../../shared/services/logger.js';
+import { createSeaBossRecorder } from '../../../sea-bosses/sea-boss-recorder.js';
 import type { MessageHandler } from '../_handler.interface.js';
 import { createOwnPlayerLookup } from '../_own-players.js';
 import { createApplyAquariumCase } from './apply-aquarium.case.js';
@@ -21,6 +22,7 @@ import { createProjectCurrentBuffsHandler } from './project-current-buffs.case.j
 import { createRecordBadCatchCase } from './record-bad-catch.case.js';
 import { createRecordObservationCase } from './record-observation.case.js';
 import { createRecordProfileReconciliationCase } from './record-profile-reconciliation.case.js';
+import { createRecordSeaBossCase } from './record-sea-boss.case.js';
 import { createSaveInventoryGoodsHandler } from './save-inventory-goods.case.js';
 import { createSaveMarketGoodsHandler } from './save-market-goods.case.js';
 import { createSaveStateHandler } from './save-state.case.js';
@@ -60,6 +62,7 @@ export function createPersistenceCases({
       logger,
       now,
     }),
+    createRecordSeaBossCase(createSeaBossRecorder({ db, logger })),
     createApplyAquariumCase({
       fishCatches,
       findOwnPlayer,
