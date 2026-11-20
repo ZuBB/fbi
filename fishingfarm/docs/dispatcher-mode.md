@@ -100,7 +100,10 @@ without the chat naming the XP:
   or its reward;
 - an achievement or a fish-count milestone (`🏆 … 1,000 риб!`);
 - the daily bonus (`🎁 … щоденний бонус`): every profile in the logs that spanned
-  one had gained 25-54 XP more than the chat showed;
+  one had gained 25-55 XP more than the chat showed. The streak multiplier
+  (`Серія: 🔥 N/30 (x1.9)`) did not change it: gazdazubb got 49-50 XP on days
+  12-20 (x2.1-x2.9) and 54-55 on days 1-2 at a higher ★. No profile reply follows
+  a claim on days 21-30, so the end of the streak is unmeasured;
 - a missed police check (`🚨 … не пред'явив документи!`, `… не пройшов перевірку!`,
   `… проігнорував інспектора!`), since missing several is said to cost XP;
 - a sea boss win the player hit the boss for (the win broadcast names only the top
@@ -126,9 +129,30 @@ sets ✦N and takes one ★. The overlay can lag behind the game until the next
 `профіль` reply. The rod's details (`Lv.9 … | Вудка Посейдона | +30% улов | …`)
 carry no prestige marks and are not read as a profile.
 
-Quest and story messages always name the base XP, the same as the bottle offered,
-even while the story's 📖x2 XP buff is on (all 334 completions in the logs). Each
-one asks `профіль` again, so a doubled payout is caught up within seconds.
+The story's 📖x2 XP buff (shown by `бафивсе`) doubles catch XP, and the catch line
+names the doubled amount: gazdazubb's Сом paid `+24xp` before the 2026-11-18 story
+and `+50xp` a minute after it. Quest XP is not doubled: completions name the XP the
+bottle offered (all 334 in the logs), and the profile replies during that buff grew
+by exactly the XP the chat named, two quests included. So the estimate needs no
+rule for the buff.
+
+A story (`історія`) runs 6-8 steps for as long as the player takes, and the next
+one starts on the player's `історія` once 48 hours have passed since the last
+ended. Its completion names the XP with the difficulty multiplier already applied,
+and the profile replies matched it exactly (`32 + 7500 = 7532xp`):
+
+| Difficulty      | Multiplier | XP, player with a ★ | XP, player without |
+| --------------- | ---------- | ------------------- | ------------------ |
+| ⭐Легка         | none       | 3000                | 2000               |
+| ⭐⭐Середня     | x1.3       | 3900                | 2600               |
+| ⭐⭐⭐Складна   | x1.7       | 5100                | not seen           |
+| ⭐⭐⭐⭐Екстрім | x2.5       | 7500                | not seen           |
+
+It also pays fur, five times the XP with a ★ and four times without
+(`+19,500🪶 +3900XP`), which the balance's `зароблено` counted. A player with a ★
+also gets the 📖x2 XP buff for 24 hours, so a story never ends under its own buff.
+Once, gazdazubb got `+6500XP (x1.3)` and `Бонус престижу: +25,000 ліміт після
+престижу` instead of the buff.
 
 Every `профіль` reply of our players is also written to `profile_reconciliations`,
 beside what the world estimated just before it: the levels and XP of both, the gap
