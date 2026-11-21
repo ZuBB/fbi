@@ -12,6 +12,32 @@ const STATED_LIFETIME_PATTERN = /У вас (\d+) хвилин/u;
 // 15 minutes after it appeared.
 const DEFAULT_LIFETIME_MINUTES = 15;
 
+// When the player helped beat the latest boss to fall: the time of the win, or
+// null. The win names only the top three fighters, so a hit in the boss's
+// lifetime before the win counts as taking part.
+export const readSeaBossWinTakenPart = (
+  observations: ObservationsRepository,
+  playerId: string,
+): Date | null => {
+  const won = observations.latest(undefined, [
+    BotsMessageType.SEA_MONSTER_DEFEATED,
+  ]);
+  const hit = observations.latest(playerId, [
+    BotsMessageType.SEA_MONSTER_TOOK_HIT,
+  ]);
+
+  if (!won || !hit) {
+    return null;
+  }
+
+  const wonAt = Date.parse(won.occurred_at);
+  const hitAt = Date.parse(hit.occurred_at);
+  const foughtSince =
+    wonAt - DEFAULT_LIFETIME_MINUTES * MILLISECONDS_PER_MINUTE;
+
+  return hitAt <= wonAt && hitAt >= foughtSince ? new Date(wonAt) : null;
+};
+
 // One boss for the whole channel, so any player's report counts. A newer
 // "beaten" or "fled" broadcast, the game telling any player there is no boss,
 // or the end of the time its announcement states, ends it.

@@ -19,6 +19,8 @@
     "players:disable": "bun run src/cli/players-cli.ts disable",
     "players:enable": "bun run src/cli/players-cli.ts enable",
     "players:list": "bun run src/cli/players-cli.ts list",
+    "sea-bosses:backfill": "bun run src/cli/sea-bosses-cli.ts backfill",
+    "sea-bosses:list": "bun run src/cli/sea-bosses-cli.ts list",
     "start:twitch": "bun run dist/twitch-main.js",
     "start:bot": "bun run dist/bot-main.js",
     "test": "bun test --path-ignore-patterns='**/*.ollama.test.ts' src",

@@ -84,11 +84,18 @@ export enum BotsMessageType {
 
   // PROFILE
   PROFILE = 'profile',
+  // The rod's details: 'Lv.9 Легенда (39052/50000xp) | Вудка Посейдона |
+  // +30% улов | …'. It shares the profile's level and XP but has no prestige
+  // marks.
+  ROD_DETAILS = 'rod-details',
   FUR_BALANCE = 'fur-balance',
   BUFFS_SUMMARY = 'buffs-summary',
   BUFFS_DETAILS = 'buffs-details',
   PLAYER_LEVELED_UP = 'player-leveled-up',
   PRESTIGE_BUMP = 'prestige-bump',
+  // '🌟⭐ … ПОКРАЩЕНИЙ ПРЕСТИЖ 1! ⭐ | -1★ звичайного престижу | Бонуси: …'
+  EXTENDED_PRESTIGE_BUMP = 'extended-prestige-bump',
+
   // '📊 рівень 13 потребує: …', the goods `!рівень` still needs.
   LEVEL_GOODS = 'level-goods',
 
@@ -130,6 +137,10 @@ export enum BotsMessageType {
   DAILY_QUEST_CANCELLED = 'daily-quest-cancelled',
   DAILY_QUEST_NOT_ACTIVE = 'daily-quest-not-active',
   WEEKLY_QUEST_INFO = 'weekly-quest-info',
+  // '🌟 … виконав свою частку тижневого квесту! !тиждень щоб забрати'
+  WEEKLY_QUEST_SHARE_DONE = 'weekly-quest-share-done',
+  // '🌍🎁 … забрав нагороду тижневого квесту: +6606💰!'
+  WEEKLY_QUEST_REWARD_CLAIMED = 'weekly-quest-reward-claimed',
   BOTTLE_QUEST = 'bottle-quest',
   BOTTLE_QUEST_STATUS = 'bottle-quest-status',
   BOTTLE_QUEST_NEXT_PHASE = 'bottle-quest-next-phase',
@@ -173,6 +184,8 @@ export enum BotsMessageType {
   INTELLIGENCE_RESULT = 'intelligence-result',
   INTELLIGENCE_NOT_READY = 'intelligence-not-ready',
   ACHIEVEMENTS = 'achievements',
+  // '🏆 … 1,000 риб! ТИСЯЧНИК! +10000💰 +2000xp'
+  FISH_COUNT_MILESTONE = 'fish-count-milestone',
   // The reply to `досягнення`: the player's achievement tiers.
   ACHIEVEMENTS_LIST = 'achievements-list',
   NEW_SPECIES_CAUGHT = 'new-species-caught',

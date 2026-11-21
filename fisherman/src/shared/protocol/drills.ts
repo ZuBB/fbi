@@ -27,14 +27,16 @@ export type DrillRunView = {
 export type PlayerDrillsView = {
   playerId: string;
   login: string;
-  // From the latest profile reply; null until the game has sent one.
+  // The latest profile reply with every award, level-up and prestige since;
+  // null until the game has sent one.
   profile: {
     level: number;
     // 0 below the first prestige; the game then shows no ★.
     prestigeLevel: number;
     // 0 below the first extended prestige; the game then shows no ✦.
     extendedPrestigeLevel: number;
-    // XP within the level; null in profiles recorded before it was read.
+    // The running XP total, kept up to date with every award since the
+    // latest profile reply; null when that reply predates reading XP.
     xp: number | null;
   } | null;
   startup: { status: string; reason: string | null };

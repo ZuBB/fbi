@@ -3,6 +3,7 @@ import {
   asc,
   desc,
   eq,
+  gt,
   gte,
   inArray,
   isNull,
@@ -129,6 +130,94 @@ export class ObservationsRepository {
           inArray(observations.type, [...options.types]),
           gte(observations.occurred_at, options.occurredAfter),
           gte(observations.recorded_at, options.recordedAfter),
+        ),
+      )
+      .orderBy(asc(observations.occurred_at), asc(observations.recorded_at))
+      .all();
+  }
+
+  // The latest of a player's game evidence of the given types that occurred
+  // strictly before the given time.
+  latestBefore(
+    playerId: string,
+    types: readonly string[],
+    occurredBefore: string,
+  ): ObservationRow | null {
+    if (types.length === 0) {
+      return null;
+    }
+
+    return (
+      this.db
+        .select()
+        .from(observations)
+        .where(
+          and(
+            eq(observations.kind, GAME_KIND),
+            eq(observations.player_id, playerId),
+            inArray(observations.type, [...types]),
+            lt(observations.occurred_at, occurredBefore),
+          ),
+        )
+        .orderBy(desc(observations.occurred_at), desc(observations.recorded_at))
+        .get() ?? null
+    );
+  }
+
+  // A player's game evidence that occurred strictly between the two times,
+  // oldest first; only the given types when they are passed. Without an end
+  // it runs to the newest.
+  playerEvidenceBetween(options: {
+    playerId: string;
+    occurredAfter: string;
+    occurredBefore?: string;
+    types?: readonly string[];
+  }): ObservationRow[] {
+    const { occurredBefore, types } = options;
+
+    if (types?.length === 0) {
+      return [];
+    }
+
+    return this.db
+      .select()
+      .from(observations)
+      .where(
+        and(
+          eq(observations.kind, GAME_KIND),
+          eq(observations.player_id, options.playerId),
+          types ? inArray(observations.type, [...types]) : undefined,
+          gt(observations.occurred_at, options.occurredAfter),
+          occurredBefore === undefined
+            ? undefined
+            : lt(observations.occurred_at, occurredBefore),
+        ),
+      )
+      .orderBy(asc(observations.occurred_at), asc(observations.recorded_at))
+      .all();
+  }
+
+  // Shared game evidence of the given types that occurred strictly between the
+  // two times, oldest first.
+  sharedEvidenceBetween(
+    types: readonly string[],
+    occurredAfter: string,
+    occurredBefore: string,
+  ): ObservationRow[] {
+    if (types.length === 0) {
+      return [];
+    }
+
+    return this.db
+      .select()
+      .from(observations)
+      .where(
+        and(
+          eq(observations.kind, GAME_KIND),
+          isNull(observations.player_id),
+          inArray(observations.type, [...types]),
+          gt(observations.occurred_at, occurredAfter),
+          lt(observations.occurred_at, occurredBefore),
         ),
       )
       .orderBy(asc(observations.occurred_at), asc(observations.recorded_at))

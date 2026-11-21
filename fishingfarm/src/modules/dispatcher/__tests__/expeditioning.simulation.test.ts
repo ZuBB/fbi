@@ -171,7 +171,6 @@ test('rests below level 10, and starts at the level-up', async () => {
   );
   await simulation.runFor(60);
 
-  expect(simulation.texts(PLAYER.id)).toContain('профіль');
   expect(expeditionTexts()).toEqual([
     '!експедиція статус',
     '!експедиція Джунглі',

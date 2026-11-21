@@ -211,7 +211,9 @@ const stateStep = (situation: Situation, state: ExpeditionState): Next => {
     : anywhere(collectStep(situation, title));
 };
 
-// The level must be known before anything else; a miss backs off first.
+// The level must be known before anything else; a miss backs off first. The
+// world carries the level forward through level-ups and prestiges, and
+// Intelligence asks the profile again when it may be out of date.
 const profileStep = (context: Context): Step | null => {
   const { world, memory, now } = context;
   const retryAt = dateOf(memory.retryAt);
@@ -224,11 +226,8 @@ const profileStep = (context: Context): Step | null => {
     );
   }
 
-  if (!profile || world.stale.profile) {
-    return command(
-      ProfileCommands.PROFILE,
-      profile ? 'Read the level after a level-up' : 'Read the level',
-    );
+  if (!profile) {
+    return command(ProfileCommands.PROFILE, 'Read the level');
   }
 
   return profile.value.level < EXPEDITION_LEVEL

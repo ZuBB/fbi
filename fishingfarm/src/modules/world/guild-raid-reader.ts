@@ -71,6 +71,29 @@ const describeBoss = (
   };
 };
 
+// When the player helped win the latest raid: the time of the win, or null.
+// The win names nobody, so a hit in the fight's length before it counts as
+// taking part. In the logs some raid wins came with 170-490 XP the chat never
+// named and others with none, so each one asks the profile again.
+export const readGuildRaidWinTakenPart = (
+  observations: ObservationsRepository,
+  playerId: string,
+): Date | null => {
+  const won = observations.latest(undefined, [BotsMessageType.GUILD_RAID_WON]);
+  const hit = observations.latest(playerId, [
+    BotsMessageType.GUILD_RAID_BOSS_TOOK_HIT,
+  ]);
+
+  if (!won || !hit) {
+    return null;
+  }
+
+  const wonAt = timeOf(won).getTime();
+  const hitAt = timeOf(hit).getTime();
+
+  return hitAt <= wonAt && hitAt >= wonAt - FIGHT_MS ? new Date(wonAt) : null;
+};
+
 // One raid at a time for the whole guild, so any player's report counts. A
 // start seen without its summons, say across a restart, stands for both.
 export const readGuildRaid = (

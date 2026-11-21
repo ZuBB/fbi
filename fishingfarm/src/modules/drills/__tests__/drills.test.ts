@@ -742,6 +742,89 @@ describe('Intelligence', () => {
     );
   });
 
+  describe('a profile made stale by a quest, an achievement or the like', () => {
+    const stale = { buffs: false, profile: true };
+    const missedProfile: CommandResult = {
+      ok: false,
+      executionId: 'execution',
+      command: ProfileCommands.PROFILE,
+      request: { command: ProfileCommands.PROFILE },
+      reason: ResultReason.Timeout,
+      outcome: null,
+    };
+    const afterMisses = (count: number): IntelligenceMemory => {
+      let state = intelligenceDrill.initialMemory;
+
+      for (let miss = 0; miss < count; miss += 1) {
+        state = intelligenceDrill.onResult!(
+          state,
+          missedProfile,
+          world(),
+        ) as IntelligenceMemory;
+      }
+
+      return state;
+    };
+
+    test('is asked on every player, after stale buffs', () => {
+      for (const player of [world({ stale }), mainWorld({ stale })]) {
+        expect(ask(intelligenceDrill, { world: player })).toEqual({
+          kind: StepKind.Command,
+          request: { command: ProfileCommands.PROFILE },
+          reason: 'XP may have changed unseen',
+        });
+      }
+      expect(
+        commandOf(
+          ask(intelligenceDrill, {
+            world: world({ stale: { buffs: true, profile: true } }),
+          }),
+        ),
+      ).toBe(ProfileCommands.BUFFS_ALL);
+    });
+
+    test('waits twice as long after every missed reply, up to half an hour', () => {
+      const waits = [1, 2, 3, 4, 5, 6, 7].map((misses) =>
+        ask(intelligenceDrill, {
+          world: world({ stale }),
+          memory: afterMisses(misses),
+        }),
+      );
+
+      expect(waits.map((step) => step.kind)).toEqual(
+        Array(7).fill(StepKind.Wait),
+      );
+      expect(
+        waits.map((step) => (step.kind === StepKind.Wait ? step.until : null)),
+      ).toEqual(
+        [60, 120, 240, 480, 960, 1800, 1800].map((seconds) => later(seconds)),
+      );
+    });
+
+    test('lets the main player wake for the retry before the weather', () => {
+      expect(
+        ask(intelligenceDrill, {
+          world: mainWorld({ stale }),
+          memory: afterMisses(1),
+        }),
+      ).toEqual({
+        kind: StepKind.Wait,
+        reason: 'Profile after a missed reply',
+        until: later(60),
+      });
+    });
+
+    test('forgets the misses once a profile is answered', () => {
+      expect(
+        intelligenceDrill.onResult!(
+          afterMisses(3),
+          ok(ProfileCommands.PROFILE, CommandOutcome.Answered),
+          world(),
+        ),
+      ).toEqual(intelligenceDrill.initialMemory);
+    });
+  });
+
   test('asks for weather at HH:00:20 after the last report', () => {
     expect(ask(intelligenceDrill, { world: mainWorld() })).toEqual({
       kind: StepKind.Wait,
@@ -902,6 +985,8 @@ describe('Intelligence', () => {
       expect(afterMiss(saved, missedEvent(ResultReason.Uncertain))).toEqual({
         eventMisses: 1,
         eventRetryAt: later(60).toISOString(),
+        profileMisses: 0,
+        profileRetryAt: null,
       });
     });
   });

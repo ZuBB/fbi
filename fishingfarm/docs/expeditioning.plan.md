@@ -206,9 +206,10 @@ clock skew; a flag is cleared by the reply itself.
 The loop, level-triggered, first match wins:
 
 1. **After a miss**: wait for the retry time.
-2. **Profile unknown**, or older than a level-up or a prestige (`world.stale.profile`;
-   the `🎉 @p підвищив рівень до 15!` level-up is detected now): `профіль`. **Below
-   level 10**: rest, without failing.
+2. **Profile unknown**: `профіль`. The world carries the level forward through
+   level-ups and prestiges (from main, #35); the `🎉 @p підвищив рівень до 15!`
+   level-up bought with `!рівень` is detected and read now too. Intelligence asks a
+   stale profile again. **Below level 10**: rest, without failing.
 3. **Expedition state unknown**, or after an unclear launch: `!експедиція статус`.
    Status works anywhere, so a miss never brings the player ashore.
 4. **Out, before `endsAt`**: wait until then.

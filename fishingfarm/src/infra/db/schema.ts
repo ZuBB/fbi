@@ -22,6 +22,10 @@ import type {
 } from '../../shared/protocol/current-buffs.js';
 import { FISH_RARITIES } from '../../shared/protocol/fish.js';
 import {
+  SEA_BOSS_OUTCOMES,
+  SeaBossOutcome,
+} from '../../shared/protocol/sea-boss.js';
+import {
   BUFFS_PROJECTION_VIEW_SQL,
   SHARED_BUFFS_PLAYER,
 } from './buffs-projection-view.js';
@@ -819,9 +823,139 @@ export const twitchTimeouts = sqliteTable(
   ],
 );
 
+// Every profile reply of our players, beside what the world believed just
+// before it. The gap shows XP the chat never named, and the events between the
+// two replies hint at what paid it.
+export const profileReconciliations = sqliteTable(
+  'profile_reconciliations',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    message_id: text('message_id').notNull(),
+    player_id: text('player_id').notNull(),
+    replied_at: text('replied_at').notNull(),
+    // The reply the estimate started from.
+    previous_message_id: text('previous_message_id').notNull(),
+    previous_replied_at: text('previous_replied_at').notNull(),
+    estimated_level: integer('estimated_level').notNull(),
+    estimated_prestige_level: integer('estimated_prestige_level').notNull(),
+    estimated_extended_prestige_level: integer(
+      'estimated_extended_prestige_level',
+    ).notNull(),
+    // Null when the previous reply was recorded before XP was read.
+    estimated_xp: integer('estimated_xp'),
+    level: integer('level').notNull(),
+    prestige_level: integer('prestige_level').notNull(),
+    extended_prestige_level: integer('extended_prestige_level').notNull(),
+    xp: integer('xp'),
+    // xp - estimated_xp: positive when the game paid more than the chat named.
+    xp_gap: integer('xp_gap'),
+    // The XP the chat named between the two replies.
+    shown_xp: integer('shown_xp').notNull(),
+    // The 📖x2 XP buff, from a story or an achievement, was on at some point
+    // between the two replies.
+    xp_book_active: integer('xp_book_active', { mode: 'boolean' }).notNull(),
+    // JSON: how many of each message type the player got between the two
+    // replies, with channel-wide ones under a 'shared:' prefix.
+    events: text('events').notNull(),
+    created_at: text('created_at').notNull(),
+    // JSON: [{ type, at, text }] for each message between the two replies
+    // that may have paid XP the chat never named, oldest first.
+    suspects: text('suspects').notNull().default('[]'),
+  },
+  (table) => [
+    uniqueIndex('profile_reconciliations_message_id_unique').on(
+      table.message_id,
+    ),
+    index('profile_reconciliations_player_replied_idx').on(
+      table.player_id,
+      table.replied_at,
+    ),
+  ],
+);
+
+// Every appearance of a sea boss (not the guild raid's golem) and how it ended.
+export const seaBosses = sqliteTable(
+  'sea_bosses',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    // The announcement, so a replay adds no second boss.
+    message_id: text('message_id').notNull(),
+    // The SEA_BOSS_KINDS slug, or the announced name for an unknown boss.
+    kind: text('kind').notNull(),
+    // As announced.
+    hp: integer('hp'),
+    appeared_at: text('appeared_at').notNull(),
+    // How long the announcement says it stays.
+    stated_seconds: integer('stated_seconds'),
+    // From the announcement to the end; null until an end is seen.
+    lived_seconds: integer('lived_seconds'),
+    outcome: text('outcome', { enum: SEA_BOSS_OUTCOMES })
+      .notNull()
+      .default(SeaBossOutcome.Active),
+  },
+  (table) => [
+    uniqueIndex('sea_bosses_message_id_unique').on(table.message_id),
+    index('sea_bosses_appeared_idx').on(table.appeared_at),
+    check(
+      'sea_bosses_outcome_check',
+      sql`${table.outcome} IN ('active', 'defeated', 'fled', 'unknown')`,
+    ),
+  ],
+);
+
+// The hits of fights still going on. A boss's rows are summed into
+// sea_boss_hits_stats and deleted when it ends.
+export const seaBossHits = sqliteTable(
+  'sea_boss_hits',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sea_boss_id: integer('sea_boss_id')
+      .notNull()
+      .references(() => seaBosses.id),
+    // The hit reply, so a retried message is not counted twice.
+    message_id: text('message_id').notNull(),
+    // Login without the '@', ours or anyone's.
+    player: text('player').notNull(),
+    damage: integer('damage').notNull(),
+  },
+  (table) => [
+    uniqueIndex('sea_boss_hits_message_id_unique').on(table.message_id),
+    index('sea_boss_hits_boss_idx').on(table.sea_boss_id),
+  ],
+);
+
+// Each player's hits on a boss, written once when the boss ends.
+export const seaBossHitsStats = sqliteTable(
+  'sea_boss_hits_stats',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sea_boss_id: integer('sea_boss_id')
+      .notNull()
+      .references(() => seaBosses.id),
+    // Login without the '@', ours or anyone's.
+    player: text('player').notNull(),
+    total_hits: integer('total_hits').notNull(),
+    total_damage: integer('total_damage').notNull(),
+    avg_damage: real('avg_damage').notNull(),
+    min_damage: integer('min_damage').notNull(),
+    max_damage: integer('max_damage').notNull(),
+  },
+  (table) => [
+    uniqueIndex('sea_boss_hits_stats_boss_player_unique').on(
+      table.sea_boss_id,
+      table.player,
+    ),
+  ],
+);
+
 export type BadCatchRow = typeof badCatches.$inferSelect;
+export type ProfileReconciliationRow =
+  typeof profileReconciliations.$inferSelect;
 export type MuteProbeRow = typeof muteProbes.$inferSelect;
 export type TwitchTimeoutRow = typeof twitchTimeouts.$inferSelect;
+export type SeaBossRow = typeof seaBosses.$inferSelect;
+export type SeaBossHitRow = typeof seaBossHits.$inferSelect;
+export type SeaBossHitsStatsRow = typeof seaBossHitsStats.$inferSelect;
 
 export type CurrentBuffRow = typeof currentBuffs.$inferSelect;
 export type ScoutedSpotHistoryRow = typeof scoutedSpotsHistory.$inferSelect;

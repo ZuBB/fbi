@@ -163,7 +163,7 @@ const after = (
 };
 
 describe('expeditioning asks first', () => {
-  test('reads the level, also after a level-up', () => {
+  test('reads the level when unknown, and leaves a stale one to Intelligence', () => {
     expect(sent(step({ world: playerWorld({ profile: null }) }))).toBe(
       ProfileCommands.PROFILE,
     );
@@ -173,7 +173,7 @@ describe('expeditioning asks first', () => {
           world: playerWorld({ stale: { buffs: false, profile: true } }),
         }),
       ),
-    ).toBe(ProfileCommands.PROFILE);
+    ).toBe(`${LAUNCH} Джунглі`);
   });
 
   test('rests below level 10, without failing', () => {

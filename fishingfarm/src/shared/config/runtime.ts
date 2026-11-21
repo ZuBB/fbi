@@ -23,6 +23,7 @@ const DEFAULT_BACKGROUND_POLL_INTERVAL_MS = 2000;
 const DEFAULT_CONTROL_PORT = 8082;
 const DEFAULT_REDIS_PORT = 6379;
 const DEFAULT_DISPATCHER_REPLY_TIMEOUT_MS = 30_000;
+const DEFAULT_SEA_BOSS_SCREENSHOT_DELAY_SECONDS = 20;
 
 const TEXT__VALUE = ',';
 const DEVELOPMENT_VALUE = 'development';
@@ -177,6 +178,16 @@ export const runtimeConfig = {
     host: readOptionalString('REDIS_HOST', '127.0.0.1'),
     port: readOptionalNumber('REDIS_PORT', DEFAULT_REDIS_PORT, portOptions),
     maxRetriesPerRequest: null,
+  },
+  seaBossScreenshots: {
+    // How long after a sea boss's announcement the overlay grabs a frame of
+    // the stream; 0 turns the frames off.
+    delaySeconds: readOptionalNumber(
+      'SEA_BOSS_SCREENSHOT_DELAY_SECONDS',
+      DEFAULT_SEA_BOSS_SCREENSHOT_DELAY_SECONDS,
+      { integer: true, min: 0 },
+    ),
+    directory: path.join(dataDir, 'screenshots', 'sea-bosses'),
   },
   sqlite: {
     dataDir,

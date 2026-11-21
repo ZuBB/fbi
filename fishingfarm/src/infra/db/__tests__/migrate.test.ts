@@ -158,6 +158,28 @@ describe('runDatabaseMigrations', (): void => {
       'observed_by_player_id',
       'recorded_at',
     ]);
+    expect(getColumnNames(db.$client, 'profile_reconciliations')).toEqual([
+      'id',
+      'message_id',
+      'player_id',
+      'replied_at',
+      'previous_message_id',
+      'previous_replied_at',
+      'estimated_level',
+      'estimated_prestige_level',
+      'estimated_extended_prestige_level',
+      'estimated_xp',
+      'level',
+      'prestige_level',
+      'extended_prestige_level',
+      'xp',
+      'xp_gap',
+      'shown_xp',
+      'xp_book_active',
+      'events',
+      'created_at',
+      'suspects',
+    ]);
     expect(hasTable(db.$client, 'buff_history')).toBe(false);
     expect(hasTable(db.$client, 'scouted_spots_history')).toBe(true);
     expect(hasTable(db.$client, 'cooked_consumables_history')).toBe(true);
@@ -504,6 +526,18 @@ describe('runDatabaseMigrations', (): void => {
     expect(plan).toEqual([
       'SEARCH outgoing_commands USING INDEX outgoing_commands_unprocessed_idx (bot_processed_at=? AND status=?)',
     ]);
+  });
+
+  test('adds the suspects list to an early profile_reconciliations', (): void => {
+    db = createDrizzleDatabase(new Database(':memory:'));
+    runDatabaseMigrations(db);
+    db.$client.run('ALTER TABLE profile_reconciliations DROP COLUMN suspects');
+
+    runDatabaseMigrations(db);
+
+    expect(getColumnNames(db.$client, 'profile_reconciliations')).toContain(
+      'suspects',
+    );
   });
 
   test('renames legacy player buff sources', (): void => {

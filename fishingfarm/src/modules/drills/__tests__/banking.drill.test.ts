@@ -404,3 +404,31 @@ describe('bankingDrill as shore work', () => {
     ).toBeNull();
   });
 });
+
+// TEMPORARY: goes away with the switch in banking.drill.ts.
+describe('bankingDrill switched off for @gazdazubb', () => {
+  const gazdazubb = (bank: Partial<Bank> = {}): PlayerWorld => ({
+    ...bankWorld(bank),
+    player: '@gazdazubb',
+  });
+
+  test('only waits ashore, whatever the bank needs', () => {
+    for (const bank of [
+      {},
+      { deposit: NONE, balance: fact(400_000) },
+      { deposit: deposit(DepositStatus.Ready) },
+    ] satisfies Partial<Bank>[]) {
+      expect(step({ world: gazdazubb(bank) })).toEqual({
+        kind: StepKind.Wait,
+        reason: 'Banking is switched off for @gazdazubb',
+        until: undefined,
+      });
+      expect(claims({ world: gazdazubb(bank) })).toBe(false);
+    }
+  });
+
+  test('still banks for other players', () => {
+    expect(requestOf(step())).toEqual({ command: BankCommands.STATUS });
+    expect(claims()).toBe(true);
+  });
+});

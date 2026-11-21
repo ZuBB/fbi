@@ -3,6 +3,10 @@ import type { Logger } from '@logtape/logtape';
 import { PlayersRepository, type AppDatabase } from '../infra/db/index.js';
 import { waitForChatterIncomingDrain } from '../infra/queue/chat-queues.js';
 import { createControlService } from '../modules/control/control-service.js';
+import {
+  createOverlayLink,
+  type OverlayLink,
+} from '../modules/control/overlay-link.js';
 import { DispatcherService } from '../modules/dispatcher/dispatcher-service.js';
 import { createFishingPoliceService } from '../modules/fishing-police/fishing-police-service.js';
 import { createMuteProbeResolverService } from '../modules/mute-probes/mute-probe-resolver.js';
@@ -14,6 +18,7 @@ import {
   MessageScheduler,
 } from '../modules/scheduler/index.js';
 import { createOutboxRetentionService } from '../modules/scheduler/outbox-retention.js';
+import { createSeaBossScreenshotService } from '../modules/sea-bosses/sea-boss-screenshots.js';
 import { runtimeConfig } from '../shared/config/runtime.js';
 import { getAppLogger, getSystemLogger } from '../shared/services/logger.js';
 import type { ServiceLifecycle } from '../shared/types/service-lifecycle.js';
@@ -35,6 +40,7 @@ const OBSERVATION_RETENTION_VALUE = 'observation retention';
 const OUTBOX_RETENTION_VALUE = 'outbox retention';
 const DELIVERY_OUTCOMES_VALUE = 'delivery outcomes';
 const MUTE_PROBES_VALUE = 'mute probes';
+const SEA_BOSS_SCREENSHOTS_VALUE = 'sea boss screenshots';
 const CONTROL_WEBSOCKET_VALUE = 'control websocket';
 const BOT_VALUE = 'bot';
 // How long the dispatcher waits for queued chat before its first decision.
@@ -73,11 +79,39 @@ const createDispatcher = (
   });
 };
 
+// Off when its delay is 0.
+const seaBossScreenshotDefinitions = (
+  db: AppDatabase,
+  overlay: OverlayLink,
+): ServiceDefinition[] => {
+  const { delaySeconds, directory } = runtimeConfig.seaBossScreenshots;
+
+  if (delaySeconds === 0) {
+    logger.info('Sea boss frames off: SEA_BOSS_SCREENSHOT_DELAY_SECONDS is 0');
+    return [];
+  }
+
+  return [
+    {
+      name: SEA_BOSS_SCREENSHOTS_VALUE,
+      create: (): ServiceLifecycle =>
+        createSeaBossScreenshotService({
+          db,
+          delaySeconds,
+          directory,
+          logger: scopedLogger(SEA_BOSS_SCREENSHOTS_VALUE),
+          overlay,
+        }),
+    },
+  ];
+};
+
 // Created and started in order, as each may depend on the ones before it.
 const createServiceDefinitions = (
   db: AppDatabase,
   scheduler: MessageScheduler,
   dispatcher: DispatcherService,
+  overlay: OverlayLink,
 ): ServiceDefinition[] => [
   {
     name: PROCESSOR_VALUE,
@@ -135,12 +169,14 @@ const createServiceDefinitions = (
       }),
   },
   { name: DISPATCHER_VALUE, create: (): ServiceLifecycle => dispatcher },
+  ...seaBossScreenshotDefinitions(db, overlay),
   {
     name: CONTROL_WEBSOCKET_VALUE,
     create: (): ServiceLifecycle =>
       createControlService({
         drills: dispatcher.control,
         logger,
+        overlay,
         scheduler,
       }),
   },
@@ -158,7 +194,12 @@ export async function bootstrapBotRuntime(): Promise<void> {
 
   const dispatcher = createDispatcher(db, scheduler);
   const services: RuntimeService[] = [];
-  const definitions = createServiceDefinitions(db, scheduler, dispatcher);
+  const definitions = createServiceDefinitions(
+    db,
+    scheduler,
+    dispatcher,
+    createOverlayLink(),
+  );
   for (const { name, create } of definitions) {
     services.push(await startRuntimeService({ name, service: create() }));
   }
