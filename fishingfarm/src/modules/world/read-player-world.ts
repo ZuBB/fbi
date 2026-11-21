@@ -31,7 +31,14 @@ import {
   readOccupation,
   toWaterPosition,
 } from './location-reader.js';
-import { isRecord, parseMeaning, toFact } from './observed-fact.js';
+import {
+  isRecord,
+  numberField,
+  parseMeaning,
+  toFact,
+} from './observed-fact.js';
+import { readProfile } from './profile-reader.js';
+import { isProfileStale } from './profile-staleness.js';
 import { readSeaBoss } from './sea-boss-reader.js';
 import {
   DailyTask,
@@ -43,7 +50,6 @@ import {
   type InventoryItem,
   type PlayerPlace,
   type PlayerWorld,
-  type ProfileFact,
   type ScoutCandidate,
   type TwoDayEvent,
 } from './world.types.js';
@@ -52,10 +58,6 @@ const SCOUT_CANDIDATE_TTL_MS =
   SCOUT_CANDIDATE_TTL_MINUTES * MILLISECONDS_PER_MINUTE;
 const BOAT_CAPACITY_KEY = 'boatCapacity';
 const BOAT_LOAD_KEY = 'currentBoatLoad';
-const LEVEL_KEY = 'level';
-const PRESTIGE_LEVEL_KEY = 'prestigeLevel';
-const EXTENDED_PRESTIGE_LEVEL_KEY = 'extendedPrestigeLevel';
-const XP_KEY = 'xp';
 const ITEMS_KEY = 'items';
 const INTERNAL_NAME_KEY = 'internalName';
 const QUANTITY_KEY = 'quantity';
@@ -65,12 +67,6 @@ const OFFERS_KEY = 'offers';
 const QUEST_OFFER_LISTS = 10;
 // '🛳️ @gazdazubb виплив! Галеон (110 риб) | ...'
 const MARINA_CAPACITY_PATTERN = /\((\d+) риб\)/u;
-
-const numberField = (value: unknown, key: string): number | null => {
-  const field = isRecord(value) ? value[key] : undefined;
-
-  return typeof field === 'number' && Number.isFinite(field) ? field : null;
-};
 
 const toQuestOffer = (value: unknown): DailyQuestOffer[] => {
   const number = numberField(value, 'number');
@@ -129,6 +125,7 @@ export class WorldReader {
         buffs: this.isNewer(playerId, BUFFS_CHANGED_TYPES, [
           BotsMessageType.BUFFS_SUMMARY,
         ]),
+        profile: isProfileStale(this.observations, this.players, playerId),
       }),
       dailies: this.readDailies(playerId),
       bank: readBank(this.observations, playerId),
@@ -150,7 +147,7 @@ export class WorldReader {
     return Object.freeze({
       location,
       occupation: readOccupation(this.observations, playerId, location, now),
-      profile: this.readProfile(playerId),
+      profile: readProfile(this.observations, playerId),
     });
   }
 
@@ -219,24 +216,6 @@ export class WorldReader {
       observedAt,
       expiresAt: new Date(observedAt.getTime() + SCOUT_CANDIDATE_TTL_MS),
     };
-  }
-
-  private readProfile(playerId: string): Fact<ProfileFact> | null {
-    const row = this.observations.latest(playerId, [BotsMessageType.PROFILE]);
-    const meaning = parseMeaning(row);
-    const level = numberField(meaning, LEVEL_KEY);
-
-    if (!row || level === null) {
-      return null;
-    }
-
-    return toFact(row, {
-      level,
-      prestigeLevel: numberField(meaning, PRESTIGE_LEVEL_KEY) ?? 0,
-      extendedPrestigeLevel:
-        numberField(meaning, EXTENDED_PRESTIGE_LEVEL_KEY) ?? 0,
-      xp: numberField(meaning, XP_KEY),
-    });
   }
 
   private readDailies(playerId: string): Dailies {

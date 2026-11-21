@@ -38,6 +38,8 @@ import { detectDailyQuestStatusDetector } from './detect-daily-quest-status.dete
 import { detectEndOfFishingDetector } from './detect-end-of-fishing.detector.js';
 import { detectEquipmentBoughtDetector } from './detect-equipment-bought.detector.js';
 import { detectEventTwoDayTournamentDetector } from './detect-event-two-day-tournament.detector.js';
+import { detectExtendedPrestigeBumpDetector } from './detect-extended-prestige-bump.detector.js';
+import { detectFishCountMilestoneDetector } from './detect-fish-count-milestone.detector.js';
 import { detectFisherLevelRequiredDetector } from './detect-fisher-level-required.detector.js';
 import { detectFishingCooldownPenaltyDetector } from './detect-fishing-cooldown-penalty.detector.js';
 import { detectFurBalanceDetector } from './detect-fur-balance.detector.js';
@@ -111,7 +113,12 @@ import { detectTopFurEarnersDetector } from './detect-top-fur-earners.detector.j
 import { detectTopXpEarnersDetector } from './detect-top-xp-earners.detector.js';
 import { detectUnknownOriginalTypeDetector } from './detect-unknown-original-type.detector.js';
 import { detectUpgradeResourcesMissingDetector } from './detect-upgrade-resources-missing.detector.js';
+import { detectWeeklyCupResultsDetector } from './detect-weekly-cup-results.detector.js';
 import { detectWeeklyCupStatusDetector } from './detect-weekly-cup-status.detector.js';
+import {
+  detectWeeklyQuestRewardClaimedDetector,
+  detectWeeklyQuestShareDoneDetector,
+} from './detect-weekly-quest.detector.js';
 import { detectWelcomeDetector } from './detect-welcome.detector.js';
 import {
   detectWishAlreadyMadeDetector,
@@ -195,11 +202,16 @@ export const MESSAGE_TYPE_DETECTORS = [
   detectShovelImprovedDetector,
   detectSickleImprovedDetector,
   detectWeeklyCupStatusDetector,
+  detectWeeklyCupResultsDetector,
   detectPoliceCheckWaitingDetector,
   detectPrestigeBumpDetector,
+  detectExtendedPrestigeBumpDetector,
   detectMiningNotReadyDetector,
   detectAchievementsDetector,
+  detectFishCountMilestoneDetector,
   detectAchievementsListDetector,
+  detectWeeklyQuestShareDoneDetector,
+  detectWeeklyQuestRewardClaimedDetector,
   detectGuildsBankDepositedDetector,
   detectGuildDetector,
   detectNotEnoughMembersForRaidDetector,

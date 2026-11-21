@@ -15,6 +15,14 @@ describe('detectPoliceCheckMissedDetector', () => {
     );
   });
 
+  // Texts are copied from recorded production chat.
+  test.each([
+    "@gazdazubb не пред'явив документи! Попередження! 🚫🎣",
+    "@gazdazubb не пройшов перевірку! Інспектор запам'ятав 🚫🎣",
+  ])('detects the earlier misses too: %s', (earlier) => {
+    expect(detectPoliceCheckMissedDetector.check(earlier, '🚨')).toBe(true);
+  });
+
   test('does not overlap robbery or another original message type', () => {
     const robbery = '🚨 @one спробував вкрасти хутро у @two, але ПОПАВСЯ';
     expect(detectPoliceCheckMissedDetector.check(robbery, '🚨')).toBe(false);

@@ -21,3 +21,9 @@ export const parseMeaning = (row: ObservationRow | null): unknown => {
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const numberField = (value: unknown, key: string): number | null => {
+  const field = isRecord(value) ? value[key] : undefined;
+
+  return typeof field === 'number' && Number.isFinite(field) ? field : null;
+};

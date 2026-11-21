@@ -823,6 +823,56 @@ export const twitchTimeouts = sqliteTable(
   ],
 );
 
+// Every profile reply of our players, beside what the world believed just
+// before it. The gap shows XP the chat never named, and the events between the
+// two replies hint at what paid it.
+export const profileReconciliations = sqliteTable(
+  'profile_reconciliations',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    message_id: text('message_id').notNull(),
+    player_id: text('player_id').notNull(),
+    replied_at: text('replied_at').notNull(),
+    // The reply the estimate started from.
+    previous_message_id: text('previous_message_id').notNull(),
+    previous_replied_at: text('previous_replied_at').notNull(),
+    estimated_level: integer('estimated_level').notNull(),
+    estimated_prestige_level: integer('estimated_prestige_level').notNull(),
+    estimated_extended_prestige_level: integer(
+      'estimated_extended_prestige_level',
+    ).notNull(),
+    // Null when the previous reply was recorded before XP was read.
+    estimated_xp: integer('estimated_xp'),
+    level: integer('level').notNull(),
+    prestige_level: integer('prestige_level').notNull(),
+    extended_prestige_level: integer('extended_prestige_level').notNull(),
+    xp: integer('xp'),
+    // xp - estimated_xp: positive when the game paid more than the chat named.
+    xp_gap: integer('xp_gap'),
+    // The XP the chat named between the two replies.
+    shown_xp: integer('shown_xp').notNull(),
+    // The 📖x2 XP buff, from a story or an achievement, was on at some point
+    // between the two replies.
+    xp_book_active: integer('xp_book_active', { mode: 'boolean' }).notNull(),
+    // JSON: how many of each message type the player got between the two
+    // replies, with channel-wide ones under a 'shared:' prefix.
+    events: text('events').notNull(),
+    created_at: text('created_at').notNull(),
+    // JSON: [{ type, at, text }] for each message between the two replies
+    // that may have paid XP the chat never named, oldest first.
+    suspects: text('suspects').notNull().default('[]'),
+  },
+  (table) => [
+    uniqueIndex('profile_reconciliations_message_id_unique').on(
+      table.message_id,
+    ),
+    index('profile_reconciliations_player_replied_idx').on(
+      table.player_id,
+      table.replied_at,
+    ),
+  ],
+);
+
 // Every appearance of a sea boss (not the guild raid's golem) and how it ended.
 export const seaBosses = sqliteTable(
   'sea_bosses',
@@ -899,6 +949,8 @@ export const seaBossHitsStats = sqliteTable(
 );
 
 export type BadCatchRow = typeof badCatches.$inferSelect;
+export type ProfileReconciliationRow =
+  typeof profileReconciliations.$inferSelect;
 export type MuteProbeRow = typeof muteProbes.$inferSelect;
 export type TwitchTimeoutRow = typeof twitchTimeouts.$inferSelect;
 export type SeaBossRow = typeof seaBosses.$inferSelect;
