@@ -114,6 +114,9 @@ export type LevelGoods = {
   have: Readonly<Record<string, number>>;
   // Only while the XP is short; null once the reply leaves it out.
   xp: { have: number; need: number } | null;
+  // Parts of the reply naming a good the catalog did not know, as written:
+  // '💎Кристал Джунглів: 0/3❌'. The level needs them too.
+  unread: readonly string[];
 };
 
 export enum FactName {

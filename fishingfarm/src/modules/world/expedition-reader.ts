@@ -59,6 +59,7 @@ const VOIDED_KEY = 'voided';
 const LEVEL_KEY = 'level';
 const GOODS_KEY = 'goods';
 const XP_KEY = 'xp';
+const UNREAD_KEY = 'malformedSegments';
 const IDLE: Status = {
   status: ExpeditionStatus.Idle,
   expedition: null,
@@ -181,6 +182,11 @@ const xpOf = (value: unknown): LevelGoods['xp'] =>
     ? { have: value.have, need: value.need }
     : null;
 
+const unreadOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((segment): segment is string => typeof segment === 'string')
+    : [];
+
 const isLevelGood = (value: unknown): value is LevelGood =>
   isRecord(value) &&
   typeof value.internalName === 'string' &&
@@ -212,6 +218,7 @@ const readLevelGoods = (
       read.map((good): [string, number] => [good.internalName, good.have]),
     ),
     xp: xpOf(isRecord(meaning) ? meaning[XP_KEY] : undefined),
+    unread: unreadOf(isRecord(meaning) ? meaning[UNREAD_KEY] : undefined),
   });
 };
 

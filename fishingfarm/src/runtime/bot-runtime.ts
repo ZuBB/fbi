@@ -1,6 +1,7 @@
 import type { Logger } from '@logtape/logtape';
 
 import { PlayersRepository, type AppDatabase } from '../infra/db/index.js';
+import { syncCatalogGoods } from '../infra/db/sync-catalog-goods.js';
 import { waitForChatterIncomingDrain } from '../infra/queue/chat-queues.js';
 import { createControlService } from '../modules/control/control-service.js';
 import {
@@ -20,6 +21,7 @@ import {
 import { createOutboxRetentionService } from '../modules/scheduler/outbox-retention.js';
 import { createSeaBossScreenshotService } from '../modules/sea-bosses/sea-boss-screenshots.js';
 import { runtimeConfig } from '../shared/config/runtime.js';
+import { CATALOG_GOODS } from '../shared/protocol/goods-catalog.js';
 import { getAppLogger, getSystemLogger } from '../shared/services/logger.js';
 import type { ServiceLifecycle } from '../shared/types/service-lifecycle.js';
 import {
@@ -184,6 +186,12 @@ const createServiceDefinitions = (
 
 export async function bootstrapBotRuntime(): Promise<void> {
   const db = await prepareRuntimeDatabase();
+
+  // The migration syncs the catalog too, but a change to the catalog alone
+  // brings no migration, so a running database would never learn of it.
+  syncCatalogGoods(db);
+  logger.info(`Synced ${CATALOG_GOODS.length} goods into the goods catalog`);
+
   const scheduler = new MessageScheduler(db, scopedLogger(SCHEDULER_VALUE));
 
   if (new PlayersRepository(db).listEnabled().length === 0) {

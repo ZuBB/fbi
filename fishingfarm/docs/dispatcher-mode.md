@@ -255,13 +255,16 @@ The loop, first match wins:
    the player.
 7. No `рівень` reply about the next level, or one older than an hour: `рівень`.
    The reply is the only source of what a level needs, so the drill works after an
-   extended prestige too.
+   extended prestige too. A reply naming a good the catalog does not know is
+   asked again after 15 minutes, and the drill never takes that good for in: it
+   still gathers the goods it knows, then waits.
 8. `інв` after every harvest.
 9. Goods still lacking: wait out the cooldown (30 minutes from the harvest, plus a
    minute), then launch the first open expedition, in the order they open, that
-   brings one: `!експедиція <Назва>`. It is a [shore errand](#shore-errands),
-   never urgent: it goes out only ashore with no trip under way, and at sea it
-   waits for the next landing.
+   brings one: `!експедиція <Назва>`. It is an urgent [shore errand](#shore-errands):
+   the game refuses it at sea and on a trip (`ти зараз зайнятий! 🗺️`), so a player
+   at sea is brought back ashore for it unless a raid or a sea boss is on. A trip to
+   the mine or the meadow is never cut short: the launch waits for it to end.
 10. Goods in: `рівень`, which buys the level. A reply that still names the level
     means the XP is short (`XP: 50,209/58,000 | …`): the drill waits until the
     world sees that XP, or an hour, and asks again. After a level-up it asks
@@ -320,7 +323,8 @@ The drills name no goods: the goods catalog says which group a good is in.
 - `goods_catalog.category` holds every good's kind: `mine`, `meadow`, `seed`,
   `vegetable`, `extended-prestige`, `extra-rare`, `manor` or `other`. The regular
   goods are listed in `CATALOG_GOODS` (`shared/protocol/goods-catalog.ts`), and
-  `db:migrate` writes their title, icon and category into the catalog on every run.
+  `db:migrate` and every bot start write their title, icon and category into the
+  catalog, so a catalog change needs no migration.
 - `goods_catalog.ep_level` says which extended prestige level mints a good. Each
   level mints its own goods instead of the previous level's, so these are data:
   `db:migrate` tags level 1's Коралова ягода, Пальмова олія, Тропічна сіль and
@@ -409,8 +413,9 @@ shows, so aggressive fishing sails out again by itself.
 The game's own rule for each command is in `preconditions.ts`: the bank commands
 and `човен покращити` go out only ashore.
 
-Banking and [Expeditioning](#expeditioning) use it, and neither is urgent.
-Expeditioning passes only its launch through it; collecting works at sea too. Boat
+Banking and [Expeditioning](#expeditioning) use it. Banking is not urgent;
+Expeditioning's launch is, and it passes only its launch through it; collecting
+works at sea too. Boat
 bump (urgent) and equipment bump (not urgent) are placeholders that will use it;
 see the [plan](shore-errands.plan.md).
 

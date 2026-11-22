@@ -88,13 +88,16 @@ const told = (
   level: number,
   need: Record<string, number>,
   have: Record<string, number> = {},
-  options: { xp?: LevelGoods['xp']; at?: Date } = {},
+  options: { xp?: LevelGoods['xp']; at?: Date; unread?: string[] } = {},
 ): Fact<LevelGoods> =>
   fact(
-    { level, need, have, xp: options.xp ?? null },
+    { level, need, have, xp: options.xp ?? null, unread: options.unread ?? [] },
     options.at ?? NOW,
     'level-goods',
   );
+
+// The reply about level 11 while the catalog did not know the crystal.
+const UNREAD_CRYSTAL = '💎Кристал Джунглів: 0/3❌';
 
 const LEVEL_11 = told(11, { jungle_crystal: 3 }, { jungle_crystal: 0 });
 
@@ -235,6 +238,23 @@ describe('expeditioning asks first', () => {
     ).toBe('Ask what level 12 needs');
   });
 
+  test('asks again in 15 minutes when the catalog did not know a good', () => {
+    const unread = (minutes: number): Step =>
+      step({
+        world: playerWorld({
+          levelGoods: told(
+            11,
+            {},
+            {},
+            { at: shifted(-minutes * MINUTE_MS), unread: [UNREAD_CRYSTAL] },
+          ),
+        }),
+      });
+
+    expect(sent(unread(14))).toBeNull();
+    expect(sent(unread(16))).toBe(ProfileCommands.LEVEL);
+  });
+
   test('waits after a miss', () => {
     const retryAt = shifted(2 * MINUTE_MS);
     const value = step({
@@ -311,6 +331,42 @@ describe('expeditioning gathers what the next level lacks', () => {
     // An icon-only inventory can miss the crystals; the reply's count stays.
     expect(reasonOf(step({ world: newer([]) }))).toBe(
       'Launch Джунглі; level 11: 💎Кристал Джунглів 2/3',
+    );
+  });
+
+  test('never takes goods the catalog did not know for in', () => {
+    const value = step({
+      world: playerWorld(
+        { levelGoods: told(11, {}, {}, { unread: [UNREAD_CRYSTAL] }) },
+        [],
+        { used: 100, total: 270 },
+        shifted(MINUTE_MS),
+      ),
+    });
+
+    expect(value.kind).toBe(StepKind.Wait);
+    expect(untilOf(value)).toEqual(shifted(15 * MINUTE_MS));
+    expect(reasonOf(value)).toBe(
+      'Level 11 needs goods the catalog does not know; level 11: not in the catalog: 💎Кристал Джунглів: 0/3❌',
+    );
+  });
+
+  test('still gathers the goods it knows beside ones it did not', () => {
+    const value = step({
+      world: playerWorld({
+        profile: profile(13),
+        levelGoods: told(
+          14,
+          { ruins_artifact: 2 },
+          { ruins_artifact: 1 },
+          { unread: ['🔮Невідомий камінь: 0/2❌'] },
+        ),
+      }),
+    });
+
+    expect(sent(value)).toBe(`${LAUNCH} Руїни`);
+    expect(reasonOf(value)).toBe(
+      'Launch Руїни; level 14: 🏺Артефакт руїн 1/2, not in the catalog: 🔮Невідомий камінь: 0/2❌',
     );
   });
 
@@ -399,15 +455,55 @@ describe('expeditioning launches', () => {
     expect(claims()).toBe(true);
   });
 
-  test('never from the sea or a trip: it waits for a landing', () => {
-    for (const place of [CurrentLocation.Sea, CurrentLocation.Mine]) {
-      const away = playerWorld({ location: at(place) });
+  test('from the sea, bringing the player back first', () => {
+    const sea = playerWorld({ location: at(CurrentLocation.Sea) });
+    const value = step({ world: sea });
+
+    expect(sent(value)).toBe(FishingCommands.RETURN);
+    expect(reasonOf(value)).toBe(
+      'Launch Джунглі; level 11: 💎Кристал Джунглів 0/3: back ashore first',
+    );
+    expect(claims({ world: sea })).toBe(true);
+  });
+
+  test('never cuts a trip short or leaves a fight: it waits for them', () => {
+    const base = playerWorld({ location: at(CurrentLocation.Sea) });
+    const boss = {
+      value: {
+        name: 'Гігантський Восьминіг',
+        hp: 3000,
+        fleesAt: shifted(15 * MINUTE_MS),
+        endedAt: null,
+      },
+      observedAt: NOW,
+      messageId: 'boss',
+    };
+    const fighting = playerWorld({
+      location: at(CurrentLocation.Sea),
+      shared: { ...base.shared, seaBoss: boss },
+    });
+
+    for (const away of [
+      playerWorld({ location: at(CurrentLocation.Mine) }),
+      playerWorld({ location: at(CurrentLocation.Meadow) }),
+      fighting,
+    ]) {
       const value = step({ world: away });
 
       expect(value.kind).toBe(StepKind.Wait);
       expect(reasonOf(value)).toContain('waiting for the shore');
       expect(claims({ world: away })).toBe(false);
     }
+  });
+
+  test('nothing but the launch brings the player back', () => {
+    const sea = playerWorld({
+      location: at(CurrentLocation.Sea),
+      levelGoods: null,
+    });
+
+    expect(sent(step({ world: sea }))).toBe(ProfileCommands.LEVEL);
+    expect(claims({ world: sea })).toBe(false);
   });
 
   test('once the cooldown is over', () => {
