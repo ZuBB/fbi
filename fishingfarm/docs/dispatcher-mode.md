@@ -228,12 +228,11 @@ answers "банк працює тільки на березі!", that counts as 
 
 ### Expeditioning
 
-From level 10 an unseen teammate can be sent on expeditions; levels 11 to 15 and
-the extended prestige need what it brings back. The `expeditioning` drill starts by
-itself, like the other background drills, and takes no options. Below level 10 it
-rests. From level 10 it runs until the inventory holds three times what the next
-level needs (`3 💎Кристал Джунглів` for level 11, so 9), then rests until a
-level-up sets the next target.
+From level 10, levels are bought with XP and expedition goods: `рівень` lists what
+the next level needs, and with all of it on hand it spends the goods and raises the
+level. The `expeditioning` drill levels a player from 10 to 15 this way. It starts
+by itself, like the other background drills, takes no options, and rests below
+level 10.
 
 The loop, first match wins:
 
@@ -250,31 +249,36 @@ The loop, first match wins:
    fewer than 10 free, sell the biggest stack of mine, meadow or seed goods, or the
    player's own extended prestige goods (`продати <назва> <кількість>`), as many as
    it takes. Never artifacts, vegetables, rare finds, manor goods, anything the
-   next level needs, or anything the market refused before. With nothing to sell,
-   wait half an hour and read the room again; the loot waits in the game.
-6. The next level's needs unknown (past level 15, or after an extended prestige
-   without a `!рівень` typed by hand): rest.
-7. `інв` before the first count and after every harvest.
-8. Three times the need in the inventory: rest.
-9. Cooldown (30 minutes from the harvest, plus a minute): wait.
-10. Launch the first open expedition, in the order they open, that brings a good
-    still lacking: `!експедиція <Назва>`. It is a [shore errand](#shore-errands),
-    never urgent: it goes out only ashore with no trip under way, and at sea it
-    waits for the next landing.
+   level needs, or anything the market refused before. With nothing to sell, wait
+   half an hour and read the room again; the loot waits in the game.
+6. Level 15: rest. 128,000 XP opens the extended prestige, which the drill leaves to
+   the player.
+7. No `рівень` reply about the next level, or one older than an hour: `рівень`.
+   The reply is the only source of what a level needs, so the drill works after an
+   extended prestige too.
+8. `інв` after every harvest.
+9. Goods still lacking: wait out the cooldown (30 minutes from the harvest, plus a
+   minute), then launch the first open expedition, in the order they open, that
+   brings one: `!експедиція <Назва>`. It is a [shore errand](#shore-errands),
+   never urgent: it goes out only ashore with no trip under way, and at sea it
+   waits for the next landing.
+10. Goods in: `рівень`, which buys the level. A reply that still names the level
+    means the XP is short (`XP: 50,209/58,000 | …`): the drill waits until the
+    world sees that XP, or an hour, and asks again. After a level-up it asks
+    `рівень` about the next level; the scheduler puts a filler between the two.
+
+The drill counts the goods by the newer of the `рівень` reply and the inventory,
+taking the higher count. Inventories with many kinds come back as icons only
+(`💎2`), which can hide the finds; the hourly `рівень` corrects the count then.
 
 Every expedition command goes out with `!`, and a launch names the expedition in
 the letter case the game lists it (`!експедиція Руїни`); the game does not
 recognise it otherwise. A launch during a mine or meadow trip gets
-`ти зараз зайнятий! 🗺️`, which counts as a miss.
+`ти зараз зайнятий! 🗺️`, which counts as a miss. `рівень` goes out without `!`.
 
-Every wait reason carries the target ("level 11 goods 3×: 💎Кристал Джунглів 4/9")
+Every wait reason carries the level's goods ("level 11: 💎Кристал Джунглів 2/3")
 and any harvest lost to a full inventory ("1 haul lost to a full inventory"),
 which should never happen. `невідома локація` and `потрібен N рівень` fail the run.
-
-Inventories with many kinds come back as icons only (`💎2 🪨5`), and an icon
-several goods share is read as the first of them in the catalog, so a `💎` jungle
-crystal is not counted there. Such a player keeps launching until a named
-inventory shows the target reached.
 
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.

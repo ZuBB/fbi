@@ -98,6 +98,9 @@ describe('active trips in the simulated game', () => {
             location: GameLocation.Shore,
             goods: new Map(GOODS),
             extendedPrestige: 1,
+            // Below level 10 Expeditioning rests, so only the trip's own
+            // `інв` are counted.
+            level: 9,
             ...game,
           },
         },

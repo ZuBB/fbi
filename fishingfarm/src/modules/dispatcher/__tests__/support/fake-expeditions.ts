@@ -29,6 +29,25 @@ export const EXPEDITION_GOODS = new Map([
   ['Стародавня монета', '🪙'],
 ]);
 
+type Level = { title: string; xp: number; goods: [string, number][] };
+
+// What `рівень` asks for each level, from the guide and the logs. Level 11's
+// title has not been seen.
+const LEVELS = new Map<number, Level>([
+  [11, { title: 'Мандрівник', xp: 58_000, goods: [['Кристал Джунглів', 3]] }],
+  [
+    12,
+    {
+      title: 'Дослідник',
+      xp: 68_000,
+      goods: [
+        ['Печерний діамант', 2],
+        ['Сталактит', 5],
+      ],
+    },
+  ],
+]);
+
 // '3г', '2г 30хв'
 const duration = (minutes: number): string =>
   minutes % 60 === 0
@@ -154,6 +173,53 @@ const launch = (player: GamePlayer, arg: string, at: number): string => {
   player.launches += 1;
 
   return `🗺️ ${name} вирушив в експедицію: ${offer.icon}${offer.title}! Тривалість: ${duration(offer.minutes)} | !експедиція статус`;
+};
+
+const icon = (item: string): string => EXPEDITION_GOODS.get(item) ?? '';
+
+const thousands = (value: number): string => value.toLocaleString('en-US');
+
+// The XP the profile shows the next level at, as '(60677/58000xp)' does.
+export const nextLevelXp = (player: GamePlayer): number | null =>
+  LEVELS.get(player.level + 1)?.xp ?? null;
+
+// `рівень`: buys the next level when the XP and the goods are there, and
+// otherwise lists them, the XP only while it is short. Null where nobody has
+// seen an answer: below level 10 and past the levels modelled here.
+export const levelReply = (player: GamePlayer): string | null => {
+  const next = LEVELS.get(player.level + 1);
+  const name = `@${player.login}`;
+  const xp = player.xp ?? Number.POSITIVE_INFINITY;
+
+  if (!next || player.level < EXPEDITION_LEVEL) {
+    return null;
+  }
+
+  const held = (item: string): number => player.goods.get(item) ?? 0;
+
+  if (
+    xp >= next.xp &&
+    next.goods.every(([item, quantity]) => held(item) >= quantity)
+  ) {
+    for (const [item, quantity] of next.goods) {
+      player.goods.set(item, held(item) - quantity);
+    }
+
+    player.level += 1;
+    return `🎉 ${name} підвищив рівень до ${player.level}! «${next.title}» | Витрачено: ${next.goods
+      .map(([item, quantity]) => `${icon(item)}${item}x${quantity}`)
+      .join(', ')}`;
+  }
+
+  const parts = [
+    ...(xp < next.xp ? [`XP: ${thousands(xp)}/${thousands(next.xp)}`] : []),
+    ...next.goods.map(
+      ([item, quantity]) =>
+        `${icon(item)}${item}: ${held(item)}/${quantity}${held(item) >= quantity ? '✅' : '❌'}`,
+    ),
+  ];
+
+  return `📊 ${name}, рівень ${player.level + 1} потребує: ${parts.join(' | ')}`;
 };
 
 // `експедиція`, `експедиція статус`, `експедиція забрати`, `експедиція <Назва>`,

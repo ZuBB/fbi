@@ -30,6 +30,8 @@ export type LevelGood = {
 
 export type LevelGoodsState = {
   level: number;
+  // Only while it is short; the reply leaves it out once the XP is there.
+  xp: { have: number; need: number } | null;
   goods: LevelGood[];
   malformedSegments: string[];
 };
@@ -48,7 +50,13 @@ const INVENTORY_FULL = 'Інвентар повний';
 // 'рівень 13 потребує: 🏺Артефакт руїн: 2/2✅ | 🪙Стародавня монета: 6/8❌'
 const LEVEL_GOODS_PATTERN = /^рівень (?<level>\d+) потребує: (?<goods>.*)$/u;
 const LEVEL_GOOD_REGEX = /^(?<name>.+?): (?<have>\d+)\/(?<need>\d+)/u;
+// 'XP: 50,209/58,000'
+const LEVEL_XP_REGEX = /^XP: (?<have>[\d,]+)\/(?<need>[\d,]+)$/u;
+const THOUSANDS = /,/gu;
 const FIELD_SEPARATOR = ' | ';
+
+const wholeNumber = (value: string): number =>
+  Number(value.replace(THOUSANDS, ''));
 
 // One '🏺Артефакт руїн: 2/2✅'; an unknown good is reported as a candidate.
 const levelGoodOf = (
@@ -127,11 +135,15 @@ export const extractLevelGoodsMeaning = (
 
   const goods: LevelGood[] = [];
   const malformedSegments: string[] = [];
+  let xp: LevelGoodsState['xp'] = null;
 
   for (const segment of match.groups.goods.split(FIELD_SEPARATOR)) {
-    const good = levelGoodOf(segment, options);
+    const short = segment.trim().match(LEVEL_XP_REGEX)?.groups;
+    const good = short ? null : levelGoodOf(segment, options);
 
-    if (good) {
+    if (short) {
+      xp = { have: wholeNumber(short.have), need: wholeNumber(short.need) };
+    } else if (good) {
       goods.push(good);
     } else {
       malformedSegments.push(segment);
@@ -142,6 +154,7 @@ export const extractLevelGoodsMeaning = (
     objectType: LEVEL_GOODS_STATE,
     state: {
       level: Number(match.groups.level),
+      xp,
       goods,
       malformedSegments,
     } satisfies LevelGoodsState,

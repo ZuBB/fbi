@@ -184,6 +184,22 @@ describe('readPlayerWorld expeditions', () => {
     expect(worldAt(1).levelGoods?.value).toEqual({
       level: 13,
       need: { ruins_artifact: 2, ancient_coin: 8 },
+      have: { ruins_artifact: 2, ancient_coin: 6 },
+      xp: null,
+    });
+  });
+
+  test('reads the XP still short', async () => {
+    await processRaw({
+      text: '📊 @gazdazubb, рівень 11 потребує: XP: 50,209/58,000 | 💎Кристал Джунглів: 0/3❌',
+      at: at(0),
+    });
+
+    expect(worldAt(1).levelGoods?.value).toEqual({
+      level: 11,
+      need: { jungle_crystal: 3 },
+      have: { jungle_crystal: 0 },
+      xp: { have: 50_209, need: 58_000 },
     });
   });
 

@@ -8,6 +8,8 @@ export enum ProfileCommands {
   ACHIEVEMENTS = 'achievements',
   AQUARIUM = 'aquarium',
   BALANCE = 'balance',
+  // What the next level needs; with all of it on hand, it buys the level.
+  LEVEL = 'level',
 }
 
 export const commands: Record<ProfileCommands, CommandDefinition> = {
@@ -51,6 +53,20 @@ export const commands: Record<ProfileCommands, CommandDefinition> = {
     cooldownSeconds: 0,
     replies: {
       [BotsMessageType.FUR_BALANCE]: accepted(CommandOutcome.Answered),
+    },
+  },
+  // From level 10: '📊 @p, рівень 11 потребує: XP: 50,209/58,000 | 💎Кристал
+  // Джунглів: 0/3❌', the XP part only while it is short. With the XP and the
+  // goods on hand it spends the goods and raises the level instead:
+  // '🎉 @p підвищив рівень до 12! «Дослідник» | Витрачено: …'. Answered
+  // without '!', 2026-11-19.
+  [ProfileCommands.LEVEL]: {
+    id: ProfileCommands.LEVEL,
+    text: 'рівень',
+    cooldownSeconds: 0,
+    replies: {
+      [BotsMessageType.LEVEL_GOODS]: accepted(CommandOutcome.Answered),
+      [BotsMessageType.PLAYER_LEVELED_UP]: accepted(CommandOutcome.LevelledUp),
     },
   },
 };

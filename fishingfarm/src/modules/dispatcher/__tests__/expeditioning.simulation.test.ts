@@ -12,7 +12,7 @@ const PLAYER = {
 };
 const DRILL = 'expeditioning';
 // What the drill sends besides `інв` and `профіль`.
-const EXPEDITION_TEXTS = /^(?:!експедиція|продати)/u;
+const EXPEDITION_TEXTS = /^(?:!експедиція|продати|рівень)/u;
 const MINUTE_MS = 60_000;
 const BACK = { title: 'Джунглі', endsAt: START - MINUTE_MS };
 
@@ -38,10 +38,11 @@ const create = async (game: Partial<GamePlayer>): Promise<GamePlayer> => {
 const lastReason = (): string | undefined =>
   simulation.activeRun(PLAYER.id, DRILL)?.lastStep?.reason;
 
-test('starts by itself, and goes on until three times the need is in', async () => {
+test('asks what level 11 needs, gathers it, buys the level, and goes on', async () => {
   const player = await create({
-    goods: new Map([['Кристал Джунглів', 3]]),
-    expeditionLoot: [['Кристал Джунглів', 3]],
+    xp: 60_000,
+    goods: new Map([['Кристал Джунглів', 1]]),
+    expeditionLoot: [['Кристал Джунглів', 2]],
   });
 
   await simulation.runFor(60);
@@ -52,37 +53,52 @@ test('starts by itself, and goes on until three times the need is in', async () 
   );
   expect(expeditionTexts()).toEqual([
     '!експедиція статус',
+    'рівень',
     '!експедиція Джунглі',
   ]);
 
   simulation.clockMs = (player.expedition?.endsAt ?? 0) + 30_000;
-  await simulation.runFor(60);
+  await simulation.runFor(90);
 
-  expect(expeditionTexts().slice(2)).toEqual(['!експедиція забрати']);
-  expect(lastReason()).toBe(
-    'Cooldown, then Джунглі; level 11 goods 3×: 💎Кристал Джунглів 6/9',
-  );
-
-  // The cooldown runs 30 minutes from the harvest; the drill adds a minute.
-  simulation.clockMs = player.expeditionReadyAt + 50_000;
-  await simulation.runFor(5);
-
-  expect(expeditionTexts()).toHaveLength(3);
-
-  await simulation.runFor(30);
-  simulation.clockMs = (player.expedition?.endsAt ?? 0) + 30_000;
-  await simulation.runFor(60);
-  simulation.clockMs = player.expeditionReadyAt + 5 * MINUTE_MS;
-  await simulation.runFor(60);
-
+  // The harvest makes 3 crystals: `рівень` buys level 11, and the next
+  // `рівень` tells what level 12 needs.
   expect(expeditionTexts().slice(3)).toEqual([
-    '!експедиція Джунглі',
     '!експедиція забрати',
+    'рівень',
+    'рівень',
   ]);
-  expect(player.goods.get('Кристал Джунглів')).toBe(9);
+  expect(player.level).toBe(11);
+  expect(player.goods.get('Кристал Джунглів')).toBe(0);
+  expect(simulation.duplicates).toEqual([]);
   expect(lastReason()).toBe(
-    'Enough for level 11; level 11 goods 3×: 💎Кристал Джунглів 9/9',
+    'Cooldown, then Печери; level 12: 💠Печерний діамант 0/2, 🪨Сталактит 0/5',
   );
+
+  simulation.clockMs = player.expeditionReadyAt + 2 * MINUTE_MS;
+  await simulation.runFor(30);
+
+  expect(expeditionTexts().slice(6)).toEqual(['!експедиція Печери']);
+});
+
+test('waits for the XP with the goods in, and asks again an hour on', async () => {
+  const player = await create({
+    xp: 50_209,
+    goods: new Map([['Кристал Джунглів', 3]]),
+  });
+
+  await simulation.runFor(60);
+
+  expect(expeditionTexts()).toEqual(['!експедиція статус', 'рівень']);
+  expect(lastReason()).toBe(
+    'Level 11 waits for XP: 50209/58000; level 11: 💎Кристал Джунглів 3/3',
+  );
+
+  player.xp = 58_500;
+  simulation.clockMs += 61 * MINUTE_MS;
+  await simulation.runFor(60);
+
+  expect(expeditionTexts().slice(2, 4)).toEqual(['рівень', 'рівень']);
+  expect(player.level).toBe(11);
 });
 
 test('makes room before collecting, and never sells the finds', async () => {
@@ -117,7 +133,7 @@ test('lets the loot wait when nothing may be sold', async () => {
   expect(expeditionTexts()).toEqual(['!експедиція статус']);
   expect(player.expedition).not.toBeNull();
   expect(lastReason()).toBe(
-    'Inventory 27/30 and nothing to sell; Джунглі waits; level 11 goods 3×: 💎Кристал Джунглів 0/9',
+    'Inventory 27/30 and nothing to sell; Джунглі waits',
   );
 
   // Room made by hand shows on the next read, half an hour on.
@@ -136,22 +152,24 @@ test('collects at sea, and launches only after a landing', async () => {
 
   await simulation.runFor(60);
 
+  // `рівень` is answered at sea too.
   expect(expeditionTexts()).toEqual([
     '!експедиція статус',
     '!експедиція забрати',
+    'рівень',
   ]);
 
   simulation.clockMs = player.expeditionReadyAt + 50_000;
   await simulation.runFor(60);
 
-  expect(expeditionTexts()).toHaveLength(2);
+  expect(expeditionTexts()).toHaveLength(3);
   expect(player.location).toBe(GameLocation.Sea);
   expect(lastReason()).toContain('waiting for the shore');
 
   await simulation.say(PLAYER.login, 'повернутись');
   await simulation.runFor(30);
 
-  expect(expeditionTexts().slice(2)).toEqual(['!експедиція Джунглі']);
+  expect(expeditionTexts().slice(3)).toEqual(['!експедиція Джунглі']);
 });
 
 test('rests below level 10, and starts at the level-up', async () => {
@@ -173,6 +191,7 @@ test('rests below level 10, and starts at the level-up', async () => {
 
   expect(expeditionTexts()).toEqual([
     '!експедиція статус',
+    'рівень',
     '!експедиція Джунглі',
   ]);
 });

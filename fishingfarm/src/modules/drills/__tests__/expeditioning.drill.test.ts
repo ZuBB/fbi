@@ -18,6 +18,7 @@ import {
   type ExpeditionState,
   type Fact,
   type InventoryItem,
+  type LevelGoods,
   type PlayerWorld,
   type ProfileFact,
 } from '../../world/world.types.js';
@@ -45,12 +46,12 @@ const fact = <T>(value: T, observedAt = NOW, messageId = 'reply'): Fact<T> => ({
   messageId,
 });
 
-const profile = (level: number, extendedPrestigeLevel = 0): Fact<ProfileFact> =>
-  fact(
-    { level, prestigeLevel: 23, extendedPrestigeLevel, xp: null },
-    NOW,
-    'profile',
-  );
+const profile = (
+  level: number,
+  extendedPrestigeLevel = 0,
+  xp: number | null = null,
+): Fact<ProfileFact> =>
+  fact({ level, prestigeLevel: 23, extendedPrestigeLevel, xp }, NOW, 'profile');
 
 const good = (
   id: string,
@@ -82,18 +83,36 @@ const READY = expedition({
   expedition: ExpeditionId.Jungle,
 });
 
-// A level 10 player ashore, idle, with a fresh inventory of 100 of 270.
+// A `рівень` reply: what the level needs and what the player has.
+const told = (
+  level: number,
+  need: Record<string, number>,
+  have: Record<string, number> = {},
+  options: { xp?: LevelGoods['xp']; at?: Date } = {},
+): Fact<LevelGoods> =>
+  fact(
+    { level, need, have, xp: options.xp ?? null },
+    options.at ?? NOW,
+    'level-goods',
+  );
+
+const LEVEL_11 = told(11, { jungle_crystal: 3 }, { jungle_crystal: 0 });
+
+// A level 10 player ashore, idle, told what level 11 needs. The inventory of
+// 100 of 270 was read a minute before that reply.
 const playerWorld = (
   overrides: Partial<PlayerWorld> = {},
   items: InventoryItem[] = [],
   space = { used: 100, total: 270 },
+  inventoryAt = shifted(-MINUTE_MS),
 ): PlayerWorld =>
   world({
     location: at(CurrentLocation.Shore),
     profile: profile(10),
     expedition: expedition(),
-    inventory: fact(items, NOW, 'inventory'),
-    inventorySpace: fact(space, NOW, 'inventory'),
+    inventory: fact(items, inventoryAt, 'inventory'),
+    inventorySpace: fact(space, inventoryAt, 'inventory'),
+    levelGoods: LEVEL_11,
     ...overrides,
   });
 
@@ -193,10 +212,27 @@ describe('expeditioning asks first', () => {
     );
   });
 
-  test('counts the goods before the first launch', () => {
-    expect(sent(step({ world: playerWorld({ inventory: null }) }))).toBe(
-      ResourcesCommands.Inventory,
-    );
+  test('asks `рівень` what the next level needs', () => {
+    const ask = (levelGoods: PlayerWorld['levelGoods']): Step =>
+      step({ world: playerWorld({ levelGoods }) });
+
+    expect(sent(ask(null))).toBe(ProfileCommands.LEVEL);
+    expect(reasonOf(ask(null))).toBe('Ask what level 11 needs');
+    // An hour on, or once the level is reached, the reply is asked again.
+    expect(
+      sent(
+        ask(
+          told(11, { jungle_crystal: 3 }, {}, { at: shifted(-61 * MINUTE_MS) }),
+        ),
+      ),
+    ).toBe(ProfileCommands.LEVEL);
+    expect(
+      reasonOf(
+        step({
+          world: playerWorld({ profile: profile(11), levelGoods: LEVEL_11 }),
+        }),
+      ),
+    ).toBe('Ask what level 12 needs');
   });
 
   test('waits after a miss', () => {
@@ -204,88 +240,156 @@ describe('expeditioning asks first', () => {
     const value = step({
       memory: memoryWith({
         misses: 2,
-        missed: 'expedition-status',
+        missed: 'level',
         retryAt: retryAt.toISOString(),
       }),
     });
 
     expect(value.kind).toBe(StepKind.Wait);
     expect(untilOf(value)).toEqual(retryAt);
-    expect(reasonOf(value)).toBe(
-      'No usable answer to expedition-status; asking again',
-    );
+    expect(reasonOf(value)).toBe('No usable answer to level; asking again');
   });
 });
 
-describe('expeditioning gathers three times what the next level needs', () => {
-  test('launches the expedition that brings what is lacking', () => {
-    const value = step({ world: playerWorld({}, [crystals(4)]) });
+describe('expeditioning gathers what the next level lacks', () => {
+  test('launches the expedition that brings it', () => {
+    const value = step();
 
     expect(sent(value)).toBe(`${LAUNCH} Джунглі`);
     expect(reasonOf(value)).toBe(
-      'Launch Джунглі; level 11 goods 3×: 💎Кристал Джунглів 4/9',
+      'Launch Джунглі; level 11: 💎Кристал Джунглів 0/3',
     );
-    expect(sent(step({ world: playerWorld({ profile: profile(12) }) }))).toBe(
-      `${LAUNCH} Руїни`,
-    );
-  });
-
-  test('takes the first open one in the order they open', () => {
-    // Level 15 needs one of each from four expeditions.
-    const items = [crystals(3)];
-
-    expect(
-      sent(step({ world: playerWorld({ profile: profile(14) }, items) })),
-    ).toBe(`${LAUNCH} Печери`);
-  });
-
-  test('rests once three times the need is in, until the level changes', () => {
-    const value = step({ world: playerWorld({}, [crystals(9)]) });
-
-    expect(value).toEqual({
-      kind: StepKind.Wait,
-      reason: 'Enough for level 11; level 11 goods 3×: 💎Кристал Джунглів 9/9',
-      until: undefined,
-    });
-  });
-
-  test('goes by what `!рівень` said over the guide', () => {
-    const told = (
-      level: number,
-      need: Record<string, number>,
-    ): PlayerWorld['levelGoods'] => fact({ level, need }, NOW, 'level-goods');
-
     expect(
       sent(
         step({
           world: playerWorld({
             profile: profile(12),
-            levelGoods: told(13, { cave_diamond: 1 }),
+            levelGoods: told(13, { ruins_artifact: 2, ancient_coin: 8 }),
           }),
         }),
       ),
-    ).toBe(`${LAUNCH} Печери`);
+    ).toBe(`${LAUNCH} Руїни`);
+  });
+
+  test('takes the first open one in the order they open', () => {
+    const level15 = told(
+      15,
+      {
+        volcanic_core: 1,
+        ruins_artifact: 1,
+        cave_diamond: 1,
+        jungle_crystal: 1,
+      },
+      { volcanic_core: 2, jungle_crystal: 2 },
+    );
+
     expect(
       sent(
         step({
-          world: playerWorld({
-            profile: profile(10, 1),
-            levelGoods: told(11, { jungle_crystal: 1 }),
-          }),
+          world: playerWorld({ profile: profile(14), levelGoods: level15 }),
         }),
       ),
-    ).toBe(`${LAUNCH} Джунглі`);
+    ).toBe(`${LAUNCH} Печери`);
   });
 
-  test('rests when the needs are unknown', () => {
+  test('counts by the newer of the reply and the inventory', () => {
+    const newer = (items: InventoryItem[]): PlayerWorld =>
+      playerWorld(
+        { levelGoods: told(11, { jungle_crystal: 3 }, { jungle_crystal: 2 }) },
+        items,
+        { used: 100, total: 270 },
+        shifted(MINUTE_MS),
+      );
+
+    // The reply's 2 hold while the inventory is older.
+    expect(reasonOf(step({ world: playerWorld({}, [crystals(3)]) }))).toBe(
+      'Launch Джунглі; level 11: 💎Кристал Джунглів 0/3',
+    );
+    expect(sent(step({ world: newer([crystals(3)]) }))).toBe(
+      ProfileCommands.LEVEL,
+    );
+    // An icon-only inventory can miss the crystals; the reply's count stays.
+    expect(reasonOf(step({ world: newer([]) }))).toBe(
+      'Launch Джунглі; level 11: 💎Кристал Джунглів 2/3',
+    );
+  });
+
+  test('reads the inventory after a harvest', () => {
+    const value = step({
+      world: playerWorld({
+        expedition: expedition({ collectedAt: NOW }),
+      }),
+    });
+
+    expect(sent(value)).toBe(ResourcesCommands.Inventory);
+    expect(reasonOf(value)).toBe('See what the expedition brought');
+  });
+});
+
+describe('expeditioning levels up', () => {
+  const inHand = told(
+    11,
+    { jungle_crystal: 3 },
+    { jungle_crystal: 3 },
+    {
+      xp: { have: 50_209, need: 58_000 },
+    },
+  );
+
+  test('with `рівень` once the goods are in', () => {
+    const value = step({
+      world: playerWorld(
+        {},
+        [crystals(3)],
+        { used: 100, total: 270 },
+        shifted(MINUTE_MS),
+      ),
+    });
+
+    expect(sent(value)).toBe(ProfileCommands.LEVEL);
+    expect(reasonOf(value)).toBe('Level up to 11');
+  });
+
+  test('waits for the XP the reply said was short, at most an hour', () => {
+    const value = step({
+      world: playerWorld({
+        profile: profile(10, 0, 52_000),
+        levelGoods: inHand,
+      }),
+    });
+
+    expect(value.kind).toBe(StepKind.Wait);
+    expect(untilOf(value)).toEqual(shifted(60 * MINUTE_MS));
+    expect(reasonOf(value)).toBe(
+      'Level 11 waits for XP: 52000/58000; level 11: 💎Кристал Джунглів 3/3',
+    );
+  });
+
+  test('as soon as the world sees the XP', () => {
+    const value = step({
+      world: playerWorld({
+        profile: profile(10, 0, 58_100),
+        levelGoods: inHand,
+      }),
+    });
+
+    expect(sent(value)).toBe(ProfileCommands.LEVEL);
+    expect(reasonOf(value)).toBe('Level up to 11: the XP is there');
+  });
+
+  test('rests at level 15, ready once 128,000 XP is in', () => {
     expect(
-      reasonOf(step({ world: playerWorld({ profile: profile(10, 1) }) })),
+      reasonOf(
+        step({ world: playerWorld({ profile: profile(15, 0, 120_000) }) }),
+      ),
     ).toBe(
-      'What level 11 needs after an extended prestige is unknown: type !рівень by hand while a good is still missing',
+      'Level 15: the extended prestige needs 128000 XP, the player has 120000',
     );
     expect(
-      reasonOf(step({ world: playerWorld({ profile: profile(15) }) })),
-    ).toBe('No expedition goods are known for level 16');
+      reasonOf(
+        step({ world: playerWorld({ profile: profile(15, 0, 128_000) }) }),
+      ),
+    ).toBe('Level 15 and 128000 XP: ready for the extended prestige');
   });
 });
 
@@ -316,40 +420,26 @@ describe('expeditioning launches', () => {
     expect(reasonOf(value)).toStartWith('Cooldown, then Джунглі');
     expect(claims({ world: cooling })).toBe(false);
   });
-
-  test('after counting what the last harvest brought', () => {
-    const value = step({
-      world: playerWorld({
-        expedition: expedition({ collectedAt: shifted(MINUTE_MS) }),
-      }),
-    });
-
-    expect(sent(value)).toBe(ResourcesCommands.Inventory);
-    expect(reasonOf(value)).toBe('See what the expedition brought');
-  });
 });
 
 describe('expeditioning collects', () => {
   test('waits while the expedition is out', () => {
     const endsAt = shifted(90 * MINUTE_MS);
     const value = step({
-      world: playerWorld(
-        {
-          expedition: expedition({
-            status: ExpeditionStatus.Out,
-            expedition: ExpeditionId.Jungle,
-            endsAt,
-          }),
-        },
-        [crystals(2)],
-      ),
+      world: playerWorld({
+        expedition: expedition({
+          status: ExpeditionStatus.Out,
+          expedition: ExpeditionId.Jungle,
+          endsAt,
+        }),
+      }),
       memory: memoryWith({ voided: 1 }),
     });
 
     expect(value.kind).toBe(StepKind.Wait);
     expect(untilOf(value)).toEqual(endsAt);
     expect(reasonOf(value)).toBe(
-      'Джунглі is out; level 11 goods 3×: 💎Кристал Джунглів 2/9 (1 haul lost to a full inventory)',
+      'Джунглі is out; level 11: 💎Кристал Джунглів 0/3 (1 haul lost to a full inventory)',
     );
   });
 
@@ -373,12 +463,6 @@ describe('expeditioning collects', () => {
           }),
         }),
       ),
-    ).toBe(ExpeditionCommands.COLLECT);
-  });
-
-  test('also once the target is in', () => {
-    expect(
-      sent(step({ world: playerWorld({ expedition: READY }, [crystals(9)]) })),
     ).toBe(ExpeditionCommands.COLLECT);
   });
 
@@ -463,9 +547,9 @@ describe('expeditioning collects', () => {
     });
 
     expect(value.kind).toBe(StepKind.Wait);
-    expect(untilOf(value)).toEqual(shifted(30 * MINUTE_MS));
+    expect(untilOf(value)).toEqual(shifted(29 * MINUTE_MS));
     expect(reasonOf(value)).toBe(
-      'Inventory 265/270 and nothing to sell; Джунглі waits; level 11 goods 3×: 💎Кристал Джунглів 5/9',
+      'Inventory 265/270 and nothing to sell; Джунглі waits; level 11: 💎Кристал Джунглів 0/3',
     );
   });
 });
@@ -602,6 +686,26 @@ describe('expeditioning results', () => {
         }),
       ),
     ).toMatchObject({ recount: false });
+  });
+
+  test('a level bought counts and calls for a fresh read of the room', () => {
+    expect(
+      after(
+        memoryWith({ misses: 1 }),
+        result(ProfileCommands.LEVEL, CommandOutcome.LevelledUp),
+      ),
+    ).toMatchObject({ misses: 0, recount: true });
+  });
+
+  test('a `рівень` reply counts only about a level still ahead', () => {
+    const asked = result(ProfileCommands.LEVEL, CommandOutcome.Answered, {
+      messageId: 'level-goods',
+    });
+
+    expect(after(memoryWith(), asked)).toMatchObject({ misses: 0 });
+    expect(
+      after(memoryWith(), asked, playerWorld({ profile: profile(11) })),
+    ).toMatchObject({ misses: 1 });
   });
 
   test('a reply the world did not read is a miss; a return is ignored', () => {

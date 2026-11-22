@@ -107,6 +107,29 @@ const afterSale = (
   return { ...missed(memory, sentText(result), world.now), recount: true };
 };
 
+// A level bought counts, and the goods it spent call for a fresh read of the
+// room. A reply about a level not ahead of the player is a miss, so a reply
+// the drill cannot use is not asked for again at once.
+const afterLevel = (
+  memory: Memory,
+  result: CommandResult,
+  world: PlayerWorld,
+): Memory => {
+  const reply = world.levelGoods;
+  const level = world.profile?.value.level ?? null;
+
+  if (result.outcome === CommandOutcome.LevelledUp) {
+    return { ...answered(memory), recount: true };
+  }
+
+  return readAs(result, reply) &&
+    reply !== null &&
+    level !== null &&
+    reply.value.level > level
+    ? answered(memory)
+    : missed(memory, sentText(result), world.now);
+};
+
 // The fact each question is asked for.
 const askedFact = (
   result: CommandResult,
@@ -159,6 +182,8 @@ export const afterResult = (
       return afterCollect(memory, result, world);
     case ResourcesCommands.Sell:
       return afterSale(memory, result, world);
+    case ProfileCommands.LEVEL:
+      return afterLevel(memory, result, world);
     default:
       return readAs(result, askedFact(result, world))
         ? settledBy(answered(memory), result)

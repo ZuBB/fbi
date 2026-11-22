@@ -109,24 +109,6 @@ export const EXPEDITIONS: readonly Expedition[] = [
     loot: [],
   },
 ];
-
-// The goods `!рівень` spends to reach each level, by catalog id. From the
-// guide; levels 12 to 15 also match the game's "📊 рівень N потребує" replies.
-// Levels after an extended prestige may differ.
-export const LEVEL_GOODS: Readonly<
-  Record<number, Readonly<Record<string, number>>>
-> = {
-  11: { jungle_crystal: 3 },
-  12: { cave_diamond: 2, stalactite: 5 },
-  13: { ruins_artifact: 2, ancient_coin: 8 },
-  14: { volcanic_core: 2, obsidian_shard: 4 },
-  15: {
-    volcanic_core: 1,
-    ruins_artifact: 1,
-    cave_diamond: 1,
-    jungle_crystal: 1,
-  },
-};
 // oxlint-enable no-magic-numbers
 
 const BY_ID = new Map(

@@ -113,6 +113,7 @@ describe('extractLevelGoodsMeaning', () => {
 
     expect(meaning?.state).toEqual({
       level: 15,
+      xp: null,
       goods: [
         { internalName: 'volcanic_core', have: 2, need: 1 },
         { internalName: 'ruins_artifact', have: 0, need: 1 },
@@ -121,6 +122,23 @@ describe('extractLevelGoodsMeaning', () => {
       ],
       malformedSegments: [],
     });
+  });
+
+  // Recorded 2026-11-19: the XP part comes first, and only while it is short.
+  test('reads the XP still short, without taking it for a good', () => {
+    const unknown: unknown[] = [];
+    const meaning = extractLevelGoodsMeaning(
+      'рівень 11 потребує: XP: 50,209/58,000 | 💎Кристал Джунглів: 0/3❌',
+      { ...OPTIONS, onUnknownGoods: (candidate) => unknown.push(candidate) },
+    );
+
+    expect(meaning?.state).toEqual({
+      level: 11,
+      xp: { have: 50_209, need: 58_000 },
+      goods: [{ internalName: 'jungle_crystal', have: 0, need: 3 }],
+      malformedSegments: [],
+    });
+    expect(unknown).toEqual([]);
   });
 
   test('ignores other replies', () => {

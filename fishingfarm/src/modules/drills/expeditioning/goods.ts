@@ -1,18 +1,21 @@
 import {
   EXPEDITIONS,
-  LEVEL_GOODS,
   type Expedition,
 } from '../../../shared/protocol/expeditions.js';
 import { CATALOG_GOODS } from '../../../shared/protocol/goods-catalog.js';
 import {
   GoodsCategory,
+  type Fact,
   type InventoryItem,
-  type PlayerWorld,
+  type LevelGoods,
   type ProfileFact,
 } from '../../world/world.types.js';
 
 // By catalog id.
 export type Needs = Readonly<Record<string, number>>;
+
+// How many of a good the player holds, by catalog id.
+export type Held = (id: string) => number;
 
 export type Sale = { name: string; quantity: number };
 
@@ -24,8 +27,6 @@ const SELLABLE = new Set<GoodsCategory>([
   GoodsCategory.Seed,
 ]);
 
-// Each level's goods are gathered three times over before the drill rests.
-export const TARGET_FACTOR = 3;
 const LIST_SEPARATOR = ', ';
 const LABELS = new Map(
   CATALOG_GOODS.map((good): [string, string] => [
@@ -42,53 +43,34 @@ const owned = (items: readonly InventoryItem[], id: string): number =>
     .filter((item): boolean => item.id === id)
     .reduce((sum, item): number => sum + item.quantity, 0);
 
-// What the next level needs: what `!рівень` said about that level, else the
-// guide's table, which holds only before an extended prestige. Null when
-// neither knows: past level 15, or after an extended prestige.
-export const nextLevelNeeds = (world: PlayerWorld): Needs | null => {
-  const profile = world.profile?.value;
+// What the player holds: the `рівень` reply's counts, or the inventory's once
+// it is newer. Goods only leave by a level-up, which brings a new reply, so
+// the higher count wins: a long inventory lists only icons and can miss a 💎.
+export const heldBy = (
+  reply: Fact<LevelGoods>,
+  inventory: Fact<InventoryItem[]> | null,
+): Held => {
+  const newer = inventory && inventory.observedAt > reply.observedAt;
 
-  if (!profile) {
-    return null;
-  }
+  return (id: string): number => {
+    const told = reply.value.have[id] ?? 0;
 
-  const next = profile.level + 1;
-  const told = world.levelGoods?.value;
-
-  if (told?.level === next) {
-    return told.need;
-  }
-
-  return profile.extendedPrestigeLevel === 0
-    ? (LEVEL_GOODS[next] ?? null)
-    : null;
+    return newer ? Math.max(told, owned(inventory.value, id)) : told;
+  };
 };
 
-// What the target still lacks after the inventory, by catalog id: three
-// times what the next level needs.
-export const lacking = (
-  needs: Needs,
-  items: readonly InventoryItem[],
-): Map<string, number> =>
+// What the level still lacks, by catalog id.
+export const lacking = (needs: Needs, held: Held): Map<string, number> =>
   new Map(
     Object.entries(needs)
-      .map(([id, need]): [string, number] => [
-        id,
-        need * TARGET_FACTOR - owned(items, id),
-      ])
+      .map(([id, need]): [string, number] => [id, need - held(id)])
       .filter(([, short]): boolean => short > 0),
   );
 
-// '💎Кристал Джунглів 4/9, 💠Печерний діамант 0/6': held of the target.
-export const describeTarget = (
-  needs: Needs,
-  items: readonly InventoryItem[],
-): string =>
+// '💎Кристал Джунглів 2/3, 💠Печерний діамант 0/2'
+export const describeNeeds = (needs: Needs, held: Held): string =>
   Object.entries(needs)
-    .map(
-      ([id, need]): string =>
-        `${goodLabel(id)} ${owned(items, id)}/${need * TARGET_FACTOR}`,
-    )
+    .map(([id, need]): string => `${goodLabel(id)} ${held(id)}/${need}`)
     .join(LIST_SEPARATOR);
 
 export const isOpen = (expedition: Expedition, profile: ProfileFact): boolean =>
@@ -96,7 +78,7 @@ export const isOpen = (expedition: Expedition, profile: ProfileFact): boolean =>
   profile.extendedPrestigeLevel >= expedition.extendedPrestige;
 
 // The first open expedition, in the order they open, that brings something
-// the target lacks. Never the abyss: nobody has seen its loot.
+// the level lacks. Never the abyss: nobody has seen its loot.
 export const pickExpedition = (
   profile: ProfileFact,
   missing: ReadonlyMap<string, number>,
@@ -108,8 +90,8 @@ export const pickExpedition = (
   ) ?? null;
 
 // The biggest stack the drill may sell, as much of it as `room` asks for.
-// Never artifacts, vegetables, rare finds or manor goods, nothing the next
-// level needs, and nothing the market refused before.
+// Never artifacts, vegetables, rare finds or manor goods, nothing the level
+// needs, and nothing the market refused before.
 export const saleFor = (
   items: readonly InventoryItem[],
   room: number,

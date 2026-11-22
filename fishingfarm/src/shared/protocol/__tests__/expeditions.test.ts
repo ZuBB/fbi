@@ -5,7 +5,6 @@ import {
   ExpeditionId,
   expeditionById,
   expeditionByTitle,
-  LEVEL_GOODS,
 } from '../expeditions.js';
 import { CATALOG_GOODS, GoodsCategory } from '../goods-catalog.js';
 
@@ -27,11 +26,8 @@ describe('expedition game data', () => {
     );
   });
 
-  test('loot and level needs name catalog artifacts', () => {
-    const named = [
-      ...EXPEDITIONS.flatMap((expedition) => expedition.loot),
-      ...Object.values(LEVEL_GOODS).flatMap((goods) => Object.keys(goods)),
-    ];
+  test('loot names catalog artifacts', () => {
+    const named = EXPEDITIONS.flatMap((expedition) => expedition.loot);
 
     for (const id of named) {
       expect(ARTIFACTS.has(id)).toBe(true);

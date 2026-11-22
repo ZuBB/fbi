@@ -107,10 +107,13 @@ export type ExpeditionState = {
   voided: boolean;
 };
 
-// What `!рівень` said the next level needs, by catalog id.
+// What `рівень` said a level needs and the player has, goods by catalog id.
 export type LevelGoods = {
   level: number;
   need: Readonly<Record<string, number>>;
+  have: Readonly<Record<string, number>>;
+  // Only while the XP is short; null once the reply leaves it out.
+  xp: { have: number; need: number } | null;
 };
 
 export enum FactName {
@@ -232,7 +235,7 @@ export type PlayerWorld = Readonly<{
   haul: Fact<InventoryItem[]> | null;
   // Null until the game has said anything about the player's expeditions.
   expedition: Fact<ExpeditionState> | null;
-  // Only when someone typed `!рівень`; the game data covers the rest.
+  // The latest `рівень` reply, whoever asked.
   levelGoods: Fact<LevelGoods> | null;
   // A newer game event changed something the last answer described. The
   // profile is stale after a quest, an achievement or a prestige.

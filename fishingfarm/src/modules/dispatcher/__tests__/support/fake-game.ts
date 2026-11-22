@@ -3,6 +3,8 @@
 import {
   EXPEDITION_GOODS,
   expeditionReply,
+  levelReply,
+  nextLevelXp,
   type GameExpedition,
 } from './fake-expeditions.js';
 
@@ -38,6 +40,9 @@ export type GamePlayer = {
   extendedPrestige: number;
   // Lv. in the profile: 7 by default, 10 with an extended prestige.
   level: number;
+  // The XP total, shown in the profile and checked by `рівень`. Null keeps the
+  // profile's recorded numbers and counts as enough for any level.
+  xp: number | null;
   // The inventory's room, counted in items.
   inventoryTotal: number;
   // The expedition out, or back with its loot waiting; null when none.
@@ -265,6 +270,7 @@ export class FakeGame {
       meadowLoot: MEADOW_LOOT,
       extendedPrestige: 0,
       level: (state.extendedPrestige ?? 0) > 0 ? 10 : 7,
+      xp: null,
       inventoryTotal: 270,
       expedition: null,
       expeditionReadyAt: 0,
@@ -365,6 +371,12 @@ export class FakeGame {
 
     if (expedition) {
       return [expedition];
+    }
+
+    if (text === 'рівень') {
+      const level = levelReply(player);
+
+      return level ? [level] : [];
     }
 
     if (text.startsWith(QUEST_PREFIX)) {
@@ -494,8 +506,8 @@ export class FakeGame {
       case 'профіль':
         return [
           player.extendedPrestige > 0
-            ? `${name}: ★23 ✦${player.extendedPrestige} Lv.${player.level} Бог рибалки (60677/58000xp) | 👑Герцог | 🎣 Вудка Посейдона`
-            : `${name}: Lv.${player.level} Ветеран (8245/10000xp) | 👑Герцог | 🎣 Вудка Посейдона`,
+            ? `${name}: ★23 ✦${player.extendedPrestige} Lv.${player.level} Бог рибалки (${this.profileXp(player, '60677/58000')}xp) | 👑Герцог | 🎣 Вудка Посейдона`
+            : `${name}: Lv.${player.level} Ветеран (${this.profileXp(player, '8245/10000')}xp) | 👑Герцог | 🎣 Вудка Посейдона`,
         ];
       case 'бонус':
         if (player.bonusClaimed) {
@@ -532,6 +544,13 @@ export class FakeGame {
       default:
         return [];
     }
+  }
+
+  // '58200/68000' for a player whose XP is set, else the recorded numbers.
+  private profileXp(player: GamePlayer, recorded: string): string {
+    return player.xp === null
+      ? recorded
+      : `${player.xp}/${nextLevelXp(player) ?? player.xp}`;
   }
 
   // '<item words> <quantity>': the quantity is a number, 'все', or absent.

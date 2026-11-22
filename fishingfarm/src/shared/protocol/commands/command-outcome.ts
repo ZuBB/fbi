@@ -54,6 +54,7 @@ export enum CommandOutcome {
   UnknownExpedition = 'unknown-expedition',
   // On a mine or meadow trip; the game does not say which.
   OnTrip = 'on-trip',
+  LevelledUp = 'levelled-up',
 }
 
 export type CommandReply = {

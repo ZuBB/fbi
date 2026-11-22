@@ -21,6 +21,8 @@ import {
 } from './world.types.js';
 
 type Status = Pick<ExpeditionState, 'status' | 'expedition' | 'endsAt'>;
+// One good of a `рівень` reply's meaning.
+type LevelGood = { internalName: string; need: number; have: number };
 
 // Replies that say whether an expedition is out; the newest one counts.
 const STATUS_TYPES = [
@@ -56,6 +58,7 @@ const INVENTORY_FULL = 'Інвентар повний';
 const VOIDED_KEY = 'voided';
 const LEVEL_KEY = 'level';
 const GOODS_KEY = 'goods';
+const XP_KEY = 'xp';
 const IDLE: Status = {
   status: ExpeditionStatus.Idle,
   expedition: null,
@@ -171,7 +174,20 @@ const readExpedition = (
   });
 };
 
-// The latest '📊 рівень N потребує' reply, as the needs by catalog id.
+const xpOf = (value: unknown): LevelGoods['xp'] =>
+  isRecord(value) &&
+  typeof value.have === 'number' &&
+  typeof value.need === 'number'
+    ? { have: value.have, need: value.need }
+    : null;
+
+const isLevelGood = (value: unknown): value is LevelGood =>
+  isRecord(value) &&
+  typeof value.internalName === 'string' &&
+  typeof value.need === 'number' &&
+  typeof value.have === 'number';
+
+// The latest '📊 рівень N потребує' reply, goods by catalog id.
 const readLevelGoods = (
   observations: ObservationsRepository,
   playerId: string,
@@ -185,18 +201,18 @@ const readLevelGoods = (
     return null;
   }
 
-  const need: Record<string, number> = {};
+  const read = goods.filter(isLevelGood);
 
-  for (const good of goods) {
-    const id = isRecord(good) ? good.internalName : undefined;
-    const quantity = isRecord(good) ? good.need : undefined;
-
-    if (typeof id === 'string' && typeof quantity === 'number') {
-      need[id] = quantity;
-    }
-  }
-
-  return toFact(row, { level, need });
+  return toFact(row, {
+    level,
+    need: Object.fromEntries(
+      read.map((good): [string, number] => [good.internalName, good.need]),
+    ),
+    have: Object.fromEntries(
+      read.map((good): [string, number] => [good.internalName, good.have]),
+    ),
+    xp: xpOf(isRecord(meaning) ? meaning[XP_KEY] : undefined),
+  });
 };
 
 export const readExpeditionFacts = (
