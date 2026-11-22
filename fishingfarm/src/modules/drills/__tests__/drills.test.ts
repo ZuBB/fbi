@@ -23,7 +23,7 @@ import {
 } from '../../world/world.types.js';
 import { aggressiveFishingDrill } from '../aggressive-fishing.drill.js';
 import { StepKind, type Failure } from '../drill.js';
-import { expeditioningDrill, gardeningDrill } from '../empty.drills.js';
+import { gardeningDrill } from '../empty.drills.js';
 import {
   guildXpMiningDrill,
   Stage,
@@ -1009,7 +1009,7 @@ describe('catalog', () => {
       ['sea-boss', 'nonblocking', true],
       ['gardening', 'nonblocking', false],
       ['banking', 'nonblocking', true],
-      ['expeditioning', 'nonblocking', false],
+      ['expeditioning', 'nonblocking', true],
       ['equipment-bump', 'nonblocking', false],
       ['boat-bump', 'nonblocking', false],
     ]);
@@ -1023,11 +1023,11 @@ describe('catalog', () => {
       'dailies',
       'sea-boss',
       'banking',
+      'expeditioning',
     ]);
   });
 
-  test('empty drills finish at once; expeditioning fails', () => {
+  test('empty drills finish at once', () => {
     expect(ask(gardeningDrill).kind).toBe(StepKind.Done);
-    expect(ask(expeditioningDrill).kind).toBe(StepKind.Fail);
   });
 });

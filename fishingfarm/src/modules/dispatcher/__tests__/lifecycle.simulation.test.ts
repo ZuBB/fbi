@@ -356,15 +356,11 @@ describe('dispatcher lifecycle in the simulated game', () => {
     await simulation.runUntil(() => startupCompleted(simulation), 60);
     await simulation.runFor(2);
 
-    for (const drillId of ['gardening', 'expeditioning']) {
-      expect(simulation.service.control.start(drillId, drillId)).toMatchObject({
-        ok: false,
-      });
-    }
     expect(
-      simulation
-        .runs(PLAYER.id)
-        .filter((run) => ['gardening', 'expeditioning'].includes(run.drillId)),
+      simulation.service.control.start('gardening', 'gardening'),
+    ).toMatchObject({ ok: false });
+    expect(
+      simulation.runs(PLAYER.id).filter((run) => run.drillId === 'gardening'),
     ).toEqual([]);
   });
 

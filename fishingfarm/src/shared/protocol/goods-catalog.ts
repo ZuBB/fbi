@@ -14,6 +14,9 @@ export enum GoodsCategory {
   ExtraRare = 'extra-rare',
   // Manor resources: kept in the house, never in the inventory.
   Manor = 'manor',
+  // Found on expeditions only; levels 11 to 15 and the extended prestige
+  // spend them. A temporary home until the game's own model is settled.
+  Artifact = 'artifact',
   // Goods that fit no other kind yet.
   Other = 'other',
 }
@@ -29,8 +32,7 @@ export type CatalogGood = {
 
 // The regular goods. `db:migrate` writes them into `goods_catalog` by ID on
 // every run (see `syncCatalogGoods`), so a title, icon or category changes
-// here. Extended prestige
-// goods are dynamic and stay out, and so do expedition finds and the other
+// here. Extended prestige goods are dynamic and stay out, and so do the other
 // goods in `goods_catalog_candidates`.
 export const CATALOG_GOODS: readonly CatalogGood[] = [
   { id: 'flint', title: 'Кремінь', icon: '🔥', category: GoodsCategory.Mine },
@@ -168,6 +170,133 @@ export const CATALOG_GOODS: readonly CatalogGood[] = [
     title: 'чотирилисник',
     icon: '🍀',
     category: GoodsCategory.Manor,
+  },
+  // Expedition finds, as `експедиція забрати` and `інв` name them. The game
+  // sometimes shows another icon (🍄 for the glowing mushroom, 🔥 for the
+  // volcanic core); the name still matches.
+  // Jungle.
+  {
+    id: 'jungle_crystal',
+    title: 'Кристал Джунглів',
+    icon: '💎',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'exotic_flower',
+    title: 'Екзотична квітка',
+    icon: '🌺',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'liana_rope',
+    title: 'Ліанова мотузка',
+    icon: '🪢',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'parrot_feather',
+    title: 'Перо папуги',
+    icon: '🪶',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'ancient_seed',
+    title: 'Стародавнє насіння',
+    icon: '🌰',
+    category: GoodsCategory.Artifact,
+  },
+  // Caves.
+  {
+    id: 'cave_diamond',
+    title: 'Печерний діамант',
+    icon: '💠',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'stalactite',
+    title: 'Сталактит',
+    icon: '🪨',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'glowing_mushroom',
+    title: 'Світний гриб',
+    icon: '💫',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'bat_wing',
+    title: 'Крило кажана',
+    icon: '🦇',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'underground_water',
+    title: 'Підземна вода',
+    icon: '💧',
+    category: GoodsCategory.Artifact,
+  },
+  // Ruins.
+  {
+    id: 'ruins_artifact',
+    title: 'Артефакт руїн',
+    icon: '🏺',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'ancient_coin',
+    title: 'Стародавня монета',
+    icon: '🪙',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'mystic_scroll',
+    title: 'Містичний сувій',
+    icon: '📜',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'stone_tablet',
+    title: "Кам'яна табличка",
+    icon: '🗿',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'enchanted_dust',
+    title: 'Зачарований пил',
+    icon: '✨',
+    category: GoodsCategory.Artifact,
+  },
+  // Volcano.
+  {
+    id: 'volcanic_core',
+    title: 'Вулканічне ядро',
+    icon: '💥',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'obsidian_shard',
+    title: 'Осколок обсидіану',
+    icon: '🖤',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'fire_essence',
+    title: 'Есенція вогню',
+    icon: '🔶',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'lava_stone',
+    title: 'Лавовий камінь',
+    icon: '🧱',
+    category: GoodsCategory.Artifact,
+  },
+  {
+    id: 'phoenix_ash',
+    title: 'Попіл фенікса',
+    icon: '🥀',
+    category: GoodsCategory.Artifact,
   },
 ];
 

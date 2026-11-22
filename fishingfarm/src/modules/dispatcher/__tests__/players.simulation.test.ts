@@ -89,6 +89,7 @@ test('every player starts only the background drills by itself', async () => {
     ).toEqual([
       ['banking', DrillKind.Nonblocking],
       ['dailies', DrillKind.Nonblocking],
+      ['expeditioning', DrillKind.Nonblocking],
       ['intelligence', DrillKind.Nonblocking],
       ['scouting', DrillKind.Nonblocking],
       ['sea-boss', DrillKind.Nonblocking],

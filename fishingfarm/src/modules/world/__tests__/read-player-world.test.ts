@@ -246,6 +246,21 @@ describe('readPlayerWorld', () => {
       });
     });
 
+    test('takes a level bought with `!рівень`', async () => {
+      await processRaw({ text: PROFILE_REPLY, at: at(0) });
+      await processRaw({
+        text: '🎉 @gazdazubb підвищив рівень до 11! «Мандрівник» | Витрачено: 💎Кристал Джунглівx3',
+        at: at(10),
+      });
+
+      expect(readPlayerWorld(db, PLAYER.id, at(11)).profile?.value).toEqual({
+        level: 11,
+        prestigeLevel: 23,
+        extendedPrestigeLevel: 1,
+        xp: 49000,
+      });
+    });
+
     test('starts again from the first level after a prestige', async () => {
       await processRaw({ text: PROFILE_REPLY, at: at(0) });
       await processRaw({

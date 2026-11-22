@@ -7,9 +7,9 @@ import { DrillKind, type Drill } from './drill.js';
 import {
   boatBumpDrill,
   equipmentBumpDrill,
-  expeditioningDrill,
   gardeningDrill,
 } from './empty.drills.js';
+import { expeditioningDrill } from './expeditioning/expeditioning.drill.js';
 import { guildXpMiningDrill } from './guild-xp-mining.drill.js';
 import { initialDrill } from './initial.drill.js';
 import { intelligenceDrill } from './intelligence.drill.js';

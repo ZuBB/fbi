@@ -10,6 +10,8 @@ const allowedTargets = [
   'modules/command-slot/command-result.ts',
   'shared/protocol/commands/',
   'shared/protocol/current-location.ts',
+  'shared/protocol/expeditions.ts',
+  'shared/protocol/goods-catalog.ts',
   'shared/protocol/location-buffs.ts',
   'shared/constants/time.ts',
 ];

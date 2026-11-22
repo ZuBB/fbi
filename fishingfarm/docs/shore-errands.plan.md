@@ -1,7 +1,9 @@
 # Shore Errands Plan
 
 Status: the first change is built (location rules, `shoreErrand`, claim order,
-banking, the stubs). The scouted-spot return and the three drills are not started.
+banking, the stubs). Expeditioning is built on `feat/expeditioning`; see the
+[expeditioning plan](expeditioning.plan.md). The scouted-spot return, equipment bump
+and boat bump are not started.
 
 ## Task
 

@@ -1,6 +1,7 @@
 import { BankCommands } from '../../shared/protocol/commands/bank.js';
 import { commands } from '../../shared/protocol/commands/commands.js';
 import type { Commands } from '../../shared/protocol/commands/commands.js';
+import { ExpeditionCommands } from '../../shared/protocol/commands/expedition.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
 import { SocialCommands } from '../../shared/protocol/commands/social.js';
@@ -34,6 +35,8 @@ export const PRECONDITIONS: Partial<Record<Commands, Precondition>> = {
   [BankCommands.STATUS]: isAt(CurrentLocation.Shore),
   [BankCommands.DEPOSIT]: isAt(CurrentLocation.Shore),
   [BankCommands.WITHDRAW]: isAt(CurrentLocation.Shore),
+  // Launching only; collecting works anywhere.
+  [ExpeditionCommands.LAUNCH]: isAt(CurrentLocation.Shore),
   [ResourcesCommands.Gather]: isAt(CurrentLocation.Shore),
   [ResourcesCommands.Dig]: isAt(CurrentLocation.Shore),
   [ResourcesCommands.Stop]: isAt(CurrentLocation.Mine, CurrentLocation.Meadow),

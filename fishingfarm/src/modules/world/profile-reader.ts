@@ -36,8 +36,9 @@ const XP_KEY = 'xp';
 // '(+34xp)', '+120xp', '+3900XP (x1.3)', '| +50xp |'. A buff such as '+6%XP'
 // has a percent sign in between, so it never matches.
 const XP_AWARD_PATTERN = /\+(\d[\d,]*)\s*xp(?![a-z])/iu;
-// 'досяг рівня 10 — Бог рибалки! 🎉'
-const LEVEL_UP_PATTERN = /досяг рівня (\d+)/u;
+// 'досяг рівня 10 — Бог рибалки! 🎉', or a level bought with `!рівень`:
+// 'підвищив рівень до 12! «Дослідник» | Витрачено: 💠Печерний діамантx2'
+const LEVEL_UP_PATTERN = /(?:досяг рівня|підвищив рівень до) (\d+)/u;
 // 'ПРЕСТИЖ 24! ★24 💸 Податок: …'
 const PRESTIGE_PATTERN = /^ПРЕСТИЖ (\d+)!/u;
 // 'ПОКРАЩЕНИЙ ПРЕСТИЖ 1! ⭐ | -1★ звичайного престижу | …'; the guide says

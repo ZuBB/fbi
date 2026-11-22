@@ -11,21 +11,10 @@ export const gardeningDrill: Drill<NoMemory> = {
   loop: () => done(),
 };
 
-// The three below will be shore work: each passes its next step through
+// The two below will be shore work: each passes its next step through
 // shoreErrand and claims the player with it, as Banking does, and supplies its
 // own urgency rule. Their places in the claim order are already set in
 // arbitration.ts.
-
-// Launching works only ashore and cannot wait, so it will be urgent.
-// Completing works at sea too, so that step will not go through shoreErrand.
-export const expeditioningDrill: Drill<NoMemory> = {
-  id: 'expeditioning',
-  name: 'Expeditioning',
-  kind: DrillKind.Nonblocking,
-  implemented: false,
-  initialMemory: {},
-  loop: () => fail('Expeditioning is not implemented'),
-};
 
 // Buys the next piece of equipment once the player's level allows it. The
 // shop works only ashore; the purchase can wait for a landing.

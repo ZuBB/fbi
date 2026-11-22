@@ -146,6 +146,14 @@ describe('extractInventoryMeaning', () => {
     ]);
   });
 
+  test('leaves the space unknown when the reply does not say it', () => {
+    const meaning = extractInventoryMeaning(': 🧅8 🥕8', {
+      goodsCatalog: GOODS_CATALOG,
+    });
+
+    expect(meaning?.state.capacity).toBeNull();
+  });
+
   test('ignores messages without inventory details', () => {
     expect(extractInventoryMeaning('інше повідомлення')).toBeNull();
   });

@@ -24,6 +24,7 @@ import type { PlayerPlace, PlayerWorld } from '../world/world.types.js';
 import { orderWithClaims } from './avatar-claims.js';
 import { BuiltInRequests } from './built-in-requests.js';
 import { Lifecycle, StartupState } from './lifecycle.js';
+import { logResult, logStep } from './run-log.js';
 import {
   applyResult,
   DeliveryKind,
@@ -287,6 +288,7 @@ export class PlayerDispatcher {
     const snapshot = snapshotOf(step);
 
     if (JSON.stringify(snapshot) !== JSON.stringify(run.lastStep)) {
+      logStep(this.options.logger, run, snapshot);
       this.runs.save(
         { ...(this.runs.find(run.id) ?? run), lastStep: snapshot },
         now,
@@ -304,6 +306,8 @@ export class PlayerDispatcher {
     if (!run || !drill) {
       return;
     }
+
+    logResult(this.options.logger, run, result);
 
     const world = this.readWorld(now);
 

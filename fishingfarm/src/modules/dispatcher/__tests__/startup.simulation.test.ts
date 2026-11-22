@@ -64,6 +64,7 @@ describe('startup in the simulated game', () => {
     ).toEqual([
       ['banking', DrillKind.Nonblocking, RunStatus.Running],
       ['dailies', DrillKind.Nonblocking, RunStatus.Running],
+      ['expeditioning', DrillKind.Nonblocking, RunStatus.Running],
       ['intelligence', DrillKind.Nonblocking, RunStatus.Running],
       ['scouting', DrillKind.Nonblocking, RunStatus.Running],
       ['sea-boss', DrillKind.Nonblocking, RunStatus.Running],

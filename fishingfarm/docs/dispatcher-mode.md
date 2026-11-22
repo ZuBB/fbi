@@ -80,8 +80,12 @@ whenever the state changes. Reusing a `requestId` returns the first result inste
 acting again. Drill IDs: `aggressive-fishing`, `guild-xp-mining`, `active-mining`,
 `active-gathering`, `sea-golem` (blocking); `scouting`, `intelligence`, `dailies`,
 `sea-boss`, `banking`, `gardening`, `expeditioning`, `equipment-bump`, `boat-bump`
-(background). Gardening, expeditioning, equipment bump and boat bump are
-placeholders: listed, but rejected.
+(background). Gardening, equipment bump and boat bump are placeholders: listed, but
+rejected.
+
+The dispatcher logs every new decision of a run (its step kind, reason, command and
+deadline, though not a new deadline for the same decision) and every result a run
+is handed (`dispatcher/run-log.ts`). Drills cannot log; this is their log.
 
 **Dailies** claims `бонус`, makes a `!бажання`, and takes the `дейлі` quest that
 pays least, once per game day. The game day starts at midnight in Kyiv (23:00 in
@@ -222,6 +226,60 @@ shore". At any landing it does its bank work before the blocking drill takes the
 player away again. It never brings the player back by itself. If the game still
 answers "банк працює тільки на березі!", that counts as a miss, not a failure.
 
+### Expeditioning
+
+From level 10, levels are bought with XP and expedition goods: `рівень` lists what
+the next level needs, and with all of it on hand it spends the goods and raises the
+level. The `expeditioning` drill levels a player from 10 to 15 this way. It starts
+by itself, like the other background drills, takes no options, and rests below
+level 10.
+
+The loop, first match wins:
+
+1. After a command brought no usable answer: wait 1, 2, 4… minutes, at most 30.
+2. Profile unknown: `профіль`. The world carries the level through level-ups,
+   bought ones included, and Intelligence asks a stale profile again. Below level
+   10: rest.
+3. Nothing known about the expedition, or a launch that may have gone out:
+   `!експедиція статус`.
+4. Out: wait until it is back (launch plus duration, or the status's time left,
+   plus a minute; the game sends no notice).
+5. Back: collect it wherever the player is, at sea and on a trip too. First `інв`
+   unless the room was read in the last 2 minutes and nothing was sold since. With
+   fewer than 10 free, sell the biggest stack of mine, meadow or seed goods, or the
+   player's own extended prestige goods (`продати <назва> <кількість>`), as many as
+   it takes. Never artifacts, vegetables, rare finds, manor goods, anything the
+   level needs, or anything the market refused before. With nothing to sell, wait
+   half an hour and read the room again; the loot waits in the game.
+6. Level 15: rest. 128,000 XP opens the extended prestige, which the drill leaves to
+   the player.
+7. No `рівень` reply about the next level, or one older than an hour: `рівень`.
+   The reply is the only source of what a level needs, so the drill works after an
+   extended prestige too.
+8. `інв` after every harvest.
+9. Goods still lacking: wait out the cooldown (30 minutes from the harvest, plus a
+   minute), then launch the first open expedition, in the order they open, that
+   brings one: `!експедиція <Назва>`. It is a [shore errand](#shore-errands),
+   never urgent: it goes out only ashore with no trip under way, and at sea it
+   waits for the next landing.
+10. Goods in: `рівень`, which buys the level. A reply that still names the level
+    means the XP is short (`XP: 50,209/58,000 | …`): the drill waits until the
+    world sees that XP, or an hour, and asks again. After a level-up it asks
+    `рівень` about the next level; the scheduler puts a filler between the two.
+
+The drill counts the goods by the newer of the `рівень` reply and the inventory,
+taking the higher count. Inventories with many kinds come back as icons only
+(`💎2`), which can hide the finds; the hourly `рівень` corrects the count then.
+
+Every expedition command goes out with `!`, and a launch names the expedition in
+the letter case the game lists it (`!експедиція Руїни`); the game does not
+recognise it otherwise. A launch during a mine or meadow trip gets
+`ти зараз зайнятий! 🗺️`, which counts as a miss. `рівень` goes out without `!`.
+
+Every wait reason carries the level's goods ("level 11: 💎Кристал Джунглів 2/3")
+and any harvest lost to a full inventory ("1 haul lost to a full inventory"),
+which should never happen. `невідома локація` and `потрібен N рівень` fail the run.
+
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.
 
@@ -351,9 +409,10 @@ shows, so aggressive fishing sails out again by itself.
 The game's own rule for each command is in `preconditions.ts`: the bank commands
 and `човен покращити` go out only ashore.
 
-Banking is the first user and never urgent. Expeditioning (urgent launch;
-completion works at sea too), boat bump (urgent) and equipment bump (not urgent)
-are placeholders that will use it; see the [plan](shore-errands.plan.md).
+Banking and [Expeditioning](#expeditioning) use it, and neither is urgent.
+Expeditioning passes only its launch through it; collecting works at sea too. Boat
+bump (urgent) and equipment bump (not urgent) are placeholders that will use it;
+see the [plan](shore-errands.plan.md).
 
 ## Sea boss (temporary)
 

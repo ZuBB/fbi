@@ -108,13 +108,13 @@ the fake game in `modules/dispatcher/__tests__/support/` and never send live com
 Most detector work lives in:
 
 ```text
-fishingfarm/src/modules/processor/workers/02-message-type-detectors/
+fishingfarm/src/modules/processor/handlers/02-message-type-detectors/
 ```
 
 Shared marker mappings live in:
 
 ```text
-fishingfarm/src/modules/processor/workers/_message-type-markers.ts
+fishingfarm/src/modules/processor/handlers/_message-type-markers.ts
 ```
 
 When adding a new bot message type:

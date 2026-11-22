@@ -47,6 +47,14 @@ export enum CommandOutcome {
   DepositExists = 'deposit-exists',
   NoDeposit = 'no-deposit',
   BankCooldown = 'bank-cooldown',
+  Collected = 'collected',
+  NoExpedition = 'no-expedition',
+  NotBack = 'not-back',
+  ExpeditionCooldown = 'expedition-cooldown',
+  UnknownExpedition = 'unknown-expedition',
+  // On a mine or meadow trip; the game does not say which.
+  OnTrip = 'on-trip',
+  LevelledUp = 'levelled-up',
 }
 
 export type CommandReply = {
