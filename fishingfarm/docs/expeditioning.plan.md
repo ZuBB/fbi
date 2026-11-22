@@ -24,7 +24,7 @@ The Expeditioning drill (`expeditioning`, background) must:
 - stop at level 15: 128,000 XP then opens the extended prestige, left to the
   player;
 - launch only ashore with no trip under way, as soon as the 30-minute cooldown
-  allows, and never bring the player back from sea for it;
+  allows, bringing the player back from sea for it (2026-11-22);
 - collect the loot when the expedition is back, and never lose it to a full
   inventory: keep at least **10** items of space free, selling first if needed.
 
@@ -136,8 +136,9 @@ only: the drill takes each level's needs from `рівень`.
 
 - `GoodsCategory.Artifact`, and the twenty finds in `CATALOG_GOODS` (`jungle_crystal`,
   `cave_diamond`, `stalactite`, `ruins_artifact`, `ancient_coin`, `volcanic_core`,
-  `obsidian_shard`, …). `syncCatalogGoods` writes them on `db:migrate`; the category
-  column has no CHECK constraint, so no schema migration. The abyss goods come in as
+  `obsidian_shard`, …). `syncCatalogGoods` writes them on `db:migrate` and, since
+  2026-11-22, on every bot start; the category column has no CHECK constraint, so
+  no schema migration. The abyss goods come in as
   candidates once seen.
 - Names win over icons, so `🍄Світний гриб` is the glowing mushroom, not Гриб.
 - Active trips sell by category, so they never sell artifacts.
@@ -235,9 +236,10 @@ The loop, level-triggered, first match wins:
    is gone from the code; the extended prestige case needs nothing special.
 8. **Inventory older than the latest harvest**: `інв`.
 9. **Goods lacking**: wait out the cooldown, then launch `!експедиція <Назва>`
-   through `shoreErrand`, never urgent: ashore with no trip under way it goes out
-   and claims the player for at most 3 minutes after the landing; at sea or on a
-   trip it waits for the next landing.
+   through `shoreErrand`, urgent: ashore with no trip under way it goes out and
+   claims the player for at most 3 minutes after the landing; at sea it brings the
+   player back first, unless a raid or a sea boss is on; on a trip it waits for
+   the landing.
 10. **Goods in**: `рівень` once the inventory shows them after the reply. A reply
     newer than that, with the goods ✅ and the XP short, waits for the world's XP
     to reach the need, or an hour, then asks again. After a level-up the reply is
@@ -283,8 +285,9 @@ Cut from the first step 2, which the PR first carried:
 - **Start options** (`drills.start` options, `Drill.configure`, a named expedition,
   "until next level / N expeditions / stopped") and the **overlay block** for them.
   The drill takes no options and starts by itself.
-- **The urgent launch**: it brought the player back from sea. Launching now waits
-  for a landing.
+- **The urgent launch**: it brought the player back from sea. Launching waited
+  for a landing until 2026-11-22, when it went back to urgent: a player who fishes
+  for hours left the expedition idle the whole time.
 - **The shared-icon change** in the goods resolver: with either rule a 💎 jungle
   crystal in an icon-only inventory goes uncounted, so it changed nothing here.
 - The goal went from "next level's goods once" to "three times", and back to once

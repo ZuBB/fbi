@@ -22,9 +22,12 @@ import {
   type DrillContext,
   type Step,
 } from '../drill.js';
-import { shoreErrand, type ShoreErrand } from '../shore-errand.js';
 import {
-  describeNeeds,
+  shoreErrand,
+  type ShoreErrand,
+  type Urgency,
+} from '../shore-errand.js';
+import {
   heldBy,
   lacking,
   pickExpedition,
@@ -38,6 +41,12 @@ import {
   voidedNote,
   type ExpeditioningMemory,
 } from './memory.js';
+import {
+  freshReply,
+  LEVEL_RECHECK_MS,
+  noteOf,
+  UNREAD_RECHECK_MS,
+} from './reply.js';
 import { afterResult } from './results.js';
 
 type Context = DrillContext<ExpeditioningMemory>;
@@ -68,50 +77,21 @@ const SPACE_FRESH_MS = SPACE_FRESH_MINUTES * MILLISECONDS_PER_MINUTE;
 // With nothing to sell, the room is read again this long after.
 const NOTHING_TO_SELL_MINUTES = 30;
 const NOTHING_TO_SELL_MS = NOTHING_TO_SELL_MINUTES * MILLISECONDS_PER_MINUTE;
-// A `рівень` reply is asked again after this: XP comes in all the time, and a
-// long inventory lists only icons, so the reply is the surest count.
-const LEVEL_RECHECK_MINUTES = 60;
-const LEVEL_RECHECK_MS = LEVEL_RECHECK_MINUTES * MILLISECONDS_PER_MINUTE;
 const EXPEDITION = 'The expedition';
 const UNKNOWN = 'unknown';
 
 const anywhere = (step: Step): Next => ({ step, ashore: false });
 
+// A launch that is due brings the player back from sea: every minute out
+// there is a minute the expedition is not under way.
+const launchIsDue: Urgency = (): boolean => true;
+
 const titleOf = (state: ExpeditionState): string =>
   (state.expedition ? expeditionById(state.expedition)?.title : null) ??
   EXPEDITION;
 
-// The latest `рівень` reply, while it is about a level still ahead and less
-// than an hour old.
-const freshReply = (
-  world: PlayerWorld,
-  profile: ProfileFact,
-  now: Date,
-): Fact<LevelGoods> | null => {
-  const reply = world.levelGoods;
-
-  return reply &&
-    reply.value.level > profile.level &&
-    later(reply.observedAt, LEVEL_RECHECK_MS) > now
-    ? reply
-    : null;
-};
-
 const heldOf = (situation: Situation): Held | null =>
   situation.reply ? heldBy(situation.reply, situation.world.inventory) : null;
-
-// '; level 11: 💎Кристал Джунглів 2/3', and any lost haul.
-const noteOf = (
-  world: PlayerWorld,
-  memory: ExpeditioningMemory,
-  reply: Fact<LevelGoods> | null,
-): string => {
-  const goods = reply
-    ? `; level ${reply.value.level}: ${describeNeeds(reply.value.need, heldBy(reply, world.inventory))}`
-    : '';
-
-  return `${goods}${voidedNote(memory)}`;
-};
 
 // Harvests only with room for the most one has brought, selling first.
 const collectStep = (situation: Situation, title: string): Step => {
@@ -237,6 +217,16 @@ const idleStep = (situation: Situation, state: ExpeditionState): Next => {
   const missing = lacking(reply.value.need, held);
   const expedition = pickExpedition(profile, missing);
 
+  // Goods the catalog did not know may be lacking too: never take them for in.
+  if (missing.size === 0 && reply.value.unread.length > 0) {
+    return anywhere(
+      wait(
+        `Level ${reply.value.level} needs goods the catalog does not know${note}`,
+        later(reply.observedAt, UNREAD_RECHECK_MS),
+      ),
+    );
+  }
+
   if (missing.size === 0) {
     return anywhere(levelUpStep(situation, reply));
   }
@@ -336,15 +326,20 @@ const nextOf = (context: Context): Next => {
   );
 };
 
-// Only the launch is shore work, and never urgent: it goes out ashore with no
-// trip under way, and at sea it waits for the next landing. Everything else
-// goes out wherever the player is: the game collects at sea and in the mine,
-// and answers `рівень` anywhere.
+// Only the launch is shore work, and it is urgent: once it is due, a player
+// at sea is brought back ashore for it, unless a raid or a sea boss is on.
+// The game refuses it at sea and during a trip ('ти зараз зайнятий!'), and a
+// trip to the mine or the meadow is never cut short: the launch waits for it.
+// Everything else goes out wherever the player is: the game collects at sea
+// and in the mine, and answers `рівень` anywhere.
 const errand = (context: Context): ShoreErrand => {
   const { step, ashore } = nextOf(context);
 
   return ashore
-    ? shoreErrand(context.world, step, { now: context.now })
+    ? shoreErrand(context.world, step, {
+        now: context.now,
+        urgent: launchIsDue,
+      })
     : { step, claims: false };
 };
 
@@ -353,9 +348,10 @@ const errand = (context: Context): ShoreErrand => {
 // again once they are in, which buys the level when the XP is there too. XP is
 // not its concern: short of it, the drill waits and asks again hourly. At
 // level 15 it rests; 128,000 XP opens the extended prestige, which it leaves
-// to the player. Launches go out ashore once the 30-minute cooldown allows;
-// harvests go in wherever the player is, with 10 items of room kept free
-// first, since a full inventory voids them.
+// to the player. Launches go out ashore as soon as the 30-minute cooldown
+// allows, bringing the player back from sea for them; harvests go in wherever
+// the player is, with 10 items of room kept free first, since a full
+// inventory voids them.
 export const expeditioningDrill: Drill<ExpeditioningMemory> = {
   id: 'expeditioning',
   name: 'Expeditioning',

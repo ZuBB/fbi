@@ -144,7 +144,7 @@ test('lets the loot wait when nothing may be sold', async () => {
   expect(expeditionTexts().slice(1, 2)).toEqual(['!експедиція забрати']);
 });
 
-test('collects at sea, and launches only after a landing', async () => {
+test('collects at sea, and comes back ashore to launch', async () => {
   const player = await create({
     location: GameLocation.Sea,
     expedition: BACK,
@@ -152,24 +152,26 @@ test('collects at sea, and launches only after a landing', async () => {
 
   await simulation.runFor(60);
 
-  // `рівень` is answered at sea too.
+  // `рівень` is answered at sea too, and the cooldown keeps the player out.
   expect(expeditionTexts()).toEqual([
     '!експедиція статус',
     '!експедиція забрати',
     'рівень',
   ]);
+  expect(player.location).toBe(GameLocation.Sea);
+  expect(lastReason()).toStartWith('Cooldown, then Джунглі');
 
   simulation.clockMs = player.expeditionReadyAt + 50_000;
+  const before = simulation.texts(PLAYER.id).length;
   await simulation.runFor(60);
 
-  expect(expeditionTexts()).toHaveLength(3);
-  expect(player.location).toBe(GameLocation.Sea);
-  expect(lastReason()).toContain('waiting for the shore');
+  const sent = simulation.texts(PLAYER.id).slice(before);
+  const landing = sent.indexOf('повернутись');
 
-  await simulation.say(PLAYER.login, 'повернутись');
-  await simulation.runFor(30);
-
-  expect(expeditionTexts().slice(3)).toEqual(['!експедиція Джунглі']);
+  // Brought back for it, the launch goes out first ashore.
+  expect(landing).toBeGreaterThanOrEqual(0);
+  expect(sent[landing + 1]).toBe('!експедиція Джунглі');
+  expect(player.expedition?.title).toBe('Джунглі');
 });
 
 test('rests below level 10, and starts at the level-up', async () => {

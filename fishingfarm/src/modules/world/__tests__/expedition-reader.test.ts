@@ -186,6 +186,22 @@ describe('readPlayerWorld expeditions', () => {
       need: { ruins_artifact: 2, ancient_coin: 8 },
       have: { ruins_artifact: 2, ancient_coin: 6 },
       xp: null,
+      unread: [],
+    });
+  });
+
+  test('keeps the goods it could not read', async () => {
+    await processRaw({
+      text: '📊 @gazdazubb, рівень 14 потребує: 🔮Невідомий камінь: 0/2❌ | 🏺Артефакт руїн: 1/2❌',
+      at: at(0),
+    });
+
+    expect(worldAt(1).levelGoods?.value).toEqual({
+      level: 14,
+      need: { ruins_artifact: 2 },
+      have: { ruins_artifact: 1 },
+      xp: null,
+      unread: ['🔮Невідомий камінь: 0/2❌'],
     });
   });
 
@@ -200,6 +216,7 @@ describe('readPlayerWorld expeditions', () => {
       need: { jungle_crystal: 3 },
       have: { jungle_crystal: 0 },
       xp: { have: 50_209, need: 58_000 },
+      unread: [],
     });
   });
 
