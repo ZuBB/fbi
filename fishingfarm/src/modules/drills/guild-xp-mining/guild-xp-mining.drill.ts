@@ -1,11 +1,14 @@
-import { CommandOutcome } from '../../shared/protocol/commands/command-outcome.js';
-import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
-import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
+import { CommandOutcome } from '../../../shared/protocol/commands/command-outcome.js';
+import { FishingCommands } from '../../../shared/protocol/commands/fishing.js';
+import { ResourcesCommands } from '../../../shared/protocol/commands/resources.js';
 import {
   ResultReason,
   type CommandResult,
-} from '../command-slot/command-result.js';
-import { type InventoryItem, type PlayerWorld } from '../world/world.types.js';
+} from '../../command-slot/command-result.js';
+import {
+  type InventoryItem,
+  type PlayerWorld,
+} from '../../world/world.types.js';
 import {
   command,
   DrillKind,
@@ -14,8 +17,18 @@ import {
   type Drill,
   type Failure,
   type Step,
-} from './drill.js';
-import { isAtSea } from './place.js';
+} from '../drill.js';
+import { isAtSea } from '../place.js';
+import {
+  booked,
+  nextSaleFrom,
+  salesOf,
+  SaleGroup,
+  turnAfter,
+  unsoldOf,
+  type Sale,
+  type Unsold,
+} from './sales.js';
 
 type Activity = ResourcesCommands.Dig | ResourcesCommands.Gather;
 
@@ -30,12 +43,6 @@ export enum Stage {
   Sell = 'sell',
 }
 
-export type Sale = {
-  id: string;
-  name: string;
-  quantity: number;
-};
-
 export type GuildXpMiningMemory = {
   stage: Stage;
   // The activity of the next round.
@@ -44,12 +51,17 @@ export type GuildXpMiningMemory = {
   rounds: number;
   // When this run's latest trip started; only a later return is its haul.
   tripStartedAt: string | null;
-  // What the finished trip brought back, until the inventory is checked.
+  // What the finished trip brought back, until the next trip starts.
   haul: InventoryItem[];
+  // What trips brought back and nothing has sold yet, a sale whose message
+  // got no answer included.
+  unsold: Unsold[];
+  // The group whose turn this round is; null before any trip ended.
+  group: SaleGroup | null;
   // What this round still sells, in order.
   sales: Sale[];
-  // Sales whose message got no answer; the next round sells them again.
-  leftover: Sale[];
+  // No sale goes out before then while the player is away.
+  nextSaleAt: string | null;
   // Items the market refused; they are kept from then on.
   unsellable: string[];
 };
@@ -74,8 +86,10 @@ const INITIAL_MEMORY: GuildXpMiningMemory = {
   rounds: 0,
   tripStartedAt: null,
   haul: [],
+  unsold: [],
+  group: null,
   sales: [],
-  leftover: [],
+  nextSaleAt: null,
   unsellable: [],
 };
 
@@ -90,16 +104,6 @@ const FISHING_POSTPONED = new Set([
   CommandOutcome.InMine,
   CommandOutcome.InMeadow,
 ]);
-
-// Worms are bait: with one in the inventory a cast cannot come back empty.
-const BAIT_KEPT = 3;
-const FLINT_KEPT = 1;
-// How many of these goods the inventory keeps while the drill runs; trips
-// bring them in like any other goods, but only the surplus is sold.
-const KEPT: Record<string, number> = {
-  worm: BAIT_KEPT,
-  flint: FLINT_KEPT,
-};
 
 // Sales the game never answered: not sent, lost on the way, or no reply.
 const UNANSWERED_SALES = new Set([
@@ -131,18 +135,6 @@ const stageOf = (memory: GuildXpMiningMemory): Stage => {
     : memory.stage;
 };
 
-const countsOf = (
-  items: Pick<InventoryItem, 'id' | 'quantity'>[],
-): Map<string, number> => {
-  const counts = new Map<string, number>();
-
-  for (const item of items) {
-    counts.set(item.id, (counts.get(item.id) ?? 0) + item.quantity);
-  }
-
-  return counts;
-};
-
 // The haul of the trip that just ended, if this run started that trip.
 const haulOf = (
   memory: GuildXpMiningMemory,
@@ -157,31 +149,6 @@ const haulOf = (
   return haul.observedAt.getTime() > Date.parse(memory.tripStartedAt)
     ? haul.value
     : [];
-};
-
-// Only what trips brought and is not sold yet, never more than the inventory
-// still holds, and never the worms and flint it keeps.
-const salesOf = (
-  memory: GuildXpMiningMemory,
-  inventory: InventoryItem[],
-): Sale[] => {
-  const unsold = [...memory.leftover, ...memory.haul];
-  const held = countsOf(inventory);
-  const names = new Map(
-    unsold.map((item): [string, string] => [item.id, item.name]),
-  );
-
-  return [...countsOf(unsold)].flatMap(([id, brought]): Sale[] => {
-    const owned = held.get(id) ?? 0;
-    const spare = owned - (KEPT[id] ?? 0);
-    const quantity = Math.min(brought, spare);
-
-    if (quantity <= 0 || memory.unsellable.includes(id)) {
-      return [];
-    }
-
-    return [{ id, name: names.get(id) ?? id, quantity }];
-  });
 };
 
 const awayStep = (world: PlayerWorld): Step | null =>
@@ -209,14 +176,33 @@ const activityStep = (
     : command(memory.activity, `Round ${memory.rounds + 1}`);
 };
 
-const sellStep = ([sale]: Sale[]): Step =>
-  command(
+// Sales go out one per gap while the player is away; once the player is
+// back, the rest go at once so the next trip is not held up.
+const sellStep = (
+  world: PlayerWorld,
+  memory: GuildXpMiningMemory,
+  now: Date,
+): Step => {
+  const [sale] = memory.sales;
+  const backAt = world.occupation?.endsAt;
+
+  if (backAt && memory.nextSaleAt) {
+    const nextSaleAt = new Date(memory.nextSaleAt);
+    const until = nextSaleAt < backAt ? nextSaleAt : backAt;
+
+    if (until > now) {
+      return wait('Pacing the sales', until);
+    }
+  }
+
+  return command(
     {
       command: ResourcesCommands.Sell,
       args: [sale.name.toLowerCase(), String(sale.quantity)],
     },
     `Sell ${sale.quantity} ${sale.name}`,
   );
+};
 
 const afterFishing: StageResult = (memory, result, world) => {
   const fished =
@@ -238,33 +224,59 @@ const afterActivity: StageResult = (memory, result, world) => {
     return memory;
   }
 
-  const unsold = memory.haul.length + memory.leftover.length;
+  // This run has started `rounds` trips, and the latest one just ended.
+  const group = turnAfter(memory.rounds);
+  const unsold = booked(
+    memory.unsold,
+    unsoldOf(memory.haul, memory.unsellable),
+  );
+  const due = unsold.some((item): boolean => item.group === group);
 
   return {
     ...memory,
-    stage: unsold > 0 ? Stage.Inventory : Stage.Fish,
+    stage: due ? Stage.Inventory : Stage.Fish,
     activity: NEXT_ACTIVITY[memory.activity],
     rounds: memory.rounds + 1,
     tripStartedAt: result.observedAt ?? world.now.toISOString(),
+    haul: [],
+    unsold,
+    group,
   };
 };
 
-// An unreadable inventory sells nothing; the haul stays in the inventory.
+// The group's goods leave the unsold ones: what the inventory no longer
+// holds was sold or used by hand. An unreadable inventory sells nothing and
+// keeps them for the group's next turn.
 const afterInventory: StageResult = (memory, result, world) => {
   if (result.command !== ResourcesCommands.Inventory || !result.ok) {
     return memory;
   }
 
-  const sales = world.inventory ? salesOf(memory, world.inventory.value) : [];
+  if (!world.inventory) {
+    return { ...memory, stage: Stage.Sell, sales: [] };
+  }
 
-  return { ...memory, stage: Stage.Sell, haul: [], leftover: [], sales };
+  const due = (item: Unsold): boolean => item.group === memory.group;
+  const sales = salesOf(
+    memory.unsold.filter(due),
+    world.inventory.value,
+    memory.unsellable,
+  );
+
+  return {
+    ...memory,
+    stage: Stage.Sell,
+    unsold: memory.unsold.filter((item): boolean => !due(item)),
+    sales,
+    nextSaleAt: nextSaleFrom(world.now),
+  };
 };
 
 // Twitch drops a message now and then without the game ever seeing it; such
-// a sale is kept for the next round instead of being forgotten. A refusal
+// a sale waits for its group's next turn instead of being forgotten. A refusal
 // means the inventory changed by hand, and an ambiguous answer is a sale that
 // most likely went through, so neither is tried again.
-const afterSale: StageResult = (memory, result) => {
+const afterSale: StageResult = (memory, result, world) => {
   const [sale, ...rest] = memory.sales;
 
   if (result.command !== ResourcesCommands.Sell || !sale) {
@@ -274,12 +286,16 @@ const afterSale: StageResult = (memory, result) => {
   const unanswered = !result.ok && UNANSWERED_SALES.has(result.reason);
   const refusedItem =
     !result.ok && result.outcome === CommandOutcome.UnknownGoods;
+  const group = memory.group ?? SaleGroup.Extended;
 
   return {
     ...memory,
     stage: Stage.Sell,
     sales: rest,
-    leftover: unanswered ? [...memory.leftover, sale] : memory.leftover,
+    nextSaleAt: nextSaleFrom(world.now),
+    unsold: unanswered
+      ? booked(memory.unsold, [{ ...sale, group }])
+      : memory.unsold,
     unsellable: refusedItem
       ? [...memory.unsellable, sale.id]
       : memory.unsellable,
@@ -295,8 +311,8 @@ const LOOP_STEPS: Record<Stage, StageStep> = {
   [Stage.Activity]: (world, memory, now) =>
     awayStep(world) ?? activityStep(world, memory, now),
   [Stage.Inventory]: () =>
-    command(ResourcesCommands.Inventory, 'See what the trip brought'),
-  [Stage.Sell]: (_world, memory) => sellStep(memory.sales),
+    command(ResourcesCommands.Inventory, 'See what is left to sell'),
+  [Stage.Sell]: sellStep,
 };
 
 const AFTER: Record<Stage, StageResult> = {
@@ -320,10 +336,14 @@ const loopStep: StageStep = (world, memory, now) => {
 };
 
 // Before the loop: return ashore if at sea. Each round then fishes, starts the
-// next activity, and while the player is away sells what the previous trip
-// brought back, plus any sale an earlier round could not get through. The
-// inventory keeps up to three worms as bait and one flint. Stopping cuts a
-// trip to the mine or the meadow short.
+// next activity, and while the player is away sells one group of what trips
+// brought back. The groups take turns, one per trip back: extended prestige
+// goods after the first mine trip, meadow goods after the meadow trip, mine
+// goods after the next mine trip, seeds after the next meadow trip, and over
+// again. A round with nothing of its group to sell skips `інв`. Sales go out
+// one every 30 seconds while the player is away. The inventory keeps up to
+// three worms as bait and one flint. Stopping cuts a trip to the mine or the
+// meadow short, and leaves what is unsold in the inventory.
 export const guildXpMiningDrill: Drill<GuildXpMiningMemory> = {
   id: 'guild-xp-mining',
   name: 'Guild XP mining',

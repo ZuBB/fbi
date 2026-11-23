@@ -286,6 +286,37 @@ which should never happen. `невідома локація` and `потрібе
 Manual `chat.command` messages take the same command slot as drills, so they never
 interleave with drill commands.
 
+## Guild XP mining
+
+A blocking drill that farms guild XP on five-minute trips. Mine and meadow trips
+take turns, `копати` first. After each return it casts once with `р`, starts the
+next trip, and sells while the player is away.
+
+Every haul is noted as unsold goods. Each trip back is followed by one group's
+turn:
+
+1. After the 1st trip (mine): extended prestige goods, plus any good no other group
+   takes.
+2. After the 2nd (meadow): meadow goods.
+3. After the 3rd (mine): mine goods.
+4. After the 4th (meadow): seeds.
+
+The 5th trip starts the cycle over.
+
+- **Inventory check.** A turn sends `інв` only when its group has something unsold.
+  It then sells each of the group's items once, never more than the inventory
+  holds. The inventory keeps three worms as bait and one flint.
+- **Pacing.** Sales go out one every 30 seconds after `інв`, so a round never
+  bursts. Once the player is back, the rest go at once.
+- **Lost and refused sales.** A sale the game never answers waits for its group's
+  next turn. An item the market calls unknown is never sold again.
+- **Stopping.** It cuts the trip short with `стоп`, and anything still unsold stays
+  in the inventory.
+
+Replayed on the real hauls of 2026-11-17 to 11-23, this sends 32–41% fewer
+`продати` than selling everything after every trip. The most `продати` in one round
+drop from 9 to 6.
+
 ## Active mining and active gathering
 
 Two blocking drills that keep the player away on two-hour trips and sell what the

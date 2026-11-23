@@ -14,6 +14,7 @@ import {
 import {
   CurrentLocation,
   FactName,
+  GoodsCategory,
   Occupation,
   type Fact,
   type InventoryItem,
@@ -28,7 +29,8 @@ import {
   guildXpMiningDrill,
   Stage,
   type GuildXpMiningMemory,
-} from '../guild-xp-mining.drill.js';
+} from '../guild-xp-mining/guild-xp-mining.drill.js';
+import { SaleGroup, type Unsold } from '../guild-xp-mining/sales.js';
 import { initialDrill } from '../initial.drill.js';
 import {
   intelligenceDrill,
@@ -208,14 +210,31 @@ const memory = (
   ...overrides,
 });
 
+// The catalog's kinds of the goods these tests use.
+const CATEGORIES: Record<string, GoodsCategory> = {
+  coral_berry: GoodsCategory.ExtendedPrestige,
+  flint: GoodsCategory.Mine,
+  worm: GoodsCategory.Mine,
+  lotus: GoodsCategory.Meadow,
+  mushroom: GoodsCategory.Meadow,
+  garlic: GoodsCategory.Vegetable,
+  tomato_seed: GoodsCategory.Seed,
+};
+
 const items = (...entries: [string, string, number][]): InventoryItem[] =>
   entries.map(([id, name, quantity]) => ({
     id,
     name,
     quantity,
-    category: null,
+    category: CATEGORIES[id] ?? null,
     epLevel: null,
   }));
+
+const unsold = (
+  group: SaleGroup,
+  ...entries: [string, string, number][]
+): Unsold[] =>
+  entries.map(([id, name, quantity]) => ({ id, name, quantity, group }));
 
 const away = (overrides: Partial<PlayerWorld> = {}): PlayerWorld =>
   world({
@@ -355,10 +374,11 @@ describe('Guild XP mining', () => {
       tripStartedAt: later(1).toISOString(),
     });
 
+    // The first trip back is the extended prestige goods' turn.
     const gathering = {
       ...second,
       stage: Stage.Activity,
-      haul: items(['flint', 'Кремінь', 1]),
+      haul: items(['coral_berry', 'Коралова ягода', 1]),
     };
     expect(
       commandOf(ask(guildXpMiningDrill, { memory: gathering, world: shore })),
@@ -369,6 +389,8 @@ describe('Guild XP mining', () => {
       stage: Stage.Inventory,
       activity: ResourcesCommands.Dig,
       rounds: 2,
+      group: SaleGroup.Extended,
+      haul: [],
     });
     expect(
       onResult(
@@ -390,26 +412,96 @@ describe('Guild XP mining', () => {
     expect(step).toMatchObject({ kind: StepKind.Wait, until: later(44) });
   });
 
-  test('sells only what the trip brought, never more than the inventory holds', () => {
+  test('sells one group per trip back, in turn', () => {
+    const haul = items(
+      ['coral_berry', 'Коралова ягода', 1],
+      ['lotus', 'Лотос', 1],
+      ['flint', 'Кремінь', 1],
+      ['tomato_seed', 'Насіння помідора', 1],
+    );
+    // After the trip numbered `trip` the other tool's turn comes: trips to
+    // the mine are the odd ones.
+    const groupAfter = (trip: number): SaleGroup | null => {
+      const activity =
+        trip % 2 === 1 ? ResourcesCommands.Gather : ResourcesCommands.Dig;
+      const next = onResult(
+        memory({ stage: Stage.Activity, activity, rounds: trip, haul }),
+        started(activity, later(1)),
+      ) as GuildXpMiningMemory;
+
+      return next.group;
+    };
+
+    expect([1, 2, 3, 4, 5, 6].map(groupAfter)).toEqual([
+      SaleGroup.Extended,
+      SaleGroup.Meadow,
+      SaleGroup.Mine,
+      SaleGroup.Seeds,
+      SaleGroup.Extended,
+      SaleGroup.Meadow,
+    ]);
+  });
+
+  test('books the haul, and checks the inventory only when its group has something', () => {
+    const mineTrip = (haul: InventoryItem[]): GuildXpMiningMemory =>
+      onResult(
+        memory({
+          stage: Stage.Activity,
+          activity: ResourcesCommands.Gather,
+          rounds: 3,
+          unsold: unsold(SaleGroup.Meadow, ['lotus', 'Лотос', 2]),
+          haul,
+        }),
+        started(ResourcesCommands.Gather, later(1)),
+      ) as GuildXpMiningMemory;
+
+    // The mine goods' turn, but the trip brought none of them.
+    expect(mineTrip(items(['coral_berry', 'Коралова ягода', 2]))).toEqual(
+      memory({
+        stage: Stage.Fish,
+        activity: ResourcesCommands.Dig,
+        rounds: 4,
+        tripStartedAt: later(1).toISOString(),
+        unsold: [
+          ...unsold(SaleGroup.Meadow, ['lotus', 'Лотос', 2]),
+          ...unsold(SaleGroup.Extended, ['coral_berry', 'Коралова ягода', 2]),
+        ],
+        group: SaleGroup.Mine,
+      }),
+    );
+    expect(
+      mineTrip(items(['lotus', 'Лотос', 1], ['flint', 'Кремінь', 2])),
+    ).toMatchObject({
+      stage: Stage.Inventory,
+      haul: [],
+      unsold: [
+        ...unsold(SaleGroup.Meadow, ['lotus', 'Лотос', 3]),
+        ...unsold(SaleGroup.Mine, ['flint', 'Кремінь', 2]),
+      ],
+    });
+  });
+
+  test("sells only its group's goods, never more than the inventory holds", () => {
     const checking = memory({
       stage: Stage.Inventory,
-      haul: items(
-        ['coral_berry', 'Коралова ягода', 2],
-        ['flint', 'Кремінь', 2],
-        ['stone', 'камінь', 4],
-        ['lotus', 'Лотос', 3],
-      ),
+      group: SaleGroup.Meadow,
+      unsold: [
+        ...unsold(
+          SaleGroup.Meadow,
+          ['lotus', 'Лотос', 3],
+          ['mushroom', 'Гриб', 4],
+        ),
+        ...unsold(SaleGroup.Extended, ['coral_berry', 'Коралова ягода', 2]),
+      ],
     });
-    // Own berries and garlic, a seed from scouting, a flint sold by hand,
-    // and stone that never reaches the inventory.
+    // Own garlic and lotus, and a mushroom sold by hand.
     const report = away({
       inventory: observed(
         items(
           ['garlic', 'Часник', 16],
-          ['coral_berry', 'Коралова ягода', 5],
-          ['flint', 'Кремінь', 1],
-          ['lotus', 'Лотос', 3],
-          ['pumpkin_seed', 'Насіння гарбуза', 1],
+          ['lotus', 'Лотос', 5],
+          ['mushroom', 'Гриб', 3],
+          ['coral_berry', 'Коралова ягода', 2],
         ),
       ),
     });
@@ -423,21 +515,14 @@ describe('Guild XP mining', () => {
       ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
       report,
     ) as GuildXpMiningMemory;
-    expect(selling).toMatchObject({ stage: Stage.Sell, haul: [] });
-    // The one flint left is the one the inventory keeps.
-    expect(selling.sales).toEqual([
-      { id: 'coral_berry', name: 'Коралова ягода', quantity: 2 },
-      { id: 'lotus', name: 'Лотос', quantity: 3 },
-    ]);
-    expect(
-      ask(guildXpMiningDrill, { memory: selling, world: report }),
-    ).toMatchObject({
-      kind: StepKind.Command,
-      request: {
-        command: ResourcesCommands.Sell,
-        args: ['коралова ягода', '2'],
-      },
+    expect(selling).toMatchObject({
+      stage: Stage.Sell,
+      unsold: unsold(SaleGroup.Extended, ['coral_berry', 'Коралова ягода', 2]),
     });
+    expect(selling.sales).toEqual([
+      { id: 'lotus', name: 'Лотос', quantity: 3 },
+      { id: 'mushroom', name: 'Гриб', quantity: 3 },
+    ]);
   });
 
   test.each([
@@ -448,12 +533,14 @@ describe('Guild XP mining', () => {
     const selling = onResult(
       memory({
         stage: Stage.Inventory,
-        haul: items(['flint', 'Кремінь', brought]),
+        group: SaleGroup.Mine,
+        unsold: unsold(SaleGroup.Mine, ['flint', 'Кремінь', brought]),
       }),
       ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
       away({ inventory: observed(items(['flint', 'Кремінь', held])) }),
     ) as GuildXpMiningMemory;
 
+    expect(selling.unsold).toEqual([]);
     expect(selling.sales).toEqual(
       expected > 0
         ? [{ id: 'flint', name: 'Кремінь', quantity: expected }]
@@ -471,7 +558,8 @@ describe('Guild XP mining', () => {
       const selling = onResult(
         memory({
           stage: Stage.Inventory,
-          haul: items(['worm', "Черв'як", brought]),
+          group: SaleGroup.Mine,
+          unsold: unsold(SaleGroup.Mine, ['worm', "Черв'як", brought]),
         }),
         ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
         away({ inventory: observed(items(['worm', "Черв'як", held])) }),
@@ -484,6 +572,83 @@ describe('Guild XP mining', () => {
       );
     },
   );
+
+  test('an unreadable inventory keeps the goods for their next turn', () => {
+    const goods = unsold(SaleGroup.Meadow, ['lotus', 'Лотос', 2]);
+
+    expect(
+      onResult(
+        memory({
+          stage: Stage.Inventory,
+          group: SaleGroup.Meadow,
+          unsold: goods,
+        }),
+        ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
+        away(),
+      ),
+    ).toMatchObject({ stage: Stage.Sell, sales: [], unsold: goods });
+  });
+
+  test('sells one item every 30 seconds while away, and the rest at once when back', () => {
+    const selling = memory({
+      stage: Stage.Sell,
+      group: SaleGroup.Meadow,
+      sales: [
+        { id: 'lotus', name: 'Лотос', quantity: 2 },
+        { id: 'mushroom', name: 'Гриб', quantity: 1 },
+      ],
+      nextSaleAt: later(30).toISOString(),
+    });
+    const returning = (endsAt: Date, overdue = false): PlayerWorld =>
+      away({ occupation: { kind: Occupation.Mining, endsAt, overdue } });
+
+    expect(
+      ask(guildXpMiningDrill, { memory: selling, world: away() }),
+    ).toMatchObject({ kind: StepKind.Wait, until: later(30) });
+    // Never later than the return.
+    expect(
+      ask(guildXpMiningDrill, { memory: selling, world: returning(later(10)) }),
+    ).toMatchObject({ kind: StepKind.Wait, until: later(10) });
+    for (const input of [shore, returning(later(-5), true)]) {
+      expect(
+        ask(guildXpMiningDrill, { memory: selling, world: input }),
+      ).toMatchObject({
+        kind: StepKind.Command,
+        request: { command: ResourcesCommands.Sell, args: ['лотос', '2'] },
+      });
+    }
+    expect(
+      commandOf(
+        ask(guildXpMiningDrill, {
+          memory: { ...selling, nextSaleAt: later(-1).toISOString() },
+          world: away(),
+        }),
+      ),
+    ).toBe(ResourcesCommands.Sell);
+
+    // The inventory check and every sale put the next sale 30 seconds later.
+    expect(
+      onResult(
+        memory({
+          stage: Stage.Inventory,
+          group: SaleGroup.Meadow,
+          unsold: unsold(SaleGroup.Meadow, ['lotus', 'Лотос', 2]),
+        }),
+        ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
+        away({ inventory: observed(items(['lotus', 'Лотос', 2])) }),
+      ),
+    ).toMatchObject({ nextSaleAt: later(30).toISOString() });
+    expect(
+      onResult(
+        selling,
+        ok(ResourcesCommands.Sell, CommandOutcome.Sold),
+        away(),
+      ),
+    ).toMatchObject({
+      sales: [{ id: 'mushroom' }],
+      nextSaleAt: later(30).toISOString(),
+    });
+  });
 
   test('sells each item in turn, then goes fishing', () => {
     const selling = memory({
@@ -499,7 +664,7 @@ describe('Guild XP mining', () => {
     ) as GuildXpMiningMemory;
 
     expect(
-      ask(guildXpMiningDrill, { memory: last, world: away() }),
+      ask(guildXpMiningDrill, { memory: last, world: shore }),
     ).toMatchObject({ request: { args: ['кремінь', '1'] } });
 
     const done = onResult(
@@ -511,11 +676,12 @@ describe('Guild XP mining', () => {
     ).toBe(FishingCommands.FISHING);
   });
 
-  test('keeps what the market refuses and carries an unanswered sale over', () => {
+  test("keeps what the market refuses, and an unanswered sale waits for its group's next turn", () => {
     const worm = { id: 'worm', name: "Черв'як", quantity: 2 };
     const selling = memory({
       stage: Stage.Sell,
-      sales: [worm, { id: 'lotus', name: 'Лотос', quantity: 2 }],
+      group: SaleGroup.Mine,
+      sales: [worm, { id: 'flint', name: 'Кремінь', quantity: 2 }],
     });
 
     expect(
@@ -524,8 +690,8 @@ describe('Guild XP mining', () => {
         refusedWith(ResourcesCommands.Sell, CommandOutcome.UnknownGoods),
       ),
     ).toMatchObject({
-      sales: [{ id: 'lotus' }],
-      leftover: [],
+      sales: [{ id: 'flint' }],
+      unsold: [],
       unsellable: ['worm'],
     });
     expect(
@@ -533,9 +699,9 @@ describe('Guild XP mining', () => {
         selling,
         refusedWith(ResourcesCommands.Sell, CommandOutcome.NotEnough),
       ),
-    ).toMatchObject({ sales: [{ id: 'lotus' }], leftover: [], unsellable: [] });
+    ).toMatchObject({ sales: [{ id: 'flint' }], unsold: [], unsellable: [] });
 
-    // A message the game never saw is sold again next round; the round goes on.
+    // A message the game never saw goes back to the unsold goods.
     for (const reason of [
       ResultReason.Uncertain,
       ResultReason.Timeout,
@@ -543,7 +709,10 @@ describe('Guild XP mining', () => {
     ]) {
       expect(
         onResult(selling, refusedWith(ResourcesCommands.Sell, null, reason)),
-      ).toMatchObject({ sales: [{ id: 'lotus' }], leftover: [worm] });
+      ).toMatchObject({
+        sales: [{ id: 'flint' }],
+        unsold: [{ ...worm, group: SaleGroup.Mine }],
+      });
     }
 
     // A reply that a hand-typed command could also explain most likely sold it.
@@ -556,50 +725,71 @@ describe('Guild XP mining', () => {
           ResultReason.Ambiguous,
         ),
       ),
-    ).toMatchObject({ sales: [{ id: 'lotus' }], leftover: [] });
+    ).toMatchObject({ sales: [{ id: 'flint' }], unsold: [] });
 
-    const keeping = memory({
-      stage: Stage.Inventory,
-      haul: items(['worm', "Черв'як", 3]),
-      unsellable: ['worm'],
-    });
+    // What the market refused is never booked again.
     expect(
       onResult(
-        keeping,
-        ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
-        away({ inventory: observed(items(['worm', "Черв'як", 20])) }),
+        memory({
+          stage: Stage.Activity,
+          activity: ResourcesCommands.Gather,
+          rounds: 3,
+          haul: items(['worm', "Черв'як", 3]),
+          unsellable: ['worm'],
+        }),
+        started(ResourcesCommands.Gather, later(1)),
       ),
-    ).toMatchObject({ sales: [] });
+    ).toMatchObject({ stage: Stage.Fish, unsold: [] });
   });
 
-  test('sells what an earlier round carried over together with the next haul', () => {
-    const leftover = [
-      { id: 'coral_berry', name: 'Коралова ягода', quantity: 2 },
-      { id: 'flint', name: 'Кремінь', quantity: 1 },
-    ];
+  test('sells what an earlier turn carried over with the next haul of its group', () => {
+    const carried = unsold(SaleGroup.Extended, [
+      'coral_berry',
+      'Коралова ягода',
+      2,
+    ]);
 
-    // Even a trip that brought nothing checks the inventory for the leftover.
+    // The seeds' turn has nothing to sell, so it does not check the inventory.
     expect(
       onResult(
-        memory({ stage: Stage.Activity, leftover }),
+        memory({
+          stage: Stage.Activity,
+          activity: ResourcesCommands.Dig,
+          rounds: 4,
+          unsold: carried,
+        }),
         started(ResourcesCommands.Dig, later(1)),
       ),
-    ).toMatchObject({ stage: Stage.Inventory });
+    ).toMatchObject({
+      stage: Stage.Fish,
+      group: SaleGroup.Seeds,
+      unsold: carried,
+    });
+
+    const checking = onResult(
+      memory({
+        stage: Stage.Activity,
+        activity: ResourcesCommands.Gather,
+        rounds: 5,
+        unsold: carried,
+        haul: items(['coral_berry', 'Коралова ягода', 1]),
+      }),
+      started(ResourcesCommands.Gather, later(1)),
+    ) as GuildXpMiningMemory;
+    expect(checking).toMatchObject({
+      stage: Stage.Inventory,
+      group: SaleGroup.Extended,
+      unsold: unsold(SaleGroup.Extended, ['coral_berry', 'Коралова ягода', 3]),
+    });
 
     const selling = onResult(
-      memory({
-        stage: Stage.Inventory,
-        haul: items(['coral_berry', 'Коралова ягода', 1]),
-        leftover,
-      }),
+      checking,
       ok(ResourcesCommands.Inventory, CommandOutcome.Answered),
-      // The flint is gone by hand, so only the berries are sold.
       away({
         inventory: observed(items(['coral_berry', 'Коралова ягода', 5])),
       }),
     ) as GuildXpMiningMemory;
-
-    expect(selling).toMatchObject({ leftover: [], haul: [] });
+    expect(selling.unsold).toEqual([]);
     expect(selling.sales).toEqual([
       { id: 'coral_berry', name: 'Коралова ягода', quantity: 3 },
     ]);

@@ -28,7 +28,7 @@ describe('guild XP mining in the simulated game', () => {
 
   afterEach(() => simulation.close());
 
-  test('sells what each trip brought while away, keeping three worms', async () => {
+  test('sells one group per trip back, keeping three worms', async () => {
     simulation = await Simulation.create([
       {
         ...PLAYER,
@@ -48,10 +48,12 @@ describe('guild XP mining in the simulated game', () => {
     const since = simulation.sent.length;
 
     await simulation.runUntil(
-      () => routine(simulation, since).length >= 13,
-      20 * 60,
+      () => routine(simulation, since).length >= 23,
+      40 * 60,
     );
 
+    // A mine trip brings 2 berries and 2 worms, a meadow trip 3 mushrooms
+    // and 1 berry; the player's own goods stay.
     expect(routine(simulation, since)).toEqual([
       'повернутись',
       // No trip has ended yet, so nothing to check or sell.
@@ -59,32 +61,74 @@ describe('guild XP mining in the simulated game', () => {
       'копати',
       'р',
       'збирати',
+      // After the 1st trip: extended prestige goods.
       'інв',
-      // The mine brought 2 berries and 2 worms; of 4 worms 3 stay as bait.
       'продати коралова ягода 2',
-      "продати черв'як 1",
       'р',
       'копати',
+      // After the 2nd: meadow goods.
       'інв',
-      // The meadow brought 3 mushrooms and 1 berry; the player's own stay.
       'продати гриб 3',
       'продати ягоди 1',
+      'р',
+      'збирати',
+      // After the 3rd: mine goods. Of 6 worms 3 stay as bait.
+      'інв',
+      "продати черв'як 3",
+      'р',
+      'копати',
+      // After the 4th: seeds, and no trip brought any.
+      'р',
+      'збирати',
+      // After the 5th: extended prestige goods of the 3rd and the 5th trip.
+      'інв',
+      'продати коралова ягода 4',
+      'р',
     ]);
 
+    // The meadow goods of the 4th and the 6th trip and the worms of the 5th
+    // wait for their turns.
     const player = simulation.game.player(PLAYER.login);
-    expect(player.location).toBe(GameLocation.Mine);
     expect([...player.goods].filter(([, quantity]) => quantity > 0)).toEqual([
-      ['Гриб', 10],
+      ['Гриб', 16],
       ['Морква', 9],
-      ['Ягоди', 4],
-      ["Черв'як", 3],
+      ['Ягоди', 6],
+      ["Черв'як", 5],
     ]);
     expect(simulation.activeRun(PLAYER.id, DRILL)?.status).toBe(
       RunStatus.Running,
     );
   });
 
-  test('sells a sale Twitch dropped in the next round', async () => {
+  test('sends a sale 30 seconds after the message before it', async () => {
+    simulation = await Simulation.create([
+      { ...PLAYER, game: { location: GameLocation.Shore } },
+    ]);
+    simulation.service.control.start('guild', DRILL);
+    await simulation.runUntil(() => startupCompleted(simulation), 120);
+    const since = simulation.sent.length;
+
+    await simulation.runUntil(
+      () => routine(simulation, since).includes('продати ягоди 1'),
+      20 * 60,
+    );
+
+    // The round after the meadow trip.
+    const round = simulation.sent
+      .slice(since)
+      .filter((entry) => /^(інв|продати .+)$/u.test(entry.text))
+      .slice(-3);
+    expect(round.map((entry) => entry.text)).toEqual([
+      'інв',
+      'продати гриб 3',
+      'продати ягоди 1',
+    ]);
+    const [checked, first, second] = round.map((entry) => entry.at);
+    expect(first - checked).toBeGreaterThanOrEqual(30_000);
+    expect(second - first).toBeGreaterThanOrEqual(30_000);
+  });
+
+  test("sells a sale Twitch dropped at its group's next turn", async () => {
     simulation = await Simulation.create([
       {
         ...PLAYER,
@@ -103,8 +147,8 @@ describe('guild XP mining in the simulated game', () => {
     const since = simulation.sent.length;
 
     await simulation.runUntil(
-      () => routine(simulation, since).length >= 12,
-      20 * 60,
+      () => routine(simulation, since).length >= 20,
+      40 * 60,
     );
 
     expect(simulation.dropped.map((entry) => entry.text)).toEqual([
@@ -115,24 +159,35 @@ describe('guild XP mining in the simulated game', () => {
       'копати',
       'р',
       'збирати',
+      // The berries never reached the game; they wait for their next turn.
       'інв',
-      // The berries never reached the game; the round goes on without them.
-      "продати черв'як 2",
       'р',
       'копати',
       'інв',
-      // The next round sells them first, then the meadow's haul.
-      'продати коралова ягода 2',
       'продати гриб 3',
       'продати ягоди 1',
+      'р',
+      'збирати',
+      'інв',
+      "продати черв'як 4",
+      'р',
+      'копати',
+      'р',
+      'збирати',
+      // The extended prestige goods' turn again: the berries of three trips.
+      'інв',
+      'продати коралова ягода 6',
     ]);
+    // The meadow goods of the 4th trip and the worms of the 5th wait for
+    // their turns.
     expect(
       [...simulation.game.player(PLAYER.login).goods].filter(
         ([, quantity]) => quantity > 0,
       ),
     ).toEqual([
-      ['Гриб', 10],
-      ["Черв'як", 3],
+      ['Гриб', 13],
+      ["Черв'як", 5],
+      ['Ягоди', 1],
     ]);
   });
 
