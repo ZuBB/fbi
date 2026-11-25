@@ -71,6 +71,7 @@ const IDLE: ExpeditionState = {
   cooldownUntil: null,
   collectedAt: null,
   voided: false,
+  loot: {},
 };
 
 const expedition = (
@@ -379,6 +380,163 @@ describe('expeditioning gathers what the next level lacks', () => {
 
     expect(sent(value)).toBe(ResourcesCommands.Inventory);
     expect(reasonOf(value)).toBe('See what the expedition brought');
+  });
+});
+
+describe('expeditioning sells what a harvest brought and the level does not need', () => {
+  const COLLECTED = shifted(-2 * MINUTE_MS);
+  const HAUL_AT = COLLECTED.toISOString();
+  const SELL = ResourcesCommands.Sell;
+  // Level 11 needs 3 crystals; the jungle brought 2 of them and spares.
+  const hauled = (
+    loot: Record<string, number> = {
+      jungle_crystal: 2,
+      parrot_feather: 1,
+      liana_rope: 3,
+    },
+    levelGoods = told(11, { jungle_crystal: 3 }, { jungle_crystal: 2 }),
+  ): PlayerWorld =>
+    playerWorld({
+      expedition: expedition({ collectedAt: COLLECTED, loot }),
+      levelGoods,
+    });
+
+  test('sells each spare good, as many as the harvest brought', () => {
+    const first = step({ world: hauled() });
+
+    expect(sent(first)).toBe(`${SELL} перо папуги 1`);
+    expect(reasonOf(first)).toBe(
+      'Sell 1 перо папуги from the haul: level 11 does not need it; level 11: 💎Кристал Джунглів 2/3',
+    );
+    expect(
+      sent(
+        step({
+          world: hauled(),
+          memory: memoryWith({
+            haul: { at: HAUL_AT, offered: ['перо папуги'] },
+          }),
+        }),
+      ),
+    ).toBe(`${SELL} ліанова мотузка 3`);
+  });
+
+  test('keeps what the level needs and goes on once the spares are offered', () => {
+    expect(
+      sent(
+        step({
+          world: hauled(),
+          memory: memoryWith({
+            haul: { at: HAUL_AT, offered: ['перо папуги', 'ліанова мотузка'] },
+          }),
+        }),
+      ),
+    ).toBe(`${LAUNCH} Джунглі`);
+    expect(sent(step({ world: hauled({ jungle_crystal: 2 }) }))).toBe(
+      `${LAUNCH} Джунглі`,
+    );
+  });
+
+  test('what was offered from an earlier harvest does not count', () => {
+    expect(
+      sent(
+        step({
+          world: hauled(),
+          memory: memoryWith({
+            haul: { at: NOW.toISOString(), offered: ['перо папуги'] },
+          }),
+        }),
+      ),
+    ).toBe(`${SELL} перо папуги 1`);
+  });
+
+  test('never offers a good the market refused', () => {
+    expect(
+      sent(
+        step({
+          world: hauled({ parrot_feather: 1 }),
+          memory: memoryWith({ refusedSales: ['перо папуги'] }),
+        }),
+      ),
+    ).toBe(`${LAUNCH} Джунглі`);
+  });
+
+  test('sells nothing while the level names goods the catalog does not know', () => {
+    const value = step({
+      world: hauled(
+        { parrot_feather: 1 },
+        told(
+          11,
+          { jungle_crystal: 3 },
+          { jungle_crystal: 3 },
+          { unread: [UNREAD_CRYSTAL] },
+        ),
+      ),
+    });
+
+    expect(value.kind).toBe(StepKind.Wait);
+    expect(reasonOf(value)).toContain('the catalog does not know');
+  });
+
+  test('asks what the level needs and reads the inventory first', () => {
+    expect(
+      sent(
+        step({
+          world: playerWorld({
+            expedition: expedition({
+              collectedAt: COLLECTED,
+              loot: { parrot_feather: 1 },
+            }),
+            levelGoods: null,
+          }),
+        }),
+      ),
+    ).toBe(ProfileCommands.LEVEL);
+    expect(
+      sent(
+        step({
+          world: playerWorld({
+            expedition: expedition({
+              collectedAt: NOW,
+              loot: { parrot_feather: 1 },
+            }),
+          }),
+        }),
+      ),
+    ).toBe(ResourcesCommands.Inventory);
+  });
+
+  test('a harvest good is offered once, whatever the market says', () => {
+    const seen = hauled();
+    const args = ['перо папуги', '1'];
+
+    expect(
+      after(memoryWith(), result(SELL, CommandOutcome.Sold, { args }), seen),
+    ).toMatchObject({
+      recount: true,
+      haul: { at: HAUL_AT, offered: ['перо папуги'] },
+      refusedSales: [],
+    });
+    expect(
+      after(
+        memoryWith({ haul: { at: HAUL_AT, offered: ['ліанова мотузка'] } }),
+        result(SELL, CommandOutcome.NotEnough, {
+          reason: ResultReason.Refused,
+          args,
+        }),
+        seen,
+      ),
+    ).toMatchObject({
+      misses: 0,
+      haul: { at: HAUL_AT, offered: ['ліанова мотузка', 'перо папуги'] },
+      refusedSales: [],
+    });
+    expect(
+      after(
+        memoryWith(),
+        result(SELL, null, { reason: ResultReason.Timeout, args }),
+        seen,
+      ),
+    ).toMatchObject({ misses: 1, haul: null });
   });
 });
 

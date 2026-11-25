@@ -28,6 +28,13 @@ const SELLABLE = new Set<GoodsCategory>([
 ]);
 
 const LIST_SEPARATOR = ', ';
+// What the market calls each good, by catalog id: 'кристал джунглів'.
+const SALE_NAMES = new Map(
+  CATALOG_GOODS.map((good): [string, string] => [
+    good.id,
+    good.title.toLowerCase(),
+  ]),
+);
 const LABELS = new Map(
   CATALOG_GOODS.map((good): [string, string] => [
     good.id,
@@ -117,3 +124,35 @@ export const saleFor = (
     ? { name: biggest.name, quantity: Math.min(biggest.quantity, room) }
     : null;
 };
+
+// A good of the latest harvest the level ahead does not need, as many as the
+// harvest brought, so what earlier harvests left stays. Nothing while the
+// level names goods the catalog does not know: one of them may be in the haul.
+export const haulSaleFor = (
+  loot: Needs,
+  level: LevelGoods,
+  skipped: readonly string[],
+): Sale | null => {
+  if (level.unread.length > 0) {
+    return null;
+  }
+
+  for (const [id, quantity] of Object.entries(loot)) {
+    const name = SALE_NAMES.get(id);
+
+    if (
+      name &&
+      quantity > 0 &&
+      level.need[id] === undefined &&
+      !skipped.includes(name)
+    ) {
+      return { name, quantity };
+    }
+  }
+
+  return null;
+};
+
+// Whether `name`, as sent to the market, is a good of this harvest.
+export const isHaulGood = (loot: Needs, name: string): boolean =>
+  Object.keys(loot).some((id): boolean => SALE_NAMES.get(id) === name);

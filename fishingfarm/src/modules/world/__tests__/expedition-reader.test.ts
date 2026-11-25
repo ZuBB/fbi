@@ -35,6 +35,10 @@ const READY =
   '🗺️ @gazdazubb, експедиція до Руїни завершена! Напиши !експедиція забрати щоб отримати лут 🎒';
 const LOOT =
   '🗺️ @gazdazubb, експедиція до Руїни завершена! Здобич: 🪙Стародавня монетаx1';
+const CAVES_LOOT =
+  '🗺️ @gazdazubb, експедиція до Печери завершена! Здобич: 💠Печерний діамантx1 🪨Сталактитx2';
+const LEVELLED_UP =
+  '🎉 @gazdazubb підвищив рівень до 12! «Дослідник» | Витрачено: 💠Печерний діамантx2, 🪨Сталактитx5';
 const VOIDED =
   '🗺️ @gazdazubb, експедиція до Руїни завершена! Здобич: нічого 😔 | 🎒 Інвентар повний!';
 const COOLDOWN = '@gazdazubb, кулдаун на експедицію: 21хв 🗺️';
@@ -80,6 +84,7 @@ describe('readPlayerWorld expeditions', () => {
       cooldownUntil: null,
       collectedAt: null,
       voided: false,
+      loot: {},
     });
   });
 
@@ -94,6 +99,7 @@ describe('readPlayerWorld expeditions', () => {
         cooldownUntil: null,
         collectedAt: null,
         voided: false,
+        loot: {},
       },
       observedAt: at(0),
       messageId: id,
@@ -141,6 +147,27 @@ describe('readPlayerWorld expeditions', () => {
       cooldownUntil: at(10 + 31 * MINUTE),
       collectedAt: at(10),
       voided: false,
+      loot: { ancient_coin: 1 },
+    });
+  });
+
+  test('remembers what the latest harvest brought, by catalog id', async () => {
+    await processRaw({ text: LOOT, at: at(0) });
+    await processRaw({ text: CAVES_LOOT, at: at(HOUR) });
+
+    expect(worldAt(HOUR + 1).expedition?.value.loot).toEqual({
+      cave_diamond: 1,
+      stalactite: 2,
+    });
+  });
+
+  test('a level-up after the harvest leaves its goods to the player', async () => {
+    await processRaw({ text: CAVES_LOOT, at: at(0) });
+    await processRaw({ text: LEVELLED_UP, at: at(MINUTE) });
+
+    expect(worldAt(MINUTE + 1).expedition?.value).toMatchObject({
+      collectedAt: at(0),
+      loot: {},
     });
   });
 
@@ -152,6 +179,7 @@ describe('readPlayerWorld expeditions', () => {
       cooldownUntil: at(31 * MINUTE),
       collectedAt: at(0),
       voided: true,
+      loot: {},
     });
   });
 

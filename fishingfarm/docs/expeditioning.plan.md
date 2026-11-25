@@ -259,6 +259,17 @@ Never artifacts, vegetables, rare finds, manor goods, goods the market refused b
 or anything the level needs. With nothing to sell, wait 30 minutes and read the room
 again. The loot waits in the game, so nothing is lost by waiting.
 
+**Selling the spares** (2026-11-25): right after a harvest, once `рівень` and the
+inventory have been read, each good it brought that the level ahead does not need is
+sold, one good per command, exactly as many as the harvest brought, so what earlier
+harvests left stays. Each good is offered once per harvest, whatever the market
+answers. Goods the level needs are never sold, and neither are their leftovers after
+the level-up: the world forgets a harvest's loot (`ExpeditionState.loot`) once a
+level-up or a prestige follows it, so a restart cannot sell them either. They stay
+for a later level or the extended prestige. Nothing is sold while `рівень` names
+goods the catalog does not know. The market buys expedition goods (players sold
+🦇, 💧, 🪢, 🪶 and 🌺 by hand on 2026-11-23 to 25).
+
 **Results** (`onResult`), modelled on banking:
 
 - an answer only counts when the world read it (banking's `progressed`): a reply the

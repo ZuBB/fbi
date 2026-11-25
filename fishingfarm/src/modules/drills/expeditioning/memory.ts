@@ -18,6 +18,9 @@ export type ExpeditioningMemory = {
   // A launch that brought no clear answer may still have gone out, so the
   // status is asked before another launch.
   launchUnsure: boolean;
+  // The harvest whose spare goods are being sold, by when it came in, and the
+  // goods of it the market has answered for, by the name sent.
+  haul: { at: string; offered: string[] } | null;
 };
 
 // Each further miss doubles the wait, up to half an hour.
@@ -36,6 +39,7 @@ export const INITIAL_MEMORY: ExpeditioningMemory = {
   missed: null,
   retryAt: null,
   launchUnsure: false,
+  haul: null,
 };
 
 export const dateOf = (value: string | null): Date | null =>
@@ -70,6 +74,11 @@ export const missed = (
     retryAt: later(now, delayMs).toISOString(),
   };
 };
+
+// The goods of the harvest that came in at `at` the market has answered for.
+// A memory saved before hauls were sold has none.
+export const offeredOf = (memory: ExpeditioningMemory, at: string): string[] =>
+  memory.haul?.at === at ? memory.haul.offered : [];
 
 // ' (1 haul lost to a full inventory)', or nothing.
 export const voidedNote = (memory: ExpeditioningMemory): string =>
