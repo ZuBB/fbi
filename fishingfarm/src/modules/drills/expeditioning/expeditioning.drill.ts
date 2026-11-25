@@ -34,6 +34,7 @@ import {
   saleFor,
   type Held,
 } from './goods.js';
+import { haulSaleStep } from './haul.js';
 import {
   dateOf,
   INITIAL_MEMORY,
@@ -179,10 +180,11 @@ const lastLevelStep = (profile: ProfileFact, note: string): Step =>
         `Level ${LAST_LEVEL}: the extended prestige needs ${EXTENDED_PRESTIGE_XP} XP, the player has ${profile.xp ?? UNKNOWN}${note}`,
       );
 
-// What `рівень` and the inventory must say before the goods are counted:
-// what the next level needs, and what the last harvest brought.
+// What comes before the goods are counted: `рівень` on what the next level
+// needs, the inventory on what the last harvest brought, and the sale of what
+// it brought that the level does not need.
 const askStep = (situation: Situation, state: ExpeditionState): Step | null => {
-  const { world, profile, reply } = situation;
+  const { world, memory, profile, reply, note } = situation;
   const inventory = world.inventory;
 
   if (!reply) {
@@ -195,7 +197,7 @@ const askStep = (situation: Situation, state: ExpeditionState): Step | null => {
   return state.collectedAt !== null &&
     (!inventory || inventory.observedAt < state.collectedAt)
     ? command(ResourcesCommands.Inventory, 'See what the expedition brought')
-    : null;
+    : haulSaleStep({ memory, state, reply, note });
 };
 
 // None out: learn what the next level needs, gather it by expedition, then
@@ -348,7 +350,8 @@ const errand = (context: Context): ShoreErrand => {
 // again once they are in, which buys the level when the XP is there too. XP is
 // not its concern: short of it, the drill waits and asks again hourly. At
 // level 15 it rests; 128,000 XP opens the extended prestige, which it leaves
-// to the player. Launches go out ashore as soon as the 30-minute cooldown
+// to the player. What a harvest brings that the level ahead does not need is
+// sold right after it; leftovers of what it needs stay. Launches go out ashore as soon as the 30-minute cooldown
 // allows, bringing the player back from sea for them; harvests go in wherever
 // the player is, with 10 items of room kept free first, since a full
 // inventory voids them.

@@ -105,6 +105,10 @@ export type ExpeditionState = {
   // The latest harvest, and whether a full inventory lost its loot.
   collectedAt: Date | null;
   voided: boolean;
+  // What the latest harvest brought, by catalog id, while it is still for the
+  // level ahead: a level-up or a prestige since empties it. Empty too when it
+  // brought nothing, lost it, or named only goods the catalog did not know.
+  loot: Readonly<Record<string, number>>;
 };
 
 // What `рівень` said a level needs and the player has, goods by catalog id.

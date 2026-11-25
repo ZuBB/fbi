@@ -21,6 +21,8 @@ import {
 } from './world.types.js';
 
 type Status = Pick<ExpeditionState, 'status' | 'expedition' | 'endsAt'>;
+// One good of a harvest's meaning.
+type LootItem = { internalName: string; quantity: number };
 // One good of a `рівень` reply's meaning.
 type LevelGood = { internalName: string; need: number; have: number };
 
@@ -32,6 +34,12 @@ const STATUS_TYPES = [
   BotsMessageType.EXPEDITION_READY,
   BotsMessageType.EXPEDITION_LOOT,
   BotsMessageType.EXPEDITION_NONE,
+];
+// After these the player is past the level a harvest was gathered for.
+const LEVEL_CHANGE_TYPES = [
+  BotsMessageType.PLAYER_LEVELED_UP,
+  BotsMessageType.PRESTIGE_BUMP,
+  BotsMessageType.EXTENDED_PRESTIGE_BUMP,
 ];
 const COOLDOWN_TYPES = [
   BotsMessageType.EXPEDITION_LOOT,
@@ -56,6 +64,7 @@ const COOLDOWN_PATTERN =
   /^кулдаун на експедицію: (?:(?<hours>\d+)г\s*)?(?<minutes>\d+)хв/u;
 const INVENTORY_FULL = 'Інвентар повний';
 const VOIDED_KEY = 'voided';
+const ITEMS_KEY = 'items';
 const LEVEL_KEY = 'level';
 const GOODS_KEY = 'goods';
 const XP_KEY = 'xp';
@@ -152,6 +161,28 @@ const voidedOf = (row: ObservationRow): boolean => {
     : row.text.includes(INVENTORY_FULL);
 };
 
+const isLootItem = (value: unknown): value is LootItem =>
+  isRecord(value) &&
+  typeof value.internalName === 'string' &&
+  typeof value.quantity === 'number';
+
+// A good named twice in one harvest is counted once, with both quantities.
+const lootOf = (row: ObservationRow): Record<string, number> => {
+  const meaning = parseMeaning(row);
+  const items = isRecord(meaning) ? meaning[ITEMS_KEY] : undefined;
+  const loot: Record<string, number> = {};
+
+  if (!Array.isArray(items)) {
+    return loot;
+  }
+
+  for (const item of items.filter(isLootItem)) {
+    loot[item.internalName] = (loot[item.internalName] ?? 0) + item.quantity;
+  }
+
+  return loot;
+};
+
 // The player's own expedition replies, whoever typed the command.
 const readExpedition = (
   observations: ObservationsRepository,
@@ -164,6 +195,9 @@ const readExpedition = (
   }
 
   const loot = observations.latest(playerId, [BotsMessageType.EXPEDITION_LOOT]);
+  const levelChange = observations.latest(playerId, LEVEL_CHANGE_TYPES);
+  const levelChanged =
+    loot !== null && levelChange !== null && timeOf(levelChange) > timeOf(loot);
 
   return toFact(latest, {
     ...statusOf(latest),
@@ -172,6 +206,7 @@ const readExpedition = (
     ),
     collectedAt: loot ? new Date(loot.occurred_at) : null,
     voided: loot ? voidedOf(loot) : false,
+    loot: loot && !levelChanged ? lootOf(loot) : {},
   });
 };
 
