@@ -3,7 +3,10 @@ import { describe, expect, test } from 'bun:test';
 import { Channel } from '@tmi.js/chat';
 import { CommandTimeoutError, ConnectionClosedError } from '@tmi.js/chat';
 
-import { toMessageJobData } from '../../processor/processor-ingress.js';
+import {
+  isStaleMessage,
+  toMessageJobData,
+} from '../../processor/processor-ingress.js';
 import { getSocketErrorMetadata } from '../connection/connection-diagnostics.js';
 import { toChatterConnectionState } from '../decisions/connection-state.decision.js';
 import { isCurrentSendAttempt } from '../decisions/current-send-attempt.decision.js';
@@ -113,6 +116,19 @@ describe('toIncomingIrcMessage', (): void => {
       toMessageJobData({ ...job, tags: { ...tags, tmiSentTs: 1783738820000 } })
         .occuredAt,
     ).toBe(new Date(1783738820000).toISOString());
+  });
+
+  test('calls a message older than two days stale', (): void => {
+    const sentAt = Date.parse('2026-12-01T12:00:00Z');
+    const event = toMessageJobData(
+      toIncomingIrcMessage(
+        createMessageEvent({ tags: { tmiSentTs: String(sentAt) } }),
+      ),
+    );
+    const day = 24 * 60 * 60 * 1000;
+
+    expect(isStaleMessage(event, sentAt + 2 * day - 1)).toBe(false);
+    expect(isStaleMessage(event, sentAt + 2 * day + 1)).toBe(true);
   });
 
   test('preserves raw tags while adding processor-compatible identity fields', (): void => {

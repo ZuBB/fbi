@@ -51,3 +51,12 @@ export const toMessageJobData = (
 
   return event;
 };
+
+// After a long downtime the queue holds days of chat. What it says about the
+// game is no longer true, and processing it would only confuse the world state.
+export const MAX_MESSAGE_AGE_MS = 2 * 24 * 60 * 60 * 1000;
+
+export const isStaleMessage = (
+  event: MessageEventEnvelope,
+  nowMs: number = Date.now(),
+): boolean => nowMs - Date.parse(event.occuredAt) > MAX_MESSAGE_AGE_MS;
