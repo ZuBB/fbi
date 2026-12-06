@@ -54,7 +54,17 @@ export const toMessageJobData = (
 
 // After a long downtime the queue holds days of chat. What it says about the
 // game is no longer true, and processing it would only confuse the world state.
-export const MAX_MESSAGE_AGE_MS = 2 * 24 * 60 * 60 * 1000;
+const MAX_MESSAGE_AGE_DAYS = 2;
+const HOURS_PER_DAY = 24;
+const MINUTES_PER_HOUR = 60;
+const SECONDS_PER_MINUTE = 60;
+const MS_PER_SECOND = 1000;
+export const MAX_MESSAGE_AGE_MS =
+  MAX_MESSAGE_AGE_DAYS *
+  HOURS_PER_DAY *
+  MINUTES_PER_HOUR *
+  SECONDS_PER_MINUTE *
+  MS_PER_SECOND;
 
 export const isStaleMessage = (
   event: MessageEventEnvelope,
