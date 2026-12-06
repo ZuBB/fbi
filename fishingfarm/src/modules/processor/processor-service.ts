@@ -5,6 +5,7 @@ import {
 import { createChatterIncomingWorker } from '../../infra/queue/chat-queues.js';
 import { createOllamaQuestionQueue } from '../../infra/queue/ollama-queues.js';
 import type { ServiceDependencies } from '../../shared/index.js';
+import type { MessageEventEnvelope } from '../../shared/protocol/chat.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { createHandlersDispatcher } from './handlers/index.js';
 import { isStaleMessage, toMessageJobData } from './processor-ingress.js';
@@ -14,6 +15,29 @@ const ERROR_VALUE = 'error';
 const STALLED_VALUE = 'stalled';
 // A drained backlog can hold thousands of stale messages; log a few of them.
 const STALE_LOG_EVERY = 100;
+
+// Drops messages too old to describe the game, logging only a few of them.
+const createStaleSkipper = (logger: ServiceDependencies['logger']) => {
+  let skipped = 0;
+
+  return (event: MessageEventEnvelope): boolean => {
+    if (!isStaleMessage(event)) {
+      return false;
+    }
+
+    skipped += 1;
+
+    if (skipped % STALE_LOG_EVERY === 1) {
+      logger.info('Skipped a message older than two days', {
+        messageId: event.messageId,
+        occurredAt: event.occuredAt,
+        skipped,
+      });
+    }
+
+    return true;
+  };
+};
 
 export function createProcessorService({
   db,
@@ -44,22 +68,12 @@ export function createProcessorService({
     },
   });
 
-  let skippedStale = 0;
+  const skipStale = createStaleSkipper(logger);
   const incomingWorker = createChatterIncomingWorker(
     async (job): Promise<void> => {
       const event = toMessageJobData(job.data);
 
-      if (isStaleMessage(event)) {
-        skippedStale += 1;
-
-        if (skippedStale % STALE_LOG_EVERY === 1) {
-          logger.info('Skipped a message older than two days', {
-            messageId: event.messageId,
-            occurredAt: event.occuredAt,
-            skippedStale,
-          });
-        }
-
+      if (skipStale(event)) {
         return;
       }
 
