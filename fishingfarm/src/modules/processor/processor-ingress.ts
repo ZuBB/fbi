@@ -11,8 +11,10 @@ const getRawTagString = (
 };
 
 const getSentAt = (tags: Record<string, unknown>): string => {
-  const sentAt = getRawTagString(tags, 'tmi-sent-ts');
-  const timestamp = sentAt ? Number(sentAt) : NaN;
+  // Jobs queued before the mapper kept a numeric send time only hold `tmiSentTs`.
+  const raw = tags['tmi-sent-ts'] ?? tags.tmiSentTs;
+  const timestamp =
+    typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : NaN;
 
   return Number.isFinite(timestamp)
     ? new Date(timestamp).toISOString()

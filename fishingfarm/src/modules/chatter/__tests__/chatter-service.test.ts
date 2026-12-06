@@ -94,6 +94,27 @@ describe('toIncomingIrcMessage', (): void => {
     });
   });
 
+  test('keeps the send time when the library parses it into a number', (): void => {
+    const event = createMessageEvent({ tags: { tmiSentTs: 1783738820000 } });
+
+    expect(toIncomingIrcMessage(event).tags['tmi-sent-ts']).toBe(
+      '1783738820000',
+    );
+    expect(toMessageJobData(toIncomingIrcMessage(event)).occuredAt).toBe(
+      new Date(1783738820000).toISOString(),
+    );
+  });
+
+  test('reads the send time of a job queued with only the numeric tag', (): void => {
+    const job = toIncomingIrcMessage(createMessageEvent());
+    const { 'tmi-sent-ts': _dropped, ...tags } = job.tags;
+
+    expect(
+      toMessageJobData({ ...job, tags: { ...tags, tmiSentTs: 1783738820000 } })
+        .occuredAt,
+    ).toBe(new Date(1783738820000).toISOString());
+  });
+
   test('preserves raw tags while adding processor-compatible identity fields', (): void => {
     const tags = { id: 'message-2', custom: { nested: true } };
     const event = createMessageEvent({
