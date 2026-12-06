@@ -14,6 +14,14 @@ describe('extractProfileMeaning', () => {
       { prestigeLevel: 0, extendedPrestigeLevel: 0, level: 9, xp: 37013 },
     ],
     [
+      '🏆 Lv.14 Архімаг (110120/112500xp) | 954🏮 | 🐸 Блискавка',
+      { prestigeLevel: 0, extendedPrestigeLevel: 0, level: 14, xp: 110120 },
+    ],
+    [
+      '🏆 ★26 ✦1 Lv.13 Завойовник (107227/95000xp) | 👑Герцог',
+      { prestigeLevel: 26, extendedPrestigeLevel: 1, level: 13, xp: 107227 },
+    ],
+    [
       'Lv.9 Легенда | Вудка Посейдона',
       { prestigeLevel: 0, extendedPrestigeLevel: 0, level: 9, xp: null },
     ],

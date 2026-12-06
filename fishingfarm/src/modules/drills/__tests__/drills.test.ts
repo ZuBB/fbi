@@ -108,6 +108,31 @@ describe('Initial', () => {
     ).toEqual({ probed: true, mustReturn });
   });
 
+  test('an ambiguous probe still counts, and a departure still obliges a return', () => {
+    expect(
+      initialDrill.onResult!(
+        initialDrill.initialMemory,
+        refusedWith(
+          FishingCommands.SAIL,
+          CommandOutcome.Departed,
+          ResultReason.Ambiguous,
+        ),
+        world(),
+      ),
+    ).toEqual({ probed: true, mustReturn: true });
+    expect(
+      initialDrill.onResult!(
+        { probed: true, mustReturn: false },
+        refusedWith(
+          ProfileCommands.PROFILE,
+          CommandOutcome.Answered,
+          ResultReason.Ambiguous,
+        ),
+        world(),
+      ),
+    ).toEqual({ probed: true, mustReturn: false });
+  });
+
   test('returns only while the probe departure is still visible', () => {
     const memory = { probed: true, mustReturn: true };
 

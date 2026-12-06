@@ -3,7 +3,7 @@ import { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 import { FishingCommands } from '../../shared/protocol/commands/fishing.js';
 import { ProfileCommands } from '../../shared/protocol/commands/profile.js';
 import { ResourcesCommands } from '../../shared/protocol/commands/resources.js';
-import { CommandResult } from '../command-slot/command-result.js';
+import { CommandResult, ResultReason } from '../command-slot/command-result.js';
 import { FactName } from '../world/world.types.js';
 import {
   command,
@@ -25,6 +25,11 @@ const STARTUP_QUERIES = [
   { fact: FactName.Profile, command: ProfileCommands.PROFILE },
   { fact: FactName.Inventory, command: ResourcesCommands.Inventory },
 ];
+
+const isAmbiguousAnswer = (result: CommandResult): boolean =>
+  !result.ok &&
+  result.reason === ResultReason.Ambiguous &&
+  result.outcome !== null;
 
 export const initialDrill: Drill<InitialMemory> = {
   id: 'initial',
@@ -66,7 +71,13 @@ export const initialDrill: Drill<InitialMemory> = {
   },
 
   onResult: (memory: InitialMemory, result: CommandResult) => {
-    if (!result.ok) {
+    // A command typed by hand nearby only blurs whose command the reply
+    // answers. The reply still says what the game did, and startup merely
+    // reads state, so it is no failure. Failing here would also forget a
+    // departure the probe may have caused and leave the player at sea.
+    const answered = result.ok || isAmbiguousAnswer(result);
+
+    if (!answered) {
       return failure(`${result.command}: ${result.reason}`);
     }
 
