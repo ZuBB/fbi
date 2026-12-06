@@ -7,11 +7,13 @@ import { createOllamaQuestionQueue } from '../../infra/queue/ollama-queues.js';
 import type { ServiceDependencies } from '../../shared/index.js';
 import type { MessageScheduler } from '../scheduler/index.js';
 import { createHandlersDispatcher } from './handlers/index.js';
-import { toMessageJobData } from './processor-ingress.js';
+import { isStaleMessage, toMessageJobData } from './processor-ingress.js';
 
 const FAILED_VALUE = 'failed';
 const ERROR_VALUE = 'error';
 const STALLED_VALUE = 'stalled';
+// A drained backlog can hold thousands of stale messages; log a few of them.
+const STALE_LOG_EVERY = 100;
 
 export function createProcessorService({
   db,
@@ -42,9 +44,26 @@ export function createProcessorService({
     },
   });
 
+  let skippedStale = 0;
   const incomingWorker = createChatterIncomingWorker(
     async (job): Promise<void> => {
-      await dispatcher.process(toMessageJobData(job.data));
+      const event = toMessageJobData(job.data);
+
+      if (isStaleMessage(event)) {
+        skippedStale += 1;
+
+        if (skippedStale % STALE_LOG_EVERY === 1) {
+          logger.info('Skipped a message older than two days', {
+            messageId: event.messageId,
+            occurredAt: event.occuredAt,
+            skippedStale,
+          });
+        }
+
+        return;
+      }
+
+      await dispatcher.process(event);
       onProcessed?.();
     },
   );
