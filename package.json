@@ -15,7 +15,7 @@
     "type": "git",
     "url": "git+https://github.com/ZuBB/fbi.git"
   },
-  "license": "UNLICENSED",
+  "license": "Unlicense",
   "author": "",
   "type": "commonjs",
   "main": "index.js",
