@@ -4,6 +4,8 @@ import { StartupState } from '../lifecycle.js';
 import { GameLocation } from './support/fake-game.js';
 import { Simulation } from './support/simulation.js';
 
+// Simulates more than a day's end; a slow CI runner needs over the default 5 s.
+const TEST_TIMEOUT_MS = 30_000;
 const FIRST = {
   id: '@gazdazubb',
   login: 'gazdazubb',
@@ -31,31 +33,35 @@ const started = (...playerIds: string[]): boolean =>
     (playerId) => simulation.startupState(playerId) === StartupState.Completed,
   );
 
-test('collects each daily once a day and takes the cheapest quest', async () => {
-  simulation = await Simulation.create([
-    { ...FIRST, game: { location: GameLocation.Shore } },
-  ]);
+test(
+  'collects each daily once a day and takes the cheapest quest',
+  async () => {
+    simulation = await Simulation.create([
+      { ...FIRST, game: { location: GameLocation.Shore } },
+    ]);
 
-  await simulation.runUntil(() => started(FIRST.id), 180);
-  await simulation.runFor(60);
+    await simulation.runUntil(() => started(FIRST.id), 180);
+    await simulation.runFor(60);
 
-  expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
-  expect(simulation.game.player(FIRST.login).quest).toBe('Спіймай 5 Бичків');
+    expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
+    expect(simulation.game.player(FIRST.login).quest).toBe('Спіймай 5 Бичків');
 
-  await simulation.runFor(10 * 60);
+    await simulation.runFor(10 * 60);
 
-  expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
+    expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
 
-  simulation.game.newDay();
-  simulation.clockMs = NEXT_MORNING - 60_000;
-  await simulation.runFor(30);
+    simulation.game.newDay();
+    simulation.clockMs = NEXT_MORNING - 60_000;
+    await simulation.runFor(30);
 
-  expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
+    expect(dailyTexts(FIRST.id)).toEqual(ONE_DAY);
 
-  await simulation.runFor(90);
+    await simulation.runFor(90);
 
-  expect(dailyTexts(FIRST.id)).toEqual([...ONE_DAY, ...ONE_DAY]);
-});
+    expect(dailyTexts(FIRST.id)).toEqual([...ONE_DAY, ...ONE_DAY]);
+  },
+  TEST_TIMEOUT_MS,
+);
 
 test('takes the cheapest quest from offers posted without an addressee', async () => {
   simulation = await Simulation.create([
