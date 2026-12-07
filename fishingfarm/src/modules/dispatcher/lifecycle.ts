@@ -97,6 +97,23 @@ export class Lifecycle {
     return this.store.forBoot(this.playerId, STARTUP_DRILL.id, this.bootId);
   }
 
+  // Runs this boot's startup again, keeping only what a restart would keep.
+  retryStartup(now: Date): void {
+    const run = this.ensureStartup(now);
+
+    this.store.save(
+      {
+        ...run,
+        status: RunStatus.Running,
+        memory: STARTUP_DRILL.inherit?.(run.memory) ?? run.memory,
+        retryAt: null,
+        reason: null,
+        lastStep: null,
+      },
+      now,
+    );
+  }
+
   startupState(): StartupState {
     const run = this.startupRun();
 

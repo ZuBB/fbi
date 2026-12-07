@@ -1,6 +1,11 @@
 import type { Logger } from '@logtape/logtape';
 
-import { PlayersRepository, type AppDatabase } from '../infra/db/index.js';
+import {
+  AuthClientsRepository,
+  PlayersRepository,
+  type AppDatabase,
+  type Player,
+} from '../infra/db/index.js';
 import { syncCatalogGoods } from '../infra/db/sync-catalog-goods.js';
 import { waitForChatterIncomingDrain } from '../infra/queue/chat-queues.js';
 import { createControlService } from '../modules/control/control-service.js';
@@ -10,6 +15,11 @@ import {
 } from '../modules/control/overlay-link.js';
 import { DispatcherService } from '../modules/dispatcher/dispatcher-service.js';
 import { createFishingPoliceService } from '../modules/fishing-police/fishing-police-service.js';
+import {
+  createGamePresenceService,
+  type GamePresenceService,
+} from '../modules/game-presence/game-presence-service.js';
+import { createHelixStreamClient } from '../modules/game-presence/helix-stream-client.js';
 import { createMuteProbeResolverService } from '../modules/mute-probes/mute-probe-resolver.js';
 import { createBuffProjectionService } from '../modules/processor/buff-projection-rebuild.js';
 import { createObservationRetentionService } from '../modules/processor/observation-retention.js';
@@ -18,6 +28,7 @@ import {
   createDeliveryOutcomeService,
   MessageScheduler,
 } from '../modules/scheduler/index.js';
+import { GAME_OFFLINE_PAUSE } from '../modules/scheduler/mute-pauses.js';
 import { createOutboxRetentionService } from '../modules/scheduler/outbox-retention.js';
 import { createSeaBossScreenshotService } from '../modules/sea-bosses/sea-boss-screenshots.js';
 import { runtimeConfig } from '../shared/config/runtime.js';
@@ -43,6 +54,7 @@ const OUTBOX_RETENTION_VALUE = 'outbox retention';
 const DELIVERY_OUTCOMES_VALUE = 'delivery outcomes';
 const MUTE_PROBES_VALUE = 'mute probes';
 const SEA_BOSS_SCREENSHOTS_VALUE = 'sea boss screenshots';
+const GAME_PRESENCE_VALUE = 'game presence';
 const CONTROL_WEBSOCKET_VALUE = 'control websocket';
 const BOT_VALUE = 'bot';
 // How long the dispatcher waits for queued chat before its first decision.
@@ -50,6 +62,37 @@ const BACKLOG_DRAIN_TIMEOUT_MS = 30_000;
 
 const logger = getSystemLogger();
 const scopedLogger = (scope: string): Logger => getAppLogger(scope);
+
+// Main first: control requests without a player go to the first one.
+const listPlayers = (db: AppDatabase): Player[] =>
+  new PlayersRepository(db)
+    .listEnabled()
+    .toSorted((a, b): number => Number(b.isMain) - Number(a.isMain));
+
+const createGamePresence = (
+  db: AppDatabase,
+  scheduler: MessageScheduler,
+  dispatcher: DispatcherService,
+): GamePresenceService => {
+  const presenceLogger = scopedLogger(GAME_PRESENCE_VALUE);
+  const clients = new AuthClientsRepository(db);
+
+  return createGamePresenceService({
+    channel: runtimeConfig.chatter.channelUsername,
+    db,
+    dryRun: runtimeConfig.automation.dispatcherDryRun,
+    logger: presenceLogger,
+    onRecovered: (): void => dispatcher.recoverStartups(),
+    playerIds: listPlayers(db).map((player): string => player.id),
+    readStreamStatus: createHelixStreamClient({
+      channelUserId: runtimeConfig.chatter.channelUserId,
+      loadClient: (): ReturnType<AuthClientsRepository['find']> =>
+        clients.find(runtimeConfig.tokenManager.provider),
+      logger: presenceLogger,
+    }),
+    scheduler,
+  });
+};
 
 const createDispatcher = (
   db: AppDatabase,
@@ -63,10 +106,7 @@ const createDispatcher = (
     defaultReplyTimeoutMs: runtimeConfig.automation.replyTimeoutMs,
     dryRun: runtimeConfig.automation.dispatcherDryRun,
     logger: dispatcherLogger,
-    // Main first: control requests without a player go to the first one.
-    players: new PlayersRepository(db)
-      .listEnabled()
-      .toSorted((a, b): number => Number(b.isMain) - Number(a.isMain)),
+    players: listPlayers(db),
     scheduler,
     skipCommandIds: runtimeConfig.commands.skipCommandSendingCommandIds,
     waitForBacklog: async (): Promise<void> => {
@@ -114,6 +154,7 @@ const createServiceDefinitions = (
   scheduler: MessageScheduler,
   dispatcher: DispatcherService,
   overlay: OverlayLink,
+  presence: GamePresenceService | null,
 ): ServiceDefinition[] => [
   {
     name: PROCESSOR_VALUE,
@@ -121,7 +162,10 @@ const createServiceDefinitions = (
       createProcessorService({
         db,
         logger: scopedLogger(PROCESSOR_VALUE),
-        onProcessed: dispatcher.wake,
+        onProcessed: (event): void => {
+          presence?.observe(event);
+          dispatcher.wake();
+        },
         scheduler,
       }),
   },
@@ -171,6 +215,15 @@ const createServiceDefinitions = (
       }),
   },
   { name: DISPATCHER_VALUE, create: (): ServiceLifecycle => dispatcher },
+  // After the dispatcher, whose players a recovery restarts.
+  ...(presence
+    ? [
+        {
+          name: GAME_PRESENCE_VALUE,
+          create: (): ServiceLifecycle => presence,
+        },
+      ]
+    : []),
   ...seaBossScreenshotDefinitions(db, overlay),
   {
     name: CONTROL_WEBSOCKET_VALUE,
@@ -207,7 +260,14 @@ export async function bootstrapBotRuntime(): Promise<void> {
     scheduler,
     dispatcher,
     createOverlayLink(),
+    runtimeConfig.automation.gamePresence
+      ? createGamePresence(db, scheduler, dispatcher)
+      : null,
   );
+  // A pause left by an earlier run would otherwise hold everyone for good.
+  if (!runtimeConfig.automation.gamePresence) {
+    await scheduler.resume(GAME_OFFLINE_PAUSE);
+  }
   for (const { name, create } of definitions) {
     services.push(await startRuntimeService({ name, service: create() }));
   }

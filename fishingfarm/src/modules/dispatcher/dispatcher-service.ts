@@ -127,6 +127,19 @@ export class DispatcherService implements ServiceLifecycle {
     );
   }
 
+  // For the game coming back after an outage.
+  recoverStartups(): void {
+    for (const dispatcher of this.dispatchers) {
+      if (dispatcher.recoverStartup()) {
+        this.options.logger.info('Retrying startup after the game came back', {
+          playerId: dispatcher.playerId,
+        });
+      }
+    }
+
+    this.wake();
+  }
+
   // Called after the processor commits a message and after control requests.
   wake = (): void => this.schedule(0);
 
