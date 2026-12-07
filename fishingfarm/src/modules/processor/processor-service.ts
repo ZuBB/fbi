@@ -46,7 +46,7 @@ export function createProcessorService({
   scheduler,
 }: ServiceDependencies & {
   // Called after a message's pipeline has committed, so readers see its facts.
-  onProcessed?: () => void;
+  onProcessed?: (event: MessageEventEnvelope) => void;
   scheduler: MessageScheduler;
 }): {
   start(): Promise<void>;
@@ -78,7 +78,7 @@ export function createProcessorService({
       }
 
       await dispatcher.process(event);
-      onProcessed?.();
+      onProcessed?.(event);
     },
   );
   incomingWorker.on(FAILED_VALUE, (job, error): void => {

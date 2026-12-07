@@ -155,6 +155,8 @@ export const runtimeConfig = {
     ),
     // Two test sends per game mute that check Twitch really mutes the player.
     muteProbes: readOptionalBoolean('MUTE_PROBES_ENABLED', true),
+    // Pause everyone while the game does not answer; see modules/game-presence.
+    gamePresence: readOptionalBoolean('GAME_PRESENCE_ENABLED', true),
   },
   ollama: {
     host: readOptionalString('OLLAMA_HOST', 'http://127.0.0.1:11434'),

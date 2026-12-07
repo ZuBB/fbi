@@ -1,7 +1,7 @@
 import type { DeliveryMode } from '../../shared/protocol/commands/delivery-mode.js';
 
 export type SchedulerId = string;
-// Probe rows are mute probes, the only sends that pass a mute pause.
+// Probe rows test a mute or an absent game; only they pass those pauses.
 export type SchedulerLane = 'emergency' | 'urgent' | 'probe';
 
 export type SchedulerMessageInput =

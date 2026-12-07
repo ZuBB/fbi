@@ -229,6 +229,38 @@ export class CommandSlot {
     return cancelled + abandoned;
   }
 
+  // Forgets the pending command without handing its result to any run, for one
+  // sent into an outage that no reply will ever answer.
+  abandon(playerId: string, now: Date): boolean {
+    const execution = this.pending(playerId);
+
+    if (!execution) {
+      return false;
+    }
+
+    this.options.db
+      .update(outgoingCommands)
+      .set({ status: CANCELLED_STATUS })
+      .where(
+        and(
+          eq(outgoingCommands.id, execution.outgoing_id),
+          eq(outgoingCommands.status, PENDING_STATUS),
+        ),
+      )
+      .run();
+    this.options.db
+      .update(commandExecutions)
+      .set({
+        status: SETTLED_STATUS,
+        delivered: 1,
+        settled_at: now.toISOString(),
+      })
+      .where(eq(commandExecutions.id, execution.id))
+      .run();
+
+    return true;
+  }
+
   markDelivered(executionId: string): void {
     this.options.db
       .update(commandExecutions)

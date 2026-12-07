@@ -85,6 +85,7 @@ const RESEND_YIELDED_VALUE = 'resend yielded to an earlier lane';
 const EMERGENCY_VALUE = 'emergency';
 const URGENT_VALUE = 'urgent';
 const PROBE_VALUE = 'probe';
+const ALL_PAUSE_SCOPE = 'all';
 const NORMAL_PAUSE_SCOPE = 'normal';
 const EXPIRED_VALUE = 'expired';
 const RECOVERED_CLAIM_VALUE = 'claim recovered after restart';
@@ -205,6 +206,11 @@ export class MessageScheduler {
   // A pause with a player holds only that player; without one, everyone.
   pause(reason: string, playerId?: string): void {
     this.pauses.set(reason, null, NORMAL_PAUSE_SCOPE, playerId ?? null);
+  }
+
+  // Holds everyone and every lane but probe-passable ones, until resumed.
+  pauseAll(reason: string): void {
+    this.pauses.set(reason, null, ALL_PAUSE_SCOPE, null);
   }
 
   async pauseUntil(
@@ -590,7 +596,7 @@ export class MessageScheduler {
     this.setState(lastAttemptKey(playerId), attemptAt);
     this.recordAttempt(candidate.id, attempt, CLAIMED_VALUE);
     if (candidate.lane === PROBE_VALUE) {
-      this.logger.info('Claimed a mute probe', {
+      this.logger.info('Claimed a probe', {
         id: commandId(candidate.id),
         playerId,
         message: candidate.message,

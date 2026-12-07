@@ -33,6 +33,7 @@ import {
 } from './run-steps.js';
 import { RunStore } from './run-store.js';
 import { RunStatus, type Run } from './run.types.js';
+import { recoverStartup } from './startup-recovery.js';
 
 export type PlayerDispatcherOptions = {
   bootId: string;
@@ -92,6 +93,19 @@ export class PlayerDispatcher {
 
   get playerId(): string {
     return this.options.playerId;
+  }
+
+  // For the game coming back after an outage; see startup-recovery.ts.
+  recoverStartup(): boolean {
+    const { db, now, playerId, slot } = this.options;
+
+    return recoverStartup({
+      db,
+      lifecycle: this.lifecycle,
+      now: now(),
+      playerId,
+      slot,
+    });
   }
 
   queueManualCommand(text: string): void {

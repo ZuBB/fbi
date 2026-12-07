@@ -3,7 +3,7 @@ import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../../infra/db/client.js';
 import { schedulerPauses } from '../../infra/db/schema.js';
 import type { Logger } from '../../shared/index.js';
-import { MUTE_PAUSE_REASONS } from './mute-pauses.js';
+import { PROBE_PASSABLE_PAUSE_REASONS } from './mute-pauses.js';
 import type {
   PauseScope,
   PauseState,
@@ -107,7 +107,7 @@ export class SchedulerPauses {
   }
 
   // Probes go last, so they never hold up other work. Under a hard pause only
-  // a mute probe may pass, and only while every hard pause is a mute.
+  // a probe may pass, and only while every hard pause is probe-passable.
   claimableLanes(playerId: string): SchedulerLane[] {
     const pauses = this.list(playerId);
     const hardPauses = pauses.filter(
@@ -115,7 +115,7 @@ export class SchedulerPauses {
     );
     if (hardPauses.length > 0) {
       return hardPauses.every((pause): boolean =>
-        MUTE_PAUSE_REASONS.has(pause.reason),
+        PROBE_PASSABLE_PAUSE_REASONS.has(pause.reason),
       )
         ? [PROBE_VALUE]
         : [];

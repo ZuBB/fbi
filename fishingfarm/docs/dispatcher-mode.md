@@ -509,3 +509,22 @@ is `ambiguous`. Initial then fails; other drills look at the world again and car
 - One-time schedules and stop targets (M4).
 - Per-account Twitch connections for team players (M5); see the
   [multi-player plan](multi-player.plan.md).
+
+## When the game does not answer
+
+`modules/game-presence/` pauses every player (`game-offline`, all lanes) while the game bot
+is silent, and lifts the pause on its next message to anyone.
+
+| Helix says      | Pauses after                  |
+| --------------- | ----------------------------- |
+| live or unknown | 3 unanswered sends over 150 s |
+| stream is off   | 2 unanswered sends over 90 s  |
+
+- The stream status never pauses by itself: the game may answer in an offline channel.
+  It is read once a minute with an app token from the stored `twitch:app` credentials.
+- While paused, one player sends `!погода` every five minutes, and at once when the stream
+  comes back.
+- On recovery, a startup that had not completed runs again, so no restart is needed. With
+  fewer than three enabled players, a boot into an outage is not detected before startup
+  fails.
+- `GAME_PRESENCE_ENABLED=false` turns it off.
